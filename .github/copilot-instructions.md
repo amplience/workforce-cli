@@ -1,0 +1,122 @@
+# Copilot Instructions — workforce-cli
+
+## Project Overview
+
+`workforce-cli` is an [oclif](https://oclif.io)-based CLI tool for Amplience Workforce. It is written in TypeScript and published as an ES module.
+
+## Tech Stack
+
+- **Runtime**: Node.js >= 24, ES modules (`"type": "module"`)
+- **CLI framework**: oclif v4 (`@oclif/core`)
+- **Language**: TypeScript 5, strict mode, targeting ES2022, module resolution `node16`
+- **Package manager**: pnpm (use pnpm, never npm or yarn)
+- **Testing**: Vitest + `@oclif/test`
+- **Linting**: ESLint with `eslint-config-oclif` and `eslint-config-prettier`
+- **Commits**: Conventional Commits enforced via commitlint + husky
+
+## Project Structure
+
+```
+src/
+  index.ts               # Entry point — re-exports oclif run()
+  commands/
+    <topic>/
+      index.ts           # Base command for the topic (e.g. `workforce hello <person>`)
+      index.spec.ts      # Co-located test
+      <subcommand>.ts    # Subcommand (e.g. `workforce hello world`)
+      <subcommand>.spec.ts
+```
+
+- Commands live under `src/commands/`. Each subdirectory is a **topic**.
+- The compiled output goes to `dist/` — never edit `dist/` directly.
+- The binary entry point is `bin/run.js` (production) and `bin/dev.js` (development/ts-node).
+
+## Adding a New Command
+
+1. Create `src/commands/<topic>/<command>.ts` extending `Command` from `@oclif/core`.
+2. Export the class as the **default export**.
+3. Define `static description`, `static args`, `static flags`, and `static examples`.
+4. Add a co-located `<command>.spec.ts` test file.
+5. Run `pnpm build` to compile and regenerate `oclif.manifest.json`.
+
+### Command template
+
+```ts
+import {Args, Command, Flags} from '@oclif/core'
+
+export default class MyCommand extends Command {
+  static args = {
+    name: Args.string({description: 'Description of arg', required: true}),
+  }
+  static description = 'Short description of what this command does'
+  static examples = [`<%= config.bin %> <%= command.id %> example-arg --flag value`]
+  static flags = {
+    flag: Flags.string({char: 'f', description: 'Description of flag', required: false}),
+  }
+
+  async run(): Promise<void> {
+    const {args, flags} = await this.parse(MyCommand)
+    // implementation
+  }
+}
+```
+
+## Testing
+
+- Test files are co-located with source: `src/commands/<topic>/<command>.spec.ts`.
+- Use `runCommand` from `@oclif/test` to invoke commands.
+- Use `describe`/`it`/`expect` from `vitest`.
+- Run tests with `pnpm test`.
+
+### Test template
+
+```ts
+import {runCommand} from '@oclif/test'
+import {describe, expect, it} from 'vitest'
+
+describe('<command name>', () => {
+  it('runs <command>', async () => {
+    const {stdout} = await runCommand('<command> <args>')
+    expect(stdout).to.contain('<expected output>')
+  })
+})
+```
+
+## Code Conventions
+
+- All imports must use **ES module** syntax (no `require()`).
+- Use `node:` prefix for Node built-in imports (e.g. `import path from 'node:path'`).
+- TypeScript strict mode is enabled — no implicit `any`, no unsafe assignments.
+- Do not use `console.log` in command implementations; use `this.log()`, `this.warn()`, or `this.error()` from the oclif `Command` base class.
+- Keep command implementations thin — extract business logic into separate modules if it grows beyond a few lines.
+
+## Commit Messages
+
+Follow [Conventional Commits](https://www.conventionalcommits.org/):
+
+```
+<type>(<optional scope>): <short description>
+```
+
+Common types: `feat`, `fix`, `chore`, `docs`, `test`, `refactor`, `ci`.
+
+Examples:
+
+- `feat(hello): add --shout flag to uppercase output`
+- `fix(hello): handle missing --from flag gracefully`
+- `chore: update dependencies`
+
+## Scripts
+
+| Command        | Description                             |
+| -------------- | --------------------------------------- |
+| `pnpm build`   | Clean and compile TypeScript to `dist/` |
+| `pnpm test`    | Run all tests with Vitest               |
+| `pnpm lint`    | Run ESLint                              |
+| `./bin/dev.js` | Run CLI locally without building        |
+
+## Links
+
+- Repository: https://github.com/amplience/workforce-cli
+- Issues: https://github.com/amplience/workforce-cli/issues
+- oclif docs: https://oclif.io/docs/introduction
