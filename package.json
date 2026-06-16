@@ -66,7 +66,6 @@
   "scripts": {
     "build": "shx rm -rf dist && tsc -b",
     "lint": "eslint",
-    "postpack": "shx rm -f oclif.manifest.json",
     "prepack": "oclif manifest && oclif readme",
     "test": "vitest run",
     "version": "oclif readme && git add README.md",
