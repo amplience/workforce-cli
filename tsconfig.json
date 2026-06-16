@@ -9,6 +9,7 @@
     "moduleResolution": "node16"
   },
   "include": ["./src/**/*"],
+  "exclude": ["./src/**/*.spec.ts"],
   "ts-node": {
     "esm": true
   }
