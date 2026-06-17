@@ -110,7 +110,13 @@ export async function addProfile(name: string, profile: Profile): Promise<void> 
     throw new Error(`Profile "${name}" already exists`)
   }
 
+  const isFirstProfile = Object.keys(credentials.profiles).length === 0
+
   credentials.profiles[name] = profile
+
+  if (isFirstProfile) {
+    credentials.default = name
+  }
 
   await writeCredentials(credentials)
 }

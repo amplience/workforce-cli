@@ -48,4 +48,21 @@ describe('profiles add', () => {
     const {stdout} = await runCommand('profiles add --name staging-eu --token abc123')
     expect(stdout).to.contain('Profile "staging-eu" added')
   })
+
+  it('marks the first profile as the default', async () => {
+    await runCommand('profiles add --name dev --token abc123')
+
+    const credentialsPath = path.join(home, '.amplience', 'workforce', 'credentials.json')
+    const credentials = JSON.parse(await readFile(credentialsPath, 'utf8'))
+    expect(credentials.default).to.equal('dev')
+  })
+
+  it('does not change the default when adding additional profiles', async () => {
+    await runCommand('profiles add --name dev --token abc123')
+    await runCommand('profiles add --name prod --token def456')
+
+    const credentialsPath = path.join(home, '.amplience', 'workforce', 'credentials.json')
+    const credentials = JSON.parse(await readFile(credentialsPath, 'utf8'))
+    expect(credentials.default).to.equal('dev')
+  })
 })
