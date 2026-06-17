@@ -1,3 +1,4 @@
+import {input, password} from '@inquirer/prompts'
 import {Command, Flags} from '@oclif/core'
 
 import {addProfile, profileExists} from '@/lib/credentials.js'
@@ -16,8 +17,6 @@ export default class ProfilesAdd extends Command {
 
   async run(): Promise<void> {
     const {flags} = await this.parse(ProfilesAdd)
-
-    const {input, password} = await import('@inquirer/prompts')
 
     const name = (flags.name ?? (await input({message: 'Profile name'}))).trim()
     if (!name) {
