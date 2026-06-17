@@ -7,9 +7,6 @@
     "strict": true,
     "target": "es2022",
     "moduleResolution": "nodenext",
-    "paths": {
-      "@/*": ["./src/*"]
-    },
     "types": ["node"]
   },
   "include": ["./src/**/*"],
