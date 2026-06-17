@@ -1,7 +1,7 @@
 import {Command} from '@oclif/core'
 import createTable from 'tty-table'
 
-import {listProfiles} from '../../lib/credentials.js'
+import {getDefaultProfile, listProfiles} from '../../lib/credentials.js'
 
 export default class ProfilesList extends Command {
   static description = 'List available profiles'
@@ -18,9 +18,17 @@ export default class ProfilesList extends Command {
       return profiles
     }
 
+    const defaultProfile = await getDefaultProfile()
+
     const table = createTable(
-      [{align: 'left', value: 'Profile Name'}],
-      profiles.map((name) => [{align: 'left', value: name}]),
+      [
+        {align: 'left', value: 'Profile Name'},
+        {align: 'left', value: 'Default'},
+      ],
+      profiles.map((name) => [
+        {align: 'left', value: name},
+        {align: 'center', value: name === defaultProfile ? '✔' : ''},
+      ]),
     )
 
     this.log(table.render())

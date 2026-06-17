@@ -7,6 +7,7 @@ export type Profile = {
 }
 
 export type CredentialsFile = {
+  default?: string
   profiles: Record<string, Profile>
 }
 
@@ -42,7 +43,7 @@ export async function readCredentials(): Promise<CredentialsFile> {
   try {
     const contents = await readFile(getCredentialsPath(), 'utf8')
     const parsed = JSON.parse(contents) as Partial<CredentialsFile>
-    return {profiles: parsed.profiles ?? {}}
+    return {default: parsed.default, profiles: parsed.profiles ?? {}}
   } catch (error) {
     if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
       return {profiles: {}}
@@ -66,6 +67,35 @@ export async function profileExists(name: string): Promise<boolean> {
 export async function listProfiles(): Promise<string[]> {
   const credentials = await readCredentials()
   return Object.keys(credentials.profiles).sort()
+}
+
+/**
+ * Name of the default profile, or `undefined` if no default is set or the
+ * stored default no longer refers to an existing profile.
+ */
+export async function getDefaultProfile(): Promise<string | undefined> {
+  const credentials = await readCredentials()
+  if (credentials.default !== undefined && Object.hasOwn(credentials.profiles, credentials.default)) {
+    return credentials.default
+  }
+
+  return undefined
+}
+
+/**
+ * Set the default profile used when a command does not specify one. Throws if no
+ * profile with the given name exists.
+ */
+export async function setDefaultProfile(name: string): Promise<void> {
+  const credentials = await readCredentials()
+
+  if (!Object.hasOwn(credentials.profiles, name)) {
+    throw new Error(`Profile "${name}" does not exist`)
+  }
+
+  credentials.default = name
+
+  await writeCredentials(credentials)
 }
 
 /**
@@ -97,6 +127,10 @@ export async function removeProfile(name: string): Promise<void> {
   }
 
   delete credentials.profiles[name]
+
+  if (credentials.default === name) {
+    delete credentials.default
+  }
 
   await writeCredentials(credentials)
 }
