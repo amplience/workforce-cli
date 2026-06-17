@@ -40,6 +40,8 @@ src/
 
 **Do not regenerate the manifest after creating new commands.** We only generate the manifest for production builds, and oclif automatically discovers commands in development mode.
 
+**All arguments should be flags** — do not use positional arguments.
+
 ### Command template
 
 ```ts
