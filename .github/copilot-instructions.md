@@ -37,7 +37,6 @@ src/
 2. Export the class as the **default export**.
 3. Define `static description`, `static args`, `static flags`, and `static examples`.
 4. Add a co-located `<command>.spec.ts` test file.
-5. Run `pnpm build` to compile and regenerate `oclif.manifest.json`.
 
 ### Command template
 
