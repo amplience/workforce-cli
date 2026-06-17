@@ -14,6 +14,20 @@ const CREDENTIALS_DIR = path.join('.amplience', 'workforce')
 const CREDENTIALS_FILE = 'credentials.json'
 
 /**
+ * Profile names must be kebab-case slugs: lowercase letters and numbers
+ * separated by single hyphens (e.g. `dev`, `staging-eu`). This keeps names
+ * human readable while remaining safe to pass around programmatically.
+ */
+export const PROFILE_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+
+/**
+ * Whether the given name is a valid profile name (kebab-case slug).
+ */
+export function isValidProfileName(name: string): boolean {
+  return PROFILE_NAME_PATTERN.test(name)
+}
+
+/**
  * Absolute path to the credentials file in the user's home directory.
  */
 export function getCredentialsPath(): string {

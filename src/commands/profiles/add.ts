@@ -18,9 +18,23 @@ export default class ProfilesAdd extends Command {
   async run(): Promise<void> {
     const {flags} = await this.parse(ProfilesAdd)
 
-    const name = (flags.name ?? (await input({message: 'Profile name'}))).trim()
+    const name = (
+      flags.name ??
+      (await input({
+        message: 'Profile name',
+        validate: (value) =>
+          isValidProfileName(value.trim()) ||
+          'Use lowercase letters, numbers, and hyphens (e.g. "dev" or "staging-eu").',
+      }))
+    ).trim()
     if (!name) {
       this.error('A profile name is required')
+    }
+
+    if (!isValidProfileName(name)) {
+      this.error(
+        `Invalid profile name "${name}". Use lowercase letters, numbers, and hyphens (e.g. "dev" or "staging-eu").`,
+      )
     }
 
     if (await profileExists(name)) {

@@ -34,4 +34,14 @@ describe('profiles add', () => {
     const {error} = await runCommand('profiles add --name dev --token xyz789')
     expect(error?.message).to.contain('Profile "dev" already exists')
   })
+
+  it('errors when the profile name is not a valid slug', async () => {
+    const {error} = await runCommand('profiles add --name "My Profile" --token abc123')
+    expect(error?.message).to.contain('Invalid profile name')
+  })
+
+  it('accepts a kebab-case profile name', async () => {
+    const {stdout} = await runCommand('profiles add --name staging-eu --token abc123')
+    expect(stdout).to.contain('Profile "staging-eu" added')
+  })
 })
