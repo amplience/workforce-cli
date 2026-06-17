@@ -1,0 +1,37 @@
+import {runCommand} from '@oclif/test'
+import {mkdtemp, readFile, rm} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import path from 'node:path'
+import {afterEach, beforeEach, describe, expect, it} from 'vitest'
+
+describe('profiles add', () => {
+  let home: string
+  let originalHome: string | undefined
+
+  beforeEach(async () => {
+    originalHome = process.env.HOME
+    home = await mkdtemp(path.join(tmpdir(), 'workforce-cli-'))
+    process.env.HOME = home
+  })
+
+  afterEach(async () => {
+    process.env.HOME = originalHome
+    await rm(home, {force: true, recursive: true})
+  })
+
+  it('adds a profile with flags', async () => {
+    const {stdout} = await runCommand('profiles add --name dev --token abc123')
+    expect(stdout).to.contain('Profile "dev" added')
+
+    const credentialsPath = path.join(home, '.amplience', 'workforce', 'credentials.json')
+    const credentials = JSON.parse(await readFile(credentialsPath, 'utf8'))
+    expect(credentials.profiles.dev.token).to.equal('abc123')
+  })
+
+  it('errors when the profile already exists', async () => {
+    await runCommand('profiles add --name dev --token abc123')
+
+    const {error} = await runCommand('profiles add --name dev --token xyz789')
+    expect(error?.message).to.contain('Profile "dev" already exists')
+  })
+})

@@ -1,0 +1,40 @@
+import {Command, Flags} from '@oclif/core'
+
+import {addProfile, profileExists} from '@/lib/credentials.js'
+
+export default class ProfilesAdd extends Command {
+  static args = {}
+  static description = 'Add a profile to store credentials for later CLI use'
+  static examples = [
+    `<%= config.bin %> <%= command.id %> --name dev --token <personal-access-token>`,
+    `<%= config.bin %> <%= command.id %>`,
+  ]
+  static flags = {
+    name: Flags.string({char: 'n', description: 'Name of the profile', required: false}),
+    token: Flags.string({char: 't', description: 'Personal access token', required: false}),
+  }
+
+  async run(): Promise<void> {
+    const {flags} = await this.parse(ProfilesAdd)
+
+    const {input, password} = await import('@inquirer/prompts')
+
+    const name = (flags.name ?? (await input({message: 'Profile name'}))).trim()
+    if (!name) {
+      this.error('A profile name is required')
+    }
+
+    if (await profileExists(name)) {
+      this.error(`Profile "${name}" already exists`)
+    }
+
+    const token = (flags.token ?? (await password({mask: true, message: 'Personal access token'}))).trim()
+    if (!token) {
+      this.error('A personal access token is required')
+    }
+
+    await addProfile(name, {token})
+
+    this.log(`Profile "${name}" added`)
+  }
+}
