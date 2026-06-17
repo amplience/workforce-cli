@@ -7,15 +7,19 @@ import {afterEach, beforeEach, describe, expect, it} from 'vitest'
 describe('profiles add', () => {
   let home: string
   let originalHome: string | undefined
+  let originalUserProfile: string | undefined
 
   beforeEach(async () => {
     originalHome = process.env.HOME
+    originalUserProfile = process.env.USERPROFILE
     home = await mkdtemp(path.join(tmpdir(), 'workforce-cli-'))
     process.env.HOME = home
+    process.env.USERPROFILE = home
   })
 
   afterEach(async () => {
     process.env.HOME = originalHome
+    process.env.USERPROFILE = originalUserProfile
     await rm(home, {force: true, recursive: true})
   })
 

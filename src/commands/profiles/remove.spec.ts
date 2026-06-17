@@ -21,11 +21,14 @@ describe('profiles remove', () => {
   let config: Config
   let home: string
   let originalHome: string | undefined
+  let originalUserProfile: string | undefined
 
   beforeEach(async () => {
     originalHome = process.env.HOME
+    originalUserProfile = process.env.USERPROFILE
     home = await mkdtemp(path.join(tmpdir(), 'workforce-cli-'))
     process.env.HOME = home
+    process.env.USERPROFILE = home
     config = await Config.load({root: process.cwd()})
     confirmMock.mockReset()
     selectMock.mockReset()
@@ -33,6 +36,7 @@ describe('profiles remove', () => {
 
   afterEach(async () => {
     process.env.HOME = originalHome
+    process.env.USERPROFILE = originalUserProfile
     await rm(home, {force: true, recursive: true})
   })
 
