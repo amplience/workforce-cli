@@ -57,9 +57,6 @@
     ],
     "topicSeparator": " ",
     "topics": {
-      "hello": {
-        "description": "Say hello to the world and others"
-      },
       "profiles": {
         "description": "Manage profiles that store credentials for CLI use"
       }

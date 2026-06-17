@@ -29,44 +29,6 @@ workforce <COMMAND>
 
 ## Commands
 
-### `workforce hello PERSON`
-
-Say hello to a specific person.
-
-**Arguments**
-
-| Name     | Description            | Required |
-| -------- | ---------------------- | -------- |
-| `PERSON` | Person to say hello to | Yes      |
-
-**Flags**
-
-| Flag          | Short | Description         | Required |
-| ------------- | ----- | ------------------- | -------- |
-| `--from=NAME` | `-f`  | Who is saying hello | Yes      |
-
-**Example**
-
-```sh
-workforce hello friend --from oclif
-# hello friend from oclif!
-```
-
----
-
-### `workforce hello world`
-
-Say hello world.
-
-**Example**
-
-```sh
-workforce hello world
-# hello world!
-```
-
----
-
 ### `workforce help [COMMAND]`
 
 Display help for `workforce` or a specific command.

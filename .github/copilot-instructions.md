@@ -21,9 +21,9 @@ src/
   index.ts               # Entry point — re-exports oclif run()
   commands/
     <topic>/
-      index.ts           # Base command for the topic (e.g. `workforce hello <person>`)
+      index.ts           # Base command for the topic (e.g. `workforce profiles`)
       index.spec.ts      # Co-located test
-      <subcommand>.ts    # Subcommand (e.g. `workforce hello world`)
+      <subcommand>.ts    # Subcommand (e.g. `workforce profiles list`)
       <subcommand>.spec.ts
 ```
 
@@ -103,8 +103,8 @@ Common types: `feat`, `fix`, `chore`, `docs`, `test`, `refactor`, `ci`.
 
 Examples:
 
-- `feat(hello): add --shout flag to uppercase output`
-- `fix(hello): handle missing --from flag gracefully`
+- `feat(profiles): add --json flag to output as JSON`
+- `fix(profiles): handle missing credentials gracefully`
 - `chore: update dependencies`
 
 ## Scripts
