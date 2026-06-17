@@ -61,6 +61,14 @@ export async function profileExists(name: string): Promise<boolean> {
 }
 
 /**
+ * List the names of all stored profiles, sorted alphabetically.
+ */
+export async function listProfiles(): Promise<string[]> {
+  const credentials = await readCredentials()
+  return Object.keys(credentials.profiles).sort()
+}
+
+/**
  * Add a new profile to the credentials file. Throws if a profile with the same
  * name already exists. The credentials directory and file are created with
  * restrictive permissions because they store a long-lived secret.
