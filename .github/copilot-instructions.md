@@ -38,6 +38,8 @@ src/
 3. Define `static description`, `static args`, `static flags`, and `static examples`.
 4. Add a co-located `<command>.spec.ts` test file.
 
+**Do not regenerate the manifest after creating new commands.** We only generate the manifest for production builds, and oclif automatically discovers commands in development mode.
+
 ### Command template
 
 ```ts
