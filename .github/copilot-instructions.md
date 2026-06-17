@@ -42,6 +42,8 @@ src/
 
 **All arguments should be flags** — do not use positional arguments.
 
+Commands that return data should output human-readable tables by default, and optionally support a `--json` flag to output machine-readable JSON.
+
 ### Command template
 
 ```ts
