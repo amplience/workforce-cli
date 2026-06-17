@@ -82,6 +82,30 @@ export async function addProfile(name: string, profile: Profile): Promise<void> 
 
   credentials.profiles[name] = profile
 
+  await writeCredentials(credentials)
+}
+
+/**
+ * Remove a profile from the credentials file. Throws if no profile with the
+ * given name exists.
+ */
+export async function removeProfile(name: string): Promise<void> {
+  const credentials = await readCredentials()
+
+  if (!Object.hasOwn(credentials.profiles, name)) {
+    throw new Error(`Profile "${name}" does not exist`)
+  }
+
+  delete credentials.profiles[name]
+
+  await writeCredentials(credentials)
+}
+
+/**
+ * Persist the credentials file with restrictive permissions because it stores a
+ * long-lived secret.
+ */
+async function writeCredentials(credentials: CredentialsFile): Promise<void> {
   const filePath = getCredentialsPath()
   await mkdir(path.dirname(filePath), {mode: 0o700, recursive: true})
   await writeFile(filePath, `${JSON.stringify(credentials, null, 2)}\n`, {mode: 0o600})
