@@ -11,7 +11,8 @@
     "@inquirer/prompts": "^8.5.2",
     "@oclif/core": "^4",
     "@oclif/plugin-help": "^6",
-    "@oclif/plugin-plugins": "^5"
+    "@oclif/plugin-plugins": "^5",
+    "tty-table": "^5.0.0"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.0.2",

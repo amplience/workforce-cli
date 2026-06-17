@@ -1,4 +1,5 @@
 import {Command} from '@oclif/core'
+import createTable from 'tty-table'
 
 import {listProfiles} from '../../lib/credentials.js'
 
@@ -17,9 +18,12 @@ export default class ProfilesList extends Command {
       return profiles
     }
 
-    for (const name of profiles) {
-      this.log(name)
-    }
+    const table = createTable(
+      [{align: 'left', value: 'Profile Name'}],
+      profiles.map((name) => [{align: 'left', value: name}]),
+    )
+
+    this.log(table.render())
 
     return profiles
   }
