@@ -1,4 +1,4 @@
-# Workforce CLI
+# Amplience Workforce CLI
 
 A CLI for [Amplience Workforce](https://github.com/amplience/workforce-cli), built with [oclif](https://oclif.io).
 
@@ -39,39 +39,53 @@ workforce help [COMMAND]
 
 ---
 
+### `workforce whoami`
+
+Show the authenticated user and assigned hub for the default profile.
+
+```sh
+workforce whoami
+```
+
+---
+
 ### `workforce profiles`
 
 Manage profiles that store credentials (a personal access token) for later CLI use.
 
 Profiles are saved to `~/.amplience/workforce/credentials.json`, which is created with restrictive permissions (`0600`) because it holds a long-lived secret. Profile names must be kebab-case slugs — lowercase letters and numbers separated by single hyphens (e.g. `dev` or `staging-eu`).
 
-#### `workforce profiles add`
+### `workforce profiles add`
 
-Add a profile. Provide the name and token as flags, or omit them to be prompted interactively (the token is masked).
+Add a profile. Provide the name as a flag, or omit it to be prompted interactively. You are always prompted to enter your personal access token, which is masked as you type.
 
 ```sh
-# Interactive
+# Interactive (prompts for the name, token, and hub)
 workforce profiles add
 
-# Non-interactive
-workforce profiles add --name dev --token <personal-access-token>
+# Provide the name up front; you are still prompted for the token
+workforce profiles add --name dev
+
+# Assign a hub at creation time (skips the hub prompt)
+workforce profiles add --name dev --hub <hub-id>
 ```
 
-| Flag      | Alias | Description           |
-| --------- | ----- | --------------------- |
-| `--name`  | `-n`  | Name of the profile   |
-| `--token` | `-t`  | Personal access token |
+After you enter your token, you are prompted to select a hub to assign to the profile, unless you pass `--hub`.
 
-#### `workforce profiles list`
+| Flag     | Alias | Description                            |
+| -------- | ----- | -------------------------------------- |
+| `--name` | `-n`  | Name of the profile                    |
+| `--hub`  |       | ID of the hub to assign to the profile |
 
-List the names of all stored profiles. Supports `--json` for machine-readable output.
+### `workforce profiles list`
+
+List the names of all stored profiles.
 
 ```sh
 workforce profiles list
-workforce profiles list --json
 ```
 
-#### `workforce profiles use`
+### `workforce profiles use`
 
 Set the default profile used when commands are run. Omit `--name` to pick one from an interactive list.
 
@@ -83,11 +97,11 @@ workforce profiles use
 workforce profiles use --name dev
 ```
 
-| Flag     | Alias | Description                        |
-| -------- | ----- | ---------------------------------- |
+| Flag     | Alias | Description                               |
+| -------- | ----- | ----------------------------------------- |
 | `--name` | `-n`  | Name of the profile to use as the default |
 
-#### `workforce profiles remove`
+### `workforce profiles remove`
 
 Remove a profile. Omit `--name` to pick one from an interactive list, and pass `--force` to skip the confirmation prompt.
 
@@ -103,6 +117,26 @@ workforce profiles remove --name dev --force
 | --------- | ----- | ----------------------------- |
 | `--name`  | `-n`  | Name of the profile to remove |
 | `--force` | `-f`  | Skip the confirmation prompt  |
+
+### `workforce profiles set-hub`
+
+Assign an Amplience hub to a profile. Omit `--name` to pick a profile from an interactive list, and omit `--hub` to fetch and select from the hubs available to that profile's token.
+
+```sh
+# Interactive (select profile, then select hub)
+workforce profiles set-hub
+
+# Select a hub interactively for a named profile
+workforce profiles set-hub --name dev
+
+# Non-interactive
+workforce profiles set-hub --name dev --hub <hub-id>
+```
+
+| Flag     | Alias | Description                              |
+| -------- | ----- | ---------------------------------------- |
+| `--name` | `-n`  | Name of the profile to assign the hub to |
+| `--hub`  |       | ID of the hub to assign to the profile   |
 
 ---
 

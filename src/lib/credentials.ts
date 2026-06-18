@@ -3,6 +3,7 @@ import {homedir} from 'node:os'
 import path from 'node:path'
 
 export type Profile = {
+  hubId?: string
   token: string
 }
 
@@ -62,6 +63,14 @@ export async function profileExists(name: string): Promise<boolean> {
 }
 
 /**
+ * Read a single profile by name, or `undefined` if it does not exist.
+ */
+export async function getProfile(name: string): Promise<Profile | undefined> {
+  const credentials = await readCredentials()
+  return credentials.profiles[name]
+}
+
+/**
  * List the names of all stored profiles, sorted alphabetically.
  */
 export async function listProfiles(): Promise<string[]> {
@@ -94,6 +103,22 @@ export async function setDefaultProfile(name: string): Promise<void> {
   }
 
   credentials.default = name
+
+  await writeCredentials(credentials)
+}
+
+/**
+ * Assign an Amplience hub to an existing profile. Throws if no profile with the
+ * given name exists.
+ */
+export async function setProfileHub(name: string, hubId: string): Promise<void> {
+  const credentials = await readCredentials()
+
+  if (!Object.hasOwn(credentials.profiles, name)) {
+    throw new Error(`Profile "${name}" does not exist`)
+  }
+
+  credentials.profiles[name].hubId = hubId
 
   await writeCredentials(credentials)
 }

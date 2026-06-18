@@ -10,7 +10,6 @@
     "types": ["node"]
   },
   "include": ["./src/**/*"],
-  "exclude": ["./src/**/*.spec.ts"],
   "ts-node": {
     "esm": true
   }
