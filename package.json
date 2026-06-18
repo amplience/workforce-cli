@@ -65,7 +65,7 @@
   },
   "repository": "https://github.com/amplience/workforce-cli",
   "scripts": {
-    "build": "shx rm -rf dist && tsc -b",
+    "build": "shx rm -rf dist && tsc -b ./tsconfig.build.json",
     "lint": "eslint",
     "prepack": "oclif manifest && oclif readme",
     "test": "vitest run",
