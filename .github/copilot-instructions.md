@@ -42,11 +42,23 @@ src/
 
 **All arguments should be flags** — do not use positional arguments.
 
-Commands that return data as list should output human-readable tables by default.
+Commands that return data must **always** output human-readable tables by default. Use `tty-table` (`createTable`) to render the output — both for lists (one row per item) and for single items (one row per field, e.g. a Name/Value table). Never print data as ad-hoc `this.log` lines, key/value strings, or `console.table`.
 
-Commands that return data as a single item should output human-readable key/value pairs by default.
+### JSON output
 
-All commands that return data should support an optional `--json` flag to output machine-readable JSON.
+To support machine-readable JSON, set `static enableJsonFlag = true` and return the data object from `run()`. oclif handles the rest:
+
+- When `--json` is passed, oclif **automatically serializes the returned value to JSON and suppresses all `this.log` output**. You do **not** need to check `this.jsonEnabled()` or branch your rendering — just `this.log()` the table unconditionally and `return` the structured data.
+- The return type of `run()` should describe the shape of the JSON output.
+
+```ts
+async run(): Promise<MyData> {
+  await this.parse(MyCommand)
+  const data = await loadData()
+  this.log(table.render()) // ignored automatically when --json is set
+  return data // serialized to JSON automatically when --json is set
+}
+```
 
 ### Command template
 
