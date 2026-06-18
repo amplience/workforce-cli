@@ -41,11 +41,10 @@ workforce help [COMMAND]
 
 ### `workforce whoami`
 
-Show the authenticated user and assigned hub for the default profile. The personal access token from the default profile is used to look up the user, and—if a hub has been assigned—the hub and its organization. Supports `--json` for machine-readable output.
+Show the authenticated user and assigned hub for the default profile.
 
 ```sh
 workforce whoami
-workforce whoami --json
 ```
 
 ---
@@ -58,34 +57,32 @@ Profiles are saved to `~/.amplience/workforce/credentials.json`, which is create
 
 ### `workforce profiles add`
 
-Add a profile. Provide the name and token as flags, or omit them to be prompted interactively (the token is masked).
+Add a profile. Provide the name as a flag, or omit it to be prompted interactively. You are always prompted to enter your personal access token, which is masked as you type.
 
 ```sh
-# Interactive
+# Interactive (prompts for the name, token, and hub)
 workforce profiles add
 
-# Non-interactive
-workforce profiles add --name dev --token <personal-access-token>
+# Provide the name up front; you are still prompted for the token
+workforce profiles add --name dev
 
-# Assign a hub at creation time
-workforce profiles add --name dev --token <personal-access-token> --hub <hub-id>
+# Assign a hub at creation time (skips the hub prompt)
+workforce profiles add --name dev --hub <hub-id>
 ```
 
-When the token is entered interactively (i.e. not passed via `--token`), you are prompted to select a hub to assign to the profile.
+After you enter your token, you are prompted to select a hub to assign to the profile, unless you pass `--hub`.
 
-| Flag      | Alias | Description                            |
-| --------- | ----- | -------------------------------------- |
-| `--name`  | `-n`  | Name of the profile                    |
-| `--token` | `-t`  | Personal access token                  |
-| `--hub`   |       | ID of the hub to assign to the profile |
+| Flag     | Alias | Description                            |
+| -------- | ----- | -------------------------------------- |
+| `--name` | `-n`  | Name of the profile                    |
+| `--hub`  |       | ID of the hub to assign to the profile |
 
 ### `workforce profiles list`
 
-List the names of all stored profiles. Supports `--json` for machine-readable output.
+List the names of all stored profiles.
 
 ```sh
 workforce profiles list
-workforce profiles list --json
 ```
 
 ### `workforce profiles use`
