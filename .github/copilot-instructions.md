@@ -42,7 +42,11 @@ src/
 
 **All arguments should be flags** — do not use positional arguments.
 
-Commands that return data should output human-readable tables by default, and optionally support a `--json` flag to output machine-readable JSON.
+Commands that return data as list should output human-readable tables by default.
+
+Commands that return data as a single item should output human-readable key/value pairs by default.
+
+All commands that return data should support an optional `--json` flag to output machine-readable JSON.
 
 ### Command template
 
