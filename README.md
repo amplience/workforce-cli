@@ -1,4 +1,4 @@
-# Workforce CLI
+# Amplience Workforce CLI
 
 A CLI for [Amplience Workforce](https://github.com/amplience/workforce-cli), built with [oclif](https://oclif.io).
 
