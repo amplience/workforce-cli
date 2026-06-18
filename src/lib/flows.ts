@@ -1,0 +1,98 @@
+import {graphqlRequest} from './graphql.js'
+
+const LIST_CONTENT_FLOW_RUNS_QUERY = `query ListContentFlowRuns(
+  $hubId: ID!
+  $first: Int
+  $last: Int
+  $before: String
+  $after: String
+) {
+  node(id: $hubId) {
+    ... on CMSHub {
+      contentFlowRuns( first: $first last: $last before: $before after: $after ) {
+        pageInfo { hasNextPage hasPreviousPage startCursor endCursor }
+        edges { node { id status label createdDate updatedDate tags attributes { key value } } }
+      }
+    }
+  }
+}`
+
+export type FlowRunAttribute = {
+  key: string
+  value: string
+}
+
+export type FlowRun = {
+  attributes: FlowRunAttribute[]
+  createdDate: string
+  id: string
+  label: string
+  status: string
+  tags: string[]
+  updatedDate: string
+}
+
+export type PageInfo = {
+  endCursor: null | string
+  hasNextPage: boolean
+  hasPreviousPage: boolean
+  startCursor: null | string
+}
+
+export type FlowRunsPage = {
+  pageInfo: PageInfo
+  runs: FlowRun[]
+}
+
+export type FlowRunsPagination = {
+  after?: string
+  before?: string
+  first?: number
+  last?: number
+}
+
+type ListContentFlowRunsResponse = {
+  node?: {
+    contentFlowRuns?: {
+      edges?: Array<{node?: FlowRun}>
+      pageInfo?: PageInfo
+    }
+  }
+}
+
+/**
+ * Fetch a page of content flow runs for the given hub from the Amplience
+ * GraphQL API. The returned page exposes the runs along with the cursors needed
+ * to navigate to the next or previous page.
+ */
+export async function fetchContentFlowRuns(
+  token: string,
+  hubId: string,
+  pagination: FlowRunsPagination = {},
+): Promise<FlowRunsPage> {
+  const data = await graphqlRequest<ListContentFlowRunsResponse>(
+    token,
+    LIST_CONTENT_FLOW_RUNS_QUERY,
+    'fetch flow runs',
+    {
+      after: pagination.after ?? null,
+      before: pagination.before ?? null,
+      first: pagination.first ?? null,
+      hubId,
+      last: pagination.last ?? null,
+    },
+  )
+
+  const connection = data.node?.contentFlowRuns
+
+  const runs = (connection?.edges ?? []).flatMap((edge) => (edge.node ? [edge.node] : []))
+
+  const pageInfo: PageInfo = connection?.pageInfo ?? {
+    endCursor: null,
+    hasNextPage: false,
+    hasPreviousPage: false,
+    startCursor: null,
+  }
+
+  return {pageInfo, runs}
+}

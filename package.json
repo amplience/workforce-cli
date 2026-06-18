@@ -58,6 +58,9 @@
     ],
     "topicSeparator": " ",
     "topics": {
+      "flows": {
+        "description": "Inspect content flows and their runs"
+      },
       "profiles": {
         "description": "Manage profiles that store credentials for CLI use"
       }
