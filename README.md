@@ -71,6 +71,22 @@ workforce profiles list
 workforce profiles list --json
 ```
 
+#### `workforce profiles use`
+
+Set the default profile used when commands are run. Omit `--name` to pick one from an interactive list.
+
+```sh
+# Interactive (select from list)
+workforce profiles use
+
+# Non-interactive
+workforce profiles use --name dev
+```
+
+| Flag     | Alias | Description                        |
+| -------- | ----- | ---------------------------------- |
+| `--name` | `-n`  | Name of the profile to use as the default |
+
 #### `workforce profiles remove`
 
 Remove a profile. Omit `--name` to pick one from an interactive list, and pass `--force` to skip the confirmation prompt.

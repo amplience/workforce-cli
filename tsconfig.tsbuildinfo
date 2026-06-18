@@ -1,1 +1,0 @@
-{"root":["./src/index.ts","./src/commands/profiles/add.ts","./src/commands/profiles/list.ts","./src/commands/profiles/remove.ts","./src/lib/credentials.ts"],"version":"5.9.3"}
