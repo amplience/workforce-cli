@@ -1,12 +1,13 @@
 {
   "compilerOptions": {
     "declaration": true,
-    "module": "Node16",
+    "module": "nodenext",
     "outDir": "dist",
     "rootDir": "src",
     "strict": true,
     "target": "es2022",
-    "moduleResolution": "node16"
+    "moduleResolution": "nodenext",
+    "types": ["node"]
   },
   "include": ["./src/**/*"],
   "exclude": ["./src/**/*.spec.ts"],

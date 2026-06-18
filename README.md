@@ -29,44 +29,6 @@ workforce <COMMAND>
 
 ## Commands
 
-### `workforce hello PERSON`
-
-Say hello to a specific person.
-
-**Arguments**
-
-| Name     | Description            | Required |
-| -------- | ---------------------- | -------- |
-| `PERSON` | Person to say hello to | Yes      |
-
-**Flags**
-
-| Flag          | Short | Description         | Required |
-| ------------- | ----- | ------------------- | -------- |
-| `--from=NAME` | `-f`  | Who is saying hello | Yes      |
-
-**Example**
-
-```sh
-workforce hello friend --from oclif
-# hello friend from oclif!
-```
-
----
-
-### `workforce hello world`
-
-Say hello world.
-
-**Example**
-
-```sh
-workforce hello world
-# hello world!
-```
-
----
-
 ### `workforce help [COMMAND]`
 
 Display help for `workforce` or a specific command.
@@ -74,6 +36,73 @@ Display help for `workforce` or a specific command.
 ```sh
 workforce help [COMMAND]
 ```
+
+---
+
+### `workforce profiles`
+
+Manage profiles that store credentials (a personal access token) for later CLI use.
+
+Profiles are saved to `~/.amplience/workforce/credentials.json`, which is created with restrictive permissions (`0600`) because it holds a long-lived secret. Profile names must be kebab-case slugs — lowercase letters and numbers separated by single hyphens (e.g. `dev` or `staging-eu`).
+
+#### `workforce profiles add`
+
+Add a profile. Provide the name and token as flags, or omit them to be prompted interactively (the token is masked).
+
+```sh
+# Interactive
+workforce profiles add
+
+# Non-interactive
+workforce profiles add --name dev --token <personal-access-token>
+```
+
+| Flag      | Alias | Description           |
+| --------- | ----- | --------------------- |
+| `--name`  | `-n`  | Name of the profile   |
+| `--token` | `-t`  | Personal access token |
+
+#### `workforce profiles list`
+
+List the names of all stored profiles. Supports `--json` for machine-readable output.
+
+```sh
+workforce profiles list
+workforce profiles list --json
+```
+
+#### `workforce profiles use`
+
+Set the default profile used when commands are run. Omit `--name` to pick one from an interactive list.
+
+```sh
+# Interactive (select from list)
+workforce profiles use
+
+# Non-interactive
+workforce profiles use --name dev
+```
+
+| Flag     | Alias | Description                        |
+| -------- | ----- | ---------------------------------- |
+| `--name` | `-n`  | Name of the profile to use as the default |
+
+#### `workforce profiles remove`
+
+Remove a profile. Omit `--name` to pick one from an interactive list, and pass `--force` to skip the confirmation prompt.
+
+```sh
+# Interactive (select and confirm)
+workforce profiles remove
+
+# Non-interactive
+workforce profiles remove --name dev --force
+```
+
+| Flag      | Alias | Description                   |
+| --------- | ----- | ----------------------------- |
+| `--name`  | `-n`  | Name of the profile to remove |
+| `--force` | `-f`  | Skip the confirmation prompt  |
 
 ---
 

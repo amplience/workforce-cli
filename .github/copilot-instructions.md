@@ -21,9 +21,9 @@ src/
   index.ts               # Entry point — re-exports oclif run()
   commands/
     <topic>/
-      index.ts           # Base command for the topic (e.g. `workforce hello <person>`)
+      index.ts           # Base command for the topic (e.g. `workforce profiles`)
       index.spec.ts      # Co-located test
-      <subcommand>.ts    # Subcommand (e.g. `workforce hello world`)
+      <subcommand>.ts    # Subcommand (e.g. `workforce profiles list`)
       <subcommand>.spec.ts
 ```
 
@@ -37,7 +37,16 @@ src/
 2. Export the class as the **default export**.
 3. Define `static description`, `static args`, `static flags`, and `static examples`.
 4. Add a co-located `<command>.spec.ts` test file.
-5. Run `pnpm build` to compile and regenerate `oclif.manifest.json`.
+
+**Do not regenerate the manifest after creating new commands.** We only generate the manifest for production builds, and oclif automatically discovers commands in development mode.
+
+**All arguments should be flags** — do not use positional arguments.
+
+Commands that return data as list should output human-readable tables by default.
+
+Commands that return data as a single item should output human-readable key/value pairs by default.
+
+All commands that return data should support an optional `--json` flag to output machine-readable JSON.
 
 ### Command template
 
@@ -102,8 +111,8 @@ Common types: `feat`, `fix`, `chore`, `docs`, `test`, `refactor`, `ci`.
 
 Examples:
 
-- `feat(hello): add --shout flag to uppercase output`
-- `fix(hello): handle missing --from flag gracefully`
+- `feat(profiles): add --json flag to output as JSON`
+- `fix(profiles): handle missing credentials gracefully`
 - `chore: update dependencies`
 
 ## Scripts

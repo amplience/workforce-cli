@@ -8,9 +8,11 @@
   },
   "bugs": "https://github.com/amplience/workforce-cli/issues",
   "dependencies": {
+    "@inquirer/prompts": "^8.5.2",
     "@oclif/core": "^4",
     "@oclif/plugin-help": "^6",
-    "@oclif/plugin-plugins": "^5"
+    "@oclif/plugin-plugins": "^5",
+    "tty-table": "^5.0.0"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.0.2",
@@ -18,7 +20,7 @@
     "@eslint/compat": "^1",
     "@oclif/prettier-config": "^0.2.1",
     "@oclif/test": "^4",
-    "@types/node": "^18",
+    "@types/node": "^22.19.21",
     "eslint": "^9",
     "eslint-config-oclif": "^6",
     "eslint-config-prettier": "^10",
@@ -26,6 +28,7 @@
     "oclif": "^4",
     "shx": "^0.3.3",
     "ts-node": "^10",
+    "tsx": "^4.22.4",
     "typescript": "^5",
     "vitest": "^4.1.9"
   },
@@ -55,8 +58,8 @@
     ],
     "topicSeparator": " ",
     "topics": {
-      "hello": {
-        "description": "Say hello to the world and others"
+      "profiles": {
+        "description": "Manage profiles that store credentials for CLI use"
       }
     }
   },
@@ -68,7 +71,8 @@
     "test": "vitest run",
     "version": "oclif readme && git add README.md",
     "commitlint": "commitlint --edit",
-    "prepare": "husky"
+    "prepare": "husky",
+    "workforce": "./bin/dev.js"
   },
   "types": "dist/index.d.ts"
 }
