@@ -1,16 +1,19 @@
-import {input, password} from '@inquirer/prompts'
+import {input, password, select} from '@inquirer/prompts'
 import {Command, Flags} from '@oclif/core'
 
 import {addProfile, isValidProfileName, profileExists} from '../../lib/credentials.js'
+import {fetchHubs} from '../../lib/hubs.js'
 
 export default class ProfilesAdd extends Command {
   static args = {}
   static description = 'Add a profile to store credentials for later CLI use'
   static examples = [
     `<%= config.bin %> <%= command.id %> --name dev --token <personal-access-token>`,
+    `<%= config.bin %> <%= command.id %> --name dev --token <personal-access-token> --hub <hub-id>`,
     `<%= config.bin %> <%= command.id %>`,
   ]
   static flags = {
+    hub: Flags.string({description: 'ID of the hub to assign to the profile', required: false}),
     name: Flags.string({char: 'n', description: 'Name of the profile', required: false}),
     token: Flags.string({char: 't', description: 'Personal access token', required: false}),
   }
@@ -46,7 +49,22 @@ export default class ProfilesAdd extends Command {
       this.error('A personal access token is required')
     }
 
-    await addProfile(name, {token})
+    let hubId = flags.hub
+
+    // When the token was entered interactively, offer the available hubs so the
+    // user can assign one as part of creating the profile.
+    if (hubId === undefined && flags.token === undefined) {
+      const hubs = await fetchHubs(token)
+
+      if (hubs.length > 0) {
+        hubId = await select({
+          choices: hubs.map((hub) => ({name: hub.name, value: hub.id})),
+          message: 'Select a hub',
+        })
+      }
+    }
+
+    await addProfile(name, hubId === undefined ? {token} : {hubId, token})
 
     this.log(`Profile "${name}" added`)
   }
