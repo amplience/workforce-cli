@@ -1,68 +1,133 @@
-import {runCommand} from '@oclif/test'
-import {mkdtemp, readFile, rm} from 'node:fs/promises'
-import {tmpdir} from 'node:os'
-import path from 'node:path'
-import {afterEach, beforeEach, describe, expect, it} from 'vitest'
+import {Config} from '@oclif/core'
+import {captureOutput} from '@oclif/test'
+import {readFile, writeFile} from 'node:fs/promises'
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+
+import ProfilesAdd from './add.js'
+
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs/promises')>()
+  return {
+    ...actual,
+    mkdir: vi.fn(),
+    readFile: vi.fn(),
+    writeFile: vi.fn(),
+  }
+})
+
+const readFileMock = vi.mocked(readFile)
+const writeFileMock = vi.mocked(writeFile)
 
 describe('profiles add', () => {
-  let home: string
-  let originalHome: string | undefined
-  let originalUserProfile: string | undefined
+  let config: Config
+  let store: string | undefined
 
   beforeEach(async () => {
-    originalHome = process.env.HOME
-    originalUserProfile = process.env.USERPROFILE
-    home = await mkdtemp(path.join(tmpdir(), 'workforce-cli-'))
-    process.env.HOME = home
-    process.env.USERPROFILE = home
+    readFileMock.mockImplementation(async () => {
+      if (store === undefined) {
+        const error = new Error('ENOENT') as Error & {code: string}
+        error.code = 'ENOENT'
+        throw error
+      }
+
+      return store
+    })
+
+    writeFileMock.mockImplementation(async (_path, data) => {
+      store = data as string
+    })
+
+    config = await Config.load({root: process.cwd()})
   })
 
-  afterEach(async () => {
-    process.env.HOME = originalHome
-    process.env.USERPROFILE = originalUserProfile
-    await rm(home, {force: true, recursive: true})
+  afterEach(() => {
+    vi.clearAllMocks()
+    store = undefined
   })
 
   it('adds a profile with flags', async () => {
-    const {stdout} = await runCommand('profiles add --name dev --token abc123')
+    const {stdout} = await captureOutput(async () => ProfilesAdd.run(['--name', 'dev', '--token', 'abc123'], config))
     expect(stdout).to.contain('Profile "dev" added')
-
-    const credentialsPath = path.join(home, '.amplience', 'workforce', 'credentials.json')
-    const credentials = JSON.parse(await readFile(credentialsPath, 'utf8'))
-    expect(credentials.profiles.dev.token).to.equal('abc123')
+    expect(writeFileMock.mock.calls[0][1]).toMatchInlineSnapshot(`
+      "{
+        "profiles": {
+          "dev": {
+            "token": "abc123"
+          }
+        },
+        "default": "dev"
+      }
+      "
+    `)
   })
 
   it('errors when the profile already exists', async () => {
-    await runCommand('profiles add --name dev --token abc123')
+    await captureOutput(async () => ProfilesAdd.run(['--name', 'dev', '--token', 'abc123'], config))
 
-    const {error} = await runCommand('profiles add --name dev --token xyz789')
+    const {error} = await captureOutput(async () => ProfilesAdd.run(['--name', 'dev', '--token', 'xyz789'], config))
     expect(error?.message).to.contain('Profile "dev" already exists')
+    expect(writeFileMock).toHaveBeenCalledOnce() // we called ProfilesAdd.run twice here, once it failed
   })
 
   it('errors when the profile name is not a valid slug', async () => {
-    const {error} = await runCommand('profiles add --name "My Profile" --token abc123')
+    const {error} = await captureOutput(async () =>
+      ProfilesAdd.run(['--name', 'My Profile', '--token', 'abc123'], config),
+    )
     expect(error?.message).to.contain('Invalid profile name')
+    expect(writeFileMock).not.toHaveBeenCalled()
   })
 
   it('accepts a kebab-case profile name', async () => {
-    const {stdout} = await runCommand('profiles add --name staging-eu --token abc123')
+    const {stdout} = await captureOutput(async () =>
+      ProfilesAdd.run(['--name', 'staging-eu', '--token', 'abc123'], config),
+    )
     expect(stdout).to.contain('Profile "staging-eu" added')
+    expect(writeFileMock.mock.calls[0][1]).toMatchInlineSnapshot(`
+      "{
+        "profiles": {
+          "staging-eu": {
+            "token": "abc123"
+          }
+        },
+        "default": "staging-eu"
+      }
+      "
+    `)
   })
 
   it('marks the first profile as the default', async () => {
-    await runCommand('profiles add --name dev --token abc123')
+    await captureOutput(async () => ProfilesAdd.run(['--name', 'dev', '--token', 'abc123'], config))
 
-    const credentialsPath = path.join(home, '.amplience', 'workforce', 'credentials.json')
-    const credentials = JSON.parse(await readFile(credentialsPath, 'utf8'))
-    expect(credentials.default).to.equal('dev')
+    expect(writeFileMock.mock.calls[0][1]).toMatchInlineSnapshot(`
+      "{
+        "profiles": {
+          "dev": {
+            "token": "abc123"
+          }
+        },
+        "default": "dev"
+      }
+      "
+    `)
   })
 
   it('does not change the default when adding additional profiles', async () => {
-    await runCommand('profiles add --name dev --token abc123')
-    await runCommand('profiles add --name prod --token def456')
+    await captureOutput(async () => ProfilesAdd.run(['--name', 'dev', '--token', 'abc123'], config))
+    await captureOutput(async () => ProfilesAdd.run(['--name', 'prod', '--token', 'def456'], config))
 
-    const credentialsPath = path.join(home, '.amplience', 'workforce', 'credentials.json')
-    const credentials = JSON.parse(await readFile(credentialsPath, 'utf8'))
-    expect(credentials.default).to.equal('dev')
+    expect(writeFileMock.mock.calls[1][1]).toMatchInlineSnapshot(`
+      "{
+        "default": "dev",
+        "profiles": {
+          "dev": {
+            "token": "abc123"
+          },
+          "prod": {
+            "token": "def456"
+          }
+        }
+      }
+      "
+    `)
   })
 })

@@ -1,18 +1,27 @@
 import {select} from '@inquirer/prompts'
 import {Config} from '@oclif/core'
-import {captureOutput, runCommand} from '@oclif/test'
-import {mkdtemp, rm} from 'node:fs/promises'
-import {tmpdir} from 'node:os'
-import path from 'node:path'
+import {captureOutput} from '@oclif/test'
+import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import {getProfile} from '../../lib/credentials.js'
 import ProfilesSetHub from './set-hub.js'
+
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs/promises')>()
+  return {
+    ...actual,
+    mkdir: vi.fn(),
+    readFile: vi.fn(),
+    writeFile: vi.fn(),
+  }
+})
 
 vi.mock('@inquirer/prompts', () => ({
   select: vi.fn(),
 }))
 
+const readFileMock = vi.mocked(readFile)
+const writeFileMock = vi.mocked(writeFile)
 const selectMock = vi.mocked(select)
 
 function mockHubsResponse(hubs: Array<{id: string; name: string}>): void {
@@ -29,49 +38,68 @@ function mockHubsResponse(hubs: Array<{id: string; name: string}>): void {
 
 describe('profiles set-hub', () => {
   let config: Config
-  let home: string
-  let originalHome: string | undefined
-  let originalUserProfile: string | undefined
+  let storedProfiles: string | undefined
 
   beforeEach(async () => {
-    originalHome = process.env.HOME
-    originalUserProfile = process.env.USERPROFILE
-    home = await mkdtemp(path.join(tmpdir(), 'workforce-cli-'))
-    process.env.HOME = home
-    process.env.USERPROFILE = home
+    readFileMock.mockImplementation(async () => {
+      if (storedProfiles === undefined) {
+        const error = new Error('ENOENT') as Error & {code: string}
+        error.code = 'ENOENT'
+        throw error
+      }
+
+      return storedProfiles
+    })
+
+    writeFileMock.mockImplementation(async (_path, data) => {
+      storedProfiles = data as string
+    })
+
     config = await Config.load({root: process.cwd()})
-    selectMock.mockReset()
   })
 
-  afterEach(async () => {
-    process.env.HOME = originalHome
-    process.env.USERPROFILE = originalUserProfile
+  afterEach(() => {
+    vi.clearAllMocks()
     vi.unstubAllGlobals()
-    await rm(home, {force: true, recursive: true})
+    storedProfiles = undefined
   })
 
   it('assigns a hub with --name and --hub', async () => {
-    await runCommand('profiles add --name dev --token abc123')
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {token: 'abc123'}}})
 
-    const {stdout} = await runCommand('profiles set-hub --name dev --hub hub-123')
+    const {stdout} = await captureOutput(async () => ProfilesSetHub.run(['--name', 'dev', '--hub', 'hub-123'], config))
     expect(stdout).to.contain('Hub "hub-123" assigned to profile "dev"')
-    expect((await getProfile('dev'))?.hubId).to.equal('hub-123')
+    expect(writeFileMock.mock.calls[0][1]).toMatchInlineSnapshot(`
+      "{
+        "default": "dev",
+        "profiles": {
+          "dev": {
+            "token": "abc123",
+            "hubId": "hub-123"
+          }
+        }
+      }
+      "
+    `)
   })
 
   it('errors when the profile does not exist', async () => {
-    const {error} = await runCommand('profiles set-hub --name missing --hub hub-123')
+    const {error} = await captureOutput(async () =>
+      ProfilesSetHub.run(['--name', 'missing', '--hub', 'hub-123'], config),
+    )
     expect(error?.message).to.contain('Profile "missing" does not exist')
+    expect(writeFileMock).not.toHaveBeenCalled()
   })
 
   it('errors when --name is not provided and no profiles exist', async () => {
     const {error} = await captureOutput(async () => ProfilesSetHub.run([], config))
     expect(error?.message).to.contain('No profiles found')
     expect(selectMock).not.toHaveBeenCalled()
+    expect(writeFileMock).not.toHaveBeenCalled()
   })
 
   it('prompts to select a profile and a hub when not provided', async () => {
-    await runCommand('profiles add --name dev --token abc123')
-    await runCommand('profiles add --name prod --token def456')
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {token: 'abc123'}, prod: {token: 'def456'}}})
     mockHubsResponse([
       {id: 'hub-a', name: 'Alpha'},
       {id: 'hub-b', name: 'Beta'},
@@ -98,11 +126,25 @@ describe('profiles set-hub', () => {
       }),
     )
     expect(stdout).to.contain('Hub "hub-b" assigned to profile "prod"')
-    expect((await getProfile('prod'))?.hubId).to.equal('hub-b')
+    expect(writeFileMock.mock.calls[0][1]).toMatchInlineSnapshot(`
+      "{
+        "default": "dev",
+        "profiles": {
+          "dev": {
+            "token": "abc123"
+          },
+          "prod": {
+            "token": "def456",
+            "hubId": "hub-b"
+          }
+        }
+      }
+      "
+    `)
   })
 
   it('sends the profile token as a Bearer credential when fetching hubs', async () => {
-    await runCommand('profiles add --name dev --token secret-token')
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {token: 'secret-token'}}})
     mockHubsResponse([{id: 'hub-a', name: 'Alpha'}])
     selectMock.mockResolvedValueOnce('hub-a')
 
@@ -118,10 +160,11 @@ describe('profiles set-hub', () => {
   })
 
   it('errors when no hubs are available', async () => {
-    await runCommand('profiles add --name dev --token abc123')
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {token: 'abc123'}}})
     mockHubsResponse([])
 
     const {error} = await captureOutput(async () => ProfilesSetHub.run(['--name', 'dev'], config))
     expect(error?.message).to.contain('No hubs are available')
+    expect(writeFileMock).not.toHaveBeenCalled()
   })
 })
