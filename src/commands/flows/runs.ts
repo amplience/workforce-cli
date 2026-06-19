@@ -65,7 +65,7 @@ export default class FlowsRuns extends Command {
       this.error('No hub is assigned to the default profile. Assign one with "workforce profiles set-hub".')
     }
 
-    const {token, hubId} = profile
+    const {hubId, token} = profile
 
     const hasPaginationFlags =
       flags.first !== undefined || flags.last !== undefined || flags.after !== undefined || flags.before !== undefined
