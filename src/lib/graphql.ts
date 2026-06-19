@@ -1,4 +1,4 @@
-const GRAPHQL_ENDPOINT = 'https://api.amplience-qa.net/graphql'
+const GRAPHQL_ENDPOINT = process.env.GRAPHQL_ENDPOINT ?? 'https://api.amplience.net/graphql'
 
 type GraphQlResponse<T> = {
   data?: T
