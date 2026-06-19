@@ -1,10 +1,24 @@
-import {runCommand} from '@oclif/test'
-import {mkdtemp, rm} from 'node:fs/promises'
-import {tmpdir} from 'node:os'
-import path from 'node:path'
+import {Config} from '@oclif/core'
+import {captureOutput} from '@oclif/test'
+import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import type {FlowRun, PageInfo} from '../../lib/flows.js'
+
+import FlowsRuns from './runs.js'
+
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs/promises')>()
+  return {
+    ...actual,
+    mkdir: vi.fn(),
+    readFile: vi.fn(),
+    writeFile: vi.fn(),
+  }
+})
+
+const readFileMock = vi.mocked(readFile)
+const writeFileMock = vi.mocked(writeFile)
 
 function mockFlowRuns(runs: FlowRun[], pageInfo?: Partial<PageInfo>): void {
   const fetchMock = vi.fn(async () => ({
@@ -42,48 +56,56 @@ const sampleRun: FlowRun = {
 }
 
 describe('flows runs', () => {
-  let home: string
+  let config: Config
   let originalColumns: string | undefined
-  let originalHome: string | undefined
-  let originalUserProfile: string | undefined
+  let storedProfiles: string | undefined
 
   beforeEach(async () => {
-    originalHome = process.env.HOME
-    originalUserProfile = process.env.USERPROFILE
     originalColumns = process.env.COLUMNS
     // Render the table wide enough that cell values are not wrapped.
     process.env.COLUMNS = '200'
-    home = await mkdtemp(path.join(tmpdir(), 'workforce-cli-'))
-    process.env.HOME = home
-    process.env.USERPROFILE = home
+
+    readFileMock.mockImplementation(async () => {
+      if (storedProfiles === undefined) {
+        const error = new Error('ENOENT') as Error & {code: string}
+        error.code = 'ENOENT'
+        throw error
+      }
+
+      return storedProfiles
+    })
+
+    writeFileMock.mockImplementation(async (_path, data) => {
+      storedProfiles = data as string
+    })
+
+    config = await Config.load({root: process.cwd()})
   })
 
-  afterEach(async () => {
-    process.env.HOME = originalHome
-    process.env.USERPROFILE = originalUserProfile
+  afterEach(() => {
     process.env.COLUMNS = originalColumns
+    vi.clearAllMocks()
     vi.unstubAllGlobals()
-    await rm(home, {force: true, recursive: true})
+    storedProfiles = undefined
   })
 
   it('errors when no default profile is set', async () => {
-    const {error} = await runCommand('flows runs')
+    const {error} = await captureOutput(async () => FlowsRuns.run([], config))
     expect(error?.message).to.contain('No default profile is set')
   })
 
   it('errors when no hub is assigned to the default profile', async () => {
-    await runCommand('profiles add --name dev --token abc123')
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {token: 'abc123'}}})
 
-    const {error} = await runCommand('flows runs')
+    const {error} = await captureOutput(async () => FlowsRuns.run([], config))
     expect(error?.message).to.contain('No hub is assigned')
   })
 
   it('lists flow runs in a table', async () => {
-    await runCommand('profiles add --name dev --token abc123')
-    await runCommand('profiles set-hub --name dev --hub hub-123')
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockFlowRuns([sampleRun])
 
-    const {stdout} = await runCommand('flows runs')
+    const {stdout} = await captureOutput(async () => FlowsRuns.run([], config))
     expect(stdout).to.contain('run-1')
     expect(stdout).to.contain('Launch campaign')
     expect(stdout).to.contain('COMPLETED')
@@ -91,20 +113,18 @@ describe('flows runs', () => {
   })
 
   it('reports when there are no flow runs', async () => {
-    await runCommand('profiles add --name dev --token abc123')
-    await runCommand('profiles set-hub --name dev --hub hub-123')
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockFlowRuns([])
 
-    const {stdout} = await runCommand('flows runs')
+    const {stdout} = await captureOutput(async () => FlowsRuns.run([], config))
     expect(stdout).to.contain('No flow runs found.')
   })
 
   it('passes pagination flags to the API', async () => {
-    await runCommand('profiles add --name dev --token abc123')
-    await runCommand('profiles set-hub --name dev --hub hub-123')
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockFlowRuns([sampleRun])
 
-    await runCommand('flows runs --first 5 --after cursor-1')
+    await captureOutput(async () => FlowsRuns.run(['--first', '5', '--after', 'cursor-1'], config))
 
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
     const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
@@ -113,11 +133,12 @@ describe('flows runs', () => {
   })
 
   it('returns the page as JSON', async () => {
-    await runCommand('profiles add --name dev --token abc123')
-    await runCommand('profiles set-hub --name dev --hub hub-123')
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockFlowRuns([sampleRun], {endCursor: 'cursor-2', hasNextPage: true})
 
-    const {result} = await runCommand<{pageInfo: PageInfo; runs: FlowRun[]}>('flows runs --json')
+    const {result} = await captureOutput<{pageInfo: PageInfo; runs: FlowRun[]}>(async () =>
+      FlowsRuns.run(['--json'], config),
+    )
 
     expect(result?.runs).to.deep.equal([sampleRun])
     expect(result?.pageInfo.hasNextPage).to.equal(true)
