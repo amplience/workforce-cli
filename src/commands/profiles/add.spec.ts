@@ -1,3 +1,4 @@
+import {input, password, select} from '@inquirer/prompts'
 import {Config} from '@oclif/core'
 import {captureOutput} from '@oclif/test'
 import {readFile, writeFile} from 'node:fs/promises'
@@ -15,8 +16,29 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   }
 })
 
+vi.mock('@inquirer/prompts', () => ({
+  input: vi.fn(),
+  password: vi.fn(),
+  select: vi.fn(),
+}))
+
 const readFileMock = vi.mocked(readFile)
 const writeFileMock = vi.mocked(writeFile)
+const inputMock = vi.mocked(input)
+const passwordMock = vi.mocked(password)
+const selectMock = vi.mocked(select)
+
+function mockHubsResponse(hubs: Array<{id: string; name: string}>): void {
+  const fetchMock = vi.fn().mockResolvedValue({
+    json: async () => ({
+      data: {viewer: {organizations: {edges: [{node: {cmsHubs: hubs, id: 'org-1', name: 'Org'}}]}}},
+    }),
+    ok: true,
+    status: 200,
+    statusText: 'OK',
+  })
+  vi.stubGlobal('fetch', fetchMock)
+}
 
 describe('profiles add', () => {
   let config: Config
@@ -42,6 +64,7 @@ describe('profiles add', () => {
 
   afterEach(() => {
     vi.clearAllMocks()
+    vi.unstubAllGlobals()
     store = undefined
   })
 
@@ -129,5 +152,103 @@ describe('profiles add', () => {
       }
       "
     `)
+  })
+
+  it('fetches hubs and stores the selected hub when the token is entered interactively', async () => {
+    passwordMock.mockResolvedValue('abc123')
+    selectMock.mockResolvedValue('hub-2')
+    mockHubsResponse([
+      {id: 'hub-1', name: 'Alpha'},
+      {id: 'hub-2', name: 'Beta'},
+    ])
+
+    const {stdout} = await captureOutput(async () => ProfilesAdd.run(['--name', 'dev'], config))
+
+    expect(stdout).to.contain('Profile "dev" added')
+    expect(fetch).toHaveBeenCalledOnce()
+    expect(selectMock).toHaveBeenCalledWith({
+      choices: [
+        {name: 'Alpha', value: 'hub-1'},
+        {name: 'Beta', value: 'hub-2'},
+      ],
+      message: 'Select a hub',
+    })
+    expect(writeFileMock.mock.calls[0][1]).toMatchInlineSnapshot(`
+      "{
+        "profiles": {
+          "dev": {
+            "hubId": "hub-2",
+            "token": "abc123"
+          }
+        },
+        "default": "dev"
+      }
+      "
+    `)
+  })
+
+  it('does not prompt for a hub when none are available', async () => {
+    passwordMock.mockResolvedValue('abc123')
+    mockHubsResponse([])
+
+    const {stdout} = await captureOutput(async () => ProfilesAdd.run(['--name', 'dev'], config))
+
+    expect(stdout).to.contain('Profile "dev" added')
+    expect(fetch).toHaveBeenCalledOnce()
+    expect(selectMock).not.toHaveBeenCalled()
+    expect(writeFileMock.mock.calls[0][1]).toMatchInlineSnapshot(`
+      "{
+        "profiles": {
+          "dev": {
+            "token": "abc123"
+          }
+        },
+        "default": "dev"
+      }
+      "
+    `)
+  })
+
+  it('does not fetch hubs when the token is provided via flag', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    await captureOutput(async () => ProfilesAdd.run(['--name', 'dev', '--token', 'abc123'], config))
+
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(selectMock).not.toHaveBeenCalled()
+  })
+
+  it('does not fetch hubs when the hub is provided via flag', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    passwordMock.mockResolvedValue('abc123')
+
+    await captureOutput(async () => ProfilesAdd.run(['--name', 'dev', '--hub', 'hub-1'], config))
+
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(selectMock).not.toHaveBeenCalled()
+    expect(writeFileMock.mock.calls[0][1]).toMatchInlineSnapshot(`
+      "{
+        "profiles": {
+          "dev": {
+            "hubId": "hub-1",
+            "token": "abc123"
+          }
+        },
+        "default": "dev"
+      }
+      "
+    `)
+  })
+
+  it('prompts for the profile name when no name flag is provided', async () => {
+    inputMock.mockResolvedValue('dev')
+    mockHubsResponse([])
+
+    const {stdout} = await captureOutput(async () => ProfilesAdd.run(['--token', 'abc123'], config))
+
+    expect(inputMock).toHaveBeenCalledOnce()
+    expect(stdout).to.contain('Profile "dev" added')
   })
 })
