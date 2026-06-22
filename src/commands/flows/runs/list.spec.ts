@@ -3,9 +3,9 @@ import {captureOutput} from '@oclif/test'
 import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import type {FlowRun, PageInfo} from '../../lib/flows.js'
+import type {FlowRun, PageInfo} from '../../../lib/flows.js'
 
-import FlowsRuns from './runs.js'
+import FlowsRunsList from './list.js'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
@@ -55,7 +55,7 @@ const sampleRun: FlowRun = {
   updatedDate: '2026-01-02T00:00:00.000Z',
 }
 
-describe('flows runs', () => {
+describe('flows runs list', () => {
   let config: Config
   let originalColumns: string | undefined
   let storedProfiles: string | undefined
@@ -90,14 +90,14 @@ describe('flows runs', () => {
   })
 
   it('errors when no default profile is set', async () => {
-    const {error} = await captureOutput(async () => FlowsRuns.run([], config))
+    const {error} = await captureOutput(async () => FlowsRunsList.run([], config))
     expect(error?.message).to.contain('No default profile is set')
   })
 
   it('errors when no hub is assigned to the default profile', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {token: 'abc123'}}})
 
-    const {error} = await captureOutput(async () => FlowsRuns.run([], config))
+    const {error} = await captureOutput(async () => FlowsRunsList.run([], config))
     expect(error?.message).to.contain('No hub is assigned')
   })
 
@@ -105,7 +105,7 @@ describe('flows runs', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockFlowRuns([sampleRun])
 
-    const {stdout} = await captureOutput(async () => FlowsRuns.run([], config))
+    const {stdout} = await captureOutput(async () => FlowsRunsList.run([], config))
     expect(stdout).to.contain('run-1')
     expect(stdout).to.contain('Launch campaign')
     expect(stdout).to.contain('COMPLETED')
@@ -116,7 +116,7 @@ describe('flows runs', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockFlowRuns([])
 
-    const {stdout} = await captureOutput(async () => FlowsRuns.run([], config))
+    const {stdout} = await captureOutput(async () => FlowsRunsList.run([], config))
     expect(stdout).to.contain('No flow runs found.')
   })
 
@@ -124,7 +124,7 @@ describe('flows runs', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockFlowRuns([sampleRun])
 
-    await captureOutput(async () => FlowsRuns.run(['--first', '5', '--after', 'cursor-1'], config))
+    await captureOutput(async () => FlowsRunsList.run(['--first', '5', '--after', 'cursor-1'], config))
 
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
     const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
@@ -137,7 +137,7 @@ describe('flows runs', () => {
     mockFlowRuns([sampleRun], {endCursor: 'cursor-2', hasNextPage: true})
 
     const {result} = await captureOutput<{pageInfo: PageInfo; runs: FlowRun[]}>(async () =>
-      FlowsRuns.run(['--json'], config),
+      FlowsRunsList.run(['--json'], config),
     )
 
     expect(result?.runs).to.deep.equal([sampleRun])

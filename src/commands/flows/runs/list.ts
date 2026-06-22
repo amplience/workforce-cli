@@ -2,8 +2,8 @@ import {select} from '@inquirer/prompts'
 import {Command, Flags} from '@oclif/core'
 import createTable from 'tty-table'
 
-import {getDefaultProfile, getProfile} from '../../lib/credentials.js'
-import {fetchContentFlowRuns, type FlowRun, type FlowRunsPage, type FlowRunsPagination} from '../../lib/flows.js'
+import {getDefaultProfile, getProfile} from '../../../lib/credentials.js'
+import {fetchContentFlowRuns, type FlowRun, type FlowRunsPage, type FlowRunsPagination} from '../../../lib/flows.js'
 
 const DEFAULT_PAGE_SIZE = 20
 
@@ -30,7 +30,7 @@ function renderRuns(runs: FlowRun[]): string {
   return table.render()
 }
 
-export default class FlowsRuns extends Command {
+export default class FlowsRunsList extends Command {
   static description = 'List runs for content flows on the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
@@ -47,7 +47,7 @@ export default class FlowsRuns extends Command {
   }
 
   async run(): Promise<FlowRunsPage> {
-    const {flags} = await this.parse(FlowsRuns)
+    const {flags} = await this.parse(FlowsRunsList)
 
     const profileName = await getDefaultProfile()
 
