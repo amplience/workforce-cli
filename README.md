@@ -144,7 +144,32 @@ workforce profiles set-hub --name dev --hub <hub-id>
 
 Inspect content flows on the hub assigned to the default profile.
 
-Both commands output a human-readable table by default and support `--json` for machine-readable output.
+These commands output a human-readable table by default and support `--json` for machine-readable output.
+
+### `workforce flows list`
+
+List content flows on the hub assigned to the default profile. When run interactively without pagination flags, you can page forward and backward through the results. Pass pagination flags or `--json` for non-interactive output.
+
+```sh
+# List flows
+workforce flows list
+
+# Fetch the first 10 flows
+workforce flows list --first 10
+
+# Page forward using a cursor
+workforce flows list --first 10 --after Y3Vyc29yOjEw
+
+# Page backward using a cursor
+workforce flows list --last 10 --before Y3Vyc29yOjEw
+```
+
+| Flag       | Description                             |
+| ---------- | --------------------------------------- |
+| `--first`  | Number of flows to fetch from the start |
+| `--last`   | Number of flows to fetch from the end   |
+| `--after`  | Fetch flows after this cursor           |
+| `--before` | Fetch flows before this cursor          |
 
 ### `workforce flows runs list`
 
