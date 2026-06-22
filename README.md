@@ -140,6 +140,51 @@ workforce profiles set-hub --name dev --hub <hub-id>
 
 ---
 
+### `workforce flows`
+
+Inspect content flows on the hub assigned to the default profile.
+
+Both commands output a human-readable table by default and support `--json` for machine-readable output.
+
+### `workforce flows runs list`
+
+List runs for content flows on the hub assigned to the default profile. When run interactively without pagination flags, you can page forward and backward through the results. Pass pagination flags or `--json` for non-interactive output.
+
+```sh
+# List the most recent runs
+workforce flows runs list
+
+# Fetch the first 10 runs
+workforce flows runs list --first 10
+
+# Page forward using a cursor
+workforce flows runs list --first 10 --after Y3Vyc29yOjEw
+
+# Page backward using a cursor
+workforce flows runs list --last 10 --before Y3Vyc29yOjEw
+```
+
+| Flag       | Description                            |
+| ---------- | -------------------------------------- |
+| `--first`  | Number of runs to fetch from the start |
+| `--last`   | Number of runs to fetch from the end   |
+| `--after`  | Fetch runs after this cursor           |
+| `--before` | Fetch runs before this cursor          |
+
+### `workforce flows runs get`
+
+Get a single content flow run by its id.
+
+```sh
+workforce flows runs get --id <run-id>
+```
+
+| Flag   | Alias | Description                         |
+| ------ | ----- | ----------------------------------- |
+| `--id` | `-i`  | ID of the content flow run to fetch |
+
+---
+
 ### `workforce plugins`
 
 List installed plugins.
