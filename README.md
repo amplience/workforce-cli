@@ -171,6 +171,18 @@ workforce flows list --last 10 --before Y3Vyc29yOjEw
 | `--after`  | Fetch flows after this cursor           |
 | `--before` | Fetch flows before this cursor          |
 
+### `workforce flows get`
+
+Get a single content flow by its id.
+
+```sh
+workforce flows get --id <flow-id>
+```
+
+| Flag   | Alias | Description                     |
+| ------ | ----- | ------------------------------- |
+| `--id` | `-i`  | ID of the content flow to fetch |
+
 ### `workforce flows runs list`
 
 List runs for content flows on the hub assigned to the default profile. When run interactively without pagination flags, you can page forward and backward through the results. Pass pagination flags or `--json` for non-interactive output.
