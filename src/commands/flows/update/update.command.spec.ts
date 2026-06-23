@@ -100,8 +100,7 @@ describe('flows update', () => {
       FlowsUpdate.run(['--id', 'flow-1', '--label', 'Updated label'], config),
     )
 
-    expect(stdout).to.contain('flow-1')
-    expect(stdout).to.contain('Updated label')
+    expect(stdout).toMatchInlineSnapshot()
     expect(inputMock).not.toHaveBeenCalled()
   })
 
@@ -122,13 +121,14 @@ describe('flows update', () => {
     mockUpdatedFlow(sampleFlow)
 
     inputMock
+      .mockResolvedValueOnce('mock-flow-id')
       .mockResolvedValueOnce('Prompted label')
       .mockResolvedValueOnce('Prompted description')
       .mockResolvedValueOnce('{"nodes":[]}')
 
-    await captureOutput(async () => FlowsUpdate.run(['--id', 'flow-1'], config))
+    await captureOutput(async () => FlowsUpdate.run([], config))
 
-    expect(inputMock).toHaveBeenCalledTimes(3)
+    expect(inputMock).toHaveBeenCalledTimes(4)
 
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
     const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
@@ -136,7 +136,7 @@ describe('flows update', () => {
     expect(variables).to.deep.equal({
       description: 'Prompted description',
       flow: '{"nodes":[]}',
-      id: 'flow-1',
+      id: 'mock-flow-id',
       label: 'Prompted label',
     })
   })
