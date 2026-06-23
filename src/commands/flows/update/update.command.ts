@@ -15,7 +15,7 @@ export default class FlowsUpdate extends Command {
   static flags = {
     description: Flags.string({char: 'd', description: 'The new description of the content flow', required: false}),
     flow: Flags.string({char: 'f', description: 'The new flow JSON', required: false}),
-    id: Flags.string({char: 'i', description: 'The id of the content flow to update', required: true}),
+    id: Flags.string({char: 'i', description: 'The id of the content flow to update', required: false}),
     label: Flags.string({char: 'l', description: 'The new label of the content flow', required: false}),
   }
 
@@ -34,7 +34,11 @@ export default class FlowsUpdate extends Command {
       this.error(`Profile "${profileName}" does not exist`)
     }
 
-    let {description, flow, label} = flags
+    let {description, flow, id, label} = flags
+
+    if (id === undefined) {
+      id = await input({message: 'Id'})
+    }
 
     // When none of the optional fields are supplied as flags, prompt for them
     // interactively so the user can enter the new values.
@@ -44,7 +48,7 @@ export default class FlowsUpdate extends Command {
       flow = await input({message: 'Flow (JSON)'})
     }
 
-    const updated = await updateContentFlow(profile.token, {description, flow, id: flags.id, label})
+    const updated = await updateContentFlow(profile.token, {description, flow, id, label})
 
     this.log(renderUpdatedFlow(updated))
 

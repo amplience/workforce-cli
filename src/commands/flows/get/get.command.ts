@@ -1,3 +1,4 @@
+import {input} from '@inquirer/prompts'
 import {Command, Flags} from '@oclif/core'
 
 import {getDefaultProfile, getProfile} from '../../../lib/credentials.js'
@@ -9,7 +10,7 @@ export default class FlowsGet extends Command {
   static enableJsonFlag = true
   static examples = [`<%= config.bin %> <%= command.id %> --id Q29udGVudEZsb3c6MzBjOTIxMGY=`]
   static flags = {
-    id: Flags.string({char: 'i', description: 'The id of the content flow to fetch', required: true}),
+    id: Flags.string({char: 'i', description: 'The id of the content flow to fetch', required: false}),
   }
 
   async run(): Promise<Flow> {
@@ -27,10 +28,16 @@ export default class FlowsGet extends Command {
       this.error(`Profile "${profileName}" does not exist`)
     }
 
-    const flow = await fetchContentFlow(profile.token, flags.id)
+    let {id} = flags
+
+    if (id === undefined) {
+      id = await input({message: 'Id'})
+    }
+
+    const flow = await fetchContentFlow(profile.token, id)
 
     if (flow === undefined) {
-      this.error(`No flow found with id "${flags.id}"`)
+      this.error(`No flow found with id "${id}"`)
     }
 
     this.log(renderFlow(flow))

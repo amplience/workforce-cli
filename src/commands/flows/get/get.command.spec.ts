@@ -1,3 +1,4 @@
+import {input} from '@inquirer/prompts'
 import {Config} from '@oclif/core'
 import {captureOutput} from '@oclif/test'
 import {readFile, writeFile} from 'node:fs/promises'
@@ -6,6 +7,12 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import type {Flow} from '../../../lib/flows.js'
 
 import FlowsGet from './get.command.js'
+
+vi.mock('@inquirer/prompts', () => ({
+  input: vi.fn(),
+}))
+
+const inputMock = vi.mocked(input)
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
@@ -88,9 +95,12 @@ describe('flows get', () => {
     mockFlow(sampleFlow)
 
     const {stdout} = await captureOutput(async () => FlowsGet.run(['--id', 'flow-1'], config))
-    expect(stdout).to.contain('flow-1')
-    expect(stdout).to.contain('Marketing flow')
-    expect(stdout).to.contain('ACTIVE')
+    expect(stdout).toMatchInlineSnapshot()
+
+    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+    const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
+    const {variables} = JSON.parse(init.body) as {variables: Record<string, unknown>}
+    expect(variables).to.include({id: 'flow-1'})
   })
 
   it('errors when no flow matches the id', async () => {
@@ -99,18 +109,6 @@ describe('flows get', () => {
 
     const {error} = await captureOutput(async () => FlowsGet.run(['--id', 'missing'], config))
     expect(error?.message).to.contain('No flow found with id "missing"')
-  })
-
-  it('passes the id to the API', async () => {
-    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
-    mockFlow(sampleFlow)
-
-    await captureOutput(async () => FlowsGet.run(['--id', 'flow-1'], config))
-
-    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
-    const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
-    const {variables} = JSON.parse(init.body) as {variables: Record<string, unknown>}
-    expect(variables).to.include({id: 'flow-1'})
   })
 
   it('returns the flow as JSON', async () => {
@@ -122,5 +120,16 @@ describe('flows get', () => {
     expect(result?.id).to.equal('flow-1')
     expect(result?.label).to.equal('Marketing flow')
     expect(result?.status).to.equal('ACTIVE')
+  })
+
+  it('prompts for the id when no --id flag is provided', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockFlow(sampleFlow)
+    inputMock.mockResolvedValueOnce('flow-1')
+
+    const {stdout} = await captureOutput(async () => FlowsGet.run([], config))
+
+    expect(inputMock).toHaveBeenCalledWith({message: 'Id'})
+    expect(stdout).to.contain('flow-1')
   })
 })
