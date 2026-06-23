@@ -18,25 +18,36 @@
 
 ```
 src/
-  index.ts               # Entry point — re-exports oclif run()
+  index.ts                         # Entry point — re-exports oclif run()
   commands/
+    <command>/
+      <command>.command.ts         # Top-level command implementation
+      <command>.command.spec.ts
+      <command>.presenter.ts       # Optional presenter (rendering logic)
+      <command>.presenter.spec.ts
+      index.ts                     # Re-exports default from <command>.command.ts
     <topic>/
-      index.ts           # Base command for the topic (e.g. `workforce profiles`)
-      index.spec.ts      # Co-located test
-      <subcommand>.ts    # Subcommand (e.g. `workforce profiles list`)
-      <subcommand>.spec.ts
+      <subcommand>/
+        <subcommand>.command.ts    # Subcommand implementation
+        <subcommand>.command.spec.ts
+        <subcommand>.presenter.ts  # Optional presenter
+        <subcommand>.presenter.spec.ts
+        index.ts                   # Re-exports default from <subcommand>.command.ts
 ```
 
-- Commands live under `src/commands/`. Each subdirectory is a **topic**.
+- Commands live under `src/commands/`. Each subdirectory is a **topic** or **command**.
+- Each command has its own subdirectory. The implementation is in `<name>.command.ts`; `index.ts` re-exports the default export so oclif can discover it.
+- oclif is configured to exclude `*.command.*` files from command discovery — only `index.ts` files are picked up.
 - The compiled output goes to `dist/` — never edit `dist/` directly.
 - The binary entry point is `bin/run.js` (production) and `bin/dev.js` (development/ts-node).
 
 ## Adding a New Command
 
-1. Create `src/commands/<topic>/<command>.ts` extending `Command` from `@oclif/core`.
-2. Export the class as the **default export**.
+1. Create `src/commands/<topic>/<command>/` directory.
+2. Create `<command>.command.ts` extending `Command` from `@oclif/core` with a **default export**.
 3. Define `static description`, `static args`, `static flags`, and `static examples`.
-4. Add a co-located `<command>.spec.ts` test file.
+4. Create `index.ts` that re-exports the default: `export {default} from './<command>.command.js'`.
+5. Add a co-located `<command>.command.spec.ts` test file.
 
 **Do not regenerate the manifest after creating new commands.** We only generate the manifest for production builds, and oclif automatically discovers commands in development mode.
 
