@@ -1,5 +1,4 @@
 import {input} from '@inquirer/prompts'
-import {Config} from '@oclif/core'
 import {captureOutput} from '@oclif/test'
 import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
@@ -52,7 +51,6 @@ const sampleFlow: UpdatedFlow = {
 }
 
 describe('flows update', () => {
-  let config: Config
   let originalColumns: string | undefined
   let storedProfiles: string | undefined
 
@@ -76,8 +74,6 @@ describe('flows update', () => {
     writeFileMock.mockImplementation(async (_path, data) => {
       storedProfiles = data as string
     })
-
-    config = await Config.load({root: process.cwd()})
   })
 
   afterEach(() => {
@@ -88,7 +84,7 @@ describe('flows update', () => {
   })
 
   it('errors when no default profile is set', async () => {
-    const {error} = await captureOutput(async () => FlowsUpdate.run(['--id', 'flow-1', '--label', 'New'], config))
+    const {error} = await captureOutput(async () => FlowsUpdate.run(['--id', 'flow-1', '--label', 'New']))
     expect(error?.message).to.contain('No default profile is set')
   })
 
@@ -96,11 +92,21 @@ describe('flows update', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockUpdatedFlow(sampleFlow)
 
-    const {stdout} = await captureOutput(async () =>
-      FlowsUpdate.run(['--id', 'flow-1', '--label', 'Updated label'], config),
-    )
+    const {stdout} = await captureOutput(async () => FlowsUpdate.run(['--id', 'flow-1', '--label', 'Updated label']))
 
-    expect(stdout).toMatchInlineSnapshot()
+    expect(stdout).toMatchInlineSnapshot(`
+      "
+        ┌─────────────┬─────────────────────┐
+        │    Flow     │                     │
+        ├─────────────┼─────────────────────┤
+        │ ID          │ flow-1              │
+        ├─────────────┼─────────────────────┤
+        │ Label       │ Updated label       │
+        ├─────────────┼─────────────────────┤
+        │ Description │ Updated description │
+        └─────────────┴─────────────────────┘
+      "
+    `)
     expect(inputMock).not.toHaveBeenCalled()
   })
 
@@ -108,7 +114,7 @@ describe('flows update', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockUpdatedFlow(sampleFlow)
 
-    await captureOutput(async () => FlowsUpdate.run(['--id', 'flow-1', '--label', 'Updated label'], config))
+    await captureOutput(async () => FlowsUpdate.run(['--id', 'flow-1', '--label', 'Updated label']))
 
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
     const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
@@ -126,7 +132,7 @@ describe('flows update', () => {
       .mockResolvedValueOnce('Prompted description')
       .mockResolvedValueOnce('{"nodes":[]}')
 
-    await captureOutput(async () => FlowsUpdate.run([], config))
+    await captureOutput(async () => FlowsUpdate.run([]))
 
     expect(inputMock).toHaveBeenCalledTimes(4)
 
@@ -145,7 +151,7 @@ describe('flows update', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockUpdatedFlow(sampleFlow)
 
-    await captureOutput(async () => FlowsUpdate.run(['--id', 'flow-1', '--description', 'Only description'], config))
+    await captureOutput(async () => FlowsUpdate.run(['--id', 'flow-1', '--description', 'Only description']))
 
     expect(inputMock).not.toHaveBeenCalled()
 
@@ -160,7 +166,7 @@ describe('flows update', () => {
     mockUpdatedFlow(sampleFlow)
 
     const {result} = await captureOutput<UpdatedFlow>(async () =>
-      FlowsUpdate.run(['--id', 'flow-1', '--label', 'Updated label', '--json'], config),
+      FlowsUpdate.run(['--id', 'flow-1', '--label', 'Updated label', '--json']),
     )
 
     expect(result?.id).to.equal('flow-1')

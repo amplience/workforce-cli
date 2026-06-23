@@ -52,15 +52,13 @@ describe('whoami presenter', () => {
 
     it('returns a message when no hub is configured', () => {
       // eslint-disable-next-line unicorn/no-useless-undefined
-      expect(renderHub(null, undefined)).toMatchInlineSnapshot(
-        `"No hub is assigned to this profile. Assign one with "workforce profiles set-hub"."`,
+      expect(renderHub(null, undefined)).toEqual(
+        `No hub is assigned to this profile. Assign one with "workforce profiles set-hub".`,
       )
     })
 
     it('returns a message when the configured hub was not found', () => {
-      expect(renderHub(null, 'hub-id-missing')).toMatchInlineSnapshot(
-        `"Hub "hub-id-missing" assigned to this profile was not found."`,
-      )
+      expect(renderHub(null, 'hub-id-missing')).toEqual(`Hub "hub-id-missing" assigned to this profile was not found.`)
     })
   })
 })

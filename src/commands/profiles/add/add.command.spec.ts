@@ -1,5 +1,4 @@
 import {input, password, select} from '@inquirer/prompts'
-import {Config} from '@oclif/core'
 import {captureOutput} from '@oclif/test'
 import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
@@ -41,10 +40,9 @@ function mockHubsResponse(hubs: Array<{id: string; name: string}>): void {
 }
 
 describe('profiles add', () => {
-  let config: Config
   let store: string | undefined
 
-  beforeEach(async () => {
+  beforeEach(() => {
     readFileMock.mockImplementation(async () => {
       if (store === undefined) {
         const error = new Error('ENOENT') as Error & {code: string}
@@ -58,8 +56,6 @@ describe('profiles add', () => {
     writeFileMock.mockImplementation(async (_path, data) => {
       store = data as string
     })
-
-    config = await Config.load({root: process.cwd()})
   })
 
   afterEach(() => {
@@ -69,8 +65,8 @@ describe('profiles add', () => {
   })
 
   it('adds a profile with flags', async () => {
-    const {stdout} = await captureOutput(async () => ProfilesAdd.run(['--name', 'dev', '--token', 'abc123'], config))
-    expect(stdout).to.contain('Profile "dev" added')
+    const {stdout} = await captureOutput(async () => ProfilesAdd.run(['--name', 'dev', '--token', 'abc123']))
+    expect(stdout).toEqual(`Profile "dev" added\n`)
     expect(writeFileMock.mock.calls[0][1]).toMatchInlineSnapshot(`
       "{
         "profiles": {
@@ -85,26 +81,22 @@ describe('profiles add', () => {
   })
 
   it('errors when the profile already exists', async () => {
-    await captureOutput(async () => ProfilesAdd.run(['--name', 'dev', '--token', 'abc123'], config))
+    await captureOutput(async () => ProfilesAdd.run(['--name', 'dev', '--token', 'abc123']))
 
-    const {error} = await captureOutput(async () => ProfilesAdd.run(['--name', 'dev', '--token', 'xyz789'], config))
+    const {error} = await captureOutput(async () => ProfilesAdd.run(['--name', 'dev', '--token', 'xyz789']))
     expect(error?.message).to.contain('Profile "dev" already exists')
     expect(writeFileMock).toHaveBeenCalledOnce() // we called ProfilesAdd.run twice here, once it failed
   })
 
   it('errors when the profile name is not a valid slug', async () => {
-    const {error} = await captureOutput(async () =>
-      ProfilesAdd.run(['--name', 'My Profile', '--token', 'abc123'], config),
-    )
+    const {error} = await captureOutput(async () => ProfilesAdd.run(['--name', 'My Profile', '--token', 'abc123']))
     expect(error?.message).to.contain('Invalid profile name')
     expect(writeFileMock).not.toHaveBeenCalled()
   })
 
   it('accepts a kebab-case profile name', async () => {
-    const {stdout} = await captureOutput(async () =>
-      ProfilesAdd.run(['--name', 'staging-eu', '--token', 'abc123'], config),
-    )
-    expect(stdout).to.contain('Profile "staging-eu" added')
+    const {stdout} = await captureOutput(async () => ProfilesAdd.run(['--name', 'staging-eu', '--token', 'abc123']))
+    expect(stdout).toEqual(`Profile "staging-eu" added\n`)
     expect(writeFileMock.mock.calls[0][1]).toMatchInlineSnapshot(`
       "{
         "profiles": {
@@ -119,7 +111,7 @@ describe('profiles add', () => {
   })
 
   it('marks the first profile as the default', async () => {
-    await captureOutput(async () => ProfilesAdd.run(['--name', 'dev', '--token', 'abc123'], config))
+    await captureOutput(async () => ProfilesAdd.run(['--name', 'dev', '--token', 'abc123']))
 
     expect(writeFileMock.mock.calls[0][1]).toMatchInlineSnapshot(`
       "{
@@ -135,8 +127,8 @@ describe('profiles add', () => {
   })
 
   it('does not change the default when adding additional profiles', async () => {
-    await captureOutput(async () => ProfilesAdd.run(['--name', 'dev', '--token', 'abc123'], config))
-    await captureOutput(async () => ProfilesAdd.run(['--name', 'prod', '--token', 'def456'], config))
+    await captureOutput(async () => ProfilesAdd.run(['--name', 'dev', '--token', 'abc123']))
+    await captureOutput(async () => ProfilesAdd.run(['--name', 'prod', '--token', 'def456']))
 
     expect(writeFileMock.mock.calls[1][1]).toMatchInlineSnapshot(`
       "{
@@ -162,9 +154,9 @@ describe('profiles add', () => {
       {id: 'hub-2', name: 'Beta'},
     ])
 
-    const {stdout} = await captureOutput(async () => ProfilesAdd.run(['--name', 'dev'], config))
+    const {stdout} = await captureOutput(async () => ProfilesAdd.run(['--name', 'dev']))
 
-    expect(stdout).to.contain('Profile "dev" added')
+    expect(stdout).toEqual(`Profile "dev" added\n`)
     expect(fetch).toHaveBeenCalledOnce()
     expect(selectMock).toHaveBeenCalledWith({
       choices: [
@@ -191,9 +183,9 @@ describe('profiles add', () => {
     passwordMock.mockResolvedValue('abc123')
     mockHubsResponse([])
 
-    const {stdout} = await captureOutput(async () => ProfilesAdd.run(['--name', 'dev'], config))
+    const {stdout} = await captureOutput(async () => ProfilesAdd.run(['--name', 'dev']))
 
-    expect(stdout).to.contain('Profile "dev" added')
+    expect(stdout).toEqual(`Profile "dev" added\n`)
     expect(fetch).toHaveBeenCalledOnce()
     expect(selectMock).not.toHaveBeenCalled()
     expect(writeFileMock.mock.calls[0][1]).toMatchInlineSnapshot(`
@@ -213,7 +205,7 @@ describe('profiles add', () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
 
-    await captureOutput(async () => ProfilesAdd.run(['--name', 'dev', '--token', 'abc123'], config))
+    await captureOutput(async () => ProfilesAdd.run(['--name', 'dev', '--token', 'abc123']))
 
     expect(fetchMock).not.toHaveBeenCalled()
     expect(selectMock).not.toHaveBeenCalled()
@@ -224,7 +216,7 @@ describe('profiles add', () => {
     vi.stubGlobal('fetch', fetchMock)
     passwordMock.mockResolvedValue('abc123')
 
-    await captureOutput(async () => ProfilesAdd.run(['--name', 'dev', '--hub', 'hub-1'], config))
+    await captureOutput(async () => ProfilesAdd.run(['--name', 'dev', '--hub', 'hub-1']))
 
     expect(fetchMock).not.toHaveBeenCalled()
     expect(selectMock).not.toHaveBeenCalled()
@@ -246,9 +238,9 @@ describe('profiles add', () => {
     inputMock.mockResolvedValue('dev')
     mockHubsResponse([])
 
-    const {stdout} = await captureOutput(async () => ProfilesAdd.run(['--token', 'abc123'], config))
+    const {stdout} = await captureOutput(async () => ProfilesAdd.run(['--token', 'abc123']))
 
     expect(inputMock).toHaveBeenCalledOnce()
-    expect(stdout).to.contain('Profile "dev" added')
+    expect(stdout).toEqual(`Profile "dev" added\n`)
   })
 })

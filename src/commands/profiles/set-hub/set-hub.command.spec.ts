@@ -1,5 +1,4 @@
 import {select} from '@inquirer/prompts'
-import {Config} from '@oclif/core'
 import {captureOutput} from '@oclif/test'
 import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
@@ -37,10 +36,9 @@ function mockHubsResponse(hubs: Array<{id: string; name: string}>): void {
 }
 
 describe('profiles set-hub', () => {
-  let config: Config
   let storedProfiles: string | undefined
 
-  beforeEach(async () => {
+  beforeEach(() => {
     readFileMock.mockImplementation(async () => {
       if (storedProfiles === undefined) {
         const error = new Error('ENOENT') as Error & {code: string}
@@ -54,8 +52,6 @@ describe('profiles set-hub', () => {
     writeFileMock.mockImplementation(async (_path, data) => {
       storedProfiles = data as string
     })
-
-    config = await Config.load({root: process.cwd()})
   })
 
   afterEach(() => {
@@ -67,8 +63,8 @@ describe('profiles set-hub', () => {
   it('assigns a hub with --name and --hub', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {token: 'abc123'}}})
 
-    const {stdout} = await captureOutput(async () => ProfilesSetHub.run(['--name', 'dev', '--hub', 'hub-123'], config))
-    expect(stdout).to.contain('Hub "hub-123" assigned to profile "dev"')
+    const {stdout} = await captureOutput(async () => ProfilesSetHub.run(['--name', 'dev', '--hub', 'hub-123']))
+    expect(stdout).toEqual(`Hub "hub-123" assigned to profile "dev"\n`)
     expect(writeFileMock.mock.calls[0][1]).toMatchInlineSnapshot(`
       "{
         "default": "dev",
@@ -84,15 +80,13 @@ describe('profiles set-hub', () => {
   })
 
   it('errors when the profile does not exist', async () => {
-    const {error} = await captureOutput(async () =>
-      ProfilesSetHub.run(['--name', 'missing', '--hub', 'hub-123'], config),
-    )
+    const {error} = await captureOutput(async () => ProfilesSetHub.run(['--name', 'missing', '--hub', 'hub-123']))
     expect(error?.message).to.contain('Profile "missing" does not exist')
     expect(writeFileMock).not.toHaveBeenCalled()
   })
 
   it('errors when --name is not provided and no profiles exist', async () => {
-    const {error} = await captureOutput(async () => ProfilesSetHub.run([], config))
+    const {error} = await captureOutput(async () => ProfilesSetHub.run([]))
     expect(error?.message).to.contain('No profiles found')
     expect(selectMock).not.toHaveBeenCalled()
     expect(writeFileMock).not.toHaveBeenCalled()
@@ -106,7 +100,7 @@ describe('profiles set-hub', () => {
     ])
     selectMock.mockResolvedValueOnce('prod').mockResolvedValueOnce('hub-b')
 
-    const {stdout} = await captureOutput(async () => ProfilesSetHub.run([], config))
+    const {stdout} = await captureOutput(async () => ProfilesSetHub.run([]))
 
     expect(selectMock).toHaveBeenNthCalledWith(
       1,
@@ -125,7 +119,7 @@ describe('profiles set-hub', () => {
         message: 'Select a hub',
       }),
     )
-    expect(stdout).to.contain('Hub "hub-b" assigned to profile "prod"')
+    expect(stdout).toEqual(`Hub "hub-b" assigned to profile "prod"\n`)
     expect(writeFileMock.mock.calls[0][1]).toMatchInlineSnapshot(`
       "{
         "default": "dev",
@@ -148,7 +142,7 @@ describe('profiles set-hub', () => {
     mockHubsResponse([{id: 'hub-a', name: 'Alpha'}])
     selectMock.mockResolvedValueOnce('hub-a')
 
-    await captureOutput(async () => ProfilesSetHub.run(['--name', 'dev'], config))
+    await captureOutput(async () => ProfilesSetHub.run(['--name', 'dev']))
 
     expect(fetch).toHaveBeenCalledWith(
       'https://api.amplience.net/graphql',
@@ -163,7 +157,7 @@ describe('profiles set-hub', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {token: 'abc123'}}})
     mockHubsResponse([])
 
-    const {error} = await captureOutput(async () => ProfilesSetHub.run(['--name', 'dev'], config))
+    const {error} = await captureOutput(async () => ProfilesSetHub.run(['--name', 'dev']))
     expect(error?.message).to.contain('No hubs are available')
     expect(writeFileMock).not.toHaveBeenCalled()
   })

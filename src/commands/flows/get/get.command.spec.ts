@@ -1,5 +1,4 @@
 import {input} from '@inquirer/prompts'
-import {Config} from '@oclif/core'
 import {captureOutput} from '@oclif/test'
 import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
@@ -52,11 +51,10 @@ function mockFlow(flow: null | {id: string; label?: string; status?: string; tit
 const sampleFlow = {id: 'flow-1', label: 'Marketing flow', status: 'ACTIVE', title: 'Marketing'}
 
 describe('flows get', () => {
-  let config: Config
   let originalColumns: string | undefined
   let storedProfiles: string | undefined
 
-  beforeEach(async () => {
+  beforeEach(() => {
     originalColumns = process.env.COLUMNS
     // Render the table wide enough that cell values are not wrapped.
     process.env.COLUMNS = '200'
@@ -74,8 +72,6 @@ describe('flows get', () => {
     writeFileMock.mockImplementation(async (_path, data) => {
       storedProfiles = data as string
     })
-
-    config = await Config.load({root: process.cwd()})
   })
 
   afterEach(() => {
@@ -86,7 +82,7 @@ describe('flows get', () => {
   })
 
   it('errors when no default profile is set', async () => {
-    const {error} = await captureOutput(async () => FlowsGet.run(['--id', 'flow-1'], config))
+    const {error} = await captureOutput(async () => FlowsGet.run(['--id', 'flow-1']))
     expect(error?.message).to.contain('No default profile is set')
   })
 
@@ -94,8 +90,28 @@ describe('flows get', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockFlow(sampleFlow)
 
-    const {stdout} = await captureOutput(async () => FlowsGet.run(['--id', 'flow-1'], config))
-    expect(stdout).toMatchInlineSnapshot()
+    const {stdout} = await captureOutput(async () => FlowsGet.run(['--id', 'flow-1']))
+    expect(stdout).toMatchInlineSnapshot(`
+      "
+        ┌─────────────┬────────────────┐
+        │    Flow     │                │
+        ├─────────────┼────────────────┤
+        │ ID          │ flow-1         │
+        ├─────────────┼────────────────┤
+        │ Label       │ Marketing flow │
+        ├─────────────┼────────────────┤
+        │ Description │                │
+        ├─────────────┼────────────────┤
+        │ Status      │ ACTIVE         │
+        ├─────────────┼────────────────┤
+        │ Created     │                │
+        ├─────────────┼────────────────┤
+        │ Updated     │                │
+        ├─────────────┼────────────────┤
+        │ Last Run    │                │
+        └─────────────┴────────────────┘
+      "
+    `)
 
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
     const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
@@ -107,7 +123,7 @@ describe('flows get', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockFlow(null)
 
-    const {error} = await captureOutput(async () => FlowsGet.run(['--id', 'missing'], config))
+    const {error} = await captureOutput(async () => FlowsGet.run(['--id', 'missing']))
     expect(error?.message).to.contain('No flow found with id "missing"')
   })
 
@@ -115,7 +131,7 @@ describe('flows get', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockFlow(sampleFlow)
 
-    const {result} = await captureOutput<Flow>(async () => FlowsGet.run(['--id', 'flow-1', '--json'], config))
+    const {result} = await captureOutput<Flow>(async () => FlowsGet.run(['--id', 'flow-1', '--json']))
 
     expect(result?.id).to.equal('flow-1')
     expect(result?.label).to.equal('Marketing flow')
@@ -127,9 +143,29 @@ describe('flows get', () => {
     mockFlow(sampleFlow)
     inputMock.mockResolvedValueOnce('flow-1')
 
-    const {stdout} = await captureOutput(async () => FlowsGet.run([], config))
+    const {stdout} = await captureOutput(async () => FlowsGet.run([]))
 
     expect(inputMock).toHaveBeenCalledWith({message: 'Id'})
-    expect(stdout).to.contain('flow-1')
+    expect(stdout).toMatchInlineSnapshot(`
+      "
+        ┌─────────────┬────────────────┐
+        │    Flow     │                │
+        ├─────────────┼────────────────┤
+        │ ID          │ flow-1         │
+        ├─────────────┼────────────────┤
+        │ Label       │ Marketing flow │
+        ├─────────────┼────────────────┤
+        │ Description │                │
+        ├─────────────┼────────────────┤
+        │ Status      │ ACTIVE         │
+        ├─────────────┼────────────────┤
+        │ Created     │                │
+        ├─────────────┼────────────────┤
+        │ Updated     │                │
+        ├─────────────┼────────────────┤
+        │ Last Run    │                │
+        └─────────────┴────────────────┘
+      "
+    `)
   })
 })

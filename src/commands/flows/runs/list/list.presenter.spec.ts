@@ -31,6 +31,6 @@ describe('renderRuns', () => {
   })
 
   it('returns a message when there are no runs', () => {
-    expect(renderRuns([])).toMatchInlineSnapshot(`"No flow runs found."`)
+    expect(renderRuns([])).toEqual('No flow runs found.')
   })
 })
