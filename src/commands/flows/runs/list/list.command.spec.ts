@@ -1,4 +1,3 @@
-import {Config} from '@oclif/core'
 import {captureOutput} from '@oclif/test'
 import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
@@ -56,11 +55,10 @@ const sampleRun: FlowRun = {
 }
 
 describe('flows runs list', () => {
-  let config: Config
   let originalColumns: string | undefined
   let storedProfiles: string | undefined
 
-  beforeEach(async () => {
+  beforeEach(() => {
     originalColumns = process.env.COLUMNS
     // Render the table wide enough that cell values are not wrapped.
     process.env.COLUMNS = '200'
@@ -78,8 +76,6 @@ describe('flows runs list', () => {
     writeFileMock.mockImplementation(async (_path, data) => {
       storedProfiles = data as string
     })
-
-    config = await Config.load({root: process.cwd()})
   })
 
   afterEach(() => {
@@ -90,14 +86,14 @@ describe('flows runs list', () => {
   })
 
   it('errors when no default profile is set', async () => {
-    const {error} = await captureOutput(async () => FlowsRunsList.run([], config))
+    const {error} = await captureOutput(async () => FlowsRunsList.run([]))
     expect(error?.message).to.contain('No default profile is set')
   })
 
   it('errors when no hub is assigned to the default profile', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {token: 'abc123'}}})
 
-    const {error} = await captureOutput(async () => FlowsRunsList.run([], config))
+    const {error} = await captureOutput(async () => FlowsRunsList.run([]))
     expect(error?.message).to.contain('No hub is assigned')
   })
 
@@ -105,26 +101,31 @@ describe('flows runs list', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockFlowRuns([sampleRun])
 
-    const {stdout} = await captureOutput(async () => FlowsRunsList.run([], config))
-    expect(stdout).to.contain('run-1')
-    expect(stdout).to.contain('Launch campaign')
-    expect(stdout).to.contain('COMPLETED')
-    expect(stdout).to.contain('campaign, q1')
+    const {stdout} = await captureOutput(async () => FlowsRunsList.run([]))
+    expect(stdout).toMatchInlineSnapshot(`
+      "
+        ┌────────────────────────────┬────────────────────────┬────────────────┬──────────────────────────┬──────────────────────────┬────────────────────┐
+        │             ID             │         Label          │     Status     │         Created          │         Updated          │        Tags        │
+        ├────────────────────────────┼────────────────────────┼────────────────┼──────────────────────────┼──────────────────────────┼────────────────────┤
+        │ run-1                      │ Launch campaign        │ COMPLETED      │ 2026-01-01T00:00:00.000Z │ 2026-01-02T00:00:00.000Z │ campaign, q1       │
+        └────────────────────────────┴────────────────────────┴────────────────┴──────────────────────────┴──────────────────────────┴────────────────────┘
+      "
+    `)
   })
 
   it('reports when there are no flow runs', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockFlowRuns([])
 
-    const {stdout} = await captureOutput(async () => FlowsRunsList.run([], config))
-    expect(stdout).to.contain('No flow runs found.')
+    const {stdout} = await captureOutput(async () => FlowsRunsList.run([]))
+    expect(stdout).toEqual(`No flow runs found.\n`)
   })
 
   it('passes pagination flags to the API', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockFlowRuns([sampleRun])
 
-    await captureOutput(async () => FlowsRunsList.run(['--first', '5', '--after', 'cursor-1'], config))
+    await captureOutput(async () => FlowsRunsList.run(['--first', '5', '--after', 'cursor-1']))
 
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
     const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
@@ -137,7 +138,7 @@ describe('flows runs list', () => {
     mockFlowRuns([sampleRun], {endCursor: 'cursor-2', hasNextPage: true})
 
     const {result} = await captureOutput<{pageInfo: PageInfo; runs: FlowRun[]}>(async () =>
-      FlowsRunsList.run(['--json'], config),
+      FlowsRunsList.run(['--json']),
     )
 
     expect(result?.runs).to.deep.equal([sampleRun])

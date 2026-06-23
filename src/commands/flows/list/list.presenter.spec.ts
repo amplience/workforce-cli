@@ -31,6 +31,6 @@ describe('renderFlows', () => {
   })
 
   it('returns a message when there are no flows', () => {
-    expect(renderFlows([])).toMatchInlineSnapshot(`"No flows found."`)
+    expect(renderFlows([])).toEqual('No flows found.')
   })
 })

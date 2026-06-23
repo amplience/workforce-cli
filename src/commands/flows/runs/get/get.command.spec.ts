@@ -1,4 +1,3 @@
-import {Config} from '@oclif/core'
 import {captureOutput} from '@oclif/test'
 import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
@@ -44,11 +43,10 @@ function mockFlowRun(run: null | {id: string; label?: string; status?: string}):
 const sampleRun = {id: 'run-1', label: 'Launch campaign', status: 'COMPLETED'}
 
 describe('flows runs get', () => {
-  let config: Config
   let originalColumns: string | undefined
   let storedProfiles: string | undefined
 
-  beforeEach(async () => {
+  beforeEach(() => {
     originalColumns = process.env.COLUMNS
     // Render the table wide enough that cell values are not wrapped.
     process.env.COLUMNS = '200'
@@ -66,8 +64,6 @@ describe('flows runs get', () => {
     writeFileMock.mockImplementation(async (_path, data) => {
       storedProfiles = data as string
     })
-
-    config = await Config.load({root: process.cwd()})
   })
 
   afterEach(() => {
@@ -78,7 +74,7 @@ describe('flows runs get', () => {
   })
 
   it('errors when no default profile is set', async () => {
-    const {error} = await captureOutput(async () => FlowsRunsGet.run(['--id', 'run-1'], config))
+    const {error} = await captureOutput(async () => FlowsRunsGet.run(['--id', 'run-1']))
     expect(error?.message).to.contain('No default profile is set')
   })
 
@@ -86,17 +82,33 @@ describe('flows runs get', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockFlowRun(sampleRun)
 
-    const {stdout} = await captureOutput(async () => FlowsRunsGet.run(['--id', 'run-1'], config))
-    expect(stdout).to.contain('run-1')
-    expect(stdout).to.contain('Launch campaign')
-    expect(stdout).to.contain('COMPLETED')
+    const {stdout} = await captureOutput(async () => FlowsRunsGet.run(['--id', 'run-1']))
+    expect(stdout).toMatchInlineSnapshot(`
+      "
+        ┌─────────┬─────────────────┐
+        │   Run   │                 │
+        ├─────────┼─────────────────┤
+        │ ID      │ run-1           │
+        ├─────────┼─────────────────┤
+        │ Label   │ Launch campaign │
+        ├─────────┼─────────────────┤
+        │ Status  │ COMPLETED       │
+        ├─────────┼─────────────────┤
+        │ Created │                 │
+        ├─────────┼─────────────────┤
+        │ Updated │                 │
+        ├─────────┼─────────────────┤
+        │ Tags    │                 │
+        └─────────┴─────────────────┘
+      "
+    `)
   })
 
   it('errors when no run matches the id', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockFlowRun(null)
 
-    const {error} = await captureOutput(async () => FlowsRunsGet.run(['--id', 'missing'], config))
+    const {error} = await captureOutput(async () => FlowsRunsGet.run(['--id', 'missing']))
     expect(error?.message).to.contain('No flow run found with id "missing"')
   })
 
@@ -104,7 +116,7 @@ describe('flows runs get', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockFlowRun(sampleRun)
 
-    await captureOutput(async () => FlowsRunsGet.run(['--id', 'run-1'], config))
+    await captureOutput(async () => FlowsRunsGet.run(['--id', 'run-1']))
 
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
     const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
@@ -116,7 +128,7 @@ describe('flows runs get', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockFlowRun(sampleRun)
 
-    const {result} = await captureOutput<FlowRun>(async () => FlowsRunsGet.run(['--id', 'run-1', '--json'], config))
+    const {result} = await captureOutput<FlowRun>(async () => FlowsRunsGet.run(['--id', 'run-1', '--json']))
 
     expect(result?.id).to.equal('run-1')
     expect(result?.label).to.equal('Launch campaign')

@@ -1,4 +1,3 @@
-import {Config} from '@oclif/core'
 import {captureOutput} from '@oclif/test'
 import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
@@ -19,10 +18,9 @@ const readFileMock = vi.mocked(readFile)
 const writeFileMock = vi.mocked(writeFile)
 
 describe('profiles list', () => {
-  let config: Config
   let storedProfiles: string | undefined
 
-  beforeEach(async () => {
+  beforeEach(() => {
     readFileMock.mockImplementation(async () => {
       if (storedProfiles === undefined) {
         const error = new Error('ENOENT') as Error & {code: string}
@@ -36,8 +34,6 @@ describe('profiles list', () => {
     writeFileMock.mockImplementation(async (_path, data) => {
       storedProfiles = data as string
     })
-
-    config = await Config.load({root: process.cwd()})
   })
 
   afterEach(() => {
@@ -46,8 +42,8 @@ describe('profiles list', () => {
   })
 
   it('reports when no profiles exist', async () => {
-    const {stdout} = await captureOutput(async () => ProfilesList.run([], config))
-    expect(stdout).to.contain('No profiles found')
+    const {stdout} = await captureOutput(async () => ProfilesList.run([]))
+    expect(stdout).toEqual(`No profiles found. Add one with "workforce profiles add".\n`)
   })
 
   it('lists profiles alphabetically', async () => {
@@ -56,16 +52,24 @@ describe('profiles list', () => {
       profiles: {dev: {token: 'abc123'}, staging: {token: 'abc123'}},
     })
 
-    const {stdout} = await captureOutput(async () => ProfilesList.run([], config))
-    expect(stdout).to.contain('dev')
-    expect(stdout).to.contain('staging')
-    expect(stdout.indexOf('dev')).to.be.lessThan(stdout.indexOf('staging'))
+    const {stdout} = await captureOutput(async () => ProfilesList.run([]))
+    expect(stdout).toMatchInlineSnapshot(`
+      "
+        ┌──────────────┬─────────┐
+        │ Profile Name │ Default │
+        ├──────────────┼─────────┤
+        │ dev          │    ✔    │
+        ├──────────────┼─────────┤
+        │ staging      │         │
+        └──────────────┴─────────┘
+      "
+    `)
   })
 
   it('returns profiles as JSON', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {token: 'abc123'}}})
 
-    const {result} = await captureOutput<string[]>(async () => ProfilesList.run(['--json'], config))
+    const {result} = await captureOutput<string[]>(async () => ProfilesList.run(['--json']))
     expect(result).to.deep.equal(['dev'])
   })
 })

@@ -1,4 +1,3 @@
-import {Config} from '@oclif/core'
 import {captureOutput} from '@oclif/test'
 import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
@@ -40,10 +39,9 @@ function mockApi(viewer: ViewerData, hubs: HubData[]): void {
 }
 
 describe('whoami', () => {
-  let config: Config
   let storedProfiles: string | undefined
 
-  beforeEach(async () => {
+  beforeEach(() => {
     readFileMock.mockImplementation(async () => {
       if (storedProfiles === undefined) {
         const error = new Error('ENOENT') as Error & {code: string}
@@ -57,8 +55,6 @@ describe('whoami', () => {
     writeFileMock.mockImplementation(async (_path, data) => {
       storedProfiles = data as string
     })
-
-    config = await Config.load({root: process.cwd()})
   })
 
   afterEach(() => {
@@ -68,7 +64,7 @@ describe('whoami', () => {
   })
 
   it('errors when no default profile is set', async () => {
-    const {error} = await captureOutput(async () => Whoami.run([], config))
+    const {error} = await captureOutput(async () => Whoami.run([]))
     expect(error?.message).to.contain('No default profile is set')
   })
 
@@ -76,29 +72,81 @@ describe('whoami', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockApi({email: 'ada@example.com', id: 'user-1', name: 'Ada Lovelace'}, [{id: 'hub-123', name: 'Production Hub'}])
 
-    const {stdout} = await captureOutput(async () => Whoami.run([], config))
-    expect(stdout).to.contain('Ada Lovelace')
-    expect(stdout).to.contain('ada@example.com')
-    expect(stdout).to.contain('Production Hub')
-    expect(stdout).to.contain('Acme Org')
+    const {stdout} = await captureOutput(async () => Whoami.run([]))
+    expect(stdout).toMatchInlineSnapshot(`
+      "
+        ┌─────────┬─────────────────┐
+        │  User   │                 │
+        ├─────────┼─────────────────┤
+        │ Profile │ dev             │
+        ├─────────┼─────────────────┤
+        │ Name    │ Ada Lovelace    │
+        ├─────────┼─────────────────┤
+        │ Email   │ ada@example.com │
+        ├─────────┼─────────────────┤
+        │ ID      │ user-1          │
+        └─────────┴─────────────────┘
+
+        ┌─────────────────┬────────────────┐
+        │       Hub       │                │
+        ├─────────────────┼────────────────┤
+        │ Name            │ Production Hub │
+        ├─────────────────┼────────────────┤
+        │ ID              │ hub-123        │
+        ├─────────────────┼────────────────┤
+        │ Organization    │ Acme Org       │
+        ├─────────────────┼────────────────┤
+        │ Organization ID │ org-1          │
+        └─────────────────┴────────────────┘
+      "
+    `)
   })
 
   it('reports when no hub is assigned', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {token: 'abc123'}}})
     mockApi({email: 'ada@example.com', id: 'user-1', name: 'Ada Lovelace'}, [])
 
-    const {stdout} = await captureOutput(async () => Whoami.run([], config))
-    expect(stdout).to.contain('Ada Lovelace')
-    expect(stdout).to.contain('No hub is assigned')
+    const {stdout} = await captureOutput(async () => Whoami.run([]))
+    expect(stdout).toMatchInlineSnapshot(`
+      "
+        ┌─────────┬─────────────────┐
+        │  User   │                 │
+        ├─────────┼─────────────────┤
+        │ Profile │ dev             │
+        ├─────────┼─────────────────┤
+        │ Name    │ Ada Lovelace    │
+        ├─────────┼─────────────────┤
+        │ Email   │ ada@example.com │
+        ├─────────┼─────────────────┤
+        │ ID      │ user-1          │
+        └─────────┴─────────────────┘
+      No hub is assigned to this profile. Assign one with "workforce profiles set-hub".
+      "
+    `)
   })
 
   it('warns when the assigned hub cannot be found', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-missing', token: 'abc123'}}})
     mockApi({email: 'ada@example.com', id: 'user-1', name: 'Ada Lovelace'}, [{id: 'hub-123', name: 'Production Hub'}])
 
-    const {stderr, stdout} = await captureOutput(async () => Whoami.run([], config))
+    const {stderr, stdout} = await captureOutput(async () => Whoami.run([]))
     expect(stderr).to.contain('was not found')
-    expect(stdout).to.contain('was not found')
+    expect(stdout).toMatchInlineSnapshot(`
+      "
+        ┌─────────┬─────────────────┐
+        │  User   │                 │
+        ├─────────┼─────────────────┤
+        │ Profile │ dev             │
+        ├─────────┼─────────────────┤
+        │ Name    │ Ada Lovelace    │
+        ├─────────┼─────────────────┤
+        │ Email   │ ada@example.com │
+        ├─────────┼─────────────────┤
+        │ ID      │ user-1          │
+        └─────────┴─────────────────┘
+      Hub "hub-missing" assigned to this profile was not found.
+      "
+    `)
   })
 
   it('returns the result as JSON', async () => {
@@ -109,7 +157,7 @@ describe('whoami', () => {
       hub: {id: string; name: string; organization: {id: string; name: string}}
       profile: string
       user: {email: string; id: string; name: string}
-    }>(async () => Whoami.run(['--json'], config))
+    }>(async () => Whoami.run(['--json']))
 
     expect(result).to.deep.equal({
       hub: {id: 'hub-123', name: 'Production Hub', organization: {id: 'org-1', name: 'Acme Org'}},

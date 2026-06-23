@@ -96,20 +96,30 @@ export default class MyCommand extends Command {
 ## Testing
 
 - Test files are co-located with source: `src/commands/<topic>/<command>.spec.ts`.
-- Use `runCommand` from `@oclif/test` to invoke commands.
+- Invoke commands directly via the command class: `<ClassName>.run([...args], config)`. Do **not** use `runCommand` from `@oclif/test`.
+- Wrap the invocation in `captureOutput` from `@oclif/test` to capture `stdout`, `stderr`, and any thrown `error`.
+- Do **not** load or pass a `Config` from `@oclif/core` — call `<ClassName>.run([...args])` with just the argv. oclif builds the config automatically.
 - Use `describe`/`it`/`expect` from `vitest`.
 - Run tests with `pnpm test`.
+
+### Snapshot assertions
+
+- Prefer `expect(stdout).toMatchInlineSnapshot()` with **no arguments** to assert command output. Vitest populates the inline snapshot on the first run — leave the parentheses empty and let it fill in.
+- Avoid `expect(stdout).to.contain('<expected output>')` for verifying rendered output.
+- Substring assertions (`to.contain`) are still appropriate for narrow checks such as error messages (e.g. `expect(error?.message).to.contain('No default profile is set')`).
 
 ### Test template
 
 ```ts
-import {runCommand} from '@oclif/test'
-import {describe, expect, it} from 'vitest'
+import {captureOutput} from '@oclif/test'
+import {beforeEach, describe, expect, it} from 'vitest'
+
+import MyCommand from './<command>.command.js'
 
 describe('<command name>', () => {
   it('runs <command>', async () => {
-    const {stdout} = await runCommand('<command> <args>')
-    expect(stdout).to.contain('<expected output>')
+    const {stdout} = await captureOutput(async () => MyCommand.run(['--flag', 'value']))
+    expect(stdout).toMatchInlineSnapshot()
   })
 })
 ```
