@@ -1,45 +1,8 @@
 import {Command, Flags} from '@oclif/core'
-import createTable from 'tty-table'
 
-import {getDefaultProfile, getProfile} from '../../../lib/credentials.js'
-import {fetchContentFlowRun, type FlowRun} from '../../../lib/flows.js'
-
-function renderRun(run: FlowRun): string {
-  const table = createTable(
-    [
-      {align: 'left', value: 'Run'},
-      {align: 'left', value: ''},
-    ],
-    [
-      [
-        {align: 'left', value: 'ID'},
-        {align: 'left', value: run.id},
-      ],
-      [
-        {align: 'left', value: 'Label'},
-        {align: 'left', value: run.label ?? ''},
-      ],
-      [
-        {align: 'left', value: 'Status'},
-        {align: 'left', value: run.status ?? ''},
-      ],
-      [
-        {align: 'left', value: 'Created'},
-        {align: 'left', value: run.createdDate ?? ''},
-      ],
-      [
-        {align: 'left', value: 'Updated'},
-        {align: 'left', value: run.updatedDate ?? ''},
-      ],
-      [
-        {align: 'left', value: 'Tags'},
-        {align: 'left', value: (run.tags ?? []).join(', ')},
-      ],
-    ],
-  )
-
-  return table.render()
-}
+import {getDefaultProfile, getProfile} from '../../../../lib/credentials.js'
+import {fetchContentFlowRun, type FlowRun} from '../../../../lib/flows.js'
+import {renderRun} from './get.presenter.js'
 
 export default class FlowsRunsGet extends Command {
   static description = 'Get a content flow run by id for the hub assigned to the default profile'

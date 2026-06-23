@@ -1,10 +1,11 @@
-import {confirm, select} from '@inquirer/prompts'
+import {select} from '@inquirer/prompts'
 import {Config} from '@oclif/core'
 import {captureOutput} from '@oclif/test'
 import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import ProfilesRemove from './remove.js'
+import ProfilesRemove from '../remove/index.js'
+import ProfilesUse from './use.command.js'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
@@ -17,16 +18,14 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 })
 
 vi.mock('@inquirer/prompts', () => ({
-  confirm: vi.fn(),
   select: vi.fn(),
 }))
 
 const readFileMock = vi.mocked(readFile)
 const writeFileMock = vi.mocked(writeFile)
-const confirmMock = vi.mocked(confirm)
 const selectMock = vi.mocked(select)
 
-describe('profiles remove', () => {
+describe('profiles use', () => {
   let config: Config
   let storedProfiles: string | undefined
 
@@ -53,48 +52,29 @@ describe('profiles remove', () => {
     storedProfiles = undefined
   })
 
-  it('prompts for confirmation before removing a profile', async () => {
-    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {token: 'abc123'}}})
-    confirmMock.mockResolvedValue(true)
+  it('sets the default profile with --name', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {token: 'abc123'}, prod: {token: 'def456'}}})
 
-    const {stdout} = await captureOutput(async () => ProfilesRemove.run(['--name', 'dev'], config))
-    expect(confirmMock).toHaveBeenCalledOnce()
-    expect(confirmMock).toHaveBeenCalledWith(expect.objectContaining({message: 'Remove profile "dev"?'}))
-    expect(stdout).to.contain('Profile "dev" removed')
+    const {stdout} = await captureOutput(async () => ProfilesUse.run(['--name', 'prod'], config))
+    expect(stdout).to.contain('Profile "prod" is now the default')
     expect(writeFileMock.mock.calls[0][1]).toMatchInlineSnapshot(`
       "{
-        "profiles": {}
+        "default": "prod",
+        "profiles": {
+          "dev": {
+            "token": "abc123"
+          },
+          "prod": {
+            "token": "def456"
+          }
+        }
       }
       "
     `)
-  })
-
-  it('removes an existing profile without confirmation when --force is provided', async () => {
-    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {token: 'abc123'}}})
-
-    const {stdout} = await captureOutput(async () => ProfilesRemove.run(['--name', 'dev', '--force'], config))
-    expect(stdout).to.contain('Profile "dev" removed')
-    expect(confirmMock).not.toHaveBeenCalled()
-    expect(writeFileMock.mock.calls[0][1]).toMatchInlineSnapshot(`
-      "{
-        "profiles": {}
-      }
-      "
-    `)
-  })
-
-  it('aborts without removing when confirmation is declined', async () => {
-    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {token: 'abc123'}}})
-    confirmMock.mockResolvedValue(false)
-
-    const {stdout} = await captureOutput(async () => ProfilesRemove.run(['--name', 'dev'], config))
-    expect(confirmMock).toHaveBeenCalledOnce()
-    expect(stdout).to.contain('Aborted')
-    expect(writeFileMock).not.toHaveBeenCalled()
   })
 
   it('errors when the profile does not exist', async () => {
-    const {error} = await captureOutput(async () => ProfilesRemove.run(['--name', 'missing', '--force'], config))
+    const {error} = await captureOutput(async () => ProfilesUse.run(['--name', 'missing'], config))
     expect(error?.message).to.contain('Profile "missing" does not exist')
     expect(writeFileMock).not.toHaveBeenCalled()
   })
@@ -102,23 +82,25 @@ describe('profiles remove', () => {
   it('prompts to select a profile when --name is not provided', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {token: 'abc123'}, prod: {token: 'def456'}}})
     selectMock.mockResolvedValue('prod')
-    confirmMock.mockResolvedValue(true)
 
-    const {stdout} = await captureOutput(async () => ProfilesRemove.run([], config))
+    const {stdout} = await captureOutput(async () => ProfilesUse.run([], config))
     expect(selectMock).toHaveBeenCalledOnce()
     expect(selectMock).toHaveBeenCalledWith(
       expect.objectContaining({
         choices: [{value: 'dev'}, {value: 'prod'}],
-        message: 'Select a profile to remove',
+        message: 'Select the default profile',
       }),
     )
-    expect(stdout).to.contain('Profile "prod" removed')
+    expect(stdout).to.contain('Profile "prod" is now the default')
     expect(writeFileMock.mock.calls[0][1]).toMatchInlineSnapshot(`
       "{
-        "default": "dev",
+        "default": "prod",
         "profiles": {
           "dev": {
             "token": "abc123"
+          },
+          "prod": {
+            "token": "def456"
           }
         }
       }
@@ -127,9 +109,23 @@ describe('profiles remove', () => {
   })
 
   it('errors when --name is not provided and no profiles exist', async () => {
-    const {error} = await captureOutput(async () => ProfilesRemove.run([], config))
+    const {error} = await captureOutput(async () => ProfilesUse.run([], config))
     expect(error?.message).to.contain('No profiles found')
     expect(selectMock).not.toHaveBeenCalled()
     expect(writeFileMock).not.toHaveBeenCalled()
+  })
+
+  it('clears the default when the default profile is removed', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {token: 'abc123'}}})
+
+    await captureOutput(async () => ProfilesUse.run(['--name', 'dev'], config))
+    await captureOutput(async () => ProfilesRemove.run(['--name', 'dev', '--force'], config))
+
+    expect(writeFileMock.mock.calls.at(-1)?.[1]).toMatchInlineSnapshot(`
+      "{
+        "profiles": {}
+      }
+      "
+    `)
   })
 })

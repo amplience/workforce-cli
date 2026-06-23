@@ -1,7 +1,7 @@
 import {select} from '@inquirer/prompts'
 import {Command, Flags} from '@oclif/core'
 
-import {listProfiles, profileExists, setDefaultProfile} from '../../lib/credentials.js'
+import {listProfiles, profileExists, setDefaultProfile} from '../../../lib/credentials.js'
 
 export default class ProfilesUse extends Command {
   static args = {}

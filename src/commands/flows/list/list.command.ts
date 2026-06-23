@@ -1,37 +1,14 @@
 import {select} from '@inquirer/prompts'
 import {Command, Flags} from '@oclif/core'
-import createTable from 'tty-table'
 
 import {getDefaultProfile, getProfile} from '../../../lib/credentials.js'
-import {fetchContentFlowRuns, type FlowRun, type FlowRunsPage, type FlowRunsPagination} from '../../../lib/flows.js'
+import {fetchContentFlows, type FlowRunsPagination, type FlowsPage} from '../../../lib/flows.js'
+import {renderFlows} from './list.presenter.js'
 
 const DEFAULT_PAGE_SIZE = 20
 
-function renderRuns(runs: FlowRun[]): string {
-  const table = createTable(
-    [
-      {align: 'left', value: 'ID', width: 28},
-      {align: 'left', value: 'Label', width: 24},
-      {align: 'left', value: 'Status', width: 16},
-      {align: 'left', value: 'Created', width: 26},
-      {align: 'left', value: 'Updated', width: 26},
-      {align: 'left', value: 'Tags', width: 20},
-    ],
-    runs.map((run) => [
-      {align: 'left', value: run.id},
-      {align: 'left', value: run.label ?? ''},
-      {align: 'left', value: run.status ?? ''},
-      {align: 'left', value: run.createdDate ?? ''},
-      {align: 'left', value: run.updatedDate ?? ''},
-      {align: 'left', value: (run.tags ?? []).join(', ')},
-    ]),
-  )
-
-  return table.render()
-}
-
-export default class FlowsRunsList extends Command {
-  static description = 'List runs for content flows on the hub assigned to the default profile'
+export default class FlowsList extends Command {
+  static description = 'List content flows on the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %>`,
@@ -40,14 +17,14 @@ export default class FlowsRunsList extends Command {
     `<%= config.bin %> <%= command.id %> --last 10 --before Y3Vyc29yOjEw`,
   ]
   static flags = {
-    after: Flags.string({description: 'Fetch runs after this cursor', required: false}),
-    before: Flags.string({description: 'Fetch runs before this cursor', required: false}),
-    first: Flags.integer({description: 'Number of runs to fetch from the start', required: false}),
-    last: Flags.integer({description: 'Number of runs to fetch from the end', required: false}),
+    after: Flags.string({description: 'Fetch flows after this cursor', required: false}),
+    before: Flags.string({description: 'Fetch flows before this cursor', required: false}),
+    first: Flags.integer({description: 'Number of flows to fetch from the start', required: false}),
+    last: Flags.integer({description: 'Number of flows to fetch from the end', required: false}),
   }
 
-  async run(): Promise<FlowRunsPage> {
-    const {flags} = await this.parse(FlowsRunsList)
+  async run(): Promise<FlowsPage> {
+    const {flags} = await this.parse(FlowsList)
 
     const profileName = await getDefaultProfile()
 
@@ -79,9 +56,9 @@ export default class FlowsRunsList extends Command {
       ? {after: flags.after, before: flags.before, first: flags.first, last: flags.last}
       : {first: DEFAULT_PAGE_SIZE}
 
-    let page = await fetchContentFlowRuns(token, hubId, pagination)
+    let page = await fetchContentFlows(token, hubId, pagination)
 
-    this.renderPage(page)
+    this.log(renderFlows(page.flows))
 
     if (!interactive) {
       return page
@@ -103,7 +80,7 @@ export default class FlowsRunsList extends Command {
       choices.push({name: 'Quit', value: 'quit'})
 
       // eslint-disable-next-line no-await-in-loop
-      const action = await select({choices, message: 'Navigate flow runs'})
+      const action = await select({choices, message: 'Navigate flows'})
 
       if (action === 'quit') {
         navigating = false
@@ -116,20 +93,11 @@ export default class FlowsRunsList extends Command {
           : {before: page.pageInfo.startCursor ?? undefined, last: DEFAULT_PAGE_SIZE}
 
       // eslint-disable-next-line no-await-in-loop
-      page = await fetchContentFlowRuns(token, hubId, pagination)
+      page = await fetchContentFlows(token, hubId, pagination)
 
-      this.renderPage(page)
+      this.log(renderFlows(page.flows))
     }
 
     return page
-  }
-
-  private renderPage(page: FlowRunsPage): void {
-    if (page.runs.length === 0) {
-      this.log('No flow runs found.')
-      return
-    }
-
-    this.log(renderRuns(page.runs))
   }
 }

@@ -1,8 +1,8 @@
 import {select} from '@inquirer/prompts'
 import {Command, Flags} from '@oclif/core'
 
-import {getProfile, listProfiles, setProfileHub} from '../../lib/credentials.js'
-import {fetchHubs} from '../../lib/hubs.js'
+import {getProfile, listProfiles, setProfileHub} from '../../../lib/credentials.js'
+import {fetchHubs} from '../../../lib/hubs.js'
 
 export default class ProfilesSetHub extends Command {
   static args = {}
