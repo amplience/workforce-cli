@@ -1,4 +1,4 @@
-import type {Flow} from '../../../lib/flows.js'
+import type {Flow} from '../../../types/flows.js'
 
 import {renderKeyValueTable} from '../../../lib/table.js'
 

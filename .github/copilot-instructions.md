@@ -25,19 +25,28 @@ src/
       <command>.command.spec.ts
       <command>.presenter.ts       # Optional presenter (rendering logic)
       <command>.presenter.spec.ts
+      <command>.service.ts         # Optional service (data-fetching logic)
+      <command>.service.spec.ts
       index.ts                     # Re-exports default from <command>.command.ts
     <topic>/
+      <topic>.service.ts           # Optional service shared by the topic's subcommands
       <subcommand>/
         <subcommand>.command.ts    # Subcommand implementation
         <subcommand>.command.spec.ts
         <subcommand>.presenter.ts  # Optional presenter
         <subcommand>.presenter.spec.ts
+        <subcommand>.service.ts    # Optional service (data-fetching logic)
+        <subcommand>.service.spec.ts
         index.ts                   # Re-exports default from <subcommand>.command.ts
+  types/                           # Shared type definitions, grouped by domain (e.g. flows.ts, hubs.ts)
 ```
 
 - Commands live under `src/commands/`. Each subdirectory is a **topic** or **command**.
 - Each command has its own subdirectory. The implementation is in `<name>.command.ts`; `index.ts` re-exports the default export so oclif can discover it.
-- oclif is configured to exclude `*.command.*` files from command discovery — only `index.ts` files are picked up.
+- oclif is configured to exclude `*.command.*` files from command discovery — only `index.ts` files are picked up, so `*.presenter.ts` and `*.service.ts` files are safe to co-locate.
+- **Data-fetching logic lives in `*.service.ts` files.** Each command that fetches data has a co-located `<command>.service.ts` (e.g. a GraphQL query plus the function that runs it). When the same fetch is shared by several subcommands of a topic, put it in a topic-level `<topic>.service.ts` (e.g. `src/commands/profiles/profiles.service.ts`) and import it from the subcommands.
+- **Shared types live in `src/types/`**, grouped by domain (e.g. `src/types/flows.ts`, `src/types/hubs.ts`). Import them with `import type {...}`. Types that are specific to a single service/command may stay co-located in that file.
+- Keep `src/lib/` for genuinely cross-cutting helpers only (e.g. `credentials.ts`, `graphql.ts`, `table.ts`). Do not add per-command fetch logic here.
 - The compiled output goes to `dist/` — never edit `dist/` directly.
 - The binary entry point is `bin/run.js` (production) and `bin/dev.js` (development/ts-node).
 
@@ -48,6 +57,7 @@ src/
 3. Define `static description`, `static args`, `static flags`, and `static examples`.
 4. Create `index.ts` that re-exports the default: `export {default} from './<command>.command.js'`.
 5. Add a co-located `<command>.command.spec.ts` test file.
+6. If the command fetches data, put that logic in a co-located `<command>.service.ts` (with a `<command>.service.spec.ts`), and define any shared types under `src/types/`.
 
 **Do not regenerate the manifest after creating new commands.** We only generate the manifest for production builds, and oclif automatically discovers commands in development mode.
 
@@ -130,7 +140,7 @@ describe('<command name>', () => {
 - Use `node:` prefix for Node built-in imports (e.g. `import path from 'node:path'`).
 - TypeScript strict mode is enabled — no implicit `any`, no unsafe assignments.
 - Do not use `console.log` in command implementations; use `this.log()`, `this.warn()`, or `this.error()` from the oclif `Command` base class.
-- Keep command implementations thin — extract business logic into separate modules if it grows beyond a few lines.
+- Keep command implementations thin — extract data-fetching logic into a co-located `<command>.service.ts` (or a topic-level `<topic>.service.ts` when shared), and put shared types in `src/types/`.
 
 ## Commit Messages
 

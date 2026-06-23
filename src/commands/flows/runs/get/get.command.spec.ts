@@ -2,7 +2,7 @@ import {captureOutput} from '@oclif/test'
 import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import type {FlowRun} from '../../../../lib/flows.js'
+import type {FlowRun} from '../../../../types/flows.js'
 
 import FlowsRunsGet from './get.command.js'
 
