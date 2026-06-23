@@ -3,9 +3,9 @@ import {captureOutput} from '@oclif/test'
 import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import type {FlowRun} from '../../../lib/flows.js'
+import type {FlowRun} from '../../../../lib/flows.js'
 
-import FlowsRunsGet from './get.js'
+import FlowsRunsGet from './get.command.js'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
