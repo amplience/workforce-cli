@@ -1,6 +1,6 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
 
-import {fetchContentFlowRuns} from './flows.js'
+import {fetchContentFlowRuns} from './list.service.js'
 
 function mockFetch(response: Partial<Response> & {json: () => Promise<unknown>}): void {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response))

@@ -1,9 +1,11 @@
 import {input} from '@inquirer/prompts'
 import {Command, Flags} from '@oclif/core'
 
+import type {Flow} from '../../../types/flows.js'
+
 import {getDefaultProfile, getProfile} from '../../../lib/credentials.js'
-import {fetchContentFlow, type Flow} from '../../../lib/flows.js'
 import {renderFlow} from './get.presenter.js'
+import {fetchContentFlow} from './get.service.js'
 
 export default class FlowsGet extends Command {
   static description = 'Get a content flow by id for the hub assigned to the default profile'

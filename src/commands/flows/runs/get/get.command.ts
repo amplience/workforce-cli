@@ -1,8 +1,10 @@
 import {Command, Flags} from '@oclif/core'
 
+import type {FlowRun} from '../../../../types/flows.js'
+
 import {getDefaultProfile, getProfile} from '../../../../lib/credentials.js'
-import {fetchContentFlowRun, type FlowRun} from '../../../../lib/flows.js'
 import {renderRun} from './get.presenter.js'
+import {fetchContentFlowRun} from './get.service.js'
 
 export default class FlowsRunsGet extends Command {
   static description = 'Get a content flow run by id for the hub assigned to the default profile'

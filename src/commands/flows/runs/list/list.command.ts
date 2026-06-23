@@ -1,9 +1,11 @@
 import {select} from '@inquirer/prompts'
 import {Command, Flags} from '@oclif/core'
 
+import type {FlowRunsPage, FlowRunsPagination} from '../../../../types/flows.js'
+
 import {getDefaultProfile, getProfile} from '../../../../lib/credentials.js'
-import {fetchContentFlowRuns, type FlowRunsPage, type FlowRunsPagination} from '../../../../lib/flows.js'
 import {renderRuns} from './list.presenter.js'
+import {fetchContentFlowRuns} from './list.service.js'
 
 const DEFAULT_PAGE_SIZE = 20
 

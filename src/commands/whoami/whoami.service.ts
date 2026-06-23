@@ -1,4 +1,6 @@
-import {graphqlRequest} from './graphql.js'
+import type {HubWithOrganization, Organization, Viewer} from '../../types/hubs.js'
+
+import {graphqlRequest} from '../../lib/graphql.js'
 
 const LIST_ORG_HUBS_QUERY = `query listOrgHubs {
   viewer {
@@ -25,26 +27,6 @@ const GET_VIEWER_QUERY = `query GetViewer {
   }
 }`
 
-export type Hub = {
-  id: string
-  name: string
-}
-
-export type Organization = {
-  id: string
-  name: string
-}
-
-export type HubWithOrganization = Hub & {
-  organization: Organization
-}
-
-export type Viewer = {
-  email: string
-  id: string
-  name: string
-}
-
 type ListOrgHubsResponse = {
   viewer?: {
     organizations?: {
@@ -61,21 +43,6 @@ type ListOrgHubsResponse = {
 
 type GetViewerResponse = {
   viewer?: Viewer
-}
-
-/**
- * Fetch the CMS hubs available to the holder of the given personal access token
- * from the Amplience GraphQL API. Hubs from every organization the user belongs
- * to are flattened into a single list, sorted alphabetically by name.
- */
-export async function fetchHubs(token: string): Promise<Hub[]> {
-  const data = await graphqlRequest<ListOrgHubsResponse>(token, LIST_ORG_HUBS_QUERY, 'fetch hubs')
-
-  const edges = data.viewer?.organizations?.edges ?? []
-
-  const hubs = edges.flatMap((edge) => edge.node?.cmsHubs ?? [])
-
-  return hubs.sort((a, b) => a.name.localeCompare(b.name))
 }
 
 /**

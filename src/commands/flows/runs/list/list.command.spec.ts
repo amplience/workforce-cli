@@ -2,7 +2,7 @@ import {captureOutput} from '@oclif/test'
 import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import type {FlowRun, PageInfo} from '../../../../lib/flows.js'
+import type {FlowRun, PageInfo} from '../../../../types/flows.js'
 
 import FlowsRunsList from './list.command.js'
 

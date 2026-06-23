@@ -1,8 +1,8 @@
 import {Command} from '@oclif/core'
 
 import {getDefaultProfile, getProfile} from '../../lib/credentials.js'
-import {fetchHubsWithOrganizations, fetchViewer} from '../../lib/hubs.js'
 import {renderHub, renderUser, type WhoamiResult} from './whoami.presenter.js'
+import {fetchHubsWithOrganizations, fetchViewer} from './whoami.service.js'
 
 export default class Whoami extends Command {
   static description = 'Show the user and hub for the default profile'
