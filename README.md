@@ -183,6 +183,26 @@ workforce flows get --id <flow-id>
 | ------ | ----- | ------------------------------- |
 | `--id` | `-i`  | ID of the content flow to fetch |
 
+### `workforce flows create`
+
+Create a content flow on the hub assigned to the default profile. The flow definition is read from a JSON file passed to `--flow`; the file must contain a `flow` property whose value is the flow definition (a JSON string). The `cmsHubId` is taken from the hub assigned to the default profile, so make sure the profile has a hub set (see `workforce profiles set-hub`).
+
+Omit any of `--label`, `--description`, or `--flow` to be prompted for it interactively. Supports `--json` for machine-readable output.
+
+```sh
+# Provide all values up front
+workforce flows create --label <label> --description <description> --flow <flow-file>
+
+# Interactive (prompts for label, description, and flow file path)
+workforce flows create
+```
+
+| Flag            | Alias | Description                                        |
+| --------------- | ----- | -------------------------------------------------- |
+| `--label`       | `-l`  | Label of the content flow                          |
+| `--description` | `-d`  | Description of the content flow                    |
+| `--flow`        | `-f`  | Path to a JSON file containing the flow definition |
+
 ### `workforce flows runs list`
 
 List runs for content flows on the hub assigned to the default profile. When run interactively without pagination flags, you can page forward and backward through the results. Pass pagination flags or `--json` for non-interactive output.
