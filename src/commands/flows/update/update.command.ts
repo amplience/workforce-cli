@@ -1,11 +1,11 @@
 import {input} from '@inquirer/prompts'
-import {Command, Flags} from '@oclif/core'
+import {Flags} from '@oclif/core'
 
-import {getDefaultProfile, getProfile} from '../../../lib/credentials.js'
+import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
 import {renderUpdatedFlow} from './update.presenter.js'
 import {updateContentFlow, UpdatedFlow} from './update.service.js'
 
-export default class FlowsUpdate extends Command {
+export default class FlowsUpdate extends BaseCommandWithProfile<typeof FlowsUpdate> {
   static description = 'Update a content flow for the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
@@ -20,21 +20,7 @@ export default class FlowsUpdate extends Command {
   }
 
   async run(): Promise<UpdatedFlow> {
-    const {flags} = await this.parse(FlowsUpdate)
-
-    const profileName = await getDefaultProfile()
-
-    if (profileName === undefined) {
-      this.error('No default profile is set. Add one with "workforce profiles add".')
-    }
-
-    const profile = await getProfile(profileName)
-
-    if (profile === undefined) {
-      this.error(`Profile "${profileName}" does not exist`)
-    }
-
-    let {description, flow, id, label} = flags
+    let {description, flow, id, label} = this.flags
 
     if (id === undefined) {
       id = await input({message: 'Id'})
@@ -48,7 +34,7 @@ export default class FlowsUpdate extends Command {
       flow = await input({message: 'Flow (JSON)'})
     }
 
-    const updated = await updateContentFlow(profile.token, {description, flow, id, label})
+    const updated = await updateContentFlow(this.profile.token, {description, flow, id, label})
 
     this.log(renderUpdatedFlow(updated))
 

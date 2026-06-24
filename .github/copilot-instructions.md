@@ -19,6 +19,9 @@
 ```
 src/
   index.ts                         # Entry point — re-exports oclif run()
+  base-commands/                   # Shared oclif base command classes
+    base-command-with-profile.ts   # Base class that resolves the default profile + hub
+    base-command-with-profile.spec.ts
   commands/
     <command>/
       <command>.command.ts         # Top-level command implementation
@@ -47,13 +50,14 @@ src/
 - **Data-fetching logic lives in `*.service.ts` files.** Each command that fetches data has a co-located `<command>.service.ts` (e.g. a GraphQL query plus the function that runs it). When the same fetch is shared by several subcommands of a topic, put it in a topic-level `<topic>.service.ts` (e.g. `src/commands/profiles/profiles.service.ts`) and import it from the subcommands.
 - **Shared types live in `src/types/`**, grouped by domain (e.g. `src/types/flows.ts`, `src/types/hubs.ts`). Import them with `import type {...}`. Types that are specific to a single service/command may stay co-located in that file.
 - Keep `src/lib/` for genuinely cross-cutting helpers only (e.g. `credentials.ts`, `graphql.ts`, `table.ts`). Do not add per-command fetch logic here.
+- **Shared oclif base command classes live in `src/base-commands/`** (e.g. `base-command-with-profile.ts`). Use them to avoid repeating profile/hub resolution in every command — see [Commands that need the default profile](#commands-that-need-the-default-profile).
 - The compiled output goes to `dist/` — never edit `dist/` directly.
 - The binary entry point is `bin/run.js` (production) and `bin/dev.js` (development/ts-node).
 
 ## Adding a New Command
 
 1. Create `src/commands/<topic>/<command>/` directory.
-2. Create `<command>.command.ts` extending `Command` from `@oclif/core` with a **default export**.
+2. Create `<command>.command.ts` with a **default export**. Extend `BaseCommandWithProfile` from `src/base-commands/base-command-with-profile.ts` if the command needs the default profile/hub (see [Commands that need the default profile](#commands-that-need-the-default-profile)); otherwise extend `Command` from `@oclif/core`.
 3. Define `static description`, `static args`, `static flags`, and `static examples`.
 4. Create `index.ts` that re-exports the default: `export {default} from './<command>.command.js'`.
 5. Add a co-located `<command>.command.spec.ts` test file.
@@ -102,6 +106,52 @@ export default class MyCommand extends Command {
   }
 }
 ```
+
+## Commands that need the default profile
+
+Most commands operate against the hub assigned to the **default profile**. Do **not** re-implement the profile/hub lookup in each command — extend `BaseCommandWithProfile` from `src/base-commands/base-command-with-profile.ts` instead.
+
+`BaseCommandWithProfile` adds a `--profile` flag (via `static baseFlags`) to every command that extends it, letting users override the default profile per-invocation. During `init()` it resolves the profile and exposes it as a protected property:
+
+```ts
+protected profile: Profile & {hubId: string}
+```
+
+The profile is resolved from the `--profile` flag, falling back to the default profile when the flag is omitted. If resolution fails, `init()` calls `this.error()` (which halts the command before `run()`) when:
+
+- no profile is selected (no `--profile` and no default profile set),
+- the selected profile does not exist, or
+- the resolved profile has no hub assigned.
+
+By the time `run()` executes, `this.profile` is guaranteed to be a validated `Profile` with `hubId` typed as a `string` (never `undefined`), so you can destructure `token` and `hubId` directly.
+
+`BaseCommandWithProfile` follows the [oclif base class pattern](https://oclif.io/docs/base_class/): it is generic over the command type (`BaseCommandWithProfile<typeof MyCommand>`), parses flags and args in `init()`, and exposes them as `this.flags` and `this.args`. **Do not call `this.parse(MyCommand)` yourself** — read `this.flags`/`this.args` directly.
+
+```ts
+import {Flags} from '@oclif/core'
+
+import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
+import {fetchSomething} from './my-command.service.js'
+
+export default class MyCommand extends BaseCommandWithProfile<typeof MyCommand> {
+  static description = 'Does something with the default profile'
+  static enableJsonFlag = true
+  static flags = {
+    id: Flags.string({char: 'i', description: 'The id', required: false}),
+  }
+
+  async run(): Promise<MyData> {
+    const {flags} = this
+    const {hubId, token} = this.profile
+
+    const data = await fetchSomething(token, hubId, flags.id)
+    this.log(renderData(data))
+    return data
+  }
+}
+```
+
+**When not to use it:** if a command needs to behave differently when no hub is assigned (e.g. `whoami`, which warns and renders partial output rather than erroring), keep extending `Command` and resolve the profile manually with the helpers in `src/lib/credentials.ts`.
 
 ## Testing
 
