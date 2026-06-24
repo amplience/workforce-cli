@@ -1,13 +1,13 @@
 import {input} from '@inquirer/prompts'
-import {Command, Flags} from '@oclif/core'
+import {Flags} from '@oclif/core'
 
 import type {Flow} from '../../../types/flows.js'
 
-import {getDefaultProfile, getProfile} from '../../../lib/credentials.js'
+import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
 import {renderFlow} from './get.presenter.js'
 import {fetchContentFlow} from './get.service.js'
 
-export default class FlowsGet extends Command {
+export default class FlowsGet extends BaseCommandWithProfile {
   static description = 'Get a content flow by id for the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [`<%= config.bin %> <%= command.id %> --id Q29udGVudEZsb3c6MzBjOTIxMGY=`]
@@ -17,18 +17,7 @@ export default class FlowsGet extends Command {
 
   async run(): Promise<Flow> {
     const {flags} = await this.parse(FlowsGet)
-
-    const profileName = await getDefaultProfile()
-
-    if (profileName === undefined) {
-      this.error('No default profile is set. Add one with "workforce profiles add".')
-    }
-
-    const profile = await getProfile(profileName)
-
-    if (profile === undefined) {
-      this.error(`Profile "${profileName}" does not exist`)
-    }
+    const profile = await this.getProfileContext()
 
     let {id} = flags
 

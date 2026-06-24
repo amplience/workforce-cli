@@ -1,15 +1,15 @@
 import {select} from '@inquirer/prompts'
-import {Command, Flags} from '@oclif/core'
+import {Flags} from '@oclif/core'
 
 import type {FlowRunsPage, FlowRunsPagination} from '../../../../types/flows.js'
 
-import {getDefaultProfile, getProfile} from '../../../../lib/credentials.js'
+import {BaseCommandWithProfile} from '../../../../base-commands/base-command-with-profile.js'
 import {renderRuns} from './list.presenter.js'
 import {fetchContentFlowRuns} from './list.service.js'
 
 const DEFAULT_PAGE_SIZE = 20
 
-export default class FlowsRunsList extends Command {
+export default class FlowsRunsList extends BaseCommandWithProfile {
   static description = 'List runs for content flows on the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
@@ -28,23 +28,7 @@ export default class FlowsRunsList extends Command {
   async run(): Promise<FlowRunsPage> {
     const {flags} = await this.parse(FlowsRunsList)
 
-    const profileName = await getDefaultProfile()
-
-    if (profileName === undefined) {
-      this.error('No default profile is set. Add one with "workforce profiles add".')
-    }
-
-    const profile = await getProfile(profileName)
-
-    if (profile === undefined) {
-      this.error(`Profile "${profileName}" does not exist`)
-    }
-
-    if (profile.hubId === undefined) {
-      this.error('No hub is assigned to the default profile. Assign one with "workforce profiles set-hub".')
-    }
-
-    const {hubId, token} = profile
+    const {hubId, token} = await this.getProfileContext()
 
     const hasPaginationFlags =
       flags.first !== undefined || flags.last !== undefined || flags.after !== undefined || flags.before !== undefined

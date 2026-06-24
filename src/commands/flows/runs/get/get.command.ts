@@ -1,12 +1,12 @@
-import {Command, Flags} from '@oclif/core'
+import {Flags} from '@oclif/core'
 
 import type {FlowRun} from '../../../../types/flows.js'
 
-import {getDefaultProfile, getProfile} from '../../../../lib/credentials.js'
+import {BaseCommandWithProfile} from '../../../../base-commands/base-command-with-profile.js'
 import {renderRun} from './get.presenter.js'
 import {fetchContentFlowRun} from './get.service.js'
 
-export default class FlowsRunsGet extends Command {
+export default class FlowsRunsGet extends BaseCommandWithProfile {
   static description = 'Get a content flow run by id for the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [`<%= config.bin %> <%= command.id %> --id Q29udGVudEZsb3dSdW46MzBjOTIxMGY=`]
@@ -17,17 +17,7 @@ export default class FlowsRunsGet extends Command {
   async run(): Promise<FlowRun> {
     const {flags} = await this.parse(FlowsRunsGet)
 
-    const profileName = await getDefaultProfile()
-
-    if (profileName === undefined) {
-      this.error('No default profile is set. Add one with "workforce profiles add".')
-    }
-
-    const profile = await getProfile(profileName)
-
-    if (profile === undefined) {
-      this.error(`Profile "${profileName}" does not exist`)
-    }
+    const profile = await this.getProfileContext()
 
     const run = await fetchContentFlowRun(profile.token, flags.id)
 
