@@ -185,23 +185,37 @@ workforce flows get --id <flow-id>
 
 ### `workforce flows create`
 
-Create a content flow on the hub assigned to the default profile. The flow definition is read from a JSON file passed to `--flow`; the file must contain a `flow` property whose value is the flow definition (a JSON string). The `cmsHubId` is taken from the hub assigned to the default profile, so make sure the profile has a hub set (see `workforce profiles set-hub`).
+Create a content flow on the hub assigned to the default profile. The `cmsHubId` is taken from the hub assigned to the default profile, so make sure the profile has a hub set (see `workforce profiles set-hub`).
 
-Omit any of `--label`, `--description`, or `--flow` to be prompted for it interactively. Supports `--json` for machine-readable output.
+There are two ways to provide the flow:
+
+- Pass `--file` with a path to an exported flow JSON file that contains the `label`, `description`, and `flow` properties.
+- Pass `--label`, `--description`, and `--flow` individually, where `--flow` is the flow definition as a JSON string.
+
+`--file` cannot be combined with `--label`, `--description`, or `--flow`. When using the individual flags, omit any of them to be prompted interactively. Supports `--json` for machine-readable output.
+
+`--file` exists because exported flows are already a single JSON object containing `label`, `description`, and `flow`, so there is no need to copy each property out by hand. The `--flow` value is passed straight through to the API as a `String`, so provide the raw flow JSON rather than an escaped string. Because the flow JSON can be large, it is usually easiest to read it from a file, for example `--flow "$(cat ./flow.json)"`.
 
 ```sh
-# Provide all values up front
-workforce flows create --label <label> --description <description> --flow <flow-file>
+# Create from an exported flow file containing every property
+workforce flows create --file ./exported-flow.json
 
-# Interactive (prompts for label, description, and flow file path)
+# Provide the properties individually (--flow is a JSON string)
+workforce flows create --label "The Label" --description "The description" --flow "<flow JSON string>"
+
+# Read the flow JSON from a file
+workforce flows create --label "The Label" --description "The description" --flow "$(cat ./flow.json)"
+
+# Interactive (prompts for label, description, and the flow JSON string)
 workforce flows create
 ```
 
-| Flag            | Alias | Description                                        |
-| --------------- | ----- | -------------------------------------------------- |
-| `--label`       | `-l`  | Label of the content flow                          |
-| `--description` | `-d`  | Description of the content flow                    |
-| `--flow`        | `-f`  | Path to a JSON file containing the flow definition |
+| Flag            | Alias | Description                                                                    |
+| --------------- | ----- | ------------------------------------------------------------------------------ |
+| `--file`        | `-F`  | Path to an exported flow JSON file containing the label, description, and flow |
+| `--label`       | `-l`  | Label of the content flow                                                      |
+| `--description` | `-d`  | Description of the content flow                                                |
+| `--flow`        | `-f`  | The flow definition as a JSON string                                           |
 
 ### `workforce flows runs list`
 

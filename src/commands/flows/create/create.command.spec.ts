@@ -53,7 +53,7 @@ const sampleFlow: CreatedFlow = {
 describe('flows create', () => {
   let originalColumns: string | undefined
   let storedProfiles: string | undefined
-  let flowFileContent: string
+  let exportedFileContent: string
 
   beforeEach(async () => {
     vi.clearAllMocks()
@@ -61,13 +61,16 @@ describe('flows create', () => {
     originalColumns = process.env.COLUMNS
     // Render the table wide enough that cell values are not wrapped.
     process.env.COLUMNS = '200'
-    flowFileContent = JSON.stringify({flow: '{"nodes":[]}'})
+    exportedFileContent = JSON.stringify({
+      description: 'File description',
+      flow: '{"nodes":[]}',
+      label: 'File label',
+    })
 
     readFileMock.mockImplementation(async (filePath) => {
-      // The flow flag points at a JSON file on disk; anything else is the
-      // credentials file read by the profile helpers.
-      if (String(filePath).endsWith('.json') && !String(filePath).endsWith('credentials.json')) {
-        return flowFileContent
+      // Anything other than the credentials file is an exported flow file.
+      if (!String(filePath).endsWith('credentials.json')) {
+        return exportedFileContent
       }
 
       if (storedProfiles === undefined) {
@@ -93,7 +96,7 @@ describe('flows create', () => {
 
   it('errors when no default profile is set', async () => {
     const {error} = await captureOutput(async () =>
-      FlowsCreate.run(['--label', 'New', '--description', 'Desc', '--flow', './flow.json']),
+      FlowsCreate.run(['--label', 'New', '--description', 'Desc', '--flow', '{"nodes":[]}']),
     )
     expect(error?.message).to.contain('No default profile is set')
   })
@@ -103,7 +106,7 @@ describe('flows create', () => {
     mockCreatedFlow(sampleFlow)
 
     const {error} = await captureOutput(async () =>
-      FlowsCreate.run(['--label', 'New', '--description', 'Desc', '--flow', './flow.json']),
+      FlowsCreate.run(['--label', 'New', '--description', 'Desc', '--flow', '{"nodes":[]}']),
     )
     expect(error?.message).to.contain('does not have a hub assigned')
   })
@@ -113,7 +116,7 @@ describe('flows create', () => {
     mockCreatedFlow(sampleFlow)
 
     const {stdout} = await captureOutput(async () =>
-      FlowsCreate.run(['--label', 'Created label', '--description', 'Created description', '--flow', './flow.json']),
+      FlowsCreate.run(['--label', 'Created label', '--description', 'Created description', '--flow', '{"nodes":[]}']),
     )
 
     expect(stdout).toMatchInlineSnapshot(`
@@ -132,12 +135,12 @@ describe('flows create', () => {
     expect(inputMock).not.toHaveBeenCalled()
   })
 
-  it('sends all flags as variables', async () => {
+  it('sends the flag values as variables, with the flow as a raw string', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockCreatedFlow(sampleFlow)
 
     await captureOutput(async () =>
-      FlowsCreate.run(['--label', 'Created label', '--description', 'Created description', '--flow', './flow.json']),
+      FlowsCreate.run(['--label', 'Created label', '--description', 'Created description', '--flow', '{"nodes":[]}']),
     )
 
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
@@ -151,6 +154,36 @@ describe('flows create', () => {
     })
   })
 
+  it('creates a flow from an exported file', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockCreatedFlow(sampleFlow)
+
+    await captureOutput(async () => FlowsCreate.run(['--file', './exported-flow.json']))
+
+    expect(inputMock).not.toHaveBeenCalled()
+
+    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+    const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
+    const {variables} = JSON.parse(init.body) as {variables: Record<string, unknown>}
+    expect(variables).to.deep.equal({
+      cmsHubId: 'hub-123',
+      description: 'File description',
+      flow: '{"nodes":[]}',
+      label: 'File label',
+    })
+  })
+
+  it('errors when --file is combined with --label', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockCreatedFlow(sampleFlow)
+
+    const {error} = await captureOutput(async () =>
+      FlowsCreate.run(['--file', './exported-flow.json', '--label', 'Created label']),
+    )
+
+    expect(error?.message).to.contain('cannot also be provided')
+  })
+
   it('prompts interactively for fields not provided as flags', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockCreatedFlow(sampleFlow)
@@ -158,7 +191,7 @@ describe('flows create', () => {
     inputMock
       .mockResolvedValueOnce('Prompted label')
       .mockResolvedValueOnce('Prompted description')
-      .mockResolvedValueOnce('./flow.json')
+      .mockResolvedValueOnce('{"nodes":[]}')
 
     await captureOutput(async () => FlowsCreate.run([]))
 
@@ -175,7 +208,7 @@ describe('flows create', () => {
     })
   })
 
-  it('errors when the flow file cannot be read', async () => {
+  it('errors when the exported file cannot be read', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockCreatedFlow(sampleFlow)
 
@@ -189,35 +222,29 @@ describe('flows create', () => {
       throw error
     })
 
-    const {error} = await captureOutput(async () =>
-      FlowsCreate.run(['--label', 'Created label', '--description', 'Created description', '--flow', './missing.json']),
-    )
+    const {error} = await captureOutput(async () => FlowsCreate.run(['--file', './missing.json']))
 
     expect(error?.message).to.contain('Could not read flow file at "./missing.json"')
   })
 
-  it('errors when the flow file is not valid JSON', async () => {
+  it('errors when the exported file is not valid JSON', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockCreatedFlow(sampleFlow)
-    flowFileContent = '{not valid json'
+    exportedFileContent = '{not valid json'
 
-    const {error} = await captureOutput(async () =>
-      FlowsCreate.run(['--label', 'Created label', '--description', 'Created description', '--flow', './flow.json']),
-    )
+    const {error} = await captureOutput(async () => FlowsCreate.run(['--file', './exported-flow.json']))
 
     expect(error?.message).to.contain('is not valid JSON')
   })
 
-  it('errors when the flow file is missing a "flow" string property', async () => {
+  it('errors when the exported file is missing required properties', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockCreatedFlow(sampleFlow)
-    flowFileContent = JSON.stringify({nodes: []})
+    exportedFileContent = JSON.stringify({flow: '{"nodes":[]}'})
 
-    const {error} = await captureOutput(async () =>
-      FlowsCreate.run(['--label', 'Created label', '--description', 'Created description', '--flow', './flow.json']),
-    )
+    const {error} = await captureOutput(async () => FlowsCreate.run(['--file', './exported-flow.json']))
 
-    expect(error?.message).to.contain('must contain a "flow" string property')
+    expect(error?.message).to.contain('must contain "label", "description" and "flow" string properties')
   })
 
   it('returns the created flow as JSON', async () => {
@@ -231,7 +258,7 @@ describe('flows create', () => {
         '--description',
         'Created description',
         '--flow',
-        './flow.json',
+        '{"nodes":[]}',
         '--json',
       ]),
     )

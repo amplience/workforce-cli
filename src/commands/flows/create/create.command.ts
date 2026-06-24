@@ -10,12 +10,34 @@ export default class FlowsCreate extends Command {
   static description = 'Create a content flow for the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
-    `<%= config.bin %> <%= command.id %> --label <label> --description <description> --flow <flow-file>`,
+    `<%= config.bin %> <%= command.id %> --file ./exported-flow.json`,
+    `<%= config.bin %> <%= command.id %> --label "The Label" --description "The description" --flow "<flow JSON string>"`,
   ]
   static flags = {
-    description: Flags.string({char: 'd', description: 'The description of the content flow', required: false}),
-    flow: Flags.string({char: 'f', description: 'Path to a JSON file containing the flow definition', required: false}),
-    label: Flags.string({char: 'l', description: 'The label of the content flow', required: false}),
+    description: Flags.string({
+      char: 'd',
+      description: 'The description of the content flow',
+      exclusive: ['file'],
+      required: false,
+    }),
+    file: Flags.string({
+      char: 'F',
+      description: 'Path to an exported flow JSON file containing the label, description and flow',
+      exclusive: ['description', 'flow', 'label'],
+      required: false,
+    }),
+    flow: Flags.string({
+      char: 'f',
+      description: 'The flow definition as a JSON string',
+      exclusive: ['file'],
+      required: false,
+    }),
+    label: Flags.string({
+      char: 'l',
+      description: 'The label of the content flow',
+      exclusive: ['file'],
+      required: false,
+    }),
   }
 
   async run(): Promise<CreatedFlow> {
@@ -39,43 +61,47 @@ export default class FlowsCreate extends Command {
 
     const cmsHubId = profile.hubId
 
-    let {description, label} = flags
-    let flowPath = flags.flow
+    let description: string
+    let flow: string
+    let label: string
 
-    // Each field is required by the API. Prompt interactively for any value
-    // that was not supplied as a flag.
-    if (label === undefined) {
-      label = await input({message: 'Label'})
-    }
+    if (flags.file === undefined) {
+      // Properties supplied as individual flags. `--flow` is the raw flow JSON
+      // string. Prompt interactively for any value that was not provided.
+      label = flags.label ?? (await input({message: 'Label'}))
+      description = flags.description ?? (await input({message: 'Description'}))
+      flow = flags.flow ?? (await input({message: 'Flow (JSON)'}))
+    } else {
+      // A single exported flow file provides every property.
+      let fileContents: string
+      try {
+        fileContents = await readFile(flags.file, 'utf8')
+      } catch {
+        return this.error(`Could not read flow file at "${flags.file}"`)
+      }
 
-    if (description === undefined) {
-      description = await input({message: 'Description'})
-    }
+      let parsedFile: unknown
+      try {
+        parsedFile = JSON.parse(fileContents)
+      } catch {
+        return this.error(`Flow file at "${flags.file}" is not valid JSON`)
+      }
 
-    if (flowPath === undefined) {
-      flowPath = await input({message: 'Flow file path'})
-    }
+      const fileData = parsedFile as {description?: unknown; flow?: unknown; label?: unknown}
 
-    let flowFileContents: string
-    try {
-      flowFileContents = await readFile(flowPath, 'utf8')
-    } catch {
-      return this.error(`Could not read flow file at "${flowPath}"`)
-    }
+      if (
+        typeof fileData?.label !== 'string' ||
+        typeof fileData?.description !== 'string' ||
+        typeof fileData?.flow !== 'string'
+      ) {
+        return this.error(
+          `Flow file at "${flags.file}" must contain "label", "description" and "flow" string properties`,
+        )
+      }
 
-    let parsedFlowFile: unknown
-    try {
-      parsedFlowFile = JSON.parse(flowFileContents)
-    } catch {
-      return this.error(`Flow file at "${flowPath}" is not valid JSON`)
-    }
-
-    // The flow file wraps the flow definition in a `flow` property whose value
-    // is itself a JSON string. The API's `$flow` argument expects that inner
-    // string, so extract it rather than sending the whole file.
-    const flow = (parsedFlowFile as {flow?: unknown})?.flow
-    if (typeof flow !== 'string') {
-      return this.error(`Flow file at "${flowPath}" must contain a "flow" string property`)
+      label = fileData.label
+      description = fileData.description
+      flow = fileData.flow
     }
 
     const created = await createContentFlow(profile.token, {cmsHubId, description, flow, label})
