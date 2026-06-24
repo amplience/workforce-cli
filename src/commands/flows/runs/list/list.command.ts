@@ -9,7 +9,7 @@ import {fetchContentFlowRuns} from './list.service.js'
 
 const DEFAULT_PAGE_SIZE = 20
 
-export default class FlowsRunsList extends BaseCommandWithProfile {
+export default class FlowsRunsList extends BaseCommandWithProfile<typeof FlowsRunsList> {
   static description = 'List runs for content flows on the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
@@ -26,9 +26,8 @@ export default class FlowsRunsList extends BaseCommandWithProfile {
   }
 
   async run(): Promise<FlowRunsPage> {
-    const {flags} = await this.parse(FlowsRunsList)
-
-    const {hubId, token} = await this.getProfileContext()
+    const {flags} = this
+    const {hubId, token} = this.profile
 
     const hasPaginationFlags =
       flags.first !== undefined || flags.last !== undefined || flags.after !== undefined || flags.before !== undefined

@@ -5,7 +5,7 @@ import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-p
 import {renderUpdatedFlow} from './update.presenter.js'
 import {updateContentFlow, UpdatedFlow} from './update.service.js'
 
-export default class FlowsUpdate extends BaseCommandWithProfile {
+export default class FlowsUpdate extends BaseCommandWithProfile<typeof FlowsUpdate> {
   static description = 'Update a content flow for the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
@@ -20,11 +20,7 @@ export default class FlowsUpdate extends BaseCommandWithProfile {
   }
 
   async run(): Promise<UpdatedFlow> {
-    const {flags} = await this.parse(FlowsUpdate)
-
-    const profile = await this.getProfileContext()
-
-    let {description, flow, id, label} = flags
+    let {description, flow, id, label} = this.flags
 
     if (id === undefined) {
       id = await input({message: 'Id'})
@@ -38,7 +34,7 @@ export default class FlowsUpdate extends BaseCommandWithProfile {
       flow = await input({message: 'Flow (JSON)'})
     }
 
-    const updated = await updateContentFlow(profile.token, {description, flow, id, label})
+    const updated = await updateContentFlow(this.profile.token, {description, flow, id, label})
 
     this.log(renderUpdatedFlow(updated))
 

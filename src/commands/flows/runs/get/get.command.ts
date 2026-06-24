@@ -6,7 +6,7 @@ import {BaseCommandWithProfile} from '../../../../base-commands/base-command-wit
 import {renderRun} from './get.presenter.js'
 import {fetchContentFlowRun} from './get.service.js'
 
-export default class FlowsRunsGet extends BaseCommandWithProfile {
+export default class FlowsRunsGet extends BaseCommandWithProfile<typeof FlowsRunsGet> {
   static description = 'Get a content flow run by id for the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [`<%= config.bin %> <%= command.id %> --id Q29udGVudEZsb3dSdW46MzBjOTIxMGY=`]
@@ -15,14 +15,10 @@ export default class FlowsRunsGet extends BaseCommandWithProfile {
   }
 
   async run(): Promise<FlowRun> {
-    const {flags} = await this.parse(FlowsRunsGet)
-
-    const profile = await this.getProfileContext()
-
-    const run = await fetchContentFlowRun(profile.token, flags.id)
+    const run = await fetchContentFlowRun(this.profile.token, this.flags.id)
 
     if (run === undefined) {
-      this.error(`No flow run found with id "${flags.id}"`)
+      this.error(`No flow run found with id "${this.flags.id}"`)
     }
 
     this.log(renderRun(run))

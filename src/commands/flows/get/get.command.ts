@@ -7,7 +7,7 @@ import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-p
 import {renderFlow} from './get.presenter.js'
 import {fetchContentFlow} from './get.service.js'
 
-export default class FlowsGet extends BaseCommandWithProfile {
+export default class FlowsGet extends BaseCommandWithProfile<typeof FlowsGet> {
   static description = 'Get a content flow by id for the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [`<%= config.bin %> <%= command.id %> --id Q29udGVudEZsb3c6MzBjOTIxMGY=`]
@@ -16,16 +16,13 @@ export default class FlowsGet extends BaseCommandWithProfile {
   }
 
   async run(): Promise<Flow> {
-    const {flags} = await this.parse(FlowsGet)
-    const profile = await this.getProfileContext()
-
-    let {id} = flags
+    let {id} = this.flags
 
     if (id === undefined) {
       id = await input({message: 'Id'})
     }
 
-    const flow = await fetchContentFlow(profile.token, id)
+    const flow = await fetchContentFlow(this.profile.token, id)
 
     if (flow === undefined) {
       this.error(`No flow found with id "${id}"`)

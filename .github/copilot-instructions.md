@@ -111,19 +111,21 @@ export default class MyCommand extends Command {
 
 Most commands operate against the hub assigned to the **default profile**. Do **not** re-implement the profile/hub lookup in each command — extend `BaseCommandWithProfile` from `src/base-commands/base-command-with-profile.ts` instead.
 
-`BaseCommandWithProfile` exposes a single protected helper:
+`BaseCommandWithProfile` adds a `--profile` flag (via `static baseFlags`) to every command that extends it, letting users override the default profile per-invocation. During `init()` it resolves the profile and exposes it as a protected property:
 
 ```ts
-protected getProfileContext(): Promise<Profile & {hubId: string}>
+protected profile: Profile & {hubId: string}
 ```
 
-`getProfileContext()` resolves the default profile, then calls `this.error()` (which halts the command) when:
+The profile is resolved from the `--profile` flag, falling back to the default profile when the flag is omitted. If resolution fails, `init()` calls `this.error()` (which halts the command before `run()`) when:
 
-- no default profile is set,
-- the stored default profile no longer exists, or
+- no profile is selected (no `--profile` and no default profile set),
+- the selected profile does not exist, or
 - the resolved profile has no hub assigned.
 
-On success it returns the validated `Profile`, with `hubId` guaranteed to be a `string` (never `undefined`), so you can destructure `token` and `hubId` directly.
+By the time `run()` executes, `this.profile` is guaranteed to be a validated `Profile` with `hubId` typed as a `string` (never `undefined`), so you can destructure `token` and `hubId` directly.
+
+`BaseCommandWithProfile` follows the [oclif base class pattern](https://oclif.io/docs/base_class/): it is generic over the command type (`BaseCommandWithProfile<typeof MyCommand>`), parses flags and args in `init()`, and exposes them as `this.flags` and `this.args`. **Do not call `this.parse(MyCommand)` yourself** — read `this.flags`/`this.args` directly.
 
 ```ts
 import {Flags} from '@oclif/core'
@@ -131,7 +133,7 @@ import {Flags} from '@oclif/core'
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
 import {fetchSomething} from './my-command.service.js'
 
-export default class MyCommand extends BaseCommandWithProfile {
+export default class MyCommand extends BaseCommandWithProfile<typeof MyCommand> {
   static description = 'Does something with the default profile'
   static enableJsonFlag = true
   static flags = {
@@ -139,8 +141,8 @@ export default class MyCommand extends BaseCommandWithProfile {
   }
 
   async run(): Promise<MyData> {
-    const {flags} = await this.parse(MyCommand)
-    const {hubId, token} = await this.getProfileContext()
+    const {flags} = this
+    const {hubId, token} = this.profile
 
     const data = await fetchSomething(token, hubId, flags.id)
     this.log(renderData(data))
