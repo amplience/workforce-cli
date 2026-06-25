@@ -14,6 +14,9 @@
     "@oclif/plugin-plugins": "^5",
     "tty-table": "^5.0.0"
   },
+  "optionalDependencies": {
+    "@github/keytar": "^7.10.6"
+  },
   "devDependencies": {
     "@commitlint/cli": "^21.0.2",
     "@commitlint/config-conventional": "^21.0.2",

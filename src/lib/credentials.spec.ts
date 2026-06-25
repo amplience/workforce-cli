@@ -18,6 +18,7 @@ import {
   setDefaultProfile,
   setProfileHub,
 } from './credentials.js'
+import {deleteToken, getToken, setToken} from './keychain.js'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
@@ -29,9 +30,18 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   }
 })
 
+vi.mock('./keychain.js', () => ({
+  deleteToken: vi.fn(),
+  getToken: vi.fn(),
+  setToken: vi.fn(),
+}))
+
 const readFileMock = vi.mocked(readFile)
 const writeFileMock = vi.mocked(writeFile)
 const mkdirMock = vi.mocked(mkdir)
+const getTokenMock = vi.mocked(getToken)
+const setTokenMock = vi.mocked(setToken)
+const deleteTokenMock = vi.mocked(deleteToken)
 
 const expectedPath = path.join(homedir(), '.amplience', 'workforce', 'credentials.json')
 
@@ -70,6 +80,9 @@ describe('credentials', () => {
     readFileMock.mockReset()
     writeFileMock.mockReset()
     mkdirMock.mockReset()
+    getTokenMock.mockReset()
+    setTokenMock.mockReset()
+    deleteTokenMock.mockReset()
     // eslint-disable-next-line unicorn/no-useless-undefined
     mkdirMock.mockResolvedValue(undefined)
     // eslint-disable-next-line unicorn/no-useless-undefined
@@ -175,6 +188,21 @@ describe('credentials', () => {
       stubStoredCredentials({profiles: {dev: {token: 'abc'}}})
 
       expect(await getProfile('prod')).toBeUndefined()
+    })
+
+    it('resolves a keychain-backed token from the OS keychain', async () => {
+      stubStoredCredentials({profiles: {dev: {hubId: 'hub-1', tokenStorage: 'keychain'}}})
+      getTokenMock.mockResolvedValue('secret')
+
+      expect(await getProfile('dev')).toEqual({hubId: 'hub-1', token: 'secret'})
+      expect(getTokenMock).toHaveBeenCalledWith('dev')
+    })
+
+    it('throws when a keychain-backed token is missing from the keychain', async () => {
+      stubStoredCredentials({profiles: {dev: {tokenStorage: 'keychain'}}})
+      getTokenMock.mockResolvedValue(null)
+
+      await expect(getProfile('dev')).rejects.toThrow('No token is stored in the OS keychain for profile "dev".')
     })
   })
 
@@ -285,6 +313,33 @@ describe('credentials', () => {
       await expect(addProfile('dev', {token: 'new'})).rejects.toThrow('Profile "dev" already exists')
       expect(writeFileMock).not.toHaveBeenCalled()
     })
+
+    it('stores the token in the keychain and omits it from the file when useKeychain is set', async () => {
+      stubMissingFile()
+
+      await addProfile('dev', {token: 'abc', useKeychain: true})
+
+      expect(setTokenMock).toHaveBeenCalledWith('dev', 'abc')
+      const written = lastWrittenCredentials()
+      expect(written.profiles).toEqual({dev: {tokenStorage: 'keychain'}})
+    })
+
+    it('includes the hub for a keychain-backed profile', async () => {
+      stubStoredCredentials({default: 'dev', profiles: {dev: {token: 'abc'}}})
+
+      await addProfile('prod', {hubId: 'hub-9', token: 'xyz', useKeychain: true})
+
+      const written = lastWrittenCredentials()
+      expect(written.profiles.prod).toEqual({hubId: 'hub-9', tokenStorage: 'keychain'})
+    })
+
+    it('does not write the profile when storing the token in the keychain fails', async () => {
+      stubMissingFile()
+      setTokenMock.mockRejectedValue(new Error('keychain locked'))
+
+      await expect(addProfile('dev', {token: 'abc', useKeychain: true})).rejects.toThrow('keychain locked')
+      expect(writeFileMock).not.toHaveBeenCalled()
+    })
   })
 
   describe('removeProfile', () => {
@@ -322,6 +377,34 @@ describe('credentials', () => {
 
       await expect(removeProfile('prod')).rejects.toThrow('Profile "prod" does not exist')
       expect(writeFileMock).not.toHaveBeenCalled()
+    })
+
+    it('deletes the keychain entry for a keychain-backed profile', async () => {
+      stubStoredCredentials({profiles: {dev: {tokenStorage: 'keychain'}, prod: {token: 'xyz'}}})
+
+      await removeProfile('dev')
+
+      expect(deleteTokenMock).toHaveBeenCalledWith('dev')
+      const written = lastWrittenCredentials()
+      expect(written.profiles).toEqual({prod: {token: 'xyz'}})
+    })
+
+    it('does not touch the keychain for a file-backed profile', async () => {
+      stubStoredCredentials({profiles: {dev: {token: 'abc'}}})
+
+      await removeProfile('dev')
+
+      expect(deleteTokenMock).not.toHaveBeenCalled()
+    })
+
+    it('still removes the profile when keychain cleanup fails', async () => {
+      stubStoredCredentials({profiles: {dev: {tokenStorage: 'keychain'}}})
+      deleteTokenMock.mockRejectedValue(new Error('keychain locked'))
+
+      await removeProfile('dev')
+
+      const written = lastWrittenCredentials()
+      expect(written.profiles).toEqual({})
     })
   })
 })

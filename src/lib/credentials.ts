@@ -2,14 +2,48 @@ import {mkdir, readFile, writeFile} from 'node:fs/promises'
 import {homedir} from 'node:os'
 import path from 'node:path'
 
+import {deleteToken, getToken, setToken} from './keychain.js'
+
+/**
+ * Where a profile's token is stored. `file` keeps the token in the credentials
+ * file (the default and original behaviour); `keychain` keeps it in the OS
+ * keychain and omits it from the file.
+ */
+export type TokenStorage = 'file' | 'keychain'
+
+/**
+ * A profile as persisted in the credentials file. The token is only present for
+ * file-backed profiles; keychain-backed profiles store the secret in the OS
+ * keychain instead. A missing `tokenStorage` means `file` for backward
+ * compatibility with profiles created before keychain support existed.
+ */
+export type StoredProfile = {
+  hubId?: string
+  token?: string
+  tokenStorage?: TokenStorage
+}
+
+/**
+ * A profile with its token resolved from wherever it is stored. This is the
+ * shape commands consume, so `token` is always present.
+ */
 export type Profile = {
   hubId?: string
   token: string
 }
 
+/**
+ * Options for creating a new profile.
+ */
+export type AddProfileOptions = {
+  hubId?: string
+  token: string
+  useKeychain?: boolean
+}
+
 export type CredentialsFile = {
   default?: string
-  profiles: Record<string, Profile>
+  profiles: Record<string, StoredProfile>
 }
 
 const CREDENTIALS_DIR = path.join('.amplience', 'workforce')
@@ -63,11 +97,35 @@ export async function profileExists(name: string): Promise<boolean> {
 }
 
 /**
- * Read a single profile by name, or `undefined` if it does not exist.
+ * Read a single profile by name with its token resolved, or `undefined` if it
+ * does not exist. For keychain-backed profiles the token is fetched from the OS
+ * keychain; throws a descriptive error if it cannot be retrieved.
  */
 export async function getProfile(name: string): Promise<Profile | undefined> {
   const credentials = await readCredentials()
-  return credentials.profiles[name]
+  const stored = credentials.profiles[name]
+
+  if (stored === undefined) {
+    return undefined
+  }
+
+  if (stored.tokenStorage === 'keychain') {
+    let token: null | string
+    try {
+      token = await getToken(name)
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error)
+      throw new Error(`Could not read the token for profile "${name}" from the OS keychain: ${reason}`)
+    }
+
+    if (token === null) {
+      throw new Error(`No token is stored in the OS keychain for profile "${name}".`)
+    }
+
+    return {hubId: stored.hubId, token}
+  }
+
+  return {hubId: stored.hubId, token: stored.token ?? ''}
 }
 
 /**
@@ -126,18 +184,32 @@ export async function setProfileHub(name: string, hubId: string): Promise<void> 
 /**
  * Add a new profile to the credentials file. Throws if a profile with the same
  * name already exists. The credentials directory and file are created with
- * restrictive permissions because they store a long-lived secret.
+ * restrictive permissions because they may store a long-lived secret.
+ *
+ * When `useKeychain` is set the token is written to the OS keychain and omitted
+ * from the credentials file. If storing the token in the keychain fails, the
+ * profile is not written so no orphaned entry is left behind.
  */
-export async function addProfile(name: string, profile: Profile): Promise<void> {
+export async function addProfile(name: string, options: AddProfileOptions): Promise<void> {
   const credentials = await readCredentials()
 
   if (Object.hasOwn(credentials.profiles, name)) {
     throw new Error(`Profile "${name}" already exists`)
   }
 
+  const {hubId, token, useKeychain} = options
+
+  let stored: StoredProfile
+  if (useKeychain) {
+    await setToken(name, token)
+    stored = hubId === undefined ? {tokenStorage: 'keychain'} : {hubId, tokenStorage: 'keychain'}
+  } else {
+    stored = hubId === undefined ? {token} : {hubId, token}
+  }
+
   const isFirstProfile = Object.keys(credentials.profiles).length === 0
 
-  credentials.profiles[name] = profile
+  credentials.profiles[name] = stored
 
   if (isFirstProfile) {
     credentials.default = name
@@ -155,6 +227,18 @@ export async function removeProfile(name: string): Promise<void> {
 
   if (!Object.hasOwn(credentials.profiles, name)) {
     throw new Error(`Profile "${name}" does not exist`)
+  }
+
+  const stored = credentials.profiles[name]
+
+  if (stored.tokenStorage === 'keychain') {
+    // Best-effort cleanup: never block removal of the profile because the
+    // keychain entry could not be deleted.
+    try {
+      await deleteToken(name)
+    } catch {
+      // ignore keychain cleanup failures
+    }
   }
 
   delete credentials.profiles[name]

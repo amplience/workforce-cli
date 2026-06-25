@@ -1,8 +1,9 @@
-import {input, password, select} from '@inquirer/prompts'
+import {confirm, input, password, select} from '@inquirer/prompts'
 import {captureOutput} from '@oclif/test'
 import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {isKeychainAvailable, setToken} from '../../../lib/keychain.js'
 import ProfilesAdd from './add.command.js'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
@@ -16,9 +17,18 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 })
 
 vi.mock('@inquirer/prompts', () => ({
+  confirm: vi.fn(),
   input: vi.fn(),
   password: vi.fn(),
   select: vi.fn(),
+}))
+
+vi.mock('../../../lib/keychain.js', () => ({
+  deleteToken: vi.fn(),
+  getToken: vi.fn(),
+  isKeychainAvailable: vi.fn(),
+  KEYCHAIN_SERVICE: 'workforce-cli',
+  setToken: vi.fn(),
 }))
 
 const readFileMock = vi.mocked(readFile)
@@ -26,6 +36,9 @@ const writeFileMock = vi.mocked(writeFile)
 const inputMock = vi.mocked(input)
 const passwordMock = vi.mocked(password)
 const selectMock = vi.mocked(select)
+const confirmMock = vi.mocked(confirm)
+const isKeychainAvailableMock = vi.mocked(isKeychainAvailable)
+const setTokenMock = vi.mocked(setToken)
 
 function mockHubsResponse(hubs: Array<{id: string; name: string}>): void {
   const fetchMock = vi.fn().mockResolvedValue({
@@ -43,6 +56,10 @@ describe('profiles add', () => {
   let store: string | undefined
 
   beforeEach(() => {
+    isKeychainAvailableMock.mockResolvedValue(false)
+    // eslint-disable-next-line unicorn/no-useless-undefined
+    setTokenMock.mockResolvedValue(undefined)
+
     readFileMock.mockImplementation(async () => {
       if (store === undefined) {
         const error = new Error('ENOENT') as Error & {code: string}
@@ -66,7 +83,7 @@ describe('profiles add', () => {
 
   it('adds a profile with flags', async () => {
     const {stdout} = await captureOutput(async () => ProfilesAdd.run(['--name', 'dev', '--token', 'abc123']))
-    expect(stdout).toEqual(`Profile "dev" added\n`)
+    expect(stdout).toEqual(`Profile "dev" added\nToken stored in the credentials file.\n`)
     expect(writeFileMock.mock.calls[0][1]).toMatchInlineSnapshot(`
       "{
         "profiles": {
@@ -96,7 +113,7 @@ describe('profiles add', () => {
 
   it('accepts a kebab-case profile name', async () => {
     const {stdout} = await captureOutput(async () => ProfilesAdd.run(['--name', 'staging-eu', '--token', 'abc123']))
-    expect(stdout).toEqual(`Profile "staging-eu" added\n`)
+    expect(stdout).toEqual(`Profile "staging-eu" added\nToken stored in the credentials file.\n`)
     expect(writeFileMock.mock.calls[0][1]).toMatchInlineSnapshot(`
       "{
         "profiles": {
@@ -156,7 +173,7 @@ describe('profiles add', () => {
 
     const {stdout} = await captureOutput(async () => ProfilesAdd.run(['--name', 'dev']))
 
-    expect(stdout).toEqual(`Profile "dev" added\n`)
+    expect(stdout).toEqual(`Profile "dev" added\nToken stored in the credentials file.\n`)
     expect(fetch).toHaveBeenCalledOnce()
     expect(selectMock).toHaveBeenCalledWith({
       choices: [
@@ -185,7 +202,7 @@ describe('profiles add', () => {
 
     const {stdout} = await captureOutput(async () => ProfilesAdd.run(['--name', 'dev']))
 
-    expect(stdout).toEqual(`Profile "dev" added\n`)
+    expect(stdout).toEqual(`Profile "dev" added\nToken stored in the credentials file.\n`)
     expect(fetch).toHaveBeenCalledOnce()
     expect(selectMock).not.toHaveBeenCalled()
     expect(writeFileMock.mock.calls[0][1]).toMatchInlineSnapshot(`
@@ -241,6 +258,85 @@ describe('profiles add', () => {
     const {stdout} = await captureOutput(async () => ProfilesAdd.run(['--token', 'abc123']))
 
     expect(inputMock).toHaveBeenCalledOnce()
-    expect(stdout).toEqual(`Profile "dev" added\n`)
+    expect(stdout).toEqual(`Profile "dev" added\nToken stored in the credentials file.\n`)
+  })
+
+  it('stores the token in the keychain and omits it from the file when --keychain is passed', async () => {
+    isKeychainAvailableMock.mockResolvedValue(true)
+
+    const {stdout} = await captureOutput(async () =>
+      ProfilesAdd.run(['--name', 'dev', '--token', 'abc123', '--keychain']),
+    )
+
+    expect(stdout).toEqual(`Profile "dev" added\nToken stored securely in the OS keychain.\n`)
+    expect(setTokenMock).toHaveBeenCalledWith('dev', 'abc123')
+    expect(writeFileMock.mock.calls[0][1]).toMatchInlineSnapshot(`
+      "{
+        "profiles": {
+          "dev": {
+            "tokenStorage": "keychain"
+          }
+        },
+        "default": "dev"
+      }
+      "
+    `)
+  })
+
+  it('errors when --keychain is passed but the keychain is unavailable', async () => {
+    isKeychainAvailableMock.mockResolvedValue(false)
+
+    const {error} = await captureOutput(async () =>
+      ProfilesAdd.run(['--name', 'dev', '--token', 'abc123', '--keychain']),
+    )
+
+    expect(error?.message).to.contain('The OS keychain is not available on this system.')
+    expect(setTokenMock).not.toHaveBeenCalled()
+    expect(writeFileMock).not.toHaveBeenCalled()
+  })
+
+  it('stores the token in the file when --no-keychain is passed even if the keychain is available', async () => {
+    isKeychainAvailableMock.mockResolvedValue(true)
+
+    await captureOutput(async () => ProfilesAdd.run(['--name', 'dev', '--token', 'abc123', '--no-keychain']))
+
+    expect(setTokenMock).not.toHaveBeenCalled()
+    expect(confirmMock).not.toHaveBeenCalled()
+    expect(writeFileMock.mock.calls[0][1]).toMatchInlineSnapshot(`
+      "{
+        "profiles": {
+          "dev": {
+            "token": "abc123"
+          }
+        },
+        "default": "dev"
+      }
+      "
+    `)
+  })
+
+  it('prompts to use the keychain for an interactive run and stores there when confirmed', async () => {
+    isKeychainAvailableMock.mockResolvedValue(true)
+    passwordMock.mockResolvedValue('abc123')
+    confirmMock.mockResolvedValue(true)
+    mockHubsResponse([])
+
+    const {stdout} = await captureOutput(async () => ProfilesAdd.run(['--name', 'dev']))
+
+    expect(confirmMock).toHaveBeenCalledWith({
+      default: true,
+      message: 'Store this token securely in your OS keychain?',
+    })
+    expect(setTokenMock).toHaveBeenCalledWith('dev', 'abc123')
+    expect(stdout).toEqual(`Profile "dev" added\nToken stored securely in the OS keychain.\n`)
+  })
+
+  it('does not prompt for the keychain on non-interactive runs', async () => {
+    isKeychainAvailableMock.mockResolvedValue(true)
+
+    await captureOutput(async () => ProfilesAdd.run(['--name', 'dev', '--token', 'abc123']))
+
+    expect(confirmMock).not.toHaveBeenCalled()
+    expect(setTokenMock).not.toHaveBeenCalled()
   })
 })
