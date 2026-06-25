@@ -50,6 +50,11 @@ const sampleFlow: CreatedFlow = {
   label: 'Created label',
 }
 
+// The raw flow JSON sent to the API once decoded.
+const rawFlow = '{"nodes":[]}'
+// The escaped JSON string a user passes to --flow.
+const escapedFlow = JSON.stringify(rawFlow)
+
 describe('flows create', () => {
   let originalColumns: string | undefined
   let storedProfiles: string | undefined
@@ -116,7 +121,7 @@ describe('flows create', () => {
     mockCreatedFlow(sampleFlow)
 
     const {stdout} = await captureOutput(async () =>
-      FlowsCreate.run(['--label', 'Created label', '--description', 'Created description', '--flow', '{"nodes":[]}']),
+      FlowsCreate.run(['--label', 'Created label', '--description', 'Created description', '--flow', escapedFlow]),
     )
 
     expect(stdout).toMatchInlineSnapshot(`
@@ -135,12 +140,12 @@ describe('flows create', () => {
     expect(inputMock).not.toHaveBeenCalled()
   })
 
-  it('sends the flag values as variables, with the flow as a raw string', async () => {
+  it('decodes the escaped flow and sends the flag values as variables', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockCreatedFlow(sampleFlow)
 
     await captureOutput(async () =>
-      FlowsCreate.run(['--label', 'Created label', '--description', 'Created description', '--flow', '{"nodes":[]}']),
+      FlowsCreate.run(['--label', 'Created label', '--description', 'Created description', '--flow', escapedFlow]),
     )
 
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
@@ -149,9 +154,38 @@ describe('flows create', () => {
     expect(variables).to.deep.equal({
       cmsHubId: 'hub-123',
       description: 'Created description',
-      flow: '{"nodes":[]}',
+      flow: rawFlow,
       label: 'Created label',
     })
+  })
+
+  it('errors when --flow is not valid escaped JSON', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockCreatedFlow(sampleFlow)
+
+    const {error} = await captureOutput(async () =>
+      FlowsCreate.run([
+        '--label',
+        'Created label',
+        '--description',
+        'Created description',
+        '--flow',
+        '{not valid json',
+      ]),
+    )
+
+    expect(error?.message).to.contain('The --flow value is not valid escaped JSON')
+  })
+
+  it('errors when --flow does not decode to a string', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockCreatedFlow(sampleFlow)
+
+    const {error} = await captureOutput(async () =>
+      FlowsCreate.run(['--label', 'Created label', '--description', 'Created description', '--flow', rawFlow]),
+    )
+
+    expect(error?.message).to.contain('The --flow value must be an escaped JSON string')
   })
 
   it('creates a flow from an exported file', async () => {
@@ -191,7 +225,7 @@ describe('flows create', () => {
     inputMock
       .mockResolvedValueOnce('Prompted label')
       .mockResolvedValueOnce('Prompted description')
-      .mockResolvedValueOnce('{"nodes":[]}')
+      .mockResolvedValueOnce(escapedFlow)
 
     await captureOutput(async () => FlowsCreate.run([]))
 
@@ -203,7 +237,7 @@ describe('flows create', () => {
     expect(variables).to.deep.equal({
       cmsHubId: 'hub-123',
       description: 'Prompted description',
-      flow: '{"nodes":[]}',
+      flow: rawFlow,
       label: 'Prompted label',
     })
   })
@@ -258,7 +292,7 @@ describe('flows create', () => {
         '--description',
         'Created description',
         '--flow',
-        '{"nodes":[]}',
+        escapedFlow,
         '--json',
       ]),
     )

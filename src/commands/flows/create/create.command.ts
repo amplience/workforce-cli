@@ -11,7 +11,7 @@ export default class FlowsCreate extends Command {
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --file ./exported-flow.json`,
-    `<%= config.bin %> <%= command.id %> --label "The Label" --description "The description" --flow "<flow JSON string>"`,
+    `<%= config.bin %> <%= command.id %> --label "The Label" --description "The description" --flow "<escaped flow JSON string>"`,
   ]
   static flags = {
     description: Flags.string({
@@ -28,7 +28,7 @@ export default class FlowsCreate extends Command {
     }),
     flow: Flags.string({
       char: 'f',
-      description: 'The flow definition as a JSON string',
+      description: 'The flow definition as an escaped JSON string',
       exclusive: ['file'],
       required: false,
     }),
@@ -66,13 +66,29 @@ export default class FlowsCreate extends Command {
     let label: string
 
     if (flags.file === undefined) {
-      // Properties supplied as individual flags. `--flow` is the raw flow JSON
-      // string. Prompt interactively for any value that was not provided.
+      // Properties supplied as individual flags. `--flow` is an escaped JSON
+      // string, so decode it before sending. Prompt interactively for any
+      // value that was not provided.
       label = flags.label ?? (await input({message: 'Label'}))
       description = flags.description ?? (await input({message: 'Description'}))
-      flow = flags.flow ?? (await input({message: 'Flow (JSON)'}))
+      const rawFlow = flags.flow ?? (await input({message: 'Flow (escaped JSON)'}))
+
+      let decodedFlow: unknown
+      try {
+        decodedFlow = JSON.parse(rawFlow)
+      } catch {
+        return this.error('The --flow value is not valid escaped JSON')
+      }
+
+      if (typeof decodedFlow !== 'string') {
+        return this.error('The --flow value must be an escaped JSON string')
+      }
+
+      flow = decodedFlow
     } else {
-      // A single exported flow file provides every property.
+      // A single exported flow file provides every property. Its `flow`
+      // property already holds the escaped JSON string, so it is sent to the
+      // API as-is (only the wrapper object is parsed here).
       let fileContents: string
       try {
         fileContents = await readFile(flags.file, 'utf8')
