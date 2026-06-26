@@ -1,6 +1,6 @@
 import type {Flow} from '../../../types/flows.js'
 
-import {fetchContentFlows} from '../list/list.service.js'
+import {fetchContentFlows} from '../flows.service.js'
 
 const EXPORT_PAGE_SIZE = 50
 

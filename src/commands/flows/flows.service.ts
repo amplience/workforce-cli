@@ -1,6 +1,6 @@
-import type {Flow, FlowRunsPagination, FlowsPage, PageInfo} from '../../../types/flows.js'
+import type {Flow, FlowRunsPagination, FlowsPage, PageInfo} from '../../types/flows.js'
 
-import {graphqlRequest} from '../../../lib/graphql.js'
+import {graphqlRequest} from '../../lib/graphql.js'
 
 const LIST_CONTENT_FLOWS_QUERY = `query ListContentFlows(
   $hubId: ID!
