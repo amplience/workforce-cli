@@ -137,7 +137,7 @@ describe('flows update', () => {
       .mockResolvedValueOnce('mock-flow-id')
       .mockResolvedValueOnce('Prompted label')
       .mockResolvedValueOnce('Prompted description')
-      .mockResolvedValueOnce('{"nodes":[]}')
+      .mockResolvedValueOnce(JSON.stringify('{"nodes":[]}'))
 
     await captureOutput(async () => FlowsUpdate.run([]))
 
