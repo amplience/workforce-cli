@@ -146,6 +146,8 @@ Inspect content flows on the hub assigned to the default profile.
 
 These commands output a human-readable table by default and support `--json` for machine-readable output.
 
+The flow definition itself is held in the `flow` field as an **escaped JSON string** (a JSON string literal whose contents are themselves JSON). It is omitted from the human-readable tables but included in `--json` output, where it appears escaped. This is the same representation `flows create` expects for its `--flow` flag, so output from `flows get --json` can be fed back into `flows create`.
+
 ### `workforce flows list`
 
 List content flows on the hub assigned to the default profile. When run interactively without pagination flags, you can page forward and backward through the results. Pass pagination flags or `--json` for non-interactive output.
@@ -173,7 +175,7 @@ workforce flows list --last 10 --before Y3Vyc29yOjEw
 
 ### `workforce flows get`
 
-Get a single content flow by its id.
+Get a single content flow by its id. The `flow` field is returned as an escaped JSON string in `--json` output (it is not shown in the table).
 
 ```sh
 workforce flows get --id <flow-id>
@@ -182,6 +184,40 @@ workforce flows get --id <flow-id>
 | Flag   | Alias | Description                     |
 | ------ | ----- | ------------------------------- |
 | `--id` | `-i`  | ID of the content flow to fetch |
+
+### `workforce flows create`
+
+Create a content flow on the hub assigned to the default profile. The `cmsHubId` is taken from the hub assigned to the default profile, so make sure the profile has a hub set (see `workforce profiles set-hub`).
+
+There are two ways to provide the flow:
+
+- Pass `--file` with a path to an exported flow JSON file that contains the `label`, `description`, and `flow` properties.
+- Pass `--label`, `--description`, and `--flow` individually, where `--flow` is the flow definition as an escaped JSON string.
+
+`--file` cannot be combined with `--label`, `--description`, or `--flow`. When using the individual flags, omit any of them to be prompted interactively. Supports `--json` for machine-readable output.
+
+`--file` exists because exported flows are already a single JSON object containing `label`, `description`, and `flow`, so there is no need to copy each property out by hand. The `--flow` value is an escaped JSON string (the same representation `flow` has inside an exported file); the command decodes it before sending it to the API. Because the flow JSON can be large, it is usually easiest to read it from a file, for example `--flow "$(cat ./flow.json)"`.
+
+```sh
+# Create from an exported flow file containing every property
+workforce flows create --file ./exported-flow.json
+
+# Provide the properties individually (--flow is an escaped JSON string)
+workforce flows create --label "The Label" --description "The description" --flow "<escaped flow JSON string>"
+
+# Read the escaped flow JSON from a file
+workforce flows create --label "The Label" --description "The description" --flow "$(cat ./flow.json)"
+
+# Interactive (prompts for label, description, and the escaped flow JSON string)
+workforce flows create
+```
+
+| Flag            | Alias | Description                                                                    |
+| --------------- | ----- | ------------------------------------------------------------------------------ |
+| `--file`        | `-F`  | Path to an exported flow JSON file containing the label, description, and flow |
+| `--label`       | `-l`  | Label of the content flow                                                      |
+| `--description` | `-d`  | Description of the content flow                                                |
+| `--flow`        | `-f`  | The flow definition as an escaped JSON string                                  |
 
 ### `workforce flows runs list`
 
