@@ -106,16 +106,6 @@ describe('flows create', () => {
     expect(error?.message).to.contain('No default profile is set')
   })
 
-  it('errors when the default profile has no hub assigned', async () => {
-    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {token: 'abc123'}}})
-    mockCreatedFlow(sampleFlow)
-
-    const {error} = await captureOutput(async () =>
-      FlowsCreate.run(['--label', 'New', '--description', 'Desc', '--flow', '{"nodes":[]}']),
-    )
-    expect(error?.message).to.contain('does not have a hub assigned')
-  })
-
   it('creates a flow with flags and renders it', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockCreatedFlow(sampleFlow)

@@ -1,12 +1,12 @@
 import {input} from '@inquirer/prompts'
-import {Command, Flags} from '@oclif/core'
+import {Flags} from '@oclif/core'
 import {readFile} from 'node:fs/promises'
 
-import {getDefaultProfile, getProfile} from '../../../lib/credentials.js'
+import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
 import {renderCreatedFlow} from './create.presenter.js'
 import {createContentFlow, CreatedFlow} from './create.service.js'
 
-export default class FlowsCreate extends Command {
+export default class FlowsCreate extends BaseCommandWithProfile<typeof FlowsCreate> {
   static description = 'Create a content flow for the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
@@ -42,24 +42,6 @@ export default class FlowsCreate extends Command {
 
   async run(): Promise<CreatedFlow> {
     const {flags} = await this.parse(FlowsCreate)
-
-    const profileName = await getDefaultProfile()
-
-    if (profileName === undefined) {
-      this.error('No default profile is set. Add one with "workforce profiles add".')
-    }
-
-    const profile = await getProfile(profileName)
-
-    if (profile === undefined) {
-      this.error(`Profile "${profileName}" does not exist`)
-    }
-
-    if (profile.hubId === undefined) {
-      this.error(`Profile "${profileName}" does not have a hub assigned. Set one with "workforce profiles set-hub".`)
-    }
-
-    const cmsHubId = profile.hubId
 
     let description: string
     let flow: string
@@ -120,7 +102,12 @@ export default class FlowsCreate extends Command {
       flow = fileData.flow
     }
 
-    const created = await createContentFlow(profile.token, {cmsHubId, description, flow, label})
+    const created = await createContentFlow(this.profile.token, {
+      cmsHubId: this.profile.hubId,
+      description,
+      flow,
+      label,
+    })
 
     this.log(renderCreatedFlow(created))
 
