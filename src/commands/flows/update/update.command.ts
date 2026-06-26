@@ -40,11 +40,15 @@ export default class FlowsUpdate extends BaseCommandWithProfile<typeof FlowsUpda
       if (label === undefined && description === undefined && flow === undefined) {
         label = await input({message: 'Label'})
         description = await input({message: 'Description'})
-        const rawFlow = await input({message: 'Flow (escaped JSON)'})
+        flow = await input({message: 'Flow (escaped JSON)'})
+      }
 
+      // `--flow` (or the prompt) is an escaped JSON string, so decode it before
+      // sending, matching the behaviour of `flows create`.
+      if (flow !== undefined) {
         let decodedFlow: unknown
         try {
-          decodedFlow = JSON.parse(rawFlow)
+          decodedFlow = JSON.parse(flow)
         } catch {
           return this.error('The --flow value is not valid escaped JSON')
         }

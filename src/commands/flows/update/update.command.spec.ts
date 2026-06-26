@@ -129,6 +129,38 @@ describe('flows update', () => {
     expect(variables).to.deep.equal({id: 'flow-1', label: 'Updated label'})
   })
 
+  it('decodes the escaped --flow flag before sending it', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockUpdatedFlow(sampleFlow)
+
+    await captureOutput(async () => FlowsUpdate.run(['--id', 'flow-1', '--flow', JSON.stringify('{"nodes":[]}')]))
+
+    expect(inputMock).not.toHaveBeenCalled()
+
+    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+    const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
+    const {variables} = JSON.parse(init.body) as {variables: Record<string, unknown>}
+    expect(variables).to.deep.equal({flow: '{"nodes":[]}', id: 'flow-1'})
+  })
+
+  it('errors when the --flow flag is not valid escaped JSON', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockUpdatedFlow(sampleFlow)
+
+    const {error} = await captureOutput(async () => FlowsUpdate.run(['--id', 'flow-1', '--flow', '{not valid json']))
+
+    expect(error?.message).to.contain('The --flow value is not valid escaped JSON')
+  })
+
+  it('errors when the --flow flag does not decode to a string', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockUpdatedFlow(sampleFlow)
+
+    const {error} = await captureOutput(async () => FlowsUpdate.run(['--id', 'flow-1', '--flow', '{"nodes":[]}']))
+
+    expect(error?.message).to.contain('The --flow value must be an escaped JSON string')
+  })
+
   it('prompts interactively when no optional flags are provided', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockUpdatedFlow(sampleFlow)
