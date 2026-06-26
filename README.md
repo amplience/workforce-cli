@@ -244,6 +244,28 @@ workforce flows update --file ./flow.json
 | `--flow`        | `-f`  | New flow JSON                                                         |
 | `--file`        | `-F`  | Path to a JSON file with the flow data to update (excludes the above) |
 
+### `workforce flows export`
+
+Export all content flows on the hub assigned to the default profile. Outputs newline-delimited JSON (one flow per line) by default, or a single JSON array with `--output json`. Redirect the output to save it to a file.
+
+```sh
+# Export all flows as newline-delimited JSON
+workforce flows export
+
+# Export all flows as a single JSON array
+workforce flows export --output json
+
+# Save the export to a file
+workforce flows export > export.jsonl
+
+# Save a JSON array export to a file
+workforce flows export --output json > export.json
+```
+
+| Flag       | Description                                 |
+| ---------- | ------------------------------------------- |
+| `--output` | Output format: `ndjson` (default) or `json` |
+
 ### `workforce flows runs list`
 
 List runs for content flows on the hub assigned to the default profile. When run interactively without pagination flags, you can page forward and backward through the results. Pass pagination flags or `--json` for non-interactive output.
