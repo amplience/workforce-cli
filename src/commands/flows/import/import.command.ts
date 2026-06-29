@@ -1,0 +1,121 @@
+import {confirm, input} from '@inquirer/prompts'
+import {Flags} from '@oclif/core'
+import {readFile} from 'node:fs/promises'
+
+import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
+import {createContentFlow} from '../create/create.service.js'
+import {updateContentFlow} from '../update/update.service.js'
+import {renderImportSummary} from './import.presenter.js'
+import {fetchExistingFlowIds, ImportResult, ImportSummary, parseFlowsFile} from './import.service.js'
+
+export default class FlowsImport extends BaseCommandWithProfile<typeof FlowsImport> {
+  static description = 'Import content flows from a .jsonl file into the hub assigned to the default profile'
+  static enableJsonFlag = true
+  static examples = [
+    `<%= config.bin %> <%= command.id %> --file ./export.jsonl`,
+    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --replace`,
+  ]
+  static flags = {
+    file: Flags.string({
+      char: 'F',
+      description: 'Path to a .jsonl file containing the flows to import',
+      required: false,
+    }),
+    replace: Flags.boolean({
+      allowNo: true,
+      char: 'r',
+      description: 'Replace flows that already exist on the hub',
+      required: false,
+    }),
+  }
+
+  async run(): Promise<ImportSummary> {
+    const {hubId, token} = this.profile
+
+    const file = this.flags.file ?? (await input({message: 'Path to .jsonl file to import'}))
+
+    let contents: string
+    try {
+      contents = await readFile(file, 'utf8')
+    } catch {
+      return this.error(`Could not read file at "${file}"`)
+    }
+
+    let flows
+    try {
+      flows = parseFlowsFile(contents)
+    } catch (error) {
+      return this.error(error instanceof Error ? error.message : `Could not parse "${file}"`)
+    }
+
+    if (flows.length === 0) {
+      return this.error(`No flows found in "${file}"`)
+    }
+
+    const replace = this.flags.replace ?? (await confirm({message: 'Replace flows that already exist?'}))
+
+    const existingIds = await fetchExistingFlowIds(token, hubId)
+
+    const total = flows.length
+    const results: ImportResult[] = []
+    let created = 0
+    let updated = 0
+    let skipped = 0
+    let failed = 0
+
+    this.log(`Importing ${total} ${total === 1 ? 'flow' : 'flows'} from "${file}"...`)
+    this.log('')
+
+    for (let index = 0; index < total; index++) {
+      const flow = flows[index]
+      const exists = flow.id !== undefined && existingIds.has(flow.id)
+      const percent = Math.round(((index + 1) / total) * 100)
+      const progress = `[${percent}%]`.padStart(6)
+
+      if (exists && !replace) {
+        this.log(`${progress} Skipping existing flow "${flow.id}" (use --replace to overwrite)`)
+        skipped++
+        results.push({action: 'skipped', flow})
+        continue
+      }
+
+      try {
+        if (exists) {
+          this.log(`${progress} Updating flow "${flow.id}"`)
+          // eslint-disable-next-line no-await-in-loop
+          await updateContentFlow(token, {
+            description: flow.description,
+            flow: flow.flow,
+            id: flow.id as string,
+            label: flow.label,
+          })
+          updated++
+          results.push({action: 'updated', flow})
+        } else {
+          this.log(`${progress} Creating flow "${flow.label}"`)
+          // eslint-disable-next-line no-await-in-loop
+          await createContentFlow(token, {
+            cmsHubId: hubId,
+            description: flow.description,
+            flow: flow.flow,
+            label: flow.label,
+          })
+          created++
+          results.push({action: 'created', flow})
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        this.log(`${progress} Failed to import flow "${flow.id ?? flow.label}": ${message}`)
+        failed++
+        results.push({action: 'failed', error: message, flow})
+      }
+    }
+
+    const summary: ImportSummary = {created, failed, results, skipped, total, updated}
+
+    this.log('')
+    this.log(renderImportSummary(summary))
+
+    return summary
+  }
+}

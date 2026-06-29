@@ -1,0 +1,235 @@
+import {confirm, input} from '@inquirer/prompts'
+import {captureOutput} from '@oclif/test'
+import {readFile, writeFile} from 'node:fs/promises'
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+
+import FlowsImport from './import.command.js'
+
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs/promises')>()
+  return {
+    ...actual,
+    mkdir: vi.fn(),
+    readFile: vi.fn(),
+    writeFile: vi.fn(),
+  }
+})
+
+vi.mock('@inquirer/prompts', () => ({
+  confirm: vi.fn(),
+  input: vi.fn(),
+}))
+
+const readFileMock = vi.mocked(readFile)
+const writeFileMock = vi.mocked(writeFile)
+const confirmMock = vi.mocked(confirm)
+const inputMock = vi.mocked(input)
+
+const existingFlowId = 'flow-existing'
+
+// Responds to the list query (used to discover existing flows) and to the
+// create/update mutations based on the GraphQL operation in the request body.
+function mockFetch(): ReturnType<typeof vi.fn> {
+  const fetchMock = vi.fn(async (_url: string, init: {body: string}) => {
+    const {query} = JSON.parse(init.body) as {query: string}
+
+    if (query.includes('ListContentFlows')) {
+      return {
+        json: async () => ({
+          data: {
+            node: {
+              contentFlows: {
+                edges: [
+                  {
+                    node: {
+                      createdDate: '2026-01-01T00:00:00.000Z',
+                      description: 'Existing description',
+                      flow: '{"nodes":[]}',
+                      id: existingFlowId,
+                      label: 'Existing label',
+                      lastRunDate: null,
+                      status: 'ACTIVE',
+                      updatedDate: '2026-01-01T00:00:00.000Z',
+                    },
+                  },
+                ],
+                pageInfo: {endCursor: null, hasNextPage: false, hasPreviousPage: false, startCursor: null},
+              },
+            },
+          },
+        }),
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+      }
+    }
+
+    if (query.includes('UpdateContentFlow')) {
+      return {
+        json: async () => ({data: {updateContentFlow: {id: existingFlowId}}}),
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+      }
+    }
+
+    return {
+      json: async () => ({data: {createContentFlow: {id: 'flow-new'}}}),
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+    }
+  })
+
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+function makeJsonl(): string {
+  return [
+    {description: 'Existing description', flow: '{"nodes":[]}', id: existingFlowId, label: 'Existing label'},
+    {description: 'New description', flow: '{"nodes":[]}', id: 'flow-new', label: 'New label'},
+  ]
+    .map((flow) => JSON.stringify(flow))
+    .join('\n')
+}
+
+describe('flows import', () => {
+  let originalColumns: string | undefined
+  let storedProfiles: string | undefined
+  let importFileContent: string
+
+  beforeEach(async () => {
+    vi.clearAllMocks()
+
+    originalColumns = process.env.COLUMNS
+    // Render the table wide enough that cell values are not wrapped.
+    process.env.COLUMNS = '200'
+    importFileContent = makeJsonl()
+
+    readFileMock.mockImplementation(async (path) => {
+      // Anything other than the credentials file is the import file.
+      if (!String(path).endsWith('credentials.json')) {
+        return importFileContent
+      }
+
+      if (storedProfiles === undefined) {
+        const error = new Error('ENOENT') as Error & {code: string}
+        error.code = 'ENOENT'
+        throw error
+      }
+
+      return storedProfiles
+    })
+
+    writeFileMock.mockImplementation(async (_path, data) => {
+      storedProfiles = data as string
+    })
+  })
+
+  afterEach(() => {
+    process.env.COLUMNS = originalColumns
+    vi.clearAllMocks()
+    vi.unstubAllGlobals()
+    storedProfiles = undefined
+  })
+
+  it('errors when no default profile is set', async () => {
+    const {error} = await captureOutput(async () => FlowsImport.run(['--file', './export.jsonl', '--replace']))
+    expect(error?.message).to.contain('No default profile is set')
+  })
+
+  it('creates new flows and updates existing ones with --replace', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockFetch()
+
+    const {stdout} = await captureOutput(async () => FlowsImport.run(['--file', './export.jsonl', '--replace']))
+
+    expect(stdout).toMatchInlineSnapshot(`
+      "Importing 2 flows from "./export.jsonl"...
+
+       [50%] Updating flow "flow-existing"
+      [100%] Creating flow "New label"
+
+
+        ┌────────────────┬───┐
+        │ Import summary │   │
+        ├────────────────┼───┤
+        │ Total          │ 2 │
+        ├────────────────┼───┤
+        │ Created        │ 1 │
+        ├────────────────┼───┤
+        │ Updated        │ 1 │
+        ├────────────────┼───┤
+        │ Skipped        │ 0 │
+        ├────────────────┼───┤
+        │ Failed         │ 0 │
+        └────────────────┴───┘
+      "
+    `)
+    expect(confirmMock).not.toHaveBeenCalled()
+  })
+
+  it('skips existing flows when --replace is not set', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    const fetchMock = mockFetch()
+
+    const {stdout} = await captureOutput(async () => FlowsImport.run(['--file', './export.jsonl', '--no-replace']))
+
+    expect(stdout).toMatchInlineSnapshot(`
+      "Importing 2 flows from "./export.jsonl"...
+
+       [50%] Skipping existing flow "flow-existing" (use --replace to overwrite)
+      [100%] Creating flow "New label"
+
+
+        ┌────────────────┬───┐
+        │ Import summary │   │
+        ├────────────────┼───┤
+        │ Total          │ 2 │
+        ├────────────────┼───┤
+        │ Created        │ 1 │
+        ├────────────────┼───┤
+        │ Updated        │ 0 │
+        ├────────────────┼───┤
+        │ Skipped        │ 1 │
+        ├────────────────┼───┤
+        │ Failed         │ 0 │
+        └────────────────┴───┘
+      "
+    `)
+
+    // No update mutation should have been sent for the existing flow.
+    const sentUpdate = fetchMock.mock.calls.some(([, init]) =>
+      (JSON.parse((init as {body: string}).body) as {query: string}).query.includes('UpdateContentFlow'),
+    )
+    expect(sentUpdate).toBe(false)
+  })
+
+  it('prompts for the file and replace flags when they are not provided', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockFetch()
+    inputMock.mockResolvedValueOnce('./export.jsonl')
+    confirmMock.mockResolvedValueOnce(true)
+
+    await captureOutput(async () => FlowsImport.run([]))
+
+    expect(inputMock).toHaveBeenCalledOnce()
+    expect(confirmMock).toHaveBeenCalledOnce()
+  })
+
+  it('errors when the import file cannot be read', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockFetch()
+    readFileMock.mockImplementation(async (path) => {
+      if (String(path).endsWith('credentials.json')) {
+        return storedProfiles as string
+      }
+
+      throw new Error('ENOENT')
+    })
+
+    const {error} = await captureOutput(async () => FlowsImport.run(['--file', './missing.jsonl', '--replace']))
+    expect(error?.message).to.contain('Could not read file at "./missing.jsonl"')
+  })
+})
