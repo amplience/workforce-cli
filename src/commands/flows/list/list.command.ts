@@ -4,8 +4,8 @@ import {Flags} from '@oclif/core'
 import type {FlowRunsPagination, FlowsPage} from '../../../types/flows.js'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
+import {fetchContentFlows} from '../flows.service.js'
 import {renderFlows} from './list.presenter.js'
-import {fetchContentFlows} from './list.service.js'
 
 const DEFAULT_PAGE_SIZE = 20
 
