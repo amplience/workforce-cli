@@ -268,15 +268,18 @@ workforce flows export --output json > export.json
 
 ### `workforce flows import`
 
-Import content flows from a newline-delimited JSON (`.jsonl`) file into the hub assigned to the default profile, such as a file produced by `workforce flows export`. Each line must be a JSON object containing `label`, `description` and `flow` string properties, plus an optional `id` used to detect whether the flow already exists on the hub.
+Import content flows into the hub assigned to the default profile from a file produced by `workforce flows export`. The file may be either a JSON array of flows (`--output json`) or newline-delimited JSON (`.jsonl`, the default export format). Each flow must be a JSON object containing `label`, `description` and `flow` string properties, plus an optional `id` used to detect whether the flow already exists on the hub.
 
 The command loops through each flow and either creates a new flow or, when a flow with the same `id` already exists, updates it. Existing flows are only updated when `--replace` is set; otherwise they are skipped. Progress is reported per flow with a running percentage and the current action (for example `Creating flow` or `Updating flow <flow-id>`), followed by a summary of how many flows were created, updated, skipped and failed.
 
 Omit `--file` to be prompted for the path, and omit `--replace` / `--no-replace` to be prompted whether existing flows should be replaced. Supports `--json` for machine-readable output of the import summary.
 
 ```sh
-# Import flows, skipping any that already exist
+# Import flows from an NDJSON export, skipping any that already exist
 workforce flows import --file ./export.jsonl
+
+# Import flows from a JSON array export
+workforce flows import --file ./export.json
 
 # Import flows, replacing any that already exist
 workforce flows import --file ./export.jsonl --replace
@@ -285,10 +288,10 @@ workforce flows import --file ./export.jsonl --replace
 workforce flows import
 ```
 
-| Flag        | Alias | Description                                            |
-| ----------- | ----- | ------------------------------------------------------ |
-| `--file`    | `-F`  | Path to a `.jsonl` file containing the flows to import |
-| `--replace` | `-r`  | Replace flows that already exist on the hub            |
+| Flag        | Alias | Description                                                     |
+| ----------- | ----- | --------------------------------------------------------------- |
+| `--file`    | `-F`  | Path to a .json or `.jsonl` file containing the flows to import |
+| `--replace` | `-r`  | Replace flows that already exist on the hub                     |
 
 ### `workforce flows runs list`
 

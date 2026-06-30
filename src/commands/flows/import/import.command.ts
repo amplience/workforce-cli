@@ -9,16 +9,17 @@ import {renderImportSummary} from './import.presenter.js'
 import {fetchExistingFlowIds, ImportResult, ImportSummary, parseFlowsFile} from './import.service.js'
 
 export default class FlowsImport extends BaseCommandWithProfile<typeof FlowsImport> {
-  static description = 'Import content flows from a .jsonl file into the hub assigned to the default profile'
+  static description = 'Import content flows from a .json or .jsonl file into the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl`,
+    `<%= config.bin %> <%= command.id %> --file ./export.json`,
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl --replace`,
   ]
   static flags = {
     file: Flags.string({
       char: 'F',
-      description: 'Path to a .jsonl file containing the flows to import',
+      description: 'Path to a .json or .jsonl file containing the flows to import',
       required: false,
     }),
     replace: Flags.boolean({
@@ -32,7 +33,7 @@ export default class FlowsImport extends BaseCommandWithProfile<typeof FlowsImpo
   async run(): Promise<ImportSummary> {
     const {hubId, token} = this.profile
 
-    const file = this.flags.file ?? (await input({message: 'Path to .jsonl file to import'}))
+    const file = this.flags.file ?? (await input({message: 'Path to .json or .jsonl file to import'}))
 
     let contents: string
     try {

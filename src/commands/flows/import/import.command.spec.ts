@@ -94,6 +94,13 @@ function makeJsonl(): string {
     .join('\n')
 }
 
+function makeJsonArray(): string {
+  return JSON.stringify([
+    {description: 'Existing description', flow: '{"nodes":[]}', id: existingFlowId, label: 'Existing label'},
+    {description: 'New description', flow: '{"nodes":[]}', id: 'flow-new', label: 'New label'},
+  ])
+}
+
 describe('flows import', () => {
   let originalColumns: string | undefined
   let storedProfiles: string | undefined
@@ -168,6 +175,37 @@ describe('flows import', () => {
       "
     `)
     expect(confirmMock).not.toHaveBeenCalled()
+  })
+
+  it('imports flows from a JSON array file', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    importFileContent = makeJsonArray()
+    mockFetch()
+
+    const {stdout} = await captureOutput(async () => FlowsImport.run(['--file', './export.json', '--replace']))
+
+    expect(stdout).toMatchInlineSnapshot(`
+      "Importing 2 flows from "./export.json"...
+
+       [50%] Updating flow "flow-existing"
+      [100%] Creating flow "New label"
+
+
+        ┌────────────────┬───┐
+        │ Import summary │   │
+        ├────────────────┼───┤
+        │ Total          │ 2 │
+        ├────────────────┼───┤
+        │ Created        │ 1 │
+        ├────────────────┼───┤
+        │ Updated        │ 1 │
+        ├────────────────┼───┤
+        │ Skipped        │ 0 │
+        ├────────────────┼───┤
+        │ Failed         │ 0 │
+        └────────────────┴───┘
+      "
+    `)
   })
 
   it('skips existing flows when --replace is not set', async () => {

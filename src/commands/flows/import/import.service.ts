@@ -25,13 +25,32 @@ export type ImportSummary = {
 }
 
 /**
- * Parse the contents of a `.jsonl` file into flow objects. Each non-empty line
- * must be a JSON object containing string `label`, `description` and `flow`
- * properties; the `id` property is optional and used to detect whether a flow
- * already exists on the target hub.
+ * Parse the contents of an import file into flow objects. The file may be
+ * either a JSON array of flow objects or newline-delimited JSON (`.jsonl`) with
+ * one flow object per line. Each flow must contain string `label`,
+ * `description` and `flow` properties; the `id` property is optional and used to
+ * detect whether a flow already exists on the target hub.
  */
 export function parseFlowsFile(contents: string): ImportFlow[] {
-  const lines = contents
+  const trimmed = contents.trim()
+
+  // A leading `[` indicates a JSON array; anything else is treated as NDJSON.
+  if (trimmed.startsWith('[')) {
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(trimmed)
+    } catch {
+      throw new Error('File is not valid JSON')
+    }
+
+    if (!Array.isArray(parsed)) {
+      throw new TypeError('File must contain a JSON array of flows')
+    }
+
+    return parsed.map((entry, index) => toImportFlow(entry, `Item ${index + 1}`))
+  }
+
+  const lines = trimmed
     .split('\n')
     .map((line) => line.trim())
     .filter((line) => line.length > 0)
@@ -44,20 +63,29 @@ export function parseFlowsFile(contents: string): ImportFlow[] {
       throw new Error(`Line ${index + 1} is not valid JSON`)
     }
 
-    const data = parsed as {description?: unknown; flow?: unknown; id?: unknown; label?: unknown}
-
-    if (typeof data?.label !== 'string' || typeof data?.description !== 'string' || typeof data?.flow !== 'string') {
-      throw new TypeError(`Line ${index + 1} must contain "label", "description" and "flow" string properties`)
-    }
-
-    const flow: ImportFlow = {description: data.description, flow: data.flow, label: data.label}
-
-    if (typeof data.id === 'string') {
-      flow.id = data.id
-    }
-
-    return flow
+    return toImportFlow(parsed, `Line ${index + 1}`)
   })
+}
+
+/**
+ * Validate a parsed value as a flow object and normalise it into an
+ * `ImportFlow`. `location` describes where the value came from (e.g. a line or
+ * array index) and is used in error messages.
+ */
+function toImportFlow(parsed: unknown, location: string): ImportFlow {
+  const data = parsed as {description?: unknown; flow?: unknown; id?: unknown; label?: unknown}
+
+  if (typeof data?.label !== 'string' || typeof data?.description !== 'string' || typeof data?.flow !== 'string') {
+    throw new TypeError(`${location} must contain "label", "description" and "flow" string properties`)
+  }
+
+  const flow: ImportFlow = {description: data.description, flow: data.flow, label: data.label}
+
+  if (typeof data.id === 'string') {
+    flow.id = data.id
+  }
+
+  return flow
 }
 
 /**
