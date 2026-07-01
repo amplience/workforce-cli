@@ -59,3 +59,142 @@ export async function fetchContentFlows(
 
   return {flows, pageInfo}
 }
+
+export type CreatedFlow = {
+  description?: string
+  flow?: string
+  id: string
+  label?: string
+}
+
+export type CreateFlowInput = {
+  cmsHubId: string
+  description: string
+  flow: string
+  label: string
+}
+
+type CreateContentFlowResponse = {
+  createContentFlow?: CreatedFlow
+}
+
+const CREATE_CONTENT_FLOW_MUTATION = `mutation CreateContentFlow(
+  $label: String!
+  $description: String!
+  $flow: String!
+  $cmsHubId: ID!
+) {
+  createContentFlow(input: {
+    label: $label
+    description: $description
+    flow: $flow
+    cmsHubId: $cmsHubId
+  }) {
+    id
+    label
+    description
+  }
+}`
+
+/**
+ * Create a content flow via the Amplience GraphQL API. All of `label`,
+ * `description`, `flow` and `cmsHubId` are required. Returns the created flow.
+ */
+export async function createContentFlow(token: string, input: CreateFlowInput): Promise<CreatedFlow> {
+  const data = await graphqlRequest<CreateContentFlowResponse>(token, CREATE_CONTENT_FLOW_MUTATION, 'create flow', {
+    cmsHubId: input.cmsHubId,
+    description: input.description,
+    flow: input.flow,
+    label: input.label,
+  })
+
+  return data.createContentFlow as CreatedFlow
+}
+
+export type UpdatedFlow = {
+  description?: string
+  flow?: string
+  id: string
+  label?: string
+}
+
+export type UpdateFlowInput = {
+  description?: string
+  flow?: string
+  id: string
+  label?: string
+}
+
+type UpdateContentFlowResponse = {
+  updateContentFlow?: UpdatedFlow
+}
+
+const OPTIONAL_FIELDS = ['label', 'description', 'flow'] as const
+
+/**
+ * Update a content flow via the Amplience GraphQL API. Only the `id` is
+ * required; `label`, `description` and `flow` are optional and only the
+ * properties present on `input` are included in the mutation arguments,
+ * selection set and variables. Returns the updated flow.
+ */
+export async function updateContentFlow(token: string, input: UpdateFlowInput): Promise<UpdatedFlow> {
+  const providedFields = OPTIONAL_FIELDS.filter((name) => input[name] !== undefined)
+
+  const variableDefinitions = ['$id: ID!', ...providedFields.map((name) => `$${name}: String`)]
+  const inputArguments = ['id: $id', ...providedFields.map((name) => `${name}: $${name}`)]
+  const selectionSet = ['id', ...providedFields.map((name) => name)]
+
+  const UPDATE_CONTENT_FLOW_MUTATION = `mutation UpdateContentFlow(
+    ${variableDefinitions.join('\n    ')}
+  ) {
+    updateContentFlow(input: {
+      ${inputArguments.join(',\n      ')}
+    }) {
+      ${selectionSet.join('\n      ')}
+    }
+  }`
+
+  const variables: Record<string, unknown> = {id: input.id}
+  for (const name of providedFields) {
+    variables[name] = input[name]
+  }
+
+  const data = await graphqlRequest<UpdateContentFlowResponse>(
+    token,
+    UPDATE_CONTENT_FLOW_MUTATION,
+    'update flow',
+    variables,
+  )
+
+  return data.updateContentFlow as UpdatedFlow
+}
+
+const EXPORT_PAGE_SIZE = 50
+
+/**
+ * Fetch every content flow for the given hub by paginating through the
+ * Amplience GraphQL API until there are no further pages.
+ */
+export async function fetchAllContentFlows(token: string, hubId: string): Promise<Flow[]> {
+  const flows: Flow[] = []
+
+  let after: string | undefined
+
+  // Keep requesting pages until the API reports that no further pages remain.
+  let hasNextPage = true
+  while (hasNextPage) {
+    // eslint-disable-next-line no-await-in-loop
+    const page = await fetchContentFlows(token, hubId, {after, first: EXPORT_PAGE_SIZE})
+
+    flows.push(...page.flows)
+
+    hasNextPage = page.pageInfo.hasNextPage
+    after = page.pageInfo.endCursor ?? undefined
+
+    if (after === undefined) {
+      break
+    }
+  }
+
+  return flows
+}

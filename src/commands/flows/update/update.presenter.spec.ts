@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 
+import {UpdatedFlow} from '../flows.service.js'
 import {renderUpdatedFlow} from './update.presenter.js'
-import {UpdatedFlow} from './update.service.js'
 
 const flow: UpdatedFlow = {
   description: 'Approves marketing content before publishing',

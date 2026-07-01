@@ -3,8 +3,8 @@ import {captureOutput} from '@oclif/test'
 import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {CreatedFlow} from '../flows.service.js'
 import FlowsCreate from './create.command.js'
-import {CreatedFlow} from './create.service.js'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()

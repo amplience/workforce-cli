@@ -3,8 +3,7 @@ import {Flags} from '@oclif/core'
 import {readFile} from 'node:fs/promises'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
-import {createContentFlow} from '../create/create.service.js'
-import {updateContentFlow} from '../update/update.service.js'
+import {createContentFlow, updateContentFlow} from '../flows.service.js'
 import {renderImportSummary} from './import.presenter.js'
 import {fetchExistingFlowIds, ImportResult, ImportSummary, parseFlowsFile, resolvesToFile} from './import.service.js'
 

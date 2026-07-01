@@ -1,6 +1,6 @@
 import {stat} from 'node:fs/promises'
 
-import {fetchAllContentFlows} from '../export/export.service.js'
+import {fetchAllContentFlows} from '../flows.service.js'
 
 export type ImportFlow = {
   description: string

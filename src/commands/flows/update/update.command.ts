@@ -3,8 +3,8 @@ import {Flags} from '@oclif/core'
 import {readFile} from 'node:fs/promises'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
+import {updateContentFlow, UpdatedFlow} from '../flows.service.js'
 import {renderUpdatedFlow} from './update.presenter.js'
-import {updateContentFlow, UpdatedFlow} from './update.service.js'
 
 export default class FlowsUpdate extends BaseCommandWithProfile<typeof FlowsUpdate> {
   static description = 'Update a content flow for the hub assigned to the default profile'
