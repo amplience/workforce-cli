@@ -155,7 +155,9 @@ describe('flows import', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockFetch()
 
-    const {stdout} = await captureOutput(async () => FlowsImport.run(['--file', './export.jsonl', '--replace']))
+    const {stdout} = await captureOutput(async () =>
+      FlowsImport.run(['--file', './export.jsonl', '--replace', '--force']),
+    )
 
     expect(stdout).toMatchInlineSnapshot(`
       "Importing 2 flows from "./export.jsonl"...
@@ -187,7 +189,9 @@ describe('flows import', () => {
     importFileContent = makeJsonArray()
     mockFetch()
 
-    const {stdout} = await captureOutput(async () => FlowsImport.run(['--file', './export.json', '--replace']))
+    const {stdout} = await captureOutput(async () =>
+      FlowsImport.run(['--file', './export.json', '--replace', '--force']),
+    )
 
     expect(stdout).toMatchInlineSnapshot(`
       "Importing 2 flows from "./export.json"...
@@ -219,7 +223,7 @@ describe('flows import', () => {
     statMock.mockRejectedValue(Object.assign(new Error('ENOENT'), {code: 'ENOENT'}))
     mockFetch()
 
-    const {stdout} = await captureOutput(async () => FlowsImport.run(['--file', makeJsonl(), '--replace']))
+    const {stdout} = await captureOutput(async () => FlowsImport.run(['--file', makeJsonl(), '--replace', '--force']))
 
     expect(stdout).toMatchInlineSnapshot(`
       "Importing 2 flows from the provided contents...
@@ -252,7 +256,9 @@ describe('flows import', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     const fetchMock = mockFetch()
 
-    const {stdout} = await captureOutput(async () => FlowsImport.run(['--file', './export.jsonl', '--no-replace']))
+    const {stdout} = await captureOutput(async () =>
+      FlowsImport.run(['--file', './export.jsonl', '--no-replace', '--force']),
+    )
 
     expect(stdout).toMatchInlineSnapshot(`
       "Importing 2 flows from "./export.jsonl"...
@@ -288,12 +294,38 @@ describe('flows import', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockFetch()
     inputMock.mockResolvedValueOnce('./export.jsonl')
-    confirmMock.mockResolvedValueOnce(true)
+    // First confirm is the replace prompt, second is the proceed confirmation.
+    confirmMock.mockResolvedValueOnce(true).mockResolvedValueOnce(true)
 
     await captureOutput(async () => FlowsImport.run([]))
 
     expect(inputMock).toHaveBeenCalledOnce()
-    expect(confirmMock).toHaveBeenCalledOnce()
+    expect(confirmMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('prompts to confirm before importing and aborts when declined', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    const fetchMock = mockFetch()
+    confirmMock.mockResolvedValueOnce(false)
+
+    const {stdout} = await captureOutput(async () => FlowsImport.run(['--file', './export.jsonl', '--replace']))
+
+    expect(confirmMock).toHaveBeenCalledWith({
+      message: 'You are about to create 1 and update 1 flows. Are you sure you want to continue?',
+    })
+    expect(stdout).to.contain('Aborted')
+
+    // Nothing should have been created or updated.
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('skips the confirmation prompt when --force is set', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockFetch()
+
+    await captureOutput(async () => FlowsImport.run(['--file', './export.jsonl', '--replace', '--force']))
+
+    expect(confirmMock).not.toHaveBeenCalled()
   })
 
   it('errors when the import file cannot be read', async () => {

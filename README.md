@@ -274,7 +274,7 @@ Import content flows into the hub assigned to the default profile from a file pr
 
 The command loops through each flow and either creates a new flow or, when a flow with the same `id` already exists, updates it. Existing flows are only updated when `--replace` is set; otherwise they are skipped. Progress is reported per flow with a running percentage and the current action (for example `Creating flow` or `Updating flow <flow-id>`), followed by a summary of how many flows were created, updated, skipped and failed.
 
-Omit `--file` to be prompted for the path, and omit `--replace` / `--no-replace` to be prompted whether existing flows should be replaced. Supports `--json` for machine-readable output of the import summary.
+Omit `--file` to be prompted for the path, and omit `--replace` / `--no-replace` to be prompted whether existing flows should be replaced. Before importing, you are asked to confirm how many flows will be created and updated; pass `--force` to skip this confirmation. Supports `--json` for machine-readable output of the import summary.
 
 ```sh
 # Import flows from an NDJSON export, skipping any that already exist
@@ -289,6 +289,9 @@ workforce flows import --file "$(cat ./export.jsonl)"
 # Import flows, replacing any that already exist
 workforce flows import --file ./export.jsonl --replace
 
+# Import flows without the confirmation prompt
+workforce flows import --file ./export.jsonl --replace --force
+
 # Interactive (prompts for the file path or contents and whether to replace existing flows)
 workforce flows import
 ```
@@ -297,6 +300,7 @@ workforce flows import
 | ----------- | ----- | -------------------------------------------------------------------- |
 | `--file`    | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import |
 | `--replace` | `-r`  | Replace flows that already exist on the hub                          |
+| `--force`   | `-f`  | Skip the confirmation prompt                                         |
 
 ### `workforce flows runs list`
 

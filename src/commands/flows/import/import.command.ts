@@ -14,11 +14,17 @@ export default class FlowsImport extends BaseCommandWithProfile<typeof FlowsImpo
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl`,
     `<%= config.bin %> <%= command.id %> --file ./export.json`,
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl --replace`,
+    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --replace --force`,
   ]
   static flags = {
     file: Flags.string({
       char: 'F',
       description: 'Path to a .json or .jsonl file, or the raw file contents, to import',
+      required: false,
+    }),
+    force: Flags.boolean({
+      char: 'f',
+      description: 'Skip the confirmation prompt',
       required: false,
     }),
     replace: Flags.boolean({
@@ -64,6 +70,21 @@ export default class FlowsImport extends BaseCommandWithProfile<typeof FlowsImpo
     const replace = this.flags.replace ?? (await confirm({message: 'Replace flows that already exist?'}))
 
     const total = flows.length
+
+    if (!this.flags.force) {
+      const toCreate = flows.filter((flow) => !flow.id).length
+      const toUpdate = replace ? total - toCreate : 0
+
+      const confirmed = await confirm({
+        message: `You are about to create ${toCreate} and update ${toUpdate} flows. Are you sure you want to continue?`,
+      })
+
+      if (!confirmed) {
+        this.log('Aborted')
+        return {created: 0, failed: 0, results: [], skipped: 0, total: 0, updated: 0}
+      }
+    }
+
     const results: ImportResult[] = []
     let created = 0
     let updated = 0
