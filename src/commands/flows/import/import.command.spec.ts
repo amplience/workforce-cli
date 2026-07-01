@@ -76,7 +76,7 @@ function mockFetch(): ReturnType<typeof vi.fn> {
     }
 
     return {
-      json: async () => ({data: {createContentFlow: {id: 'flow-new'}}}),
+      json: async () => ({data: {createContentFlow: {}}}),
       ok: true,
       status: 200,
       statusText: 'OK',
@@ -90,7 +90,7 @@ function mockFetch(): ReturnType<typeof vi.fn> {
 function makeJsonl(): string {
   return [
     {description: 'Existing description', flow: '{"nodes":[]}', id: existingFlowId, label: 'Existing label'},
-    {description: 'New description', flow: '{"nodes":[]}', id: 'flow-new', label: 'New label'},
+    {description: 'New description', flow: '{"nodes":[]}', label: 'New label'},
   ]
     .map((flow) => JSON.stringify(flow))
     .join('\n')
@@ -99,7 +99,7 @@ function makeJsonl(): string {
 function makeJsonArray(): string {
   return JSON.stringify([
     {description: 'Existing description', flow: '{"nodes":[]}', id: existingFlowId, label: 'Existing label'},
-    {description: 'New description', flow: '{"nodes":[]}', id: 'flow-new', label: 'New label'},
+    {description: 'New description', flow: '{"nodes":[]}', label: 'New label'},
   ])
 }
 

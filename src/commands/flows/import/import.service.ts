@@ -1,7 +1,5 @@
 import {stat} from 'node:fs/promises'
 
-import {fetchAllContentFlows} from '../flows.service.js'
-
 export type ImportFlow = {
   description: string
   flow: string
@@ -101,13 +99,4 @@ export async function resolvesToFile(value: string): Promise<boolean> {
   } catch {
     return false
   }
-}
-
-/**
- * Fetch the set of flow ids that already exist on the given hub, used to decide
- * whether each imported flow should be created or updated.
- */
-export async function fetchExistingFlowIds(token: string, hubId: string): Promise<Set<string>> {
-  const flows = await fetchAllContentFlows(token, hubId)
-  return new Set(flows.map((flow) => flow.id))
 }

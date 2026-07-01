@@ -5,7 +5,7 @@ import {readFile} from 'node:fs/promises'
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
 import {createContentFlow, updateContentFlow} from '../flows.service.js'
 import {renderImportSummary} from './import.presenter.js'
-import {fetchExistingFlowIds, ImportResult, ImportSummary, parseFlowsFile, resolvesToFile} from './import.service.js'
+import {ImportResult, ImportSummary, parseFlowsFile, resolvesToFile} from './import.service.js'
 
 export default class FlowsImport extends BaseCommandWithProfile<typeof FlowsImport> {
   static description = 'Import content flows from a .json or .jsonl file into the hub assigned to the default profile'
@@ -63,8 +63,6 @@ export default class FlowsImport extends BaseCommandWithProfile<typeof FlowsImpo
 
     const replace = this.flags.replace ?? (await confirm({message: 'Replace flows that already exist?'}))
 
-    const existingIds = await fetchExistingFlowIds(token, hubId)
-
     const total = flows.length
     const results: ImportResult[] = []
     let created = 0
@@ -77,11 +75,10 @@ export default class FlowsImport extends BaseCommandWithProfile<typeof FlowsImpo
 
     for (let index = 0; index < total; index++) {
       const flow = flows[index]
-      const exists = flow.id !== undefined && existingIds.has(flow.id)
       const percent = Math.round(((index + 1) / total) * 100)
       const progress = `[${percent}%]`.padStart(6)
 
-      if (exists && !replace) {
+      if (flow.id && !replace) {
         this.log(`${progress} Skipping existing flow "${flow.id}" (use --replace to overwrite)`)
         skipped++
         results.push({action: 'skipped', flow})
@@ -89,7 +86,7 @@ export default class FlowsImport extends BaseCommandWithProfile<typeof FlowsImpo
       }
 
       try {
-        if (exists) {
+        if (flow.id) {
           this.log(`${progress} Updating flow "${flow.id}"`)
           // eslint-disable-next-line no-await-in-loop
           await updateContentFlow(token, {
