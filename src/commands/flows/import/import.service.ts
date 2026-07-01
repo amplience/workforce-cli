@@ -1,3 +1,5 @@
+import {stat} from 'node:fs/promises'
+
 import {fetchAllContentFlows} from '../export/export.service.js'
 
 export type ImportFlow = {
@@ -86,6 +88,19 @@ function toImportFlow(parsed: unknown, location: string): ImportFlow {
   }
 
   return flow
+}
+
+/**
+ * Whether the given string resolves to a readable file on disk. Used to decide
+ * whether a `--file` value is a path to load or the file contents themselves.
+ */
+export async function resolvesToFile(value: string): Promise<boolean> {
+  try {
+    const stats = await stat(value)
+    return stats.isFile()
+  } catch {
+    return false
+  }
 }
 
 /**

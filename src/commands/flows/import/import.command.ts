@@ -6,7 +6,7 @@ import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-p
 import {createContentFlow} from '../create/create.service.js'
 import {updateContentFlow} from '../update/update.service.js'
 import {renderImportSummary} from './import.presenter.js'
-import {fetchExistingFlowIds, ImportResult, ImportSummary, parseFlowsFile} from './import.service.js'
+import {fetchExistingFlowIds, ImportResult, ImportSummary, parseFlowsFile, resolvesToFile} from './import.service.js'
 
 export default class FlowsImport extends BaseCommandWithProfile<typeof FlowsImport> {
   static description = 'Import content flows from a .json or .jsonl file into the hub assigned to the default profile'
@@ -19,7 +19,7 @@ export default class FlowsImport extends BaseCommandWithProfile<typeof FlowsImpo
   static flags = {
     file: Flags.string({
       char: 'F',
-      description: 'Path to a .json or .jsonl file containing the flows to import',
+      description: 'Path to a .json or .jsonl file, or the raw file contents, to import',
       required: false,
     }),
     replace: Flags.boolean({
@@ -33,24 +33,33 @@ export default class FlowsImport extends BaseCommandWithProfile<typeof FlowsImpo
   async run(): Promise<ImportSummary> {
     const {hubId, token} = this.profile
 
-    const file = this.flags.file ?? (await input({message: 'Path to .json or .jsonl file to import'}))
+    const file =
+      this.flags.file ?? (await input({message: 'Path to a .json or .jsonl file to import, or the file contents'}))
 
     let contents: string
-    try {
-      contents = await readFile(file, 'utf8')
-    } catch {
-      return this.error(`Could not read file at "${file}"`)
+    let source: string
+    if (await resolvesToFile(file)) {
+      try {
+        contents = await readFile(file, 'utf8')
+      } catch {
+        return this.error(`Could not read file at "${file}"`)
+      }
+
+      source = `"${file}"`
+    } else {
+      contents = file
+      source = 'the provided contents'
     }
 
     let flows
     try {
       flows = parseFlowsFile(contents)
     } catch (error) {
-      return this.error(error instanceof Error ? error.message : `Could not parse "${file}"`)
+      return this.error(error instanceof Error ? error.message : `Could not parse ${source}`)
     }
 
     if (flows.length === 0) {
-      return this.error(`No flows found in "${file}"`)
+      return this.error(`No flows found in ${source}`)
     }
 
     const replace = this.flags.replace ?? (await confirm({message: 'Replace flows that already exist?'}))
@@ -64,7 +73,7 @@ export default class FlowsImport extends BaseCommandWithProfile<typeof FlowsImpo
     let skipped = 0
     let failed = 0
 
-    this.log(`Importing ${total} ${total === 1 ? 'flow' : 'flows'} from "${file}"...`)
+    this.log(`Importing ${total} ${total === 1 ? 'flow' : 'flows'} from ${source}...`)
     this.log('')
 
     for (let index = 0; index < total; index++) {

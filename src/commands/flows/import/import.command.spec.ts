@@ -1,6 +1,6 @@
 import {confirm, input} from '@inquirer/prompts'
 import {captureOutput} from '@oclif/test'
-import {readFile, writeFile} from 'node:fs/promises'
+import {readFile, stat, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import FlowsImport from './import.command.js'
@@ -11,6 +11,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
     ...actual,
     mkdir: vi.fn(),
     readFile: vi.fn(),
+    stat: vi.fn(),
     writeFile: vi.fn(),
   }
 })
@@ -21,6 +22,7 @@ vi.mock('@inquirer/prompts', () => ({
 }))
 
 const readFileMock = vi.mocked(readFile)
+const statMock = vi.mocked(stat)
 const writeFileMock = vi.mocked(writeFile)
 const confirmMock = vi.mocked(confirm)
 const inputMock = vi.mocked(input)
@@ -129,6 +131,9 @@ describe('flows import', () => {
       return storedProfiles
     })
 
+    // By default, treat the --file value as a path that resolves to a file.
+    statMock.mockResolvedValue({isFile: () => true} as Awaited<ReturnType<typeof stat>>)
+
     writeFileMock.mockImplementation(async (_path, data) => {
       storedProfiles = data as string
     })
@@ -206,6 +211,41 @@ describe('flows import', () => {
         └────────────────┴───┘
       "
     `)
+  })
+
+  it('imports flows from the raw file contents passed to --file', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    // The value does not resolve to a file, so it is treated as the contents.
+    statMock.mockRejectedValue(Object.assign(new Error('ENOENT'), {code: 'ENOENT'}))
+    mockFetch()
+
+    const {stdout} = await captureOutput(async () => FlowsImport.run(['--file', makeJsonl(), '--replace']))
+
+    expect(stdout).toMatchInlineSnapshot(`
+      "Importing 2 flows from the provided contents...
+
+       [50%] Updating flow "flow-existing"
+      [100%] Creating flow "New label"
+
+
+        ┌────────────────┬───┐
+        │ Import summary │   │
+        ├────────────────┼───┤
+        │ Total          │ 2 │
+        ├────────────────┼───┤
+        │ Created        │ 1 │
+        ├────────────────┼───┤
+        │ Updated        │ 1 │
+        ├────────────────┼───┤
+        │ Skipped        │ 0 │
+        ├────────────────┼───┤
+        │ Failed         │ 0 │
+        └────────────────┴───┘
+      "
+    `)
+    // The contents should not be read from disk when passed inline.
+    const readImportFile = readFileMock.mock.calls.some(([path]) => !String(path).endsWith('credentials.json'))
+    expect(readImportFile).toBe(false)
   })
 
   it('skips existing flows when --replace is not set', async () => {
