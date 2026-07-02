@@ -44,11 +44,6 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
 
   /**
    * Resolves a boolean flag value, optionally prompting the user for a value if the flag is not provided.
-   * If the `--force` flag is used, it will return the default value or true if no default is provided.
-   * @param flagName The name of the flag to resolve.
-   * @param options Options for resolving the flag value.
-   * @returns The resolved boolean value.
-   * @throws An error if the flag is required but not provided.
    */
   protected async resolveFlagBoolean(
     flagName: string,
@@ -81,32 +76,53 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
   }
 
   /**
-   * Resolves a flag value, optionally checking if it is a path to a file and reading the file contents if so. If the flag is not provided, it will prompt the user for a value if a prompt function is provided.
-   * @param flagName The name of the flag to resolve.
-   * @param options Options for resolving the flag value.
-   * @returns An object containing the source of the value and the resolved value, or undefined if not provided and not required.
-   * @throws An error if the flag is required but not provided, or if the file cannot be read.
+   * These are to specify the overloads for the resolveFlagValue method. The
+   * value type defaults to `string` but can be `number` for integer flags.
+   * If options.required is true, the return value will be {source: string; value: V}.
+   * If options.required is false or undefined, the return value will be {source: string; value: undefined | V}.
    */
-  protected async resolveFlagValue(
+  protected async resolveFlagValue<V extends number | string = string>(
+    flagName: string,
+    options: {
+      /** Whether to check if the value is a path to a file and read its contents */
+      checkFile?: boolean
+      /** A function to prompt the user for a value if the flag is not provided */
+      prompt?: () => Promise<undefined | V>
+      /** Whether the flag is required */
+      required: true
+    },
+  ): Promise<{source: string; value: V}>
+  protected async resolveFlagValue<V extends number | string = string>(
     flagName: string,
     options?: {
+      /** Whether to check if the value is a path to a file and read its contents */
       checkFile?: boolean
-      prompt?: () => Promise<string | undefined>
+      /** A function to prompt the user for a value if the flag is not provided */
+      prompt?: () => Promise<undefined | V>
+      /** Whether the flag is required */
       required?: boolean
     },
-  ): Promise<{
-    source: string
-    value: string | undefined
-  }> {
-    let value = this.flags[flagName] as string | undefined
+  ): Promise<{source: string; value: undefined | V}>
+  /**
+   * Resolves a flag value, optionally checking if it is a path to a file and reading the file contents if so.
+   * If the flag is not provided, it will prompt the user for a value if a prompt function is provided.
+   */
+  protected async resolveFlagValue<V extends number | string = string>(
+    flagName: string,
+    options?: {
+      /** Whether to check if the value is a path to a file and read its contents */
+      checkFile?: boolean
+      /** A function to prompt the user for a value if the flag is not provided */
+      prompt?: () => Promise<undefined | V>
+      /** Whether the flag is required */
+      required?: boolean
+    },
+  ): Promise<{source: string; value: undefined | V}> {
+    let value = this.flags[flagName] as undefined | V
 
     if (value === undefined) {
       if (this.flags.force) {
         return this.error(`The --${flagName} flag is required when using --force`)
-      }
-
-      if (options?.required) {
-        return this.error(`The --${flagName} flag is required`)
       }
 
       if (options?.prompt) {
@@ -115,13 +131,19 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
     }
 
     if (value === undefined) {
+      if (options?.required) {
+        return this.error(`The --${flagName} flag is required`)
+      }
+
       return {source: 'the provided contents', value: undefined}
     }
 
-    if (options?.checkFile && (await this.resolvesToFile(value))) {
+    // File resolution only applies to string values (a path); numbers are
+    // returned as-is.
+    if (options?.checkFile && typeof value === 'string' && (await this.resolvesToFile(value))) {
       try {
         const contents = await readFile(value, 'utf8')
-        return {source: `"${value}"`, value: contents}
+        return {source: `"${value}"`, value: contents as V}
       } catch {
         return this.error(`Could not read file at "${value}"`)
       }

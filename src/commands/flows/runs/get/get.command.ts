@@ -11,14 +11,16 @@ export default class FlowsRunsGet extends BaseCommandWithProfile<typeof FlowsRun
   static enableJsonFlag = true
   static examples = [`<%= config.bin %> <%= command.id %> --id Q29udGVudEZsb3dSdW46MzBjOTIxMGY=`]
   static flags = {
-    id: Flags.string({char: 'i', description: 'The id of the content flow run to fetch', required: true}),
+    id: Flags.string({char: 'i', description: 'The id of the content flow run to fetch'}),
   }
 
   async run(): Promise<FlowRun> {
-    const run = await fetchContentFlowRun(this.profile.token, this.flags.id)
+    const {value: id} = await this.resolveFlagValue('id', {required: true})
+
+    const run = await fetchContentFlowRun(this.profile.token, id)
 
     if (run === undefined) {
-      this.error(`No flow run found with id "${this.flags.id}"`)
+      this.error(`No flow run found with id "${id}"`)
     }
 
     this.log(renderRun(run))

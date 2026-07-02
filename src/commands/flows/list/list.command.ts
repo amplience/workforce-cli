@@ -19,27 +19,28 @@ export default class FlowsList extends BaseCommandWithProfile<typeof FlowsList> 
     `<%= config.bin %> <%= command.id %> --last 10 --before Y3Vyc29yOjEw`,
   ]
   static flags = {
-    after: Flags.string({description: 'Fetch flows after this cursor', required: false}),
-    before: Flags.string({description: 'Fetch flows before this cursor', required: false}),
-    first: Flags.integer({description: 'Number of flows to fetch from the start', required: false}),
-    last: Flags.integer({description: 'Number of flows to fetch from the end', required: false}),
+    after: Flags.string({description: 'Fetch flows after this cursor'}),
+    before: Flags.string({description: 'Fetch flows before this cursor'}),
+    first: Flags.integer({description: 'Number of flows to fetch from the start'}),
+    last: Flags.integer({description: 'Number of flows to fetch from the end'}),
   }
 
   async run(): Promise<FlowsPage> {
-    const {flags} = this
     const {hubId, token} = this.profile
 
-    const hasPaginationFlags =
-      flags.first !== undefined || flags.last !== undefined || flags.after !== undefined || flags.before !== undefined
+    const {value: first} = await this.resolveFlagValue<number>('first')
+    const {value: last} = await this.resolveFlagValue<number>('last')
+    const {value: after} = await this.resolveFlagValue('after')
+    const {value: before} = await this.resolveFlagValue('before')
+
+    const hasPaginationFlags = first !== undefined || last !== undefined || after !== undefined || before !== undefined
 
     // Interactive paging is only used when the user did not request a specific
     // page via flags, JSON output is not requested, and we have an interactive
     // terminal to prompt on.
     const interactive = !this.jsonEnabled() && !hasPaginationFlags && Boolean(process.stdout.isTTY)
 
-    let pagination: FlowRunsPagination = hasPaginationFlags
-      ? {after: flags.after, before: flags.before, first: flags.first, last: flags.last}
-      : {first: DEFAULT_PAGE_SIZE}
+    let pagination: FlowRunsPagination = hasPaginationFlags ? {after, before, first, last} : {first: DEFAULT_PAGE_SIZE}
 
     let page = await fetchContentFlows(token, hubId, pagination)
 

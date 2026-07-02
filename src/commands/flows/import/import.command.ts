@@ -40,17 +40,18 @@ export default class FlowsImport extends BaseCommandWithProfile<typeof FlowsImpo
     const {source, value: contents} = await this.resolveFlagValue('file', {
       checkFile: true,
       prompt: () => input({message: 'Path to a .json or .jsonl file to import, or the file contents'}),
+      required: true,
     })
-
-    if (contents === undefined) {
-      return this.error('The --file flag is required')
-    }
 
     const flows = this.parseFlowsContent(contents, source)
 
     const replace = await this.resolveFlagBoolean('replace', {
       default: false,
-      prompt: () => confirm({default: false, message: 'Replace flows that already exist?'}),
+      prompt: () =>
+        confirm({
+          default: false,
+          message: 'Replace flows that already exist?',
+        }),
     })
 
     const total = flows.length

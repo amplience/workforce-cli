@@ -7,16 +7,26 @@ import {deleteContentFlow} from './delete.service.js'
 export default class FlowsDelete extends BaseCommandWithProfile<typeof FlowsDelete> {
   static description = 'Delete a content flow for the hub assigned to the default profile'
   static enableJsonFlag = true
-  static examples = [`<%= config.bin %> <%= command.id %> --id Q29udGVudEZsb3c6MzBjOTIxMGY=`]
+  static examples = [
+    `<%= config.bin %> <%= command.id %> --id Q29udGVudEZsb3c6MzBjOTIxMGY=`,
+    `<%= config.bin %> <%= command.id %> --id Q29udGVudEZsb3c6MzBjOTIxMGY= --force`,
+  ]
   static flags = {
-    id: Flags.string({char: 'i', description: 'The id of the content flow to delete', required: false}),
+    force: Flags.boolean({description: 'Skip the confirmation prompt'}),
+    id: Flags.string({char: 'i', description: 'The id of the content flow to delete'}),
   }
 
   async run(): Promise<{deleted: boolean; id: string}> {
-    let {id} = this.flags
+    const {value: id} = await this.resolveFlagValue('id', {
+      prompt: () => input({message: 'Id'}),
+      required: true,
+    })
 
-    if (id === undefined) {
-      id = await input({message: 'Id'})
+    const confirmed = await this.confirm(`Are you sure you want to delete flow "${id}"?`)
+
+    if (!confirmed) {
+      this.log('Aborted')
+      return {deleted: false, id}
     }
 
     const deleted = await deleteContentFlow(this.profile.token, id)

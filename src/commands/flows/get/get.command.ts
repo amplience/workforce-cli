@@ -12,15 +12,14 @@ export default class FlowsGet extends BaseCommandWithProfile<typeof FlowsGet> {
   static enableJsonFlag = true
   static examples = [`<%= config.bin %> <%= command.id %> --id Q29udGVudEZsb3c6MzBjOTIxMGY=`]
   static flags = {
-    id: Flags.string({char: 'i', description: 'The id of the content flow to fetch', required: false}),
+    id: Flags.string({char: 'i', description: 'The id of the content flow to fetch'}),
   }
 
   async run(): Promise<Flow> {
-    let {id} = this.flags
-
-    if (id === undefined) {
-      id = await input({message: 'Id'})
-    }
+    const {value: id} = await this.resolveFlagValue('id', {
+      prompt: () => input({message: 'Id'}),
+      required: true,
+    })
 
     const flow = await fetchContentFlow(this.profile.token, id)
 

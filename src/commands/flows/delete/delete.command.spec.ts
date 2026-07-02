@@ -1,4 +1,4 @@
-import {input} from '@inquirer/prompts'
+import {confirm, input} from '@inquirer/prompts'
 import {captureOutput} from '@oclif/test'
 import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
@@ -16,12 +16,14 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 })
 
 vi.mock('@inquirer/prompts', () => ({
+  confirm: vi.fn(),
   input: vi.fn(),
 }))
 
 const readFileMock = vi.mocked(readFile)
 const writeFileMock = vi.mocked(writeFile)
 const inputMock = vi.mocked(input)
+const confirmMock = vi.mocked(confirm)
 
 function mockDeleteContentFlow(deleted: boolean): void {
   const fetchMock = vi.fn(async () => ({
@@ -42,6 +44,8 @@ describe('flows delete', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks()
+
+    confirmMock.mockResolvedValue(true)
 
     readFileMock.mockImplementation(async () => {
       if (storedProfiles === undefined) {
@@ -123,5 +127,35 @@ describe('flows delete', () => {
     const {stdout} = await captureOutput(async () => FlowsDelete.run(['--id', 'flow-1']))
 
     expect(stdout).toEqual('Flow "flow-1" was not deleted\n')
+  })
+
+  it('aborts without deleting when the user declines the confirmation', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockDeleteContentFlow(true)
+    confirmMock.mockResolvedValue(false)
+
+    const {stdout} = await captureOutput(async () => FlowsDelete.run(['--id', 'flow-1']))
+
+    expect(stdout).toEqual('Aborted\n')
+    expect(globalThis.fetch).not.toHaveBeenCalled()
+  })
+
+  it('skips the confirmation prompt when --force is used', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockDeleteContentFlow(true)
+
+    const {stdout} = await captureOutput(async () => FlowsDelete.run(['--id', 'flow-1', '--force']))
+
+    expect(confirmMock).not.toHaveBeenCalled()
+    expect(stdout).toEqual('Deleted flow "flow-1"\n')
+  })
+
+  it('errors instead of prompting for the id when --force is used', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+
+    const {error} = await captureOutput(async () => FlowsDelete.run(['--force']))
+
+    expect(inputMock).not.toHaveBeenCalled()
+    expect(error?.message).to.contain('The --id flag is required when using --force')
   })
 })

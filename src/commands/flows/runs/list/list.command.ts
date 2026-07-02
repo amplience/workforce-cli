@@ -26,20 +26,21 @@ export default class FlowsRunsList extends BaseCommandWithProfile<typeof FlowsRu
   }
 
   async run(): Promise<FlowRunsPage> {
-    const {flags} = this
     const {hubId, token} = this.profile
 
-    const hasPaginationFlags =
-      flags.first !== undefined || flags.last !== undefined || flags.after !== undefined || flags.before !== undefined
+    const {value: first} = await this.resolveFlagValue<number>('first')
+    const {value: last} = await this.resolveFlagValue<number>('last')
+    const {value: after} = await this.resolveFlagValue('after')
+    const {value: before} = await this.resolveFlagValue('before')
+
+    const hasPaginationFlags = first !== undefined || last !== undefined || after !== undefined || before !== undefined
 
     // Interactive paging is only used when the user did not request a specific
     // page via flags, JSON output is not requested, and we have an interactive
     // terminal to prompt on.
     const interactive = !this.jsonEnabled() && !hasPaginationFlags && Boolean(process.stdout.isTTY)
 
-    let pagination: FlowRunsPagination = hasPaginationFlags
-      ? {after: flags.after, before: flags.before, first: flags.first, last: flags.last}
-      : {first: DEFAULT_PAGE_SIZE}
+    let pagination: FlowRunsPagination = hasPaginationFlags ? {after, before, first, last} : {first: DEFAULT_PAGE_SIZE}
 
     let page = await fetchContentFlowRuns(token, hubId, pagination)
 

@@ -1,6 +1,6 @@
-import {input} from '@inquirer/prompts'
+import {confirm, input} from '@inquirer/prompts'
 import {captureOutput} from '@oclif/test'
-import {readFile, writeFile} from 'node:fs/promises'
+import {readFile, stat, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {CreatedFlow} from '../flows.service.js'
@@ -12,17 +12,21 @@ vi.mock('node:fs/promises', async (importOriginal) => {
     ...actual,
     mkdir: vi.fn(),
     readFile: vi.fn(),
+    stat: vi.fn(),
     writeFile: vi.fn(),
   }
 })
 
 vi.mock('@inquirer/prompts', () => ({
+  confirm: vi.fn(),
   input: vi.fn(),
 }))
 
 const readFileMock = vi.mocked(readFile)
+const statMock = vi.mocked(stat)
 const writeFileMock = vi.mocked(writeFile)
 const inputMock = vi.mocked(input)
+const confirmMock = vi.mocked(confirm)
 
 function mockCreatedFlow(flow: Partial<CreatedFlow>): void {
   const fetchMock = vi.fn(async () => ({
@@ -62,6 +66,11 @@ describe('flows create', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks()
+
+    confirmMock.mockResolvedValue(true)
+    // By default treat any --file value as a path to an existing file so
+    // resolveFlagValue reads its contents via readFileMock.
+    statMock.mockResolvedValue({isFile: () => true} as Awaited<ReturnType<typeof stat>>)
 
     originalColumns = process.env.COLUMNS
     // Render the table wide enough that cell values are not wrapped.
@@ -248,7 +257,7 @@ describe('flows create', () => {
 
     const {error} = await captureOutput(async () => FlowsCreate.run(['--file', './missing.json']))
 
-    expect(error?.message).to.contain('Could not read flow file at "./missing.json"')
+    expect(error?.message).to.contain('Could not read file at "./missing.json"')
   })
 
   it('errors when the exported file is not valid JSON', async () => {
@@ -289,5 +298,70 @@ describe('flows create', () => {
 
     expect(result?.id).to.equal('flow-1')
     expect(result?.label).to.equal('Created label')
+  })
+
+  it('creates a flow when --file contains the raw JSON contents directly', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockCreatedFlow(sampleFlow)
+    // The value does not resolve to a file, so it is treated as raw contents.
+    statMock.mockRejectedValue(new Error('ENOENT'))
+
+    const rawContents = JSON.stringify({description: 'Raw description', flow: '{"nodes":[]}', label: 'Raw label'})
+
+    await captureOutput(async () => FlowsCreate.run(['--file', rawContents]))
+
+    expect(readFileMock).not.toHaveBeenCalledWith(rawContents, 'utf8')
+
+    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+    const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
+    const {variables} = JSON.parse(init.body) as {variables: Record<string, unknown>}
+    expect(variables).to.deep.equal({
+      cmsHubId: 'hub-123',
+      description: 'Raw description',
+      flow: '{"nodes":[]}',
+      label: 'Raw label',
+    })
+  })
+
+  it('aborts without creating when the user declines the confirmation', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockCreatedFlow(sampleFlow)
+    confirmMock.mockResolvedValue(false)
+
+    const {error} = await captureOutput(async () =>
+      FlowsCreate.run(['--label', 'Created label', '--description', 'Created description', '--flow', escapedFlow]),
+    )
+
+    expect(error?.message).to.contain('Aborted')
+    expect(globalThis.fetch).not.toHaveBeenCalled()
+  })
+
+  it('skips the confirmation prompt when --force is used', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockCreatedFlow(sampleFlow)
+
+    await captureOutput(async () =>
+      FlowsCreate.run([
+        '--label',
+        'Created label',
+        '--description',
+        'Created description',
+        '--flow',
+        escapedFlow,
+        '--force',
+      ]),
+    )
+
+    expect(confirmMock).not.toHaveBeenCalled()
+    expect(globalThis.fetch).toHaveBeenCalledOnce()
+  })
+
+  it('errors instead of prompting for missing fields when --force is used', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+
+    const {error} = await captureOutput(async () => FlowsCreate.run(['--force']))
+
+    expect(inputMock).not.toHaveBeenCalled()
+    expect(error?.message).to.contain('The --label flag is required when using --force')
   })
 })
