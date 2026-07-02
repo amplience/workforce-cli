@@ -311,6 +311,7 @@ describe('flows import', () => {
     const {stdout} = await captureOutput(async () => FlowsImport.run(['--file', './export.jsonl', '--replace']))
 
     expect(confirmMock).toHaveBeenCalledWith({
+      default: true,
       message: 'You are about to create 1 and update 1 flows. Are you sure?',
     })
     expect(stdout).to.contain('Aborted')
