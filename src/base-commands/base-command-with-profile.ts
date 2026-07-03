@@ -48,8 +48,11 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
   protected async resolveFlagBoolean(
     flagName: string,
     options?: {
+      /** The value to use if the flag is not provided */
       default?: boolean
+      /** A function to prompt the user for a value if the flag is not provided */
       prompt?: () => Promise<boolean>
+      /** Ensures a value is provided or prompted for. Will throw when `--force` is used with no flag value */
       required?: boolean
     },
   ): Promise<boolean> {
@@ -84,22 +87,22 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
   protected async resolveFlagValue<V extends number | string = string>(
     flagName: string,
     options: {
-      /** Whether to check if the value is a path to a file and read its contents */
+      /** Whether to check if the value is a path to a file and try to read its contents */
       checkFile?: boolean
       /** A function to prompt the user for a value if the flag is not provided */
       prompt?: () => Promise<undefined | V>
-      /** Whether the flag is required */
+      /** Ensures a value is provided or prompted for. Will throw when `--force` is used with no flag value */
       required: true
     },
   ): Promise<{source: string; value: V}>
   protected async resolveFlagValue<V extends number | string = string>(
     flagName: string,
     options?: {
-      /** Whether to check if the value is a path to a file and read its contents */
+      /** Whether to check if the value is a path to a file and try to read its contents */
       checkFile?: boolean
       /** A function to prompt the user for a value if the flag is not provided */
       prompt?: () => Promise<undefined | V>
-      /** Whether the flag is required */
+      /** Ensures a value is provided or prompted for. Will throw when `--force` is used with no flag value */
       required?: boolean
     },
   ): Promise<{source: string; value: undefined | V}>
@@ -110,11 +113,11 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
   protected async resolveFlagValue<V extends number | string = string>(
     flagName: string,
     options?: {
-      /** Whether to check if the value is a path to a file and read its contents */
+      /** Whether to check if the value is a path to a file and try to read its contents */
       checkFile?: boolean
       /** A function to prompt the user for a value if the flag is not provided */
       prompt?: () => Promise<undefined | V>
-      /** Whether the flag is required */
+      /** Ensures a value is provided or prompted for. Will throw when `--force` is used with no flag value */
       required?: boolean
     },
   ): Promise<{source: string; value: undefined | V}> {
