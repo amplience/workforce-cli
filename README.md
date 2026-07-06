@@ -144,7 +144,163 @@ workforce profiles set-hub --name dev --hub <hub-id>
 
 Inspect content flows on the hub assigned to the default profile.
 
-Both commands output a human-readable table by default and support `--json` for machine-readable output.
+These commands output a human-readable table by default and support `--json` for machine-readable output.
+
+The flow definition itself is held in the `flow` field as an **escaped JSON string** (a JSON string literal whose contents are themselves JSON). It is omitted from the human-readable tables but included in `--json` output, where it appears escaped. This is the same representation `flows create` expects for its `--flow` flag, so output from `flows get --json` can be fed back into `flows create`.
+
+### `workforce flows list`
+
+List content flows on the hub assigned to the default profile. When run interactively without pagination flags, you can page forward and backward through the results. Pass pagination flags or `--json` for non-interactive output.
+
+```sh
+# List flows
+workforce flows list
+
+# Fetch the first 10 flows
+workforce flows list --first 10
+
+# Page forward using a cursor
+workforce flows list --first 10 --after Y3Vyc29yOjEw
+
+# Page backward using a cursor
+workforce flows list --last 10 --before Y3Vyc29yOjEw
+```
+
+| Flag       | Description                             |
+| ---------- | --------------------------------------- |
+| `--first`  | Number of flows to fetch from the start |
+| `--last`   | Number of flows to fetch from the end   |
+| `--after`  | Fetch flows after this cursor           |
+| `--before` | Fetch flows before this cursor          |
+
+### `workforce flows get`
+
+Get a single content flow by its id. The `flow` field is returned as an escaped JSON string in `--json` output (it is not shown in the table).
+
+```sh
+workforce flows get --id <flow-id>
+```
+
+| Flag   | Alias | Description                     |
+| ------ | ----- | ------------------------------- |
+| `--id` | `-i`  | ID of the content flow to fetch |
+
+### `workforce flows create`
+
+Create a content flow on the hub assigned to the default profile. The `cmsHubId` is taken from the hub assigned to the default profile, so make sure the profile has a hub set (see `workforce profiles set-hub`).
+
+There are two ways to provide the flow:
+
+- Pass `--file` with a path to an exported flow JSON file that contains the `label`, `description`, and `flow` properties.
+- Pass `--label`, `--description`, and `--flow` individually, where `--flow` is the flow definition as an escaped JSON string.
+
+`--file` cannot be combined with `--label`, `--description`, or `--flow`. When using the individual flags, omit any of them to be prompted interactively. Supports `--json` for machine-readable output.
+
+`--file` exists because exported flows are already a single JSON object containing `label`, `description`, and `flow`, so there is no need to copy each property out by hand. The `--flow` value is an escaped JSON string (the same representation `flow` has inside an exported file); the command decodes it before sending it to the API. Because the flow JSON can be large, it is usually easiest to read it from a file, for example `--flow "$(cat ./flow.json)"`.
+
+```sh
+# Create from an exported flow file containing every property
+workforce flows create --file ./exported-flow.json
+
+# Provide the properties individually (--flow is an escaped JSON string)
+workforce flows create --label "The Label" --description "The description" --flow "<escaped flow JSON string>"
+
+# Read the escaped flow JSON from a file
+workforce flows create --label "The Label" --description "The description" --flow "$(cat ./flow.json)"
+
+# Interactive (prompts for label, description, and the escaped flow JSON string)
+workforce flows create
+```
+
+| Flag            | Alias | Description                                                                    |
+| --------------- | ----- | ------------------------------------------------------------------------------ |
+| `--file`        | `-F`  | Path to an exported flow JSON file containing the label, description, and flow |
+| `--label`       | `-l`  | Label of the content flow                                                      |
+| `--description` | `-d`  | Description of the content flow                                                |
+| `--flow`        | `-f`  | The flow definition as an escaped JSON string                                  |
+
+### `workforce flows update`
+
+Update a content flow on the hub assigned to the default profile. Omit flags to be prompted interactively: when `--id` is omitted you are prompted for it, and when none of `--label`, `--description` or `--flow` are provided you are prompted for each of them.
+
+Alternatively, pass `--file` with the path to a JSON file containing `id`, `label`, `description` and `flow` string properties to update every property from a single exported flow. `--file` cannot be combined with the other flags.
+
+```sh
+# Update the label of a flow
+workforce flows update --id <flow-id> --label "New label"
+
+# Update a flow interactively (prompts for the new values)
+workforce flows update --id <flow-id>
+
+# Update a flow from a JSON file
+workforce flows update --file ./flow.json
+```
+
+| Flag            | Alias | Description                                                           |
+| --------------- | ----- | --------------------------------------------------------------------- |
+| `--id`          | `-i`  | ID of the content flow to update                                      |
+| `--label`       | `-l`  | New label of the content flow                                         |
+| `--description` | `-d`  | New description of the content flow                                   |
+| `--flow`        | `-f`  | New flow JSON                                                         |
+| `--file`        | `-F`  | Path to a JSON file with the flow data to update (excludes the above) |
+
+### `workforce flows export`
+
+Export all content flows on the hub assigned to the default profile. Outputs newline-delimited JSON (one flow per line) by default, or a single JSON array with `--output json`. Redirect the output to save it to a file.
+
+```sh
+# Export all flows as newline-delimited JSON
+workforce flows export
+
+# Export all flows as a single JSON array
+workforce flows export --output json
+
+# Save the export to a file
+workforce flows export > export.jsonl
+
+# Save a JSON array export to a file
+workforce flows export --output json > export.json
+```
+
+| Flag       | Description                                 |
+| ---------- | ------------------------------------------- |
+| `--output` | Output format: `ndjson` (default) or `json` |
+
+### `workforce flows import`
+
+Import content flows into the hub assigned to the default profile from a file produced by `workforce flows export`. The file may be either a JSON array of flows (`--output json`) or newline-delimited JSON (`.jsonl`, the default export format). Each flow must be a JSON object containing `label`, `description` and `flow` string properties, plus an optional `id` used to detect whether the flow already exists on the hub.
+
+`--file` accepts either a path to a `.json`/`.jsonl` file or the raw file contents themselves. The value is treated as a path when it resolves to a file on disk; otherwise it is parsed directly as the file contents. This lets you pipe or paste an export inline without writing it to a file first.
+
+The command loops through each flow and either creates a new flow or, when a flow with the same `id` already exists, updates it. Existing flows are only updated when `--replace` is set; otherwise they are skipped. Progress is reported per flow with a running percentage and the current action (for example `Creating flow` or `Updating flow <flow-id>`), followed by a summary of how many flows were created, updated, skipped and failed.
+
+Omit `--file` to be prompted for the path, and omit `--replace` / `--no-replace` to be prompted whether existing flows should be replaced. Before importing, you are asked to confirm how many flows will be created and updated; pass `--force` to skip this confirmation. Supports `--json` for machine-readable output of the import summary.
+
+```sh
+# Import flows from an NDJSON export, skipping any that already exist
+workforce flows import --file ./export.jsonl
+
+# Import flows from a JSON array export
+workforce flows import --file ./export.json
+
+# Import flows by passing the raw contents instead of a path
+workforce flows import --file "$(cat ./export.jsonl)"
+
+# Import flows, replacing any that already exist
+workforce flows import --file ./export.jsonl --replace
+
+# Import flows without the confirmation prompt
+workforce flows import --file ./export.jsonl --replace --force
+
+# Interactive (prompts for the file path or contents and whether to replace existing flows)
+workforce flows import
+```
+
+| Flag        | Alias | Description                                                          |
+| ----------- | ----- | -------------------------------------------------------------------- |
+| `--file`    | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import |
+| `--replace` | `-r`  | Replace flows that already exist on the hub                          |
+| `--force`   | `-f`  | Skip the confirmation prompt                                         |
 
 ### `workforce flows runs list`
 

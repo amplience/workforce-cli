@@ -1,9 +1,118 @@
 const GRAPHQL_ENDPOINT = process.env.GRAPHQL_ENDPOINT ?? 'https://api.amplience.net/graphql'
 
+/** Maximum number of GraphQL requests the CLI may issue within `RATE_WINDOW_MS`. */
+const MAX_REQUESTS_PER_WINDOW = 60
+
+/** Length of the rate-limit window in milliseconds (one minute). */
+const RATE_WINDOW_MS = 60_000
+
+/** Initial backoff applied after the first 429 response, doubled on each retry. */
+const BASE_BACKOFF_MS = 1000
+
+/** Number of times a rate-limited (429) request is retried before giving up. */
+const MAX_RETRIES = 5
+
+/** HTTP status the API returns when the rate limit has been exceeded. */
+const TOO_MANY_REQUESTS = 429
+
 type GraphQlResponse<T> = {
   data?: T
   errors?: Array<{message: string}>
 }
+
+export type RateLimiter = {
+  /**
+   * React to a 429 response. Waits using exponential backoff (capped at one
+   * window) and returns `true` if the caller should retry, or `false` once the
+   * retry budget for the given zero-based `attempt` is exhausted.
+   */
+  handleRateLimited: (attempt: number) => Promise<boolean>
+  /**
+   * Block until issuing a request would not exceed the configured limit within
+   * the sliding window, then record the request's timestamp.
+   */
+  throttle: () => Promise<void>
+}
+
+export type RateLimiterOptions = {
+  /** Initial backoff in milliseconds after a 429, doubled on each retry. */
+  baseBackoffMs?: number
+  /** Maximum number of requests permitted within `windowMs`. */
+  maxRequests: number
+  /** Number of retries permitted after a 429 before giving up. */
+  maxRetries?: number
+  /** Returns the current time in milliseconds. Injectable for testing. */
+  now?: () => number
+  /** Suspends execution for the given number of milliseconds. Injectable for testing. */
+  sleep?: (ms: number) => Promise<void>
+  /** Length of the sliding window in milliseconds. */
+  windowMs: number
+}
+
+const defaultSleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms)
+  })
+
+/**
+ * Create a rate limiter that proactively keeps requests within `maxRequests`
+ * per `windowMs`, and reactively backs off when the API reports a 429.
+ */
+export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
+  const {maxRequests, windowMs} = options
+  const baseBackoffMs = options.baseBackoffMs ?? BASE_BACKOFF_MS
+  const maxRetries = options.maxRetries ?? MAX_RETRIES
+  const now = options.now ?? Date.now
+  const sleep = options.sleep ?? defaultSleep
+
+  const requestTimes: number[] = []
+
+  // Discard timestamps that have aged out of the window.
+  const prune = (): void => {
+    while (requestTimes.length > 0 && now() - requestTimes[0] >= windowMs) {
+      requestTimes.shift()
+    }
+  }
+
+  return {
+    async handleRateLimited(attempt: number): Promise<boolean> {
+      if (attempt >= maxRetries) {
+        return false
+      }
+
+      // The API does not tell us when capacity frees up, so estimate it with
+      // exponential backoff, never waiting longer than a single window.
+      const delay = Math.min(windowMs, baseBackoffMs * 2 ** attempt)
+      await sleep(delay)
+
+      // The wait may have aged earlier requests out of the window.
+      prune()
+      return true
+    },
+
+    async throttle(): Promise<void> {
+      prune()
+
+      if (requestTimes.length >= maxRequests) {
+        const waitMs = windowMs - (now() - requestTimes[0])
+
+        if (waitMs > 0) {
+          await sleep(waitMs)
+        }
+
+        prune()
+      }
+
+      requestTimes.push(now())
+    },
+  }
+}
+
+/**
+ * Process-wide rate limiter shared by every GraphQL request the CLI makes, so
+ * the tool as a whole never exceeds the API's limit of 60 requests per minute.
+ */
+const limiter = createRateLimiter({maxRequests: MAX_REQUESTS_PER_WINDOW, windowMs: RATE_WINDOW_MS})
 
 /**
  * Send a GraphQL query to the Amplience API on behalf of the holder of the given
@@ -17,19 +126,39 @@ export async function graphqlRequest<T>(
   action: string,
   variables?: Record<string, unknown>,
 ): Promise<T> {
+  // Issue the request, proactively throttling beforehand so we stay within the
+  // rate limit. If the API still responds with 429, back off and retry.
+  const performRequest = async (): Promise<Response> => {
+    await limiter.throttle()
+
+    try {
+      return await fetch(GRAPHQL_ENDPOINT, {
+        body: JSON.stringify({query, variables}),
+        headers: {
+          authorization: `Bearer ${token}`,
+          'content-type': 'application/json',
+        },
+        method: 'POST',
+      })
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error)
+      throw new Error(`Failed to reach the Amplience API: ${reason}`)
+    }
+  }
+
   let response: Response
-  try {
-    response = await fetch(GRAPHQL_ENDPOINT, {
-      body: JSON.stringify({query, variables}),
-      headers: {
-        authorization: `Bearer ${token}`,
-        'content-type': 'application/json',
-      },
-      method: 'POST',
-    })
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error)
-    throw new Error(`Failed to reach the Amplience API: ${reason}`)
+  for (let attempt = 0; ; attempt += 1) {
+    // eslint-disable-next-line no-await-in-loop
+    response = await performRequest()
+
+    if (response.status !== TOO_MANY_REQUESTS) {
+      break
+    }
+
+    // eslint-disable-next-line no-await-in-loop
+    if (!(await limiter.handleRateLimited(attempt))) {
+      break
+    }
   }
 
   if (!response.ok) {

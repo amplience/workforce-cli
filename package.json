@@ -51,7 +51,14 @@
   "oclif": {
     "bin": "workforce",
     "dirname": "workforce",
-    "commands": "./dist/commands",
+    "commands": {
+      "strategy": "pattern",
+      "target": "./dist/commands",
+      "globPatterns": [
+        "**/*.+(js|cjs|mjs|ts|tsx|mts|cts)",
+        "!**/*.+(d.*|test.*|spec.*|service.*|presenter.*|command.*)?(x)"
+      ]
+    },
     "plugins": [
       "@oclif/plugin-help",
       "@oclif/plugin-plugins"
