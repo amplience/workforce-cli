@@ -3,8 +3,8 @@ import {Flags} from '@oclif/core'
 import {readFile} from 'node:fs/promises'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
+import {createContentFlow, CreatedFlow} from '../flows.service.js'
 import {renderCreatedFlow} from './create.presenter.js'
-import {createContentFlow, CreatedFlow} from './create.service.js'
 
 export default class FlowsCreate extends BaseCommandWithProfile<typeof FlowsCreate> {
   static description = 'Create a content flow for the hub assigned to the default profile'

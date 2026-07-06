@@ -266,6 +266,42 @@ workforce flows export --output json > export.json
 | ---------- | ------------------------------------------- |
 | `--output` | Output format: `ndjson` (default) or `json` |
 
+### `workforce flows import`
+
+Import content flows into the hub assigned to the default profile from a file produced by `workforce flows export`. The file may be either a JSON array of flows (`--output json`) or newline-delimited JSON (`.jsonl`, the default export format). Each flow must be a JSON object containing `label`, `description` and `flow` string properties, plus an optional `id` used to detect whether the flow already exists on the hub.
+
+`--file` accepts either a path to a `.json`/`.jsonl` file or the raw file contents themselves. The value is treated as a path when it resolves to a file on disk; otherwise it is parsed directly as the file contents. This lets you pipe or paste an export inline without writing it to a file first.
+
+The command loops through each flow and either creates a new flow or, when a flow with the same `id` already exists, updates it. Existing flows are only updated when `--replace` is set; otherwise they are skipped. Progress is reported per flow with a running percentage and the current action (for example `Creating flow` or `Updating flow <flow-id>`), followed by a summary of how many flows were created, updated, skipped and failed.
+
+Omit `--file` to be prompted for the path, and omit `--replace` / `--no-replace` to be prompted whether existing flows should be replaced. Before importing, you are asked to confirm how many flows will be created and updated; pass `--force` to skip this confirmation. Supports `--json` for machine-readable output of the import summary.
+
+```sh
+# Import flows from an NDJSON export, skipping any that already exist
+workforce flows import --file ./export.jsonl
+
+# Import flows from a JSON array export
+workforce flows import --file ./export.json
+
+# Import flows by passing the raw contents instead of a path
+workforce flows import --file "$(cat ./export.jsonl)"
+
+# Import flows, replacing any that already exist
+workforce flows import --file ./export.jsonl --replace
+
+# Import flows without the confirmation prompt
+workforce flows import --file ./export.jsonl --replace --force
+
+# Interactive (prompts for the file path or contents and whether to replace existing flows)
+workforce flows import
+```
+
+| Flag        | Alias | Description                                                          |
+| ----------- | ----- | -------------------------------------------------------------------- |
+| `--file`    | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import |
+| `--replace` | `-r`  | Replace flows that already exist on the hub                          |
+| `--force`   | `-f`  | Skip the confirmation prompt                                         |
+
 ### `workforce flows runs list`
 
 List runs for content flows on the hub assigned to the default profile. When run interactively without pagination flags, you can page forward and backward through the results. Pass pagination flags or `--json` for non-interactive output.
