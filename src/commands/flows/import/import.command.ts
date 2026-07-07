@@ -37,8 +37,7 @@ export default class FlowsImport extends BaseCommandWithProfile<typeof FlowsImpo
   async run(): Promise<ImportSummary> {
     const {hubId, token} = this.profile
 
-    const {source, value: contents} = await this.resolveFlagValue('file', {
-      checkFile: true,
+    const {source, value: contents} = await this.resolveFlagFile('file', {
       prompt: () => input({message: 'Path to a .json or .jsonl file to import, or the file contents'}),
       required: true,
     })

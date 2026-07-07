@@ -57,7 +57,7 @@ export default class FlowsCreate extends BaseCommandWithProfile<typeof FlowsCrea
         prompt: () => input({message: 'Description'}),
         required: true,
       })
-      const flowResult = await this.resolveFlagValue('flow', {
+      const flowResult = await this.resolveFlagFile('flow', {
         prompt: () => input({message: 'Flow (escaped JSON)'}),
         required: true,
       })
@@ -79,9 +79,9 @@ export default class FlowsCreate extends BaseCommandWithProfile<typeof FlowsCrea
       flow = decodedFlow
     } else {
       // The `--file` flag may point at an exported flow file or contain the raw
-      // JSON directly. `resolveFlagValue` reads the file when the value is a
+      // JSON directly. `resolveFlagFile` reads the file when the value is a
       // path to one, otherwise it uses the value as-is.
-      const {source, value} = await this.resolveFlagValue('file', {checkFile: true, required: true})
+      const {source, value} = await this.resolveFlagFile('file', {required: true})
 
       let parsedFile: unknown
       try {
