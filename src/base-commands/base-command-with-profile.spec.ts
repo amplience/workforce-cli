@@ -75,6 +75,21 @@ class ResolveValueCommand extends BaseCommandWithProfile<typeof ResolveValueComm
   }
 }
 
+// Options for the ResolveFileCommand's call to this.resolveFlagFile(), set per test.
+let fileOptions: Parameters<BaseCommandWithProfile<typeof ResolveFileCommand>['resolveFlagFile']>[1]
+
+class ResolveFileCommand extends BaseCommandWithProfile<typeof ResolveFileCommand> {
+  static flags = {
+    force: Flags.boolean(),
+    value: Flags.string(),
+  }
+
+  async run(): Promise<void> {
+    const result = await this.resolveFlagFile('value', fileOptions)
+    this.log(JSON.stringify(result))
+  }
+}
+
 describe('BaseCommandWithProfile', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
@@ -84,6 +99,7 @@ describe('BaseCommandWithProfile', () => {
     confirmConfig = {}
     booleanOptions = undefined
     valueOptions = undefined
+    fileOptions = undefined
     vi.spyOn(credentials, 'getDefaultProfile').mockResolvedValue('test-profile')
     vi.spyOn(credentials, 'getProfile').mockResolvedValue({hubId: 'test-hub-id', token: 'test-token'})
   })
@@ -277,22 +293,22 @@ describe('BaseCommandWithProfile', () => {
       const {stdout} = await captureOutput(async () => ResolveValueCommand.run([]))
       expect(JSON.parse(stdout)).toEqual({source: 'the provided contents'})
     })
+  })
 
+  describe('resolveFlagFile', () => {
     it('reads the file contents when the value resolves to a file', async () => {
       statMock.mockResolvedValue({isFile: () => true} as Awaited<ReturnType<typeof stat>>)
       readFileMock.mockResolvedValue('file contents')
-      valueOptions = {checkFile: true}
 
-      const {stdout} = await captureOutput(async () => ResolveValueCommand.run(['--value', '/path/to/file.json']))
+      const {stdout} = await captureOutput(async () => ResolveFileCommand.run(['--value', '/path/to/file.json']))
       expect(readFileMock).toHaveBeenCalledWith('/path/to/file.json', 'utf8')
       expect(JSON.parse(stdout)).toEqual({source: '"/path/to/file.json"', value: 'file contents'})
     })
 
     it('treats the value as raw contents when it does not resolve to a file', async () => {
       statMock.mockRejectedValue(new Error('ENOENT'))
-      valueOptions = {checkFile: true}
 
-      const {stdout} = await captureOutput(async () => ResolveValueCommand.run(['--value', '{"raw":true}']))
+      const {stdout} = await captureOutput(async () => ResolveFileCommand.run(['--value', '{"raw":true}']))
       expect(readFileMock).not.toHaveBeenCalled()
       expect(JSON.parse(stdout)).toEqual({source: 'the provided contents', value: '{"raw":true}'})
     })
@@ -300,9 +316,8 @@ describe('BaseCommandWithProfile', () => {
     it('errors when the resolved file cannot be read', async () => {
       statMock.mockResolvedValue({isFile: () => true} as Awaited<ReturnType<typeof stat>>)
       readFileMock.mockRejectedValue(new Error('EACCES'))
-      valueOptions = {checkFile: true}
 
-      const {error} = await captureOutput(async () => ResolveValueCommand.run(['--value', '/path/to/file.json']))
+      const {error} = await captureOutput(async () => ResolveFileCommand.run(['--value', '/path/to/file.json']))
       expect(error?.message).toContain('Could not read file at "/path/to/file.json"')
     })
   })

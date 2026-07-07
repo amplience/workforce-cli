@@ -134,9 +134,9 @@ describe('flows delete', () => {
     mockDeleteContentFlow(true)
     confirmMock.mockResolvedValue(false)
 
-    const {stdout} = await captureOutput(async () => FlowsDelete.run(['--id', 'flow-1']))
+    const {error} = await captureOutput(async () => FlowsDelete.run(['--id', 'flow-1']))
 
-    expect(stdout).toEqual('Aborted\n')
+    expect(error?.message).to.contain('Aborted')
     expect(globalThis.fetch).not.toHaveBeenCalled()
   })
 

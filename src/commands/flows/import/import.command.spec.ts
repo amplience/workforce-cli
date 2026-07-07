@@ -308,13 +308,13 @@ describe('flows import', () => {
     const fetchMock = mockFetch()
     confirmMock.mockResolvedValueOnce(false)
 
-    const {stdout} = await captureOutput(async () => FlowsImport.run(['--file', './export.jsonl', '--replace']))
+    const {error} = await captureOutput(async () => FlowsImport.run(['--file', './export.jsonl', '--replace']))
 
     expect(confirmMock).toHaveBeenCalledWith({
       default: true,
       message: 'You are about to create 1 and update 1 flows. Are you sure?',
     })
-    expect(stdout).to.contain('Aborted')
+    expect(error?.message).to.contain('Aborted')
 
     // Nothing should have been created or updated.
     expect(fetchMock).not.toHaveBeenCalled()
