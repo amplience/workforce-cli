@@ -56,13 +56,13 @@ export default class FlowsImport extends BaseCommandWithProfile<typeof FlowsImpo
     const total = flows.length
     const toCreate = flows.filter((flow) => !flow.id).length
     const toUpdate = replace ? total - toCreate : 0
+
     const confirmed = await this.confirm(
       `You are about to create ${toCreate} and update ${toUpdate} flows. Are you sure?`,
     )
 
     if (!confirmed) {
-      this.log('Aborted')
-      return {created: 0, failed: 0, results: [], skipped: 0, total: 0, updated: 0}
+      return this.error('Aborted', {exit: 1})
     }
 
     const results: ImportResult[] = []

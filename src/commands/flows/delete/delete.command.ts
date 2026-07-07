@@ -25,8 +25,7 @@ export default class FlowsDelete extends BaseCommandWithProfile<typeof FlowsDele
     const confirmed = await this.confirm(`Are you sure you want to delete flow "${id}"?`)
 
     if (!confirmed) {
-      this.log('Aborted')
-      return {deleted: false, id}
+      return this.error('Aborted', {exit: 1})
     }
 
     const deleted = await deleteContentFlow(this.profile.token, id)
