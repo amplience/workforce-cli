@@ -68,9 +68,17 @@ describe('flows create', () => {
     vi.clearAllMocks()
 
     confirmMock.mockResolvedValue(true)
-    // By default treat any --file value as a path to an existing file so
-    // resolveFlagValue reads its contents via readFileMock.
-    statMock.mockResolvedValue({isFile: () => true} as Awaited<ReturnType<typeof stat>>)
+    // By default treat path-like --file/--flow values as existing files so
+    // resolveFlagFile reads their contents via readFileMock. Inline JSON values
+    // (starting with `{` or `"`) are treated as raw contents rather than paths.
+    statMock.mockImplementation(async (path) => {
+      const value = String(path)
+      if (value.startsWith('{') || value.startsWith('"')) {
+        throw new Error('ENOENT')
+      }
+
+      return {isFile: () => true} as Awaited<ReturnType<typeof stat>>
+    })
 
     originalColumns = process.env.COLUMNS
     // Render the table wide enough that cell values are not wrapped.
@@ -146,6 +154,35 @@ describe('flows create', () => {
     await captureOutput(async () =>
       FlowsCreate.run(['--label', 'Created label', '--description', 'Created description', '--flow', escapedFlow]),
     )
+
+    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+    const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
+    const {variables} = JSON.parse(init.body) as {variables: Record<string, unknown>}
+    expect(variables).to.deep.equal({
+      cmsHubId: 'hub-123',
+      description: 'Created description',
+      flow: rawFlow,
+      label: 'Created label',
+    })
+  })
+
+  it('reads the escaped flow from a file when --flow is a path', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockCreatedFlow(sampleFlow)
+
+    readFileMock.mockImplementation(async (filePath) => {
+      if (String(filePath).endsWith('credentials.json')) {
+        return storedProfiles as string
+      }
+
+      return escapedFlow
+    })
+
+    await captureOutput(async () =>
+      FlowsCreate.run(['--label', 'Created label', '--description', 'Created description', '--flow', './flow.json']),
+    )
+
+    expect(readFileMock).toHaveBeenCalledWith('./flow.json', 'utf8')
 
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
     const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]

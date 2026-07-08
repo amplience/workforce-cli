@@ -25,7 +25,7 @@ export default class FlowsCreate extends BaseCommandWithProfile<typeof FlowsCrea
     }),
     flow: Flags.string({
       char: 'f',
-      description: 'The flow definition as an escaped JSON string',
+      description: 'The flow definition as an escaped JSON string, or a path to a file containing it',
       exclusive: ['file'],
     }),
     force: Flags.boolean({
@@ -48,7 +48,9 @@ export default class FlowsCreate extends BaseCommandWithProfile<typeof FlowsCrea
     if (flags.file === undefined) {
       // Properties supplied as individual flags. Prompt interactively for any
       // value that was not provided, or error when --force is used. `--flow`
-      // is an escaped JSON string, so decode it before sending.
+      // is an escaped JSON string; `resolveFlagFile` reads it from a file when
+      // the value is a path to one, otherwise it uses the value as-is. Either
+      // way it is decoded before sending.
       const labelResult = await this.resolveFlagValue('label', {
         prompt: () => input({message: 'Label'}),
         required: true,
@@ -58,7 +60,7 @@ export default class FlowsCreate extends BaseCommandWithProfile<typeof FlowsCrea
         required: true,
       })
       const flowResult = await this.resolveFlagFile('flow', {
-        prompt: () => input({message: 'Flow (escaped JSON)'}),
+        prompt: () => input({message: 'Flow (escaped JSON or file path)'}),
         required: true,
       })
 
