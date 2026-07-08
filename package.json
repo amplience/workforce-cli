@@ -65,6 +65,9 @@
     ],
     "topicSeparator": " ",
     "topics": {
+      "extensions": {
+        "description": "Manage extensions that can be used in content flows"
+      },
       "flows": {
         "description": "Inspect content flows and their runs"
       },

@@ -91,7 +91,8 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
       this.error(`The --${flagName} flag is required`)
     }
 
-    if (options?.prompt) {
+    // Skip interactive prompting under --json (see resolveFlagValue).
+    if (options?.prompt && !this.jsonEnabled()) {
       const promptValue = await options.prompt()
       return promptValue ?? false
     }
@@ -137,7 +138,10 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
         return this.error(`The --${flagName} flag is required when using --force`)
       }
 
-      if (options?.prompt) {
+      // Skip interactive prompting under --json: it is a non-interactive mode
+      // and a prompt would be written to (and corrupt) the JSON on stdout. Fall
+      // through to the required-flag error instead.
+      if (options?.prompt && !this.jsonEnabled()) {
         value = await options.prompt()
       }
     }
@@ -192,7 +196,10 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
         return this.error(`The --${flagName} flag is required when using --force`)
       }
 
-      if (options?.prompt) {
+      // Skip interactive prompting under --json: it is a non-interactive mode
+      // and a prompt would be written to (and corrupt) the JSON on stdout. Fall
+      // through to the required-flag error instead.
+      if (options?.prompt && !this.jsonEnabled()) {
         value = await options.prompt()
       }
     }
