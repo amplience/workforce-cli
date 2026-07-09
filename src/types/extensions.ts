@@ -21,3 +21,38 @@ export type Extension = {
   url: null | string
   visibility: ExtensionVisibility
 }
+
+/** A source file that makes up an extension release. */
+export type ExtensionReleaseSourceFile = {
+  content: string
+  path: string
+}
+
+/** An action exposed by an extension release. */
+export type ExtensionReleaseAction = {
+  description: string
+  inputSchema: unknown
+  label: string
+  name: string
+  outputSchema: unknown
+}
+
+/**
+ * All top-level properties of the GraphQL `ExtensionRelease` type. The
+ * object-typed `extension` reference is represented by its id. `ExtensionRelease`
+ * has no paginated list properties, so every field is included.
+ */
+export type ExtensionRelease = {
+  actions: ExtensionReleaseAction[]
+  createdDate: string
+  deprecated: boolean
+  draft: boolean
+  envSchema: unknown
+  extension: {id: string}
+  id: string
+  label: string
+  latest: boolean
+  releaseNotes: null | string
+  sourceFiles: ExtensionReleaseSourceFile[]
+  updatedDate: string
+}

@@ -470,6 +470,115 @@ workforce extensions delete --id <extension-id> --force
 
 ---
 
+### `workforce extensions releases`
+
+Manage releases of an extension on the hub assigned to the default profile.
+
+These commands follow the same conventions as `workforce extensions`: a human-readable table by default, `--json` for machine-readable output, `--file` (a path or the raw contents) for file input, mandatory confirmation on `create`/`update`/`delete` (skippable with `--force`), and interactive prompts for anything not provided as a flag. The `get`, `create` and `update` commands return every top-level property of the release (the `extension` reference is shown by its id; source files, actions and env schema are available in `--json` output).
+
+A release is made up of one or more **source files** — an array of `{ "path": ..., "content": ... }` objects. Provide them with `--source-files`, which accepts either a path to a JSON file or the raw JSON array.
+
+A release also carries three status flags that map to the requirements below:
+
+- **Publish** a release (set `draft` to `false`) with `--no-draft`.
+- Mark a release as **latest** (set `latest` to `true`) with `--latest`.
+- **Archive** a release (set `deprecated` to `true`) with `--deprecated`.
+
+### `workforce extensions releases get`
+
+Get a single extension release by its id.
+
+```sh
+workforce extensions releases get --id <release-id>
+
+# Save the full release to a file
+workforce extensions releases get --id <release-id> --json > release.json
+```
+
+| Flag   | Alias | Description                          |
+| ------ | ----- | ------------------------------------ |
+| `--id` | `-i`  | ID of the extension release to fetch |
+
+### `workforce extensions releases create`
+
+Create an extension release. Provide the properties individually or via `--file`. `extensionId`, `label` and `sourceFiles` are required; `releaseNotes`, `draft` (defaults to `true`) and `latest` (defaults to `false`) are optional. `--file` cannot be combined with the individual flags, and any individual flag left out is prompted for interactively. You are asked to confirm before the release is created; pass `--force` to skip the prompt.
+
+```sh
+# Create from an exported release file containing every property
+workforce extensions releases create --file ./exported-release.json
+
+# Provide the properties individually
+workforce extensions releases create --extension-id <extension-id> --label "1.0.0" --source-files ./source-files.json
+
+# Create and publish a "latest" release in one go
+workforce extensions releases create --extension-id <extension-id> --label "1.0.0" --source-files ./source-files.json --no-draft --latest
+```
+
+| Flag              | Alias | Description                                                                           |
+| ----------------- | ----- | ------------------------------------------------------------------------------------- |
+| `--file`          | `-F`  | Path to an exported release JSON file (or the raw contents) with every property       |
+| `--extension-id`  | `-e`  | ID of the extension to create the release for                                         |
+| `--label`         | `-l`  | Label of the release (e.g. a version number)                                          |
+| `--source-files`  | `-s`  | Path to a JSON file (or the raw JSON) with an array of `{path, content}` source files |
+| `--release-notes` | `-n`  | Release notes for the release                                                         |
+| `--draft`         |       | Whether the release is a draft (defaults to true). Use `--no-draft` to publish        |
+| `--latest`        |       | Whether to mark the release as latest (defaults to false)                             |
+| `--force`         |       | Skip the confirmation prompt                                                          |
+
+### `workforce extensions releases update`
+
+Update an extension release. Only `--id` is required; provide any subset of the other fields to update them. This is also how you publish, mark as latest, or archive a release. Omit `--id` to be prompted for it.
+
+When run interactively with only `--id` (and no update fields), you are prompted for the text fields (label and release notes); leave a field blank to keep its current value. You must change at least one field, so leaving every prompt blank is an error. In non-interactive mode (`--force` or `--json`) there is nothing to prompt, so at least one update field must be supplied up front. Alternatively, pass `--file` with a JSON file (or the raw contents) containing an `id` plus at least one of the updatable properties. `--file` cannot be combined with the other flags. You are asked to confirm before the release is updated; pass `--force` to skip the prompt.
+
+```sh
+# Update the label
+workforce extensions releases update --id <release-id> --label "1.0.1"
+
+# Publish a draft release
+workforce extensions releases update --id <release-id> --no-draft
+
+# Mark a release as latest
+workforce extensions releases update --id <release-id> --latest
+
+# Archive a release
+workforce extensions releases update --id <release-id> --deprecated
+
+# Update from a JSON file
+workforce extensions releases update --file ./release.json
+```
+
+| Flag              | Alias | Description                                                                           |
+| ----------------- | ----- | ------------------------------------------------------------------------------------- |
+| `--id`            | `-i`  | ID of the extension release to update                                                 |
+| `--label`         | `-l`  | New label of the release                                                              |
+| `--release-notes` | `-n`  | New release notes for the release                                                     |
+| `--source-files`  | `-s`  | Path to a JSON file (or the raw JSON) with an array of `{path, content}` source files |
+| `--draft`         |       | Whether the release is a draft. Use `--no-draft` to publish it                        |
+| `--latest`        |       | Whether the release is the latest. Use `--latest` to mark it as latest                |
+| `--deprecated`    |       | Whether the release is archived. Use `--deprecated` to archive it                     |
+| `--file`          | `-F`  | Path to a JSON file with the release data to update (excludes the above)              |
+| `--force`         |       | Skip the confirmation prompt                                                          |
+
+### `workforce extensions releases delete`
+
+Delete an extension release by its id. You are asked to confirm before the release is deleted; pass `--force` to skip the prompt. Supports `--json` for machine-readable output of the result.
+
+```sh
+# Delete a release (prompts for confirmation)
+workforce extensions releases delete --id <release-id>
+
+# Delete a release without the confirmation prompt
+workforce extensions releases delete --id <release-id> --force
+```
+
+| Flag      | Alias | Description                           |
+| --------- | ----- | ------------------------------------- |
+| `--id`    | `-i`  | ID of the extension release to delete |
+| `--force` |       | Skip the confirmation prompt          |
+
+---
+
 ### `workforce plugins`
 
 List installed plugins.
