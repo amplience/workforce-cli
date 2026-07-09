@@ -238,10 +238,11 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
    * Reading piped stdin consumes it to EOF. If a later interactive prompt
    * (e.g. `this.confirm()`) then read from the same stream it would receive
    * EOF immediately and throw, so once the pipe is drained we re-point
-   * `process.stdin` at the controlling terminal (`/dev/tty`) — which is a
-   * different source from the pipe — allowing prompts to keep working. When
-   * stdin is already an interactive terminal there is nothing to read, so we
-   * error rather than hang waiting for input that will never arrive.
+   * `process.stdin` at the controlling terminal (`/dev/tty` on POSIX,
+   * `\\.\CONIN$` on Windows) — which is a different source from the pipe —
+   * allowing prompts to keep working. When stdin is already an interactive
+   * terminal there is nothing to read, so we error rather than hang waiting
+   * for input that will never arrive.
    */
   private async readStdin(): Promise<string> {
     const {stdin} = process
@@ -266,18 +267,22 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
    * Re-point `process.stdin` at the controlling terminal so interactive
    * prompts continue to work after the piped stdin has been consumed.
    *
-   * Only attempted when output is an interactive terminal (so there is a user
-   * to prompt) and on platforms that expose `/dev/tty`. If the terminal cannot
-   * be opened we leave stdin untouched; non-interactive uses (e.g. `--force`)
-   * are unaffected, and prompts that genuinely require input will simply fail.
+   * The controlling terminal is exposed under a different device name per
+   * platform: POSIX systems use `/dev/tty`, while Windows exposes the console
+   * input buffer as `\\.\CONIN$`. Only attempted when output is an interactive
+   * terminal (so there is a user to prompt). If the terminal cannot be opened
+   * we leave stdin untouched; non-interactive uses (e.g. `--force`) are
+   * unaffected, and prompts that genuinely require input will simply fail.
    */
   private reattachTerminalStdin(): void {
-    if (process.platform === 'win32' || !process.stdout.isTTY) {
+    if (!process.stdout.isTTY) {
       return
     }
 
+    const terminalDevice = process.platform === 'win32' ? String.raw`\\.\CONIN$` : '/dev/tty'
+
     try {
-      const fd = openSync('/dev/tty', 'r')
+      const fd = openSync(terminalDevice, 'r')
       const terminalStdin = new tty.ReadStream(fd)
 
       // Keep a reference so finally() can close it; the open handle would
