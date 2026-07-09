@@ -125,30 +125,59 @@ describe('extensions update', () => {
     expect(variables).to.deep.equal({id: 'ext-1', visibility: 'PUBLIC'})
   })
 
-  it('prompts for the fields when only the id is provided', async () => {
+  it('errors when only the id is provided and no update fields (non-interactive)', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockUpdatedExtension(sampleExtension)
+
+    const {error} = await captureOutput(async () => ExtensionsUpdate.run(['--id', 'ext-1', '--force']))
+
+    expect(error?.message).to.contain('Provide at least one field to update')
+    expect(globalThis.fetch).not.toHaveBeenCalled()
+  })
+
+  it('prompts for the update fields interactively when none are provided', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockUpdatedExtension(sampleExtension)
 
     inputMock
-      .mockResolvedValueOnce('Prompted label')
-      .mockResolvedValueOnce('Prompted description')
-      .mockResolvedValueOnce('https://prompted.example.com')
-      .mockResolvedValueOnce('https://prompted.example.com/icon.png')
+      .mockResolvedValueOnce('ext-1') // Id
+      .mockResolvedValueOnce('New label') // Label
+      .mockResolvedValueOnce('') // Description (left blank)
+      .mockResolvedValueOnce('') // URL (left blank)
+      .mockResolvedValueOnce('') // Icon (left blank)
 
-    await captureOutput(async () => ExtensionsUpdate.run(['--id', 'ext-1']))
-
-    expect(inputMock).toHaveBeenCalledTimes(4)
+    await captureOutput(async () => ExtensionsUpdate.run([]))
 
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
     const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
     const {variables} = JSON.parse(init.body) as {variables: Record<string, unknown>}
-    expect(variables).to.deep.equal({
-      description: 'Prompted description',
-      icon: 'https://prompted.example.com/icon.png',
-      id: 'ext-1',
-      label: 'Prompted label',
-      url: 'https://prompted.example.com',
-    })
+    expect(variables).to.deep.equal({id: 'ext-1', label: 'New label'})
+  })
+
+  it('errors when the interactive prompts are all left blank', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockUpdatedExtension(sampleExtension)
+
+    inputMock.mockResolvedValue('')
+
+    const {error} = await captureOutput(async () => ExtensionsUpdate.run(['--id', 'ext-1']))
+
+    expect(error?.message).to.contain('Provide at least one field to update')
+    expect(globalThis.fetch).not.toHaveBeenCalled()
+  })
+
+  it('updates a single field from a file without requiring the others', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockUpdatedExtension(sampleExtension)
+
+    await captureOutput(async () =>
+      ExtensionsUpdate.run(['--file', JSON.stringify({id: 'ext-1', label: 'Only a label'})]),
+    )
+
+    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+    const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
+    const {variables} = JSON.parse(init.body) as {variables: Record<string, unknown>}
+    expect(variables).to.deep.equal({id: 'ext-1', label: 'Only a label'})
   })
 
   it('updates from a file passed as raw contents', async () => {
@@ -177,15 +206,15 @@ describe('extensions update', () => {
     })
   })
 
-  it('errors when the file is missing required properties', async () => {
+  it('errors when the file has no updatable fields', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockUpdatedExtension(sampleExtension)
 
-    const {error} = await captureOutput(async () =>
-      ExtensionsUpdate.run(['--file', JSON.stringify({id: 'ext-1', label: 'Only some fields'})]),
-    )
+    const {error} = await captureOutput(async () => ExtensionsUpdate.run(['--file', JSON.stringify({id: 'ext-1'})]))
 
-    expect(error?.message).to.contain('must contain "id", "label", "description", "url" and "icon" string properties')
+    expect(error?.message).to.contain(
+      'must contain "id" and at least one of "label", "description", "url", "icon" or "visibility"',
+    )
   })
 
   it('aborts without updating when the user declines the confirmation', async () => {

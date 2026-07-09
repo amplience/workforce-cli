@@ -7,12 +7,25 @@ import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-p
 import {updateExtension} from '../extensions.service.js'
 import {renderUpdatedExtension} from './update.presenter.js'
 
+type ResolvedExtensionFields = {
+  description?: string
+  icon?: string
+  id: string
+  label?: string
+  url?: string
+  visibility?: string
+}
+
+/** Treat a blank (or whitespace-only) interactive answer as "leave unchanged". */
+const blankToUndefined = (value: string | undefined): string | undefined =>
+  value === undefined || value.trim() === '' ? undefined : value
+
 export default class ExtensionsUpdate extends BaseCommandWithProfile<typeof ExtensionsUpdate> {
   static description = 'Update an extension for the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --id RXh0ZW5zaW9uOjMwYzkyMTBm --label "New label"`,
-    `<%= config.bin %> <%= command.id %> --id RXh0ZW5zaW9uOjMwYzkyMTBm`,
+    `<%= config.bin %> <%= command.id %> --id RXh0ZW5zaW9uOjMwYzkyMTBm --visibility PUBLIC`,
     `<%= config.bin %> <%= command.id %> --file ./extension.json`,
   ]
   static flags = {
@@ -35,68 +48,21 @@ export default class ExtensionsUpdate extends BaseCommandWithProfile<typeof Exte
   }
 
   async run(): Promise<Extension> {
-    let {description, icon, id, label, url, visibility} = this.flags
+    const fields = this.flags.file === undefined ? await this.resolveFromFlags() : await this.resolveFromFile()
 
-    if (this.flags.file === undefined) {
-      id = (
-        await this.resolveFlagValue('id', {
-          prompt: () => input({message: 'Id'}),
-          required: true,
-        })
-      ).value
-
-      // When none of the optional fields are supplied as flags, prompt for them
-      // interactively (or error under --force) so the user can enter the new
-      // values.
-      if (
-        label === undefined &&
-        description === undefined &&
-        url === undefined &&
-        icon === undefined &&
-        visibility === undefined
-      ) {
-        label = (
-          await this.resolveFlagValue('label', {
-            prompt: () => input({message: 'Label'}),
-          })
-        ).value
-
-        description = (
-          await this.resolveFlagValue('description', {
-            prompt: () => input({message: 'Description'}),
-          })
-        ).value
-
-        url = (
-          await this.resolveFlagValue('url', {
-            prompt: () => input({message: 'URL'}),
-          })
-        ).value
-
-        icon = (
-          await this.resolveFlagValue('icon', {
-            prompt: () => input({message: 'Icon'}),
-          })
-        ).value
-      }
-    } else {
-      const fileData = await this.resolveFromFile()
-      ;({description, icon, id, label, url, visibility} = fileData)
-    }
-
-    const confirmed = await this.confirm(`Are you sure you want to update extension "${id}"?`)
+    const confirmed = await this.confirm(`Are you sure you want to update extension "${fields.id}"?`)
 
     if (!confirmed) {
       return this.error('Aborted', {exit: 1})
     }
 
     const updated = await updateExtension(this.profile.token, {
-      description,
-      icon,
-      id,
-      label,
-      url,
-      visibility: visibility as ExtensionVisibility | undefined,
+      description: fields.description,
+      icon: fields.icon,
+      id: fields.id,
+      label: fields.label,
+      url: fields.url,
+      visibility: fields.visibility as ExtensionVisibility | undefined,
     })
 
     this.log(renderUpdatedExtension(updated))
@@ -104,21 +70,39 @@ export default class ExtensionsUpdate extends BaseCommandWithProfile<typeof Exte
     return updated
   }
 
+  /** Whether at least one updatable field (other than the id) is present. */
+  private hasUpdate(fields: ResolvedExtensionFields): boolean {
+    return (
+      fields.label !== undefined ||
+      fields.description !== undefined ||
+      fields.url !== undefined ||
+      fields.icon !== undefined ||
+      fields.visibility !== undefined
+    )
+  }
+
+  /**
+   * Interactively prompt for each updatable field, treating a blank answer as
+   * "leave unchanged". Used when the command is run without any update flags so
+   * the user can fill in only the fields they want to change.
+   */
+  private async promptForFields(id: string): Promise<ResolvedExtensionFields> {
+    const label = blankToUndefined(await input({message: 'Label'}))
+    const description = blankToUndefined(await input({message: 'Description'}))
+    const url = blankToUndefined(await input({message: 'URL'}))
+    const icon = blankToUndefined(await input({message: 'Icon'}))
+
+    return {description, icon, id, label, url, visibility: this.flags.visibility}
+  }
+
   /**
    * Resolve the extension fields from the `--file` flag. The value may point at
-   * an exported extension file or contain the raw JSON directly; `resolveFlagFile`
-   * reads the file when the value is a path to one, otherwise it uses the value
-   * as-is. Errors (halting the command) when the data is not valid JSON or is
-   * missing required string properties.
+   * an exported extension file or contain the raw JSON directly. Only `id` is
+   * mandatory; at least one updatable property must also be present. Errors
+   * (halting the command) when the data is not valid JSON or does not meet those
+   * requirements.
    */
-  private async resolveFromFile(): Promise<{
-    description: string
-    icon: string
-    id: string
-    label: string
-    url: string
-    visibility?: string
-  }> {
+  private async resolveFromFile(): Promise<ResolvedExtensionFields> {
     const {source, value} = await this.resolveFlagFile('file')
 
     let parsedFile: unknown
@@ -130,25 +114,55 @@ export default class ExtensionsUpdate extends BaseCommandWithProfile<typeof Exte
 
     const fileData = parsedFile as Partial<Extension>
 
-    if (
-      typeof fileData?.id !== 'string' ||
-      typeof fileData?.label !== 'string' ||
-      typeof fileData?.description !== 'string' ||
-      typeof fileData?.url !== 'string' ||
-      typeof fileData?.icon !== 'string'
-    ) {
+    if (typeof fileData?.id !== 'string') {
+      return this.error(`Extension data from ${source} must contain an "id" string property`)
+    }
+
+    const fields: ResolvedExtensionFields = {
+      description: typeof fileData.description === 'string' ? fileData.description : undefined,
+      icon: typeof fileData.icon === 'string' ? fileData.icon : undefined,
+      id: fileData.id,
+      label: typeof fileData.label === 'string' ? fileData.label : undefined,
+      url: typeof fileData.url === 'string' ? fileData.url : undefined,
+      visibility: typeof fileData.visibility === 'string' ? fileData.visibility : undefined,
+    }
+
+    if (!this.hasUpdate(fields)) {
       return this.error(
-        `Extension data from ${source} must contain "id", "label", "description", "url" and "icon" string properties`,
+        `Extension data from ${source} must contain "id" and at least one of "label", "description", "url", "icon" or "visibility"`,
       )
     }
 
-    return {
-      description: fileData.description,
-      icon: fileData.icon,
-      id: fileData.id,
-      label: fileData.label,
-      url: fileData.url,
-      visibility: typeof fileData.visibility === 'string' ? fileData.visibility : undefined,
+    return fields
+  }
+
+  /**
+   * Resolve the extension fields from the individual flags. Only `id` is
+   * mandatory (prompted for when omitted); at least one updatable field must be
+   * supplied so the user can update any subset without providing them all.
+   */
+  private async resolveFromFlags(): Promise<ResolvedExtensionFields> {
+    const {description, icon, label, url, visibility} = this.flags
+
+    const {value: id} = await this.resolveFlagValue('id', {
+      prompt: () => input({message: 'Id'}),
+      required: true,
+    })
+
+    let fields: ResolvedExtensionFields = {description, icon, id, label, url, visibility}
+
+    // No updatable field supplied as a flag. When running interactively, prompt
+    // for each field so the user can change only the ones they want. In
+    // non-interactive mode (--force or --json) there is nothing to prompt, so
+    // require at least one field up front.
+    if (!this.hasUpdate(fields) && !this.flags.force && !this.jsonEnabled()) {
+      fields = await this.promptForFields(id)
     }
+
+    if (!this.hasUpdate(fields)) {
+      this.error('Provide at least one field to update: --label, --description, --url, --icon or --visibility')
+    }
+
+    return fields
   }
 }
