@@ -32,7 +32,7 @@ vi.mock('node:tty', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:tty')>()
   return {
     ...actual,
-    default: {...actual.default, ReadStream: readStreamMock},
+    default: {...actual, ReadStream: readStreamMock},
     ReadStream: readStreamMock,
   }
 })

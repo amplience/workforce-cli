@@ -11,6 +11,19 @@ export type ProfileCommandFlags<T extends typeof Command> = Interfaces.InferredF
 >
 export type ProfileCommandArgs<T extends typeof Command> = Interfaces.InferredArgs<T['args']>
 
+interface ResolveFlagOptions<
+  V extends boolean | number | string = string,
+  D extends boolean | number | string | undefined = undefined,
+  R extends boolean = false,
+> {
+  /** The value to use if the flag is not provided */
+  default?: D
+  /** A function to prompt the user for a value if the flag is not provided */
+  prompt?: () => Promise<undefined | V>
+  /** Ensures a value is provided or prompted for. Will throw when `--force` is used with no flag value */
+  required?: R
+}
+
 export abstract class BaseCommandWithProfile<T extends typeof Command> extends Command {
   static baseFlags = {
     profile: Flags.string({
@@ -62,14 +75,7 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
    */
   protected async resolveFlagBoolean(
     flagName: string,
-    options?: {
-      /** The value to use if the flag is not provided */
-      default?: boolean
-      /** A function to prompt the user for a value if the flag is not provided */
-      prompt?: () => Promise<boolean>
-      /** Ensures a value is provided or prompted for. Will throw when `--force` is used with no flag value */
-      required?: boolean
-    },
+    options?: ResolveFlagOptions<boolean, boolean, boolean>,
   ): Promise<boolean> {
     const flagValue = this.flags[flagName] as boolean | undefined
 
@@ -87,7 +93,7 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
 
     if (options?.prompt) {
       const promptValue = await options.prompt()
-      return promptValue
+      return promptValue ?? false
     }
 
     return options?.default ?? false
@@ -101,21 +107,11 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
    */
   protected async resolveFlagFile<V extends number | string = string>(
     flagName: string,
-    options: {
-      /** A function to prompt the user for a value if the flag is not provided */
-      prompt?: () => Promise<undefined | V>
-      /** Ensures a value is provided or prompted for. Will throw when `--force` is used with no flag value */
-      required: true
-    },
+    options: ResolveFlagOptions<V, undefined, true>,
   ): Promise<{source: string; value: V}>
   protected async resolveFlagFile<V extends number | string = string>(
     flagName: string,
-    options?: {
-      /** A function to prompt the user for a value if the flag is not provided */
-      prompt?: () => Promise<undefined | V>
-      /** Ensures a value is provided or prompted for. Will throw when `--force` is used with no flag value */
-      required?: boolean
-    },
+    options?: ResolveFlagOptions<V, undefined, boolean>,
   ): Promise<{source: string; value: undefined | V}>
   /**
    * Resolves a flag value, optionally checking if it is a path to a file and reading the file contents if so.
@@ -123,12 +119,7 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
    */
   protected async resolveFlagFile<V extends number | string = string>(
     flagName: string,
-    options?: {
-      /** A function to prompt the user for a value if the flag is not provided */
-      prompt?: () => Promise<undefined | V>
-      /** Ensures a value is provided or prompted for. Will throw when `--force` is used with no flag value */
-      required?: boolean
-    },
+    options?: ResolveFlagOptions<V, undefined, boolean>,
   ): Promise<{source: string; value: undefined | V}> {
     let value = this.flags[flagName] as undefined | V
 
@@ -180,21 +171,11 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
    */
   protected async resolveFlagValue<V extends number | string = string>(
     flagName: string,
-    options: {
-      /** A function to prompt the user for a value if the flag is not provided */
-      prompt?: () => Promise<undefined | V>
-      /** Ensures a value is provided or prompted for. Will throw when `--force` is used with no flag value */
-      required: true
-    },
+    options: ResolveFlagOptions<V, undefined, true>,
   ): Promise<{source: string; value: V}>
   protected async resolveFlagValue<V extends number | string = string>(
     flagName: string,
-    options?: {
-      /** A function to prompt the user for a value if the flag is not provided */
-      prompt?: () => Promise<undefined | V>
-      /** Ensures a value is provided or prompted for. Will throw when `--force` is used with no flag value */
-      required?: boolean
-    },
+    options?: ResolveFlagOptions<V, undefined, boolean>,
   ): Promise<{source: string; value: undefined | V}>
   /**
    * Resolves a flag value, optionally checking if it is a path to a file and reading the file contents if so.
@@ -202,12 +183,7 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
    */
   protected async resolveFlagValue<V extends number | string = string>(
     flagName: string,
-    options?: {
-      /** A function to prompt the user for a value if the flag is not provided */
-      prompt?: () => Promise<undefined | V>
-      /** Ensures a value is provided or prompted for. Will throw when `--force` is used with no flag value */
-      required?: boolean
-    },
+    options?: ResolveFlagOptions<V, undefined, boolean>,
   ): Promise<{source: string; value: undefined | V}> {
     let value = this.flags[flagName] as undefined | V
 
