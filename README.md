@@ -192,11 +192,11 @@ Create a content flow on the hub assigned to the default profile. The `cmsHubId`
 There are two ways to provide the flow:
 
 - Pass `--file` with a path to an exported flow JSON file that contains the `label`, `description`, and `flow` properties.
-- Pass `--label`, `--description`, and `--flow` individually, where `--flow` is the flow definition as an escaped JSON string.
+- Pass `--label`, `--description`, and `--flow` individually, where `--flow` is the flow definition as an escaped JSON string, or a path to a file containing it.
 
 `--file` cannot be combined with `--label`, `--description`, or `--flow`. When using the individual flags, omit any of them to be prompted interactively. Supports `--json` for machine-readable output.
 
-`--file` exists because exported flows are already a single JSON object containing `label`, `description`, and `flow`, so there is no need to copy each property out by hand. The `--flow` value is an escaped JSON string (the same representation `flow` has inside an exported file); the command decodes it before sending it to the API. Because the flow JSON can be large, it is usually easiest to read it from a file, for example `--flow "$(cat ./flow.json)"`.
+`--file` exists because exported flows are already a single JSON object containing `label`, `description`, and `flow`, so there is no need to copy each property out by hand. The `--flow` value is an escaped JSON string (the same representation `flow` has inside an exported file); the command decodes it before sending it to the API. Because the flow JSON can be large, `--flow` also accepts a path to a file containing the escaped JSON string, so you can pass `--flow ./flow.json` instead of inlining it with `--flow "$(cat ./flow.json)"`.
 
 ```sh
 # Create from an exported flow file containing every property
@@ -205,8 +205,8 @@ workforce flows create --file ./exported-flow.json
 # Provide the properties individually (--flow is an escaped JSON string)
 workforce flows create --label "The Label" --description "The description" --flow "<escaped flow JSON string>"
 
-# Read the escaped flow JSON from a file
-workforce flows create --label "The Label" --description "The description" --flow "$(cat ./flow.json)"
+# Read the escaped flow JSON from a file (path or inline contents both work)
+workforce flows create --label "The Label" --description "The description" --flow ./flow.json
 
 # Interactive (prompts for label, description, and the escaped flow JSON string)
 workforce flows create
@@ -217,7 +217,7 @@ workforce flows create
 | `--file`        | `-F`  | Path to an exported flow JSON file containing the label, description, and flow |
 | `--label`       | `-l`  | Label of the content flow                                                      |
 | `--description` | `-d`  | Description of the content flow                                                |
-| `--flow`        | `-f`  | The flow definition as an escaped JSON string                                  |
+| `--flow`        | `-f`  | The flow definition as an escaped JSON string, or a path to a file containing it |
 
 ### `workforce flows update`
 
