@@ -57,7 +57,7 @@ Profiles are saved to `~/.amplience/workforce/credentials.json`, which is create
 
 ### `workforce profiles add`
 
-Add a profile. Provide the name as a flag, or omit it to be prompted interactively. You are always prompted to enter your personal access token, which is masked as you type.
+Add a profile. Provide the name as a flag, or omit it to be prompted interactively. Provide the token with `--token`, or omit it to be prompted for it interactively, in which case it is masked as you type.
 
 ```sh
 # Interactive (prompts for the name, token, and hub)
@@ -66,16 +66,20 @@ workforce profiles add
 # Provide the name up front; you are still prompted for the token
 workforce profiles add --name dev
 
+# Provide the name and token up front
+workforce profiles add --name dev --token <personal-access-token>
+
 # Assign a hub at creation time (skips the hub prompt)
 workforce profiles add --name dev --hub <hub-id>
 ```
 
-After you enter your token, you are prompted to select a hub to assign to the profile, unless you pass `--hub`.
+When you enter your token interactively, you are then prompted to select a hub to assign to the profile, unless you pass `--hub` or provide the token with `--token`.
 
-| Flag     | Alias | Description                            |
-| -------- | ----- | -------------------------------------- |
-| `--name` | `-n`  | Name of the profile                    |
-| `--hub`  |       | ID of the hub to assign to the profile |
+| Flag      | Alias | Description                            |
+| --------- | ----- | -------------------------------------- |
+| `--name`  | `-n`  | Name of the profile                    |
+| `--token` | `-t`  | Personal access token                  |
+| `--hub`   |       | ID of the hub to assign to the profile |
 
 ### `workforce profiles list`
 
@@ -142,9 +146,9 @@ workforce profiles set-hub --name dev --hub <hub-id>
 
 ### `workforce flows`
 
-Inspect content flows on the hub assigned to the default profile.
+Manage content flows on the hub assigned to the default profile.
 
-These commands output a human-readable table by default and support `--json` for machine-readable output.
+These commands output a human-readable table by default and support `--json` for machine-readable output. They all accept a `--profile` flag to run against a specific profile instead of the default one.
 
 The flow definition itself is held in the `flow` field as an **escaped JSON string** (a JSON string literal whose contents are themselves JSON). It is omitted from the human-readable tables but included in `--json` output, where it appears escaped. This is the same representation `flows create` expects for its `--flow` flag, so output from `flows get --json` can be fed back into `flows create`.
 
@@ -194,7 +198,7 @@ There are two ways to provide the flow:
 - Pass `--file` with a path to an exported flow JSON file that contains the `label`, `description`, and `flow` properties.
 - Pass `--label`, `--description`, and `--flow` individually, where `--flow` is the flow definition as an escaped JSON string, or a path to a file containing it.
 
-`--file` cannot be combined with `--label`, `--description`, or `--flow`. When using the individual flags, omit any of them to be prompted interactively. Supports `--json` for machine-readable output.
+`--file` cannot be combined with `--label`, `--description`, or `--flow`. When using the individual flags, omit any of them to be prompted interactively. Before creating the flow you are asked to confirm; pass `--force` to skip the confirmation prompt. Supports `--json` for machine-readable output.
 
 `--file` exists because exported flows are already a single JSON object containing `label`, `description`, and `flow`, so there is no need to copy each property out by hand. The `--flow` value is an escaped JSON string (the same representation `flow` has inside an exported file); the command decodes it before sending it to the API. Because the flow JSON can be large, `--flow` also accepts a path to a file containing the escaped JSON string, so you can pass `--flow ./flow.json` instead of inlining it with `--flow "$(cat ./flow.json)"`.
 
@@ -212,18 +216,19 @@ workforce flows create --label "The Label" --description "The description" --flo
 workforce flows create
 ```
 
-| Flag            | Alias | Description                                                                    |
-| --------------- | ----- | ------------------------------------------------------------------------------ |
-| `--file`        | `-F`  | Path to an exported flow JSON file containing the label, description, and flow |
-| `--label`       | `-l`  | Label of the content flow                                                      |
-| `--description` | `-d`  | Description of the content flow                                                |
+| Flag            | Alias | Description                                                                      |
+| --------------- | ----- | -------------------------------------------------------------------------------- |
+| `--file`        | `-F`  | Path to an exported flow JSON file containing the label, description, and flow   |
+| `--label`       | `-l`  | Label of the content flow                                                        |
+| `--description` | `-d`  | Description of the content flow                                                  |
 | `--flow`        | `-f`  | The flow definition as an escaped JSON string, or a path to a file containing it |
+| `--force`       |       | Skip the confirmation prompt                                                     |
 
 ### `workforce flows update`
 
 Update a content flow on the hub assigned to the default profile. Omit flags to be prompted interactively: when `--id` is omitted you are prompted for it, and when none of `--label`, `--description` or `--flow` are provided you are prompted for each of them.
 
-Alternatively, pass `--file` with the path to a JSON file containing `id`, `label`, `description` and `flow` string properties to update every property from a single exported flow. `--file` cannot be combined with the other flags.
+Alternatively, pass `--file` with the path to a JSON file containing `id`, `label`, `description` and `flow` string properties to update every property from a single exported flow. `--file` cannot be combined with the other flags. Before updating the flow you are asked to confirm; pass `--force` to skip the confirmation prompt.
 
 ```sh
 # Update the label of a flow
@@ -243,6 +248,27 @@ workforce flows update --file ./flow.json
 | `--description` | `-d`  | New description of the content flow                                   |
 | `--flow`        | `-f`  | New flow JSON                                                         |
 | `--file`        | `-F`  | Path to a JSON file with the flow data to update (excludes the above) |
+| `--force`       |       | Skip the confirmation prompt                                          |
+
+### `workforce flows delete`
+
+Delete a content flow on the hub assigned to the default profile. Omit `--id` to be prompted for it. Before deleting the flow you are asked to confirm; pass `--force` to skip the confirmation prompt.
+
+```sh
+# Delete a flow
+workforce flows delete --id <flow-id>
+
+# Delete a flow without the confirmation prompt
+workforce flows delete --id <flow-id> --force
+
+# Interactive (prompts for the id)
+workforce flows delete
+```
+
+| Flag      | Alias | Description                      |
+| --------- | ----- | -------------------------------- |
+| `--id`    | `-i`  | ID of the content flow to delete |
+| `--force` |       | Skip the confirmation prompt     |
 
 ### `workforce flows export`
 
