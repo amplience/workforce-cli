@@ -579,6 +579,103 @@ workforce extensions releases delete --id <release-id> --force
 
 ---
 
+### `workforce extensions instances`
+
+Manage instances of an extension on the hub assigned to the default profile.
+
+These commands follow the same conventions as `workforce extensions` and `workforce extensions releases`: a human-readable table by default, `--json` for machine-readable output, `--file` (a path or the raw contents) for file input, mandatory confirmation on `create`/`update`/`delete` (skippable with `--force`), and interactive prompts for anything not provided as a flag. The `get`, `create` and `update` commands return every top-level property of the instance (object references such as the extension, extension release, hub and organization are shown by their id; the full `env` configuration is available in `--json` output).
+
+An instance carries an **env** configuration — an arbitrary JSON object. Provide it with `--env`, which accepts either a path to a JSON file or the raw JSON.
+
+### `workforce extensions instances get`
+
+Get a single extension instance by its id.
+
+```sh
+workforce extensions instances get --id <instance-id>
+
+# Save the full instance to a file
+workforce extensions instances get --id <instance-id> --json > instance.json
+```
+
+| Flag   | Alias | Description                           |
+| ------ | ----- | ------------------------------------- |
+| `--id` | `-i`  | ID of the extension instance to fetch |
+
+### `workforce extensions instances create`
+
+Create an extension instance. The `cmsHubId` is taken from the hub assigned to the default profile, so make sure the profile has a hub set (see `workforce profiles set-hub`). Provide the properties individually or via `--file`. `extensionId`, `label` and `env` are required; `description` and `extensionReleaseId` are optional. `--file` cannot be combined with the individual flags, and any individual flag left out is prompted for interactively. You are asked to confirm before the instance is created; pass `--force` to skip the prompt.
+
+```sh
+# Create from an exported instance file containing every property
+workforce extensions instances create --file ./exported-instance.json
+
+# Provide the properties individually
+workforce extensions instances create --extension-id <extension-id> --label "My instance" --env ./env.json
+
+# Pin the instance to a specific release and pass env inline
+workforce extensions instances create --extension-id <extension-id> --label "My instance" --env '{"key":"value"}' --extension-release-id <release-id>
+```
+
+| Flag                     | Alias | Description                                                                      |
+| ------------------------ | ----- | -------------------------------------------------------------------------------- |
+| `--file`                 | `-F`  | Path to an exported instance JSON file (or the raw contents) with every property |
+| `--extension-id`         | `-e`  | ID of the extension to create the instance for                                   |
+| `--label`                | `-l`  | Label of the instance                                                            |
+| `--env`                  | `-v`  | Path to a JSON file (or the raw JSON) containing the env configuration           |
+| `--description`          | `-d`  | Description of the instance                                                      |
+| `--extension-release-id` | `-r`  | ID of the extension release to pin the instance to                               |
+| `--force`                |       | Skip the confirmation prompt                                                     |
+
+### `workforce extensions instances update`
+
+Update an extension instance. Only `--id` is required; provide any subset of the other fields to update them. Omit `--id` to be prompted for it.
+
+When run interactively with only `--id` (and no update fields), you are prompted for the text fields (label and description); leave a field blank to keep its current value. You must change at least one field, so leaving every prompt blank is an error. In non-interactive mode (`--force` or `--json`) there is nothing to prompt, so at least one update field must be supplied up front. Alternatively, pass `--file` with a JSON file (or the raw contents) containing an `id` plus at least one of the updatable properties. `--file` cannot be combined with the other flags. You are asked to confirm before the instance is updated; pass `--force` to skip the prompt.
+
+```sh
+# Update the label
+workforce extensions instances update --id <instance-id> --label "New label"
+
+# Update the env configuration
+workforce extensions instances update --id <instance-id> --env ./env.json
+
+# Pin the instance to a different release
+workforce extensions instances update --id <instance-id> --extension-release-id <release-id>
+
+# Update from a JSON file
+workforce extensions instances update --file ./instance.json
+```
+
+| Flag                     | Alias | Description                                                                |
+| ------------------------ | ----- | -------------------------------------------------------------------------- |
+| `--id`                   | `-i`  | ID of the extension instance to update                                     |
+| `--label`                | `-l`  | New label of the instance                                                  |
+| `--description`          | `-d`  | New description of the instance                                            |
+| `--env`                  | `-v`  | Path to a JSON file (or the raw JSON) containing the new env configuration |
+| `--extension-release-id` | `-r`  | ID of the extension release to pin the instance to                         |
+| `--file`                 | `-F`  | Path to a JSON file with the instance data to update (excludes the above)  |
+| `--force`                |       | Skip the confirmation prompt                                               |
+
+### `workforce extensions instances delete`
+
+Delete an extension instance by its id. You are asked to confirm before the instance is deleted; pass `--force` to skip the prompt. Supports `--json` for machine-readable output of the result.
+
+```sh
+# Delete an instance (prompts for confirmation)
+workforce extensions instances delete --id <instance-id>
+
+# Delete an instance without the confirmation prompt
+workforce extensions instances delete --id <instance-id> --force
+```
+
+| Flag      | Alias | Description                            |
+| --------- | ----- | -------------------------------------- |
+| `--id`    | `-i`  | ID of the extension instance to delete |
+| `--force` |       | Skip the confirmation prompt           |
+
+---
+
 ### `workforce plugins`
 
 List installed plugins.

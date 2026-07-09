@@ -56,3 +56,23 @@ export type ExtensionRelease = {
   sourceFiles: ExtensionReleaseSourceFile[]
   updatedDate: string
 }
+
+/**
+ * All top-level properties of the GraphQL `ExtensionInstance` type. The
+ * object-typed `extension`, `extensionRelease`, `createdBy`, `cmsHub` and
+ * `organization` references are represented by their id. `ExtensionInstance` has
+ * no paginated list properties, so every field is included.
+ */
+export type ExtensionInstance = {
+  cmsHub: {id: string}
+  createdBy: {id: string}
+  createdDate: string
+  description: null | string
+  env: unknown
+  extension: {id: string}
+  extensionRelease: {id: string}
+  id: string
+  label: string
+  organization: {id: string}
+  updatedDate: string
+}
