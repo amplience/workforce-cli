@@ -58,7 +58,7 @@ src/
 
 1. Create `src/commands/<topic>/<command>/` directory.
 2. Create `<command>.command.ts` with a **default export**. Extend `BaseCommandWithProfile` from `src/base-commands/base-command-with-profile.ts` if the command needs the default profile/hub (see [Commands that need the default profile](#commands-that-need-the-default-profile)); otherwise extend `Command` from `@oclif/core`.
-3. Define `static description`, `static args`, `static flags`, and `static examples`.
+3. Define `static description`, `static flags`, and `static examples`.
 4. Create `index.ts` that re-exports the default: `export {default} from './<command>.command.js'`.
 5. Add a co-located `<command>.command.spec.ts` test file.
 6. If the command fetches data, put that logic in a co-located `<command>.service.ts` (with a `<command>.service.spec.ts`), and define any shared types under `src/types/`.
@@ -87,21 +87,20 @@ async run(): Promise<MyData> {
 
 ### Command template
 
+Use this template for commands that do **not** need the default profile. Commands that operate against the hub assigned to the default profile should extend `BaseCommandWithProfile` instead — see [Commands that need the default profile](#commands-that-need-the-default-profile).
+
 ```ts
-import {Args, Command, Flags} from '@oclif/core'
+import {Command, Flags} from '@oclif/core'
 
 export default class MyCommand extends Command {
-  static args = {
-    name: Args.string({description: 'Description of arg', required: true}),
-  }
   static description = 'Short description of what this command does'
-  static examples = [`<%= config.bin %> <%= command.id %> example-arg --flag value`]
+  static examples = [`<%= config.bin %> <%= command.id %> --flag value`]
   static flags = {
     flag: Flags.string({char: 'f', description: 'Description of flag', required: false}),
   }
 
   async run(): Promise<void> {
-    const {args, flags} = await this.parse(MyCommand)
+    const {flags} = await this.parse(MyCommand)
     // implementation
   }
 }
@@ -127,7 +126,10 @@ By the time `run()` executes, `this.profile` is guaranteed to be a validated `Pr
 
 `BaseCommandWithProfile` follows the [oclif base class pattern](https://oclif.io/docs/base_class/): it is generic over the command type (`BaseCommandWithProfile<typeof MyCommand>`), parses flags and args in `init()`, and exposes them as `this.flags` and `this.args`. **Do not call `this.parse(MyCommand)` yourself** — read `this.flags`/`this.args` directly.
 
+Read flag values through the `resolveFlag*` helpers rather than reading `this.flags` directly (see [Resolving flag values](#resolving-flag-values)). They centralise interactive prompting, `--force` handling, `required` enforcement and file/stdin resolution.
+
 ```ts
+import {input} from '@inquirer/prompts'
 import {Flags} from '@oclif/core'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
@@ -141,10 +143,14 @@ export default class MyCommand extends BaseCommandWithProfile<typeof MyCommand> 
   }
 
   async run(): Promise<MyData> {
-    const {flags} = this
     const {hubId, token} = this.profile
 
-    const data = await fetchSomething(token, hubId, flags.id)
+    const {value: id} = await this.resolveFlagValue('id', {
+      prompt: () => input({message: 'Id'}),
+      required: true,
+    })
+
+    const data = await fetchSomething(token, hubId, id)
     this.log(renderData(data))
     return data
   }
@@ -152,6 +158,64 @@ export default class MyCommand extends BaseCommandWithProfile<typeof MyCommand> 
 ```
 
 **When not to use it:** if a command needs to behave differently when no hub is assigned (e.g. `whoami`, which warns and renders partial output rather than erroring), keep extending `Command` and resolve the profile manually with the helpers in `src/lib/credentials.ts`.
+
+## Resolving flag values
+
+Commands that extend `BaseCommandWithProfile` should read flag values through the `resolveFlag*` helpers rather than reading `this.flags` directly. The helpers centralise the interactive prompting, `--force` handling, `required` enforcement, file/stdin resolution and error messaging that every command needs, so behaviour stays consistent across the CLI and each command stays thin.
+
+Reading `this.flags.foo` directly only gives you the raw flag value and skips all of that shared behaviour: there is no prompt when the flag is omitted, no consistent `--force` guard, no `required` check, and no file resolution. Prefer the helpers below and only fall back to `this.flags` for values that need none of this (for example a simple boolean toggle with a sensible default that is never prompted for).
+
+Each helper takes the flag name and an options object:
+
+| Option     | Description                                                                                              |
+| ---------- | -------------------------------------------------------------------------------------------------------- |
+| `prompt`   | A function that prompts the user for a value when the flag is omitted (skipped under `--force`)          |
+| `required` | Ensures a value is provided or prompted for; errors when the flag is missing (including under `--force`) |
+| `default`  | The value to use when the flag is omitted and not prompted for                                           |
+
+Under `--force` the helpers never prompt: a `required` flag that is missing errors instead of hanging on a prompt that can never be answered, which keeps commands safe to run non-interactively (in CI, scripts, or piped input).
+
+### `resolveFlagValue(flagName, options)`
+
+Resolves a plain flag value. Returns `{source, value}`, where `source` describes where the value came from (used in messages). Use this for ordinary string or number flags such as an `--id`.
+
+```ts
+const {value: id} = await this.resolveFlagValue('id', {
+  prompt: () => input({message: 'Id'}),
+  required: true,
+})
+```
+
+### `resolveFlagFile(flagName, options)`
+
+Like `resolveFlagValue`, but the value may also be a path to a file or `-` to read from stdin. When the value resolves to a file on disk its contents are read and returned; when it is `-` the piped stdin is consumed; otherwise the value is used as-is. Use it for flags that carry large or file-backed content, such as `--flow` or `--file`.
+
+```ts
+const {source, value} = await this.resolveFlagFile('file', {required: true})
+```
+
+### `resolveFlagBoolean(flagName, options)`
+
+Resolves a boolean flag, prompting for it when omitted and honouring `--force` and a `default`. Use it for `allowNo` boolean flags where the user may be prompted, such as `--replace` / `--no-replace`.
+
+```ts
+const replace = await this.resolveFlagBoolean('replace', {
+  default: false,
+  prompt: () => confirm({default: false, message: 'Replace flows that already exist?'}),
+})
+```
+
+### Confirmation prompts
+
+Use `this.confirm(message?, defaultValue?)` for yes/no confirmations before a destructive or irreversible action. It returns `defaultValue` (default `true`) without prompting when `--force` is set, so add a `--force` boolean flag to any command that confirms.
+
+```ts
+const confirmed = await this.confirm(`Are you sure you want to delete flow "${id}"?`)
+
+if (!confirmed) {
+  return this.error('Aborted', {exit: 1})
+}
+```
 
 ## Testing
 
