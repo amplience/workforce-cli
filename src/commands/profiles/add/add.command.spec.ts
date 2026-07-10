@@ -1,8 +1,8 @@
-import {input, password, select} from '@inquirer/prompts'
 import {captureOutput} from '@oclif/test'
 import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {input, password, select} from '../../../lib/prompts.js'
 import ProfilesAdd from './add.command.js'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
@@ -15,7 +15,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   }
 })
 
-vi.mock('@inquirer/prompts', () => ({
+vi.mock('../../../lib/prompts.js', () => ({
   input: vi.fn(),
   password: vi.fn(),
   select: vi.fn(),

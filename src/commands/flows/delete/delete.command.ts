@@ -1,7 +1,7 @@
-import {input} from '@inquirer/prompts'
 import {Flags} from '@oclif/core'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
+import {input} from '../../../lib/prompts.js'
 import {deleteContentFlow} from './delete.service.js'
 
 export default class FlowsDelete extends BaseCommandWithProfile<typeof FlowsDelete> {

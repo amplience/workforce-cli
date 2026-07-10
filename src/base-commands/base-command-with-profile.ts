@@ -1,10 +1,10 @@
-import {confirm} from '@inquirer/prompts'
 import {Command, Flags, type Interfaces} from '@oclif/core'
 import {openSync} from 'node:fs'
 import {readFile, stat} from 'node:fs/promises'
 import tty from 'node:tty'
 
 import {getDefaultProfile, getProfile, type Profile} from '../lib/credentials.js'
+import {confirm} from '../lib/prompts.js'
 
 export type ProfileCommandFlags<T extends typeof Command> = Interfaces.InferredFlags<
   (typeof BaseCommandWithProfile)['baseFlags'] & T['flags']
@@ -91,8 +91,7 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
       this.error(`The --${flagName} flag is required`)
     }
 
-    // Skip interactive prompting under --json (see resolveFlagValue).
-    if (options?.prompt && !this.jsonEnabled()) {
+    if (options?.prompt) {
       const promptValue = await options.prompt()
       return promptValue ?? false
     }
@@ -138,10 +137,7 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
         return this.error(`The --${flagName} flag is required when using --force`)
       }
 
-      // Skip interactive prompting under --json: it is a non-interactive mode
-      // and a prompt would be written to (and corrupt) the JSON on stdout. Fall
-      // through to the required-flag error instead.
-      if (options?.prompt && !this.jsonEnabled()) {
+      if (options?.prompt) {
         value = await options.prompt()
       }
     }
@@ -196,10 +192,7 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
         return this.error(`The --${flagName} flag is required when using --force`)
       }
 
-      // Skip interactive prompting under --json: it is a non-interactive mode
-      // and a prompt would be written to (and corrupt) the JSON on stdout. Fall
-      // through to the required-flag error instead.
-      if (options?.prompt && !this.jsonEnabled()) {
+      if (options?.prompt) {
         value = await options.prompt()
       }
     }
