@@ -240,18 +240,14 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
   }
 
   /**
-   * Re-point `process.stdin` at the controlling terminal so interactive
-   * prompts continue to work after the piped stdin has been consumed.
-   *
-   * The controlling terminal is exposed under a different device name per
-   * platform: POSIX systems use `/dev/tty`, while Windows exposes the console
-   * input buffer as `\\.\CONIN$`. Only attempted when output is an interactive
-   * terminal (so there is a user to prompt). If the terminal cannot be opened
-   * we leave stdin untouched; non-interactive uses (e.g. `--force`) are
-   * unaffected, and prompts that genuinely require input will simply fail.
+   * Re-point `process.stdin` at the controlling terminal (`/dev/tty` on POSIX,
+   * `\\.\CONIN$` on Windows) so prompts can still read input after piped stdin
+   * has been drained. Only done when stderr is a TTY — that's where prompts are
+   * shown (see `src/lib/prompts.ts`), and stdout is often redirected to a file.
+   * If no controlling terminal can be opened, stdin is left as-is.
    */
   private reattachTerminalStdin(): void {
-    if (!process.stdout.isTTY) {
+    if (!process.stderr.isTTY) {
       return
     }
 

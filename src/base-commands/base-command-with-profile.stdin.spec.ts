@@ -67,7 +67,7 @@ function fakeStdin(data: string): NodeJS.ReadStream {
 describe('BaseCommandWithProfile terminal reattachment', () => {
   const originalPlatform = process.platform
   const originalStdinDescriptor = Object.getOwnPropertyDescriptor(process, 'stdin')
-  const originalStdoutIsTTY = process.stdout.isTTY
+  const originalStderrIsTTY = process.stderr.isTTY
 
   function setPlatform(platform: NodeJS.Platform): void {
     Object.defineProperty(process, 'platform', {configurable: true, value: platform})
@@ -84,29 +84,29 @@ describe('BaseCommandWithProfile terminal reattachment', () => {
     vi.spyOn(credentials, 'getProfile').mockResolvedValue({hubId: 'test-hub-id', token: 'test-token'})
 
     setPlatform(originalPlatform)
-    process.stdout.isTTY = originalStdoutIsTTY
+    process.stderr.isTTY = originalStderrIsTTY
   })
 
   afterEach(() => {
     // Restore the globals that individual tests mutate so later specs are
     // unaffected (a leaked reattached stdin would break other tests).
     setPlatform(originalPlatform)
-    process.stdout.isTTY = originalStdoutIsTTY
+    process.stderr.isTTY = originalStderrIsTTY
     if (originalStdinDescriptor) {
       Object.defineProperty(process, 'stdin', originalStdinDescriptor)
     }
   })
 
   it('reads piped stdin and returns it as the flag value', async () => {
-    process.stdout.isTTY = false
+    process.stderr.isTTY = false
     setStdin(fakeStdin('piped contents'))
 
     const {stdout} = await captureOutput(async () => StdinCommand.run(['--value', '-']))
     expect(JSON.parse(stdout)).toEqual({source: 'stdin', value: 'piped contents'})
   })
 
-  it('does not reattach a terminal when stdout is not a TTY', async () => {
-    process.stdout.isTTY = false
+  it('does not reattach a terminal when stderr is not a TTY', async () => {
+    process.stderr.isTTY = false
     setStdin(fakeStdin('piped contents'))
 
     await captureOutput(async () => StdinCommand.run(['--value', '-']))
@@ -117,7 +117,7 @@ describe('BaseCommandWithProfile terminal reattachment', () => {
 
   it('reattaches the POSIX controlling terminal (/dev/tty) after draining stdin', async () => {
     setPlatform('linux')
-    process.stdout.isTTY = true
+    process.stderr.isTTY = true
     setStdin(fakeStdin('piped contents'))
 
     await captureOutput(async () => StdinCommand.run(['--value', '-']))
@@ -131,7 +131,7 @@ describe('BaseCommandWithProfile terminal reattachment', () => {
 
   it('reattaches the Windows console input (CONIN$) after draining stdin', async () => {
     setPlatform('win32')
-    process.stdout.isTTY = true
+    process.stderr.isTTY = true
     setStdin(fakeStdin('piped contents'))
 
     await captureOutput(async () => StdinCommand.run(['--value', '-']))
@@ -143,7 +143,7 @@ describe('BaseCommandWithProfile terminal reattachment', () => {
 
   it('points process.stdin at the reattached terminal stream', async () => {
     setPlatform('win32')
-    process.stdout.isTTY = true
+    process.stderr.isTTY = true
     setStdin(fakeStdin('piped contents'))
 
     await captureOutput(async () => StdinCommand.run(['--value', '-']))
@@ -154,7 +154,7 @@ describe('BaseCommandWithProfile terminal reattachment', () => {
 
   it('leaves stdin untouched when the controlling terminal cannot be opened', async () => {
     setPlatform('win32')
-    process.stdout.isTTY = true
+    process.stderr.isTTY = true
     const stdin = fakeStdin('piped contents')
     setStdin(stdin)
     openSyncMock.mockImplementation(() => {
