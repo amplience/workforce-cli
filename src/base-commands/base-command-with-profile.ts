@@ -34,6 +34,7 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
   protected args!: ProfileCommandArgs<T>
   protected flags!: ProfileCommandFlags<T>
   protected profile!: Profile & {hubId: string}
+  private stdinCache?: string
   private terminalStdin?: tty.ReadStream
 
   protected async confirm(message = 'Are you sure?', defaultValue = true): Promise<boolean> {
@@ -67,6 +68,7 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
     })
     this.args = args as ProfileCommandArgs<T>
     this.flags = flags as ProfileCommandFlags<T>
+    await this.maybePreReadStdin()
     this.profile = await this.resolveProfileContext()
   }
 
@@ -124,7 +126,7 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
     let value = this.flags[flagName] as undefined | V
 
     if (value === '-') {
-      value = (await this.readStdin()) as V
+      value = (this.stdinCache ?? (await this.readStdin())) as V
       if (value === undefined && this.flags.force) {
         return this.error(`The --${flagName} flag is required when using --force`)
       }
@@ -206,6 +208,19 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
     }
 
     return {source: 'the provided contents', value}
+  }
+
+  /**
+   * Pre-reads stdin in init() if any flag uses the "-" sentinel, so the
+   * terminal is re-attached before interactive prompts run in run(). This
+   * makes the resolution order of flags irrelevant — commands no longer need
+   * to resolve the stdin flag first.
+   */
+  private async maybePreReadStdin(): Promise<void> {
+    const hasStdinFlag = Object.values(this.flags as Record<string, unknown>).includes('-')
+    if (hasStdinFlag) {
+      this.stdinCache = await this.readStdin()
+    }
   }
 
   /**
