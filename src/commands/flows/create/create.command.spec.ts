@@ -259,9 +259,9 @@ describe('flows create', () => {
     mockCreatedFlow(sampleFlow)
 
     inputMock
+      .mockResolvedValueOnce(escapedFlow)
       .mockResolvedValueOnce('Prompted label')
       .mockResolvedValueOnce('Prompted description')
-      .mockResolvedValueOnce(escapedFlow)
 
     await captureOutput(async () => FlowsCreate.run([]))
 
@@ -399,6 +399,6 @@ describe('flows create', () => {
     const {error} = await captureOutput(async () => FlowsCreate.run(['--force']))
 
     expect(inputMock).not.toHaveBeenCalled()
-    expect(error?.message).to.contain('The --label flag is required when using --force')
+    expect(error?.message).to.contain('The --flow flag is required when using --force')
   })
 })

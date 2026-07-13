@@ -62,6 +62,12 @@ export default class ExtensionsReleasesCreate extends BaseCommandWithProfile<typ
     let sourceFiles: ExtensionReleaseSourceFile[]
 
     if (flags.file === undefined) {
+      const {value: sourceFilesRaw} = await this.resolveFlagFile('source-files', {
+        prompt: () => input({message: 'Source files (JSON array of {path, content})'}),
+        required: true,
+      })
+      sourceFiles = this.parseSourceFiles(sourceFilesRaw)
+
       extensionId = (
         await this.resolveFlagValue('extension-id', {
           prompt: () => input({message: 'Extension id'}),
@@ -74,12 +80,6 @@ export default class ExtensionsReleasesCreate extends BaseCommandWithProfile<typ
           required: true,
         })
       ).value
-
-      const {value: sourceFilesRaw} = await this.resolveFlagFile('source-files', {
-        prompt: () => input({message: 'Source files (JSON array of {path, content})'}),
-        required: true,
-      })
-      sourceFiles = this.parseSourceFiles(sourceFilesRaw)
 
       releaseNotes = flags['release-notes']
       draft = flags.draft
