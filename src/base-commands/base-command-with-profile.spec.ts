@@ -49,6 +49,7 @@ class ConfirmCommand extends BaseCommandWithProfile<typeof ConfirmCommand> {
 let booleanOptions: Parameters<BaseCommandWithProfile<typeof ResolveBooleanCommand>['resolveFlagBoolean']>[1]
 
 class ResolveBooleanCommand extends BaseCommandWithProfile<typeof ResolveBooleanCommand> {
+  static enableJsonFlag = true
   static flags = {
     force: Flags.boolean(),
     value: Flags.boolean({allowNo: true}),
@@ -64,6 +65,7 @@ class ResolveBooleanCommand extends BaseCommandWithProfile<typeof ResolveBoolean
 let valueOptions: Parameters<BaseCommandWithProfile<typeof ResolveValueCommand>['resolveFlagValue']>[1]
 
 class ResolveValueCommand extends BaseCommandWithProfile<typeof ResolveValueCommand> {
+  static enableJsonFlag = true
   static flags = {
     force: Flags.boolean(),
     value: Flags.string(),
@@ -79,6 +81,7 @@ class ResolveValueCommand extends BaseCommandWithProfile<typeof ResolveValueComm
 let fileOptions: Parameters<BaseCommandWithProfile<typeof ResolveFileCommand>['resolveFlagFile']>[1]
 
 class ResolveFileCommand extends BaseCommandWithProfile<typeof ResolveFileCommand> {
+  static enableJsonFlag = true
   static flags = {
     force: Flags.boolean(),
     value: Flags.string(),
@@ -293,6 +296,15 @@ describe('BaseCommandWithProfile', () => {
       const {stdout} = await captureOutput(async () => ResolveValueCommand.run([]))
       expect(JSON.parse(stdout)).toEqual({source: 'the provided contents'})
     })
+
+    it('does not prompt under --json and errors when the flag is required', async () => {
+      const prompt = vi.fn().mockResolvedValue('prompted-value')
+      valueOptions = {prompt, required: true}
+
+      const {stdout} = await captureOutput(async () => ResolveValueCommand.run(['--json']))
+      expect(prompt).not.toHaveBeenCalled()
+      expect(stdout).toContain('"error"')
+    })
   })
 
   describe('resolveFlagFile', () => {
@@ -319,6 +331,16 @@ describe('BaseCommandWithProfile', () => {
 
       const {error} = await captureOutput(async () => ResolveFileCommand.run(['--value', '/path/to/file.json']))
       expect(error?.message).toContain('Could not read file at "/path/to/file.json"')
+    })
+
+    it('does not prompt under --json and errors when the flag is required', async () => {
+      const prompt = vi.fn().mockResolvedValue('/path/to/file.json')
+      fileOptions = {prompt, required: true}
+
+      const {stdout} = await captureOutput(async () => ResolveFileCommand.run(['--json']))
+      expect(prompt).not.toHaveBeenCalled()
+      expect(readFileMock).not.toHaveBeenCalled()
+      expect(stdout).toContain('"error"')
     })
   })
 })

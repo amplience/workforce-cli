@@ -367,6 +367,109 @@ workforce flows runs get --id <run-id>
 
 ---
 
+### `workforce extensions`
+
+Manage extensions on the hub assigned to the default profile.
+
+These commands output a human-readable table by default and support `--json` for machine-readable output. The `get`, `create` and `update` commands return every top-level property of the extension (the hub and organization references are shown by their id in the table, with the full data available in `--json` output).
+
+The `create`, `update` and `delete` commands always ask you to confirm before making a change; pass `--force` to skip the confirmation and run non-interactively. Because `get --json` returns the same shape `create`/`update` accept via `--file`, output from one command can be saved to a file (or piped) and fed back into another.
+
+### `workforce extensions get`
+
+Get a single extension by its id.
+
+```sh
+workforce extensions get --id <extension-id>
+
+# Save the full extension to a file
+workforce extensions get --id <extension-id> --json > extension.json
+```
+
+| Flag   | Alias | Description                  |
+| ------ | ----- | ---------------------------- |
+| `--id` | `-i`  | ID of the extension to fetch |
+
+### `workforce extensions create`
+
+Create an extension on the hub assigned to the default profile. The `cmsHubId` is taken from the hub assigned to the default profile, so make sure the profile has a hub set (see `workforce profiles set-hub`).
+
+There are two ways to provide the extension:
+
+- Pass `--file` with a path to an exported extension JSON file (or the raw contents) that contains the `label`, `description`, `url` and `icon` properties.
+- Pass `--label`, `--description`, `--url` and `--icon` individually.
+
+`--file` cannot be combined with `--label`, `--description`, `--url` or `--icon`. When using the individual flags, omit any of them to be prompted interactively. You are asked to confirm before the extension is created; pass `--force` to skip the prompt.
+
+```sh
+# Create from an exported extension file containing every property
+workforce extensions create --file ./exported-extension.json
+
+# Provide the properties individually
+workforce extensions create --label "The Label" --description "The description" --url "https://example.com" --icon "https://example.com/icon.png"
+
+# Interactive (prompts for label, description, url, and icon)
+workforce extensions create
+```
+
+| Flag            | Alias | Description                                                                       |
+| --------------- | ----- | --------------------------------------------------------------------------------- |
+| `--file`        | `-F`  | Path to an exported extension JSON file (or the raw contents) with every property |
+| `--label`       | `-l`  | Label of the extension                                                            |
+| `--description` | `-d`  | Description of the extension                                                      |
+| `--url`         | `-u`  | URL of the extension                                                              |
+| `--icon`        | `-c`  | Icon URL of the extension                                                         |
+| `--force`       |       | Skip the confirmation prompt                                                      |
+
+### `workforce extensions update`
+
+Update an extension on the hub assigned to the default profile. Only `--id` is mandatory (you are prompted for it when omitted); provide at least one of `--label`, `--description`, `--url`, `--icon` or `--visibility` to update just those fields — you do not have to provide them all.
+
+When run interactively with only `--id` (and no update fields), you are prompted for each field in turn; leave a field blank to keep its current value. You must change at least one field, so leaving every prompt blank is an error. In non-interactive mode (`--force` or `--json`) there is nothing to prompt, so at least one update field must be supplied up front.
+
+Alternatively, pass `--file` with the path to a JSON file (or the raw contents) containing an `id` plus at least one updatable property. `--file` cannot be combined with the other flags. You are asked to confirm before the extension is updated; pass `--force` to skip the prompt.
+
+```sh
+# Update just the label of an extension
+workforce extensions update --id <extension-id> --label "New label"
+
+# Update several fields at once
+workforce extensions update --id <extension-id> --label "New label" --description "New description"
+
+# Update an extension from a JSON file
+workforce extensions update --file ./extension.json
+```
+
+| Flag            | Alias | Description                                                                |
+| --------------- | ----- | -------------------------------------------------------------------------- |
+| `--id`          | `-i`  | ID of the extension to update (the only mandatory field)                   |
+| `--label`       | `-l`  | New label of the extension                                                 |
+| `--description` | `-d`  | New description of the extension                                           |
+| `--url`         | `-u`  | New URL of the extension                                                   |
+| `--icon`        | `-c`  | New icon URL of the extension                                              |
+| `--visibility`  |       | New visibility of the extension: `PRIVATE`, `PUBLIC` or `UNLISTED`         |
+| `--file`        | `-F`  | Path to a JSON file with the extension data to update (excludes the above) |
+| `--force`       |       | Skip the confirmation prompt                                               |
+
+### `workforce extensions delete`
+
+Delete an extension by its id. You are asked to confirm before the extension is deleted; pass `--force` to skip the prompt. Supports `--json` for machine-readable output of the result.
+
+```sh
+# Delete an extension (prompts for confirmation)
+workforce extensions delete --id <extension-id>
+
+# Delete an extension without the confirmation prompt
+workforce extensions delete --id <extension-id> --force
+```
+
+| Flag      | Alias | Description                   |
+| --------- | ----- | ----------------------------- |
+| `--id`    | `-i`  | ID of the extension to delete |
+| `--force` |       | Skip the confirmation prompt  |
+
+---
+
 ### `workforce plugins`
 
 List installed plugins.
