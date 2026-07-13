@@ -1,11 +1,10 @@
 import {confirm, input} from '@inquirer/prompts'
 import {Flags} from '@oclif/core'
-import {readFile} from 'node:fs/promises'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
 import {createContentFlow, updateContentFlow} from '../flows.service.js'
 import {renderImportSummary} from './import.presenter.js'
-import {ImportFlow, ImportResult, ImportSummary, parseFlowsFile, resolvesToFile} from './import.service.js'
+import {ImportFlow, ImportResult, ImportSummary, parseFlows} from './import.service.js'
 
 export default class FlowsImport extends BaseCommandWithProfile<typeof FlowsImport> {
   static description = 'Import content flows from a .json or .jsonl file into the hub assigned to the default profile'
@@ -38,57 +37,32 @@ export default class FlowsImport extends BaseCommandWithProfile<typeof FlowsImpo
   async run(): Promise<ImportSummary> {
     const {hubId, token} = this.profile
 
-    let {file} = this.flags
+    const {source, value: contents} = await this.resolveFlagFile('file', {
+      prompt: () => input({message: 'Path to a .json or .jsonl file to import, or the file contents'}),
+      required: true,
+    })
 
-    if (!file && this.flags.force) {
-      return this.error('The --file flag is required when using --force')
-    }
+    const flows = this.parseFlowsContent(contents, source)
 
-    file = this.flags.file ?? (await input({message: 'Path to a .json or .jsonl file to import, or the file contents'}))
-
-    let contents: string
-    let source: string
-    if (await resolvesToFile(file)) {
-      try {
-        contents = await readFile(file, 'utf8')
-      } catch {
-        return this.error(`Could not read file at "${file}"`)
-      }
-
-      source = `"${file}"`
-    } else {
-      contents = file
-      source = 'the provided contents'
-    }
-
-    let flows
-    try {
-      flows = parseFlowsFile(contents)
-    } catch (error) {
-      return this.error(error instanceof Error ? error.message : `Could not parse ${source}`)
-    }
-
-    if (flows.length === 0) {
-      return this.error(`No flows found in ${source}`)
-    }
-
-    const replace =
-      this.flags.replace ?? (this.flags.force ? false : await confirm({message: 'Replace flows that already exist?'}))
+    const replace = await this.resolveFlagBoolean('replace', {
+      default: false,
+      prompt: () =>
+        confirm({
+          default: false,
+          message: 'Replace flows that already exist?',
+        }),
+    })
 
     const total = flows.length
+    const toCreate = flows.filter((flow) => !flow.id).length
+    const toUpdate = replace ? total - toCreate : 0
 
-    if (!this.flags.force) {
-      const toCreate = flows.filter((flow) => !flow.id).length
-      const toUpdate = replace ? total - toCreate : 0
+    const confirmed = await this.confirm(
+      `You are about to create ${toCreate} and update ${toUpdate} flows. Are you sure?`,
+    )
 
-      const confirmed = await confirm({
-        message: `You are about to create ${toCreate} and update ${toUpdate} flows. Are you sure?`,
-      })
-
-      if (!confirmed) {
-        this.log('Aborted')
-        return {created: 0, failed: 0, results: [], skipped: 0, total: 0, updated: 0}
-      }
+    if (!confirmed) {
+      return this.error('Aborted', {exit: 1})
     }
 
     const results: ImportResult[] = []
@@ -188,6 +162,21 @@ export default class FlowsImport extends BaseCommandWithProfile<typeof FlowsImpo
     } else {
       this.log(message)
     }
+  }
+
+  private parseFlowsContent(contents: string, source: string): ImportFlow[] {
+    let flows
+    try {
+      flows = parseFlows(contents)
+    } catch (error) {
+      return this.error(error instanceof Error ? error.message : `Could not parse ${source}`)
+    }
+
+    if (flows.length === 0) {
+      return this.error(`No flows found in ${source}`)
+    }
+
+    return flows
   }
 
   private showsLiveProgress(): boolean {

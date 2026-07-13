@@ -18,17 +18,17 @@ export default class FlowsExport extends BaseCommandWithProfile<typeof FlowsExpo
       default: 'ndjson',
       description: 'Output format',
       options: ['ndjson', 'json'],
-      required: false,
     }),
   }
 
   async run(): Promise<Flow[]> {
-    const {flags, profile} = this
+    const {profile} = this
+    const {value: format} = await this.resolveFlagValue('output', {required: true})
 
     const flows = await fetchAllContentFlows(profile.token, profile.hubId)
 
     const output =
-      flags.output === 'json' ? JSON.stringify(flows, null, 2) : flows.map((flow) => JSON.stringify(flow)).join('\n')
+      format === 'json' ? JSON.stringify(flows, null, 2) : flows.map((flow) => JSON.stringify(flow)).join('\n')
 
     this.log(output)
 

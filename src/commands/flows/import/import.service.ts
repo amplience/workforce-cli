@@ -31,7 +31,7 @@ export type ImportSummary = {
  * `description` and `flow` properties; the `id` property is optional and used to
  * detect whether a flow already exists on the target hub.
  */
-export function parseFlowsFile(contents: string): ImportFlow[] {
+export function parseFlows(contents: string): ImportFlow[] {
   const trimmed = contents.trim()
 
   // A leading `[` indicates a JSON array; anything else is treated as NDJSON.
@@ -47,7 +47,7 @@ export function parseFlowsFile(contents: string): ImportFlow[] {
       throw new TypeError('File must contain a JSON array of flows')
     }
 
-    return parsed.map((entry, index) => toImportFlow(entry, `Item ${index + 1}`))
+    return parsed.map((entry, index) => toFlow(entry, `Item ${index + 1}`))
   }
 
   const lines = trimmed
@@ -63,7 +63,7 @@ export function parseFlowsFile(contents: string): ImportFlow[] {
       throw new Error(`Line ${index + 1} is not valid JSON`)
     }
 
-    return toImportFlow(parsed, `Line ${index + 1}`)
+    return toFlow(parsed, `Line ${index + 1}`)
   })
 }
 
@@ -72,7 +72,7 @@ export function parseFlowsFile(contents: string): ImportFlow[] {
  * `ImportFlow`. `location` describes where the value came from (e.g. a line or
  * array index) and is used in error messages.
  */
-function toImportFlow(parsed: unknown, location: string): ImportFlow {
+function toFlow(parsed: unknown, location: string): ImportFlow {
   const data = parsed as {description?: unknown; flow?: unknown; id?: unknown; label?: unknown}
 
   if (typeof data?.label !== 'string' || typeof data?.description !== 'string' || typeof data?.flow !== 'string') {

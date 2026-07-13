@@ -1,6 +1,5 @@
 import {input} from '@inquirer/prompts'
 import {Flags} from '@oclif/core'
-import {readFile} from 'node:fs/promises'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
 import {updateContentFlow, UpdatedFlow} from '../flows.service.js'
@@ -15,32 +14,50 @@ export default class FlowsUpdate extends BaseCommandWithProfile<typeof FlowsUpda
     `<%= config.bin %> <%= command.id %> --file ./flow.json`,
   ]
   static flags = {
-    description: Flags.string({char: 'd', description: 'The new description of the content flow', required: false}),
+    description: Flags.string({char: 'd', description: 'The new description of the content flow'}),
     file: Flags.string({
       char: 'F',
       description: 'Path to a JSON file containing the flow data to update, instead of passing the other flags',
       exclusive: ['id', 'label', 'description', 'flow'],
-      required: false,
     }),
-    flow: Flags.string({char: 'f', description: 'The new flow JSON', required: false}),
-    id: Flags.string({char: 'i', description: 'The id of the content flow to update', required: false}),
-    label: Flags.string({char: 'l', description: 'The new label of the content flow', required: false}),
+    flow: Flags.string({char: 'f', description: 'The new flow JSON'}),
+    force: Flags.boolean({description: 'Skip the confirmation prompt'}),
+    id: Flags.string({char: 'i', description: 'The id of the content flow to update'}),
+    label: Flags.string({char: 'l', description: 'The new label of the content flow'}),
   }
 
   async run(): Promise<UpdatedFlow> {
     let {description, flow, id, label} = this.flags
 
     if (this.flags.file === undefined) {
-      if (id === undefined) {
-        id = await input({message: 'Id'})
-      }
+      id = (
+        await this.resolveFlagValue('id', {
+          prompt: () => input({message: 'Id'}),
+          required: true,
+        })
+      ).value
 
       // When none of the optional fields are supplied as flags, prompt for them
-      // interactively so the user can enter the new values.
+      // interactively (or error under --force) so the user can enter the new
+      // values.
       if (label === undefined && description === undefined && flow === undefined) {
-        label = await input({message: 'Label'})
-        description = await input({message: 'Description'})
-        flow = await input({message: 'Flow (escaped JSON)'})
+        label = (
+          await this.resolveFlagValue('label', {
+            prompt: () => input({message: 'Label'}),
+          })
+        ).value
+
+        description = (
+          await this.resolveFlagValue('description', {
+            prompt: () => input({message: 'Description'}),
+          })
+        ).value
+
+        flow = (
+          await this.resolveFlagValue('flow', {
+            prompt: () => input({message: 'Flow (escaped JSON)'}),
+          })
+        ).value
       }
 
       // `--flow` (or the prompt) is an escaped JSON string, so decode it before
@@ -60,19 +77,16 @@ export default class FlowsUpdate extends BaseCommandWithProfile<typeof FlowsUpda
         flow = decodedFlow
       }
     } else {
-      // A single exported flow file provides every property to update.
-      let fileContents: string
-      try {
-        fileContents = await readFile(this.flags.file, 'utf8')
-      } catch {
-        return this.error(`Could not read flow file at "${this.flags.file}"`)
-      }
+      // The `--file` flag may point at an exported flow file or contain the raw
+      // JSON directly. `resolveFlagFile` reads the file when the value is a
+      // path to one, otherwise it uses the value as-is.
+      const {source, value} = await this.resolveFlagFile('file')
 
       let parsedFile: unknown
       try {
-        parsedFile = JSON.parse(fileContents)
+        parsedFile = JSON.parse(value ?? '')
       } catch {
-        return this.error(`Flow file at "${this.flags.file}" is not valid JSON`)
+        return this.error(`Flow data from ${source} is not valid JSON`)
       }
 
       const fileData = parsedFile as UpdatedFlow
@@ -84,7 +98,7 @@ export default class FlowsUpdate extends BaseCommandWithProfile<typeof FlowsUpda
         typeof fileData?.flow !== 'string'
       ) {
         return this.error(
-          `Flow file at "${this.flags.file}" must contain "id", "label", "description" and "flow" string properties`,
+          `Flow data from ${source} must contain "id", "label", "description" and "flow" string properties`,
         )
       }
 
@@ -92,6 +106,12 @@ export default class FlowsUpdate extends BaseCommandWithProfile<typeof FlowsUpda
       label = fileData.label
       description = fileData.description
       flow = fileData.flow
+    }
+
+    const confirmed = await this.confirm(`Are you sure you want to update flow "${id}"?`)
+
+    if (!confirmed) {
+      return this.error('Aborted', {exit: 1})
     }
 
     const updated = await updateContentFlow(this.profile.token, {description, flow, id, label})

@@ -1,6 +1,5 @@
 import {input} from '@inquirer/prompts'
 import {Flags} from '@oclif/core'
-import {readFile} from 'node:fs/promises'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
 import {createContentFlow, CreatedFlow} from '../flows.service.js'
@@ -18,46 +17,59 @@ export default class FlowsCreate extends BaseCommandWithProfile<typeof FlowsCrea
       char: 'd',
       description: 'The description of the content flow',
       exclusive: ['file'],
-      required: false,
     }),
     file: Flags.string({
       char: 'F',
       description: 'Path to an exported flow JSON file containing the label, description and flow',
       exclusive: ['description', 'flow', 'label'],
-      required: false,
     }),
     flow: Flags.string({
       char: 'f',
-      description: 'The flow definition as an escaped JSON string',
+      description: 'The flow definition as an escaped JSON string, or a path to a file containing it',
       exclusive: ['file'],
-      required: false,
+    }),
+    force: Flags.boolean({
+      description: 'Skip the confirmation prompt',
     }),
     label: Flags.string({
       char: 'l',
       description: 'The label of the content flow',
       exclusive: ['file'],
-      required: false,
     }),
   }
 
   async run(): Promise<CreatedFlow> {
-    const {flags} = await this.parse(FlowsCreate)
+    const {flags} = this
 
     let description: string
     let flow: string
     let label: string
 
     if (flags.file === undefined) {
-      // Properties supplied as individual flags. `--flow` is an escaped JSON
-      // string, so decode it before sending. Prompt interactively for any
-      // value that was not provided.
-      label = flags.label ?? (await input({message: 'Label'}))
-      description = flags.description ?? (await input({message: 'Description'}))
-      const rawFlow = flags.flow ?? (await input({message: 'Flow (escaped JSON)'}))
+      // Properties supplied as individual flags. Prompt interactively for any
+      // value that was not provided, or error when --force is used. `--flow`
+      // is an escaped JSON string; `resolveFlagFile` reads it from a file when
+      // the value is a path to one, otherwise it uses the value as-is. Either
+      // way it is decoded before sending.
+      const labelResult = await this.resolveFlagValue('label', {
+        prompt: () => input({message: 'Label'}),
+        required: true,
+      })
+      const descriptionResult = await this.resolveFlagValue('description', {
+        prompt: () => input({message: 'Description'}),
+        required: true,
+      })
+      const flowResult = await this.resolveFlagFile('flow', {
+        prompt: () => input({message: 'Flow (escaped JSON or file path)'}),
+        required: true,
+      })
+
+      label = labelResult.value
+      description = descriptionResult.value
 
       let decodedFlow: unknown
       try {
-        decodedFlow = JSON.parse(rawFlow)
+        decodedFlow = JSON.parse(flowResult.value)
       } catch {
         return this.error('The --flow value is not valid escaped JSON')
       }
@@ -68,21 +80,16 @@ export default class FlowsCreate extends BaseCommandWithProfile<typeof FlowsCrea
 
       flow = decodedFlow
     } else {
-      // A single exported flow file provides every property. Its `flow`
-      // property already holds the escaped JSON string, so it is sent to the
-      // API as-is (only the wrapper object is parsed here).
-      let fileContents: string
-      try {
-        fileContents = await readFile(flags.file, 'utf8')
-      } catch {
-        return this.error(`Could not read flow file at "${flags.file}"`)
-      }
+      // The `--file` flag may point at an exported flow file or contain the raw
+      // JSON directly. `resolveFlagFile` reads the file when the value is a
+      // path to one, otherwise it uses the value as-is.
+      const {source, value} = await this.resolveFlagFile('file', {required: true})
 
       let parsedFile: unknown
       try {
-        parsedFile = JSON.parse(fileContents)
+        parsedFile = JSON.parse(value ?? '')
       } catch {
-        return this.error(`Flow file at "${flags.file}" is not valid JSON`)
+        return this.error(`Flow data from ${source} is not valid JSON`)
       }
 
       const fileData = parsedFile as {description?: unknown; flow?: unknown; label?: unknown}
@@ -92,14 +99,18 @@ export default class FlowsCreate extends BaseCommandWithProfile<typeof FlowsCrea
         typeof fileData?.description !== 'string' ||
         typeof fileData?.flow !== 'string'
       ) {
-        return this.error(
-          `Flow file at "${flags.file}" must contain "label", "description" and "flow" string properties`,
-        )
+        return this.error(`Flow data from ${source} must contain "label", "description" and "flow" string properties`)
       }
 
       label = fileData.label
       description = fileData.description
       flow = fileData.flow
+    }
+
+    const confirmed = await this.confirm(`Are you sure you want to create flow "${label}"?`)
+
+    if (!confirmed) {
+      return this.error('Aborted', {exit: 1})
     }
 
     const created = await createContentFlow(this.profile.token, {
