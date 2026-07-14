@@ -1,11 +1,22 @@
-import type {Extension, ExtensionVisibility} from '../../types/extensions.js'
+import type {
+  Extension,
+  ExtensionsPage,
+  ExtensionsPagination,
+  ExtensionVisibility,
+  PageInfo,
+} from '../../types/extensions.js'
 
 import {graphqlRequest} from '../../lib/graphql.js'
 
 /**
  * GraphQL selection set for every top-level property of the `Extension` type
- * except the paginated `releases` connection. Shared by the get, create and
- * update operations so their output shape is consistent.
+ * except the paginated `releases` connection. Shared by the get, create, update
+ * and list operations so their output shape is consistent.
+ *
+ * TODO: add `latestRelease { id }` (a non-paginated object property) once the
+ * Amplience API resolver is fixed. It is currently omitted because that resolver
+ * throws "Cannot read properties of null (reading 'id')" when an extension has
+ * no releases, which fails the whole query.
  */
 export const EXTENSION_FIELDS = `id
       label
@@ -17,6 +28,64 @@ export const EXTENSION_FIELDS = `id
       updatedDate
       cmsHub { id }
       organization { id }`
+
+const LIST_EXTENSIONS_QUERY = `query ListExtensions(
+  $hubId: ID!
+  $first: Int
+  $last: Int
+  $before: String
+  $after: String
+) {
+  node(id: $hubId) {
+    ... on CMSHub {
+      extensions( first: $first last: $last before: $before after: $after ) {
+        pageInfo { hasNextPage hasPreviousPage startCursor endCursor }
+        edges { node { ${EXTENSION_FIELDS} } }
+      }
+    }
+  }
+}`
+
+type ListExtensionsResponse = {
+  node?: {
+    extensions?: {
+      edges?: Array<{node?: Extension}>
+      pageInfo?: PageInfo
+    }
+  }
+}
+
+/**
+ * Fetch a page of extensions for the given hub from the Amplience GraphQL API.
+ * The returned page exposes the extensions along with the cursors needed to
+ * navigate to the next or previous page.
+ */
+export async function fetchExtensions(
+  token: string,
+  hubId: string,
+  pagination: ExtensionsPagination = {},
+): Promise<ExtensionsPage> {
+  const data = await graphqlRequest<ListExtensionsResponse>(token, LIST_EXTENSIONS_QUERY, 'fetch extensions', {
+    after: pagination.after ?? null,
+    before: pagination.before ?? null,
+    first: pagination.first ?? null,
+    hubId,
+    last: pagination.last ?? null,
+  })
+
+  const connection = data.node?.extensions
+
+  const extensions = (connection?.edges ?? []).flatMap((edge) => (edge.node ? [edge.node] : []))
+
+  const pageInfo: PageInfo = connection?.pageInfo ?? {
+    endCursor: null,
+    hasNextPage: false,
+    hasPreviousPage: false,
+    startCursor: null,
+  }
+
+  return {extensions, pageInfo}
+}
 
 export type CreateExtensionInput = {
   cmsHubId: string
