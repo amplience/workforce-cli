@@ -98,3 +98,17 @@ export type ExtensionInstance = {
   organization: {id: string}
   updatedDate: string
 }
+
+/** A page of extension releases along with the cursors needed to navigate. */
+export type ExtensionReleasesPage = {
+  pageInfo: PageInfo
+  releases: ExtensionRelease[]
+}
+
+/** Cursor-based pagination arguments for listing extension releases. */
+export type ExtensionReleasesPagination = {
+  after?: string
+  before?: string
+  first?: number
+  last?: number
+}

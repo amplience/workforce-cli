@@ -517,6 +517,32 @@ A release also carries three status flags that map to the requirements below:
 - Mark a release as **latest** (set `latest` to `true`) with `--latest`.
 - **Archive** a release (set `deprecated` to `true`) with `--deprecated`.
 
+### `workforce extensions releases list`
+
+List the releases for a specific extension on the hub assigned to the default profile. When run interactively without pagination flags, you can page forward and backward through the results. Pass pagination flags or `--json` for non-interactive output. `--extension-id` is required; omit it to be prompted for it.
+
+```sh
+# List releases for an extension
+workforce extensions releases list --extension-id <extension-id>
+
+# Fetch the first 10 releases
+workforce extensions releases list --extension-id <extension-id> --first 10
+
+# Page forward using a cursor
+workforce extensions releases list --extension-id <extension-id> --first 10 --after Y3Vyc29yOjEw
+
+# Page backward using a cursor
+workforce extensions releases list --extension-id <extension-id> --last 10 --before Y3Vyc29yOjEw
+```
+
+| Flag             | Alias | Description                                |
+| ---------------- | ----- | ------------------------------------------ |
+| `--extension-id` | `-e`  | ID of the extension to list releases for   |
+| `--first`        |       | Number of releases to fetch from the start |
+| `--last`         |       | Number of releases to fetch from the end   |
+| `--after`        |       | Fetch releases after this cursor           |
+| `--before`       |       | Fetch releases before this cursor          |
+
 ### `workforce extensions releases get`
 
 Get a single extension release by its id.
