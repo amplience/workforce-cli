@@ -35,11 +35,6 @@ export default class ExtensionsList extends BaseCommandWithProfile<typeof Extens
 
     const hasPaginationFlags = first !== undefined || last !== undefined || after !== undefined || before !== undefined
 
-    // Interactive paging is only used when the user did not request a specific
-    // page via flags, JSON output is not requested, and we have an interactive
-    // terminal to prompt on.
-    const interactive = !this.jsonEnabled() && !hasPaginationFlags && Boolean(process.stdout.isTTY)
-
     let pagination: ExtensionsPagination = hasPaginationFlags
       ? {after, before, first, last}
       : {first: DEFAULT_PAGE_SIZE}
@@ -48,11 +43,12 @@ export default class ExtensionsList extends BaseCommandWithProfile<typeof Extens
 
     this.log(renderExtensions(page.extensions))
 
+    const interactive = !this.jsonEnabled() && !hasPaginationFlags && Boolean(process.stdout.isTTY)
+
     if (!interactive) {
       return page
     }
 
-    // Drive forward/backward navigation using the cursors the API returns.
     let navigating = true
     while (navigating) {
       const choices: Array<{name: string; value: 'next' | 'previous' | 'quit'}> = []

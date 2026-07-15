@@ -44,7 +44,6 @@ type CreateExtensionInstanceResponse = {
   createExtensionInstance?: ExtensionInstance
 }
 
-/** Optional create fields mapped to their GraphQL argument type. */
 const CREATE_OPTIONAL_FIELD_TYPES = {
   description: 'String',
   extensionReleaseId: 'ID',
@@ -121,7 +120,6 @@ type UpdateExtensionInstanceResponse = {
   updateExtensionInstance?: ExtensionInstance
 }
 
-/** Optional update fields mapped to their GraphQL argument type. */
 const UPDATE_OPTIONAL_FIELD_TYPES = {
   description: 'String',
   env: 'JSON',
