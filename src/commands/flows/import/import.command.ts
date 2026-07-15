@@ -180,6 +180,6 @@ export default class FlowsImport extends BaseCommandWithProfile<typeof FlowsImpo
   }
 
   private showsLiveProgress(): boolean {
-    return Boolean(process.stdout.isTTY) && !this.jsonEnabled()
+    return Boolean(process.stdout.isTTY)
   }
 }

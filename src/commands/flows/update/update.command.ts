@@ -126,10 +126,10 @@ export default class FlowsUpdate extends BaseCommandWithProfile<typeof FlowsUpda
     // When none of the optional fields are supplied as flags, prompt for each
     // of them interactively so the user can enter the new values. A blank
     // answer is treated as "leave unchanged" and omitted from the update.
-    // Prompting is skipped in non-interactive mode (--force or --json), where
+    // Prompting is skipped in non-interactive mode (--force), where
     // only the flags actually provided are sent.
     const promptForOptional =
-      label === undefined && description === undefined && flow === undefined && !this.flags.force && !this.jsonEnabled()
+      label === undefined && description === undefined && flow === undefined && !this.flags.force
 
     if (promptForOptional) {
       label = blankToUndefined((await this.resolveFlagValue('label', {prompt: () => input({message: 'Label'})})).value)
