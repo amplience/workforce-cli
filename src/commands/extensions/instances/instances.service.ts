@@ -173,3 +173,33 @@ export async function updateExtensionInstance(
 
   return data.updateExtensionInstance as ExtensionInstance
 }
+
+const LIST_EXTENSION_INSTANCES_QUERY = `query ListExtensionInstances($hubId: ID!) {
+  node(id: $hubId) {
+    ... on CMSHub {
+      extensionInstances { ${EXTENSION_INSTANCE_FIELDS} }
+    }
+  }
+}`
+
+type ListExtensionInstancesResponse = {
+  node?: {
+    extensionInstances?: ExtensionInstance[]
+  }
+}
+
+/**
+ * Fetch every extension instance on the given hub from the Amplience GraphQL
+ * API. `CMSHub.extensionInstances` is a plain list, so all instances are
+ * returned in a single request.
+ */
+export async function fetchExtensionInstances(token: string, hubId: string): Promise<ExtensionInstance[]> {
+  const data = await graphqlRequest<ListExtensionInstancesResponse>(
+    token,
+    LIST_EXTENSION_INSTANCES_QUERY,
+    'fetch extension instances',
+    {hubId},
+  )
+
+  return data.node?.extensionInstances ?? []
+}
