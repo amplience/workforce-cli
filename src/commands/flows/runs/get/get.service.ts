@@ -1,6 +1,6 @@
 import type {FlowRun} from '../../../../types/flows.js'
 
-import {graphqlRequest} from '../../../../lib/graphql.js'
+import {ApiError, graphqlRequest} from '../../../../lib/graphql.js'
 
 const GET_CONTENT_FLOW_RUN_QUERY = `query GetContentFlowRun($id: ID!) {
   node(id: $id) {
@@ -25,9 +25,14 @@ type GetContentFlowRunResponse = {
  * Returns `undefined` when no run matches the given id.
  */
 export async function fetchContentFlowRun(token: string, id: string): Promise<FlowRun | undefined> {
-  const data = await graphqlRequest<GetContentFlowRunResponse>(token, GET_CONTENT_FLOW_RUN_QUERY, 'fetch flow run', {
-    id,
-  })
+  let data: GetContentFlowRunResponse
+  try {
+    data = await graphqlRequest<GetContentFlowRunResponse>(token, GET_CONTENT_FLOW_RUN_QUERY, 'fetch flow run', {id})
+  } catch (error) {
+    if (error instanceof ApiError && error.type === 'graphql-invalid-id' && error.message.includes(`"${id}"`))
+      return undefined
+    throw error
+  }
 
   const {node} = data
 

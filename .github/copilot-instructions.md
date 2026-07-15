@@ -257,6 +257,7 @@ describe('<command name>', () => {
 - TypeScript strict mode is enabled — no implicit `any`, no unsafe assignments.
 - Do not use `console.log` in command implementations; use `this.log()`, `this.warn()`, or `this.error()` from the oclif `Command` base class.
 - Keep command implementations thin — extract data-fetching logic into a co-located `<command>.service.ts` (or a topic-level `<topic>.service.ts` when shared), and put shared types in `src/types/`.
+- All generated code must conform to the project's ESLint rules. Run `pnpm lint` after making changes and fix any errors before finishing.
 
 ## Commit Messages
 

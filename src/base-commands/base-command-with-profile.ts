@@ -3,8 +3,19 @@ import {openSync} from 'node:fs'
 import {readFile, stat} from 'node:fs/promises'
 import tty from 'node:tty'
 
+import {getApiErrorMessage} from '../lib/api-error.js'
 import {getDefaultProfile, getProfile, type Profile} from '../lib/credentials.js'
+import {ApiError} from '../lib/graphql.js'
 import {confirm} from '../lib/prompts.js'
+
+function isInvalidHubIdError(error: unknown, hubId: string | undefined): boolean {
+  return (
+    error instanceof ApiError &&
+    error.type === 'graphql-invalid-id' &&
+    hubId !== undefined &&
+    error.message.includes(`"${hubId}"`)
+  )
+}
 
 export type ProfileCommandFlags<T extends typeof Command> = Interfaces.InferredFlags<
   (typeof BaseCommandWithProfile)['baseFlags'] & T['flags']
@@ -36,6 +47,19 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
   protected profile!: Profile & {hubId: string}
   private stdinCache?: string
   private terminalStdin?: tty.ReadStream
+
+  protected async catch(err: Error & {exitCode?: number}): Promise<unknown> {
+    if (isInvalidHubIdError(err, this.profile?.hubId)) {
+      this.error('Invalid hub ID in profile. Update it with "workforce profiles set-hub".')
+    }
+
+    const friendlyMessage = getApiErrorMessage(err)
+    if (friendlyMessage !== null) {
+      this.error(friendlyMessage)
+    }
+
+    return super.catch(err)
+  }
 
   protected async confirm(message = 'Are you sure?', defaultValue = true): Promise<boolean> {
     if (this.flags.force) {

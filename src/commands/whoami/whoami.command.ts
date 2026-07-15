@@ -1,6 +1,8 @@
 import {Command} from '@oclif/core'
 
+import {getApiErrorMessage} from '../../lib/api-error.js'
 import {getDefaultProfile, getProfile} from '../../lib/credentials.js'
+import {ApiError} from '../../lib/graphql.js'
 import {renderHub, renderUser, type WhoamiResult} from './whoami.presenter.js'
 import {fetchHubsWithOrganizations, fetchViewer} from './whoami.service.js'
 
@@ -8,6 +10,19 @@ export default class Whoami extends Command {
   static description = 'Show the user and hub for the default profile'
   static enableJsonFlag = true
   static examples = [`<%= config.bin %> <%= command.id %>`]
+
+  protected async catch(err: Error & {exitCode?: number}): Promise<unknown> {
+    if (err instanceof ApiError && (err.statusCode === 401 || err.statusCode === 403)) {
+      this.error('Authentication failed. Update your personal access token with "workforce profiles add".')
+    }
+
+    const friendlyMessage = getApiErrorMessage(err)
+    if (friendlyMessage !== null) {
+      this.error(friendlyMessage)
+    }
+
+    return super.catch(err)
+  }
 
   async run(): Promise<WhoamiResult> {
     await this.parse(Whoami)
@@ -30,12 +45,10 @@ export default class Whoami extends Command {
 
     if (profile.hubId !== undefined) {
       const hubs = await fetchHubsWithOrganizations(profile.token)
-      const match = hubs.find((candidate) => candidate.id === profile.hubId)
+      const hubMatch = hubs.find((candidate) => candidate.id === profile.hubId)
 
-      if (match === undefined) {
-        this.warn(`Hub "${profile.hubId}" assigned to profile "${profileName}" was not found.`)
-      } else {
-        hub = {id: match.id, name: match.name, organization: match.organization}
+      if (hubMatch) {
+        hub = {id: hubMatch.id, name: hubMatch.name, organization: hubMatch.organization}
       }
     }
 

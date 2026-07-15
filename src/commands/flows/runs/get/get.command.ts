@@ -20,7 +20,7 @@ export default class FlowsRunsGet extends BaseCommandWithProfile<typeof FlowsRun
     const run = await fetchContentFlowRun(this.profile.token, id)
 
     if (run === undefined) {
-      this.error(`No flow run found with id "${id}"`)
+      this.error(`No flow run found with id "${id}". Run "workforce flows runs list" to see available run IDs.`)
     }
 
     this.log(renderRun(run))

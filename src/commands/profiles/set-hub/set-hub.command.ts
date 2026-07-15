@@ -1,5 +1,6 @@
 import {Command, Flags} from '@oclif/core'
 
+import {getApiErrorMessage} from '../../../lib/api-error.js'
 import {getProfile, listProfiles, setProfileHub} from '../../../lib/credentials.js'
 import {select} from '../../../lib/prompts.js'
 import {fetchHubs} from '../profiles.service.js'
@@ -44,7 +45,13 @@ export default class ProfilesSetHub extends Command {
     let hubId = flags.hub
 
     if (hubId === undefined) {
-      const hubs = await fetchHubs(profile.token)
+      let hubs
+      try {
+        hubs = await fetchHubs(profile.token)
+      } catch (error) {
+        const message = getApiErrorMessage(error) ?? (error instanceof Error ? error.message : String(error))
+        this.error(message)
+      }
 
       if (hubs.length === 0) {
         this.error('No hubs are available for this profile.')

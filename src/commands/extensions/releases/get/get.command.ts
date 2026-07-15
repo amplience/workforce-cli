@@ -27,7 +27,9 @@ export default class ExtensionsReleasesGet extends BaseCommandWithProfile<typeof
     const release = await fetchExtensionRelease(this.profile.token, id)
 
     if (release === undefined) {
-      this.error(`No extension release found with id "${id}"`)
+      this.error(
+        `No extension release found with id "${id}". Run "workforce extensions list" to see available extensions.`,
+      )
     }
 
     this.log(renderExtensionRelease(release))

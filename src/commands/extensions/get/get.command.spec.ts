@@ -134,6 +134,7 @@ describe('extensions get', () => {
 
     const {error} = await captureOutput(async () => ExtensionsGet.run(['--id', 'missing']))
     expect(error?.message).to.contain('No extension found with id "missing"')
+    expect(error?.message).to.contain('Run "workforce extensions list"')
   })
 
   it('returns the extension as JSON', async () => {

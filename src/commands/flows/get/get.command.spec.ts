@@ -125,6 +125,7 @@ describe('flows get', () => {
 
     const {error} = await captureOutput(async () => FlowsGet.run(['--id', 'missing']))
     expect(error?.message).to.contain('No flow found with id "missing"')
+    expect(error?.message).to.contain('Run "workforce flows list"')
   })
 
   it('returns the flow as JSON', async () => {
