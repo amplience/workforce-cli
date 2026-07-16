@@ -1,0 +1,23 @@
+# Example scenario: the API returns an error and the CLI reports it.
+name: flows list surfaces API errors
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: ListContentFlows
+    # Returning `errors` instead of `response` makes the mock reply with a
+    # GraphQL error, exercising the CLI's error handling.
+    errors:
+      - Hub not found
+
+command: flows list
+
+expect:
+  # A failed API call exits non-zero and prints the reason to standard error.
+  exitCode: 1
+  stderr:
+    contains: Hub not found
