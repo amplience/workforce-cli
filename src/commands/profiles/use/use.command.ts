@@ -1,9 +1,10 @@
-import {Command, Flags} from '@oclif/core'
+import {Flags} from '@oclif/core'
 
+import {BaseCommand} from '../../../base-commands/base-command.js'
 import {listProfiles, profileExists, setDefaultProfile} from '../../../lib/credentials.js'
 import {select} from '../../../lib/prompts.js'
 
-export default class ProfilesUse extends Command {
+export default class ProfilesUse extends BaseCommand {
   static args = {}
   static description = 'Set the default profile used when commands are run'
   static examples = [`<%= config.bin %> <%= command.id %>`, `<%= config.bin %> <%= command.id %> --name dev`]

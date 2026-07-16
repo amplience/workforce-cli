@@ -3,10 +3,10 @@ import {openSync} from 'node:fs'
 import {readFile, stat} from 'node:fs/promises'
 import tty from 'node:tty'
 
-import {getApiErrorMessage} from '../lib/api-error.js'
 import {getDefaultProfile, getProfile, type Profile} from '../lib/credentials.js'
 import {ApiError} from '../lib/graphql.js'
 import {confirm} from '../lib/prompts.js'
+import {BaseCommand} from './base-command.js'
 
 function isInvalidHubIdError(error: unknown, hubId: string | undefined): boolean {
   return (
@@ -35,8 +35,9 @@ interface ResolveFlagOptions<
   required?: R
 }
 
-export abstract class BaseCommandWithProfile<T extends typeof Command> extends Command {
+export abstract class BaseCommandWithProfile<T extends typeof Command> extends BaseCommand {
   static baseFlags = {
+    ...BaseCommand.baseFlags,
     profile: Flags.string({
       description: 'Profile to use instead of the default profile',
       required: false,
@@ -51,11 +52,6 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
   protected async catch(err: Error & {exitCode?: number}): Promise<unknown> {
     if (isInvalidHubIdError(err, this.profile?.hubId)) {
       this.error('Invalid hub ID in profile. Update it with "workforce profiles set-hub".')
-    }
-
-    const friendlyMessage = getApiErrorMessage(err)
-    if (friendlyMessage !== null) {
-      this.error(friendlyMessage)
     }
 
     return super.catch(err)

@@ -1,12 +1,10 @@
-import {Command} from '@oclif/core'
-
-import {getApiErrorMessage} from '../../lib/api-error.js'
+import {BaseCommand} from '../../base-commands/base-command.js'
 import {getDefaultProfile, getProfile} from '../../lib/credentials.js'
 import {ApiError} from '../../lib/graphql.js'
 import {renderHub, renderUser, type WhoamiResult} from './whoami.presenter.js'
 import {fetchHubsWithOrganizations, fetchViewer} from './whoami.service.js'
 
-export default class Whoami extends Command {
+export default class Whoami extends BaseCommand {
   static description = 'Show the user and hub for the default profile'
   static enableJsonFlag = true
   static examples = [`<%= config.bin %> <%= command.id %>`]
@@ -14,11 +12,6 @@ export default class Whoami extends Command {
   protected async catch(err: Error & {exitCode?: number}): Promise<unknown> {
     if (err instanceof ApiError && (err.statusCode === 401 || err.statusCode === 403)) {
       this.error('Authentication failed. Update your personal access token with "workforce profiles add".')
-    }
-
-    const friendlyMessage = getApiErrorMessage(err)
-    if (friendlyMessage !== null) {
-      this.error(friendlyMessage)
     }
 
     return super.catch(err)

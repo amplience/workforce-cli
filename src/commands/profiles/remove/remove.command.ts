@@ -1,9 +1,10 @@
-import {Command, Flags} from '@oclif/core'
+import {Flags} from '@oclif/core'
 
+import {BaseCommand} from '../../../base-commands/base-command.js'
 import {listProfiles, profileExists, removeProfile} from '../../../lib/credentials.js'
 import {confirm, select} from '../../../lib/prompts.js'
 
-export default class ProfilesRemove extends Command {
+export default class ProfilesRemove extends BaseCommand {
   static args = {}
   static description = 'Remove a profile'
   static examples = [

@@ -1,11 +1,12 @@
-import {Command, Flags} from '@oclif/core'
+import {Flags} from '@oclif/core'
 
+import {BaseCommand} from '../../../base-commands/base-command.js'
 import {getApiErrorMessage} from '../../../lib/api-error.js'
 import {getProfile, listProfiles, setProfileHub} from '../../../lib/credentials.js'
 import {select} from '../../../lib/prompts.js'
 import {fetchHubs} from '../profiles.service.js'
 
-export default class ProfilesSetHub extends Command {
+export default class ProfilesSetHub extends BaseCommand {
   static args = {}
   static description = 'Assign an Amplience hub to a profile'
   static examples = [
