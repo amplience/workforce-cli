@@ -733,6 +733,18 @@ workforce extensions instances delete --id <instance-id> --force
 | `--id`    | `-i`  | ID of the extension instance to delete |
 | `--force` |       | Skip the confirmation prompt           |
 
+### `workforce extensions instances list`
+
+List every extension instance on the hub assigned to the default profile. The Amplience API returns all instances for a hub as a single list, so this command is not paginated. Supports `--json` for machine-readable output.
+
+```sh
+# List extension instances
+workforce extensions instances list
+
+# Output as JSON
+workforce extensions instances list --json
+```
+
 ---
 
 ### `workforce plugins`

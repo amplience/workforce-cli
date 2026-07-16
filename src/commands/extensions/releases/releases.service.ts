@@ -52,11 +52,6 @@ type ListExtensionReleasesResponse = {
   }
 }
 
-/**
- * Fetch a page of releases for the given extension from the Amplience GraphQL
- * API. The returned page exposes the releases along with the cursors needed to
- * navigate to the next or previous page.
- */
 export async function fetchExtensionReleases(
   token: string,
   extensionId: string,
@@ -125,7 +120,6 @@ type CreateExtensionReleaseResponse = {
   createExtensionRelease?: ExtensionRelease
 }
 
-/** Optional create fields mapped to their GraphQL argument type. */
 const CREATE_OPTIONAL_FIELD_TYPES = {
   draft: 'Boolean',
   latest: 'Boolean',
@@ -202,7 +196,6 @@ type UpdateExtensionReleaseResponse = {
   updateExtensionRelease?: ExtensionRelease
 }
 
-/** Optional update fields mapped to their GraphQL argument type. */
 const UPDATE_OPTIONAL_FIELD_TYPES = {
   deprecated: 'Boolean',
   draft: 'Boolean',

@@ -55,11 +55,6 @@ type ListExtensionsResponse = {
   }
 }
 
-/**
- * Fetch a page of extensions for the given hub from the Amplience GraphQL API.
- * The returned page exposes the extensions along with the cursors needed to
- * navigate to the next or previous page.
- */
 export async function fetchExtensions(
   token: string,
   hubId: string,
@@ -147,7 +142,6 @@ type UpdateExtensionResponse = {
   updateExtension?: Extension
 }
 
-/** Optional update fields mapped to their GraphQL argument type. */
 const OPTIONAL_FIELD_TYPES = {
   description: 'String',
   icon: 'String',
