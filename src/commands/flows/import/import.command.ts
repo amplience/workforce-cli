@@ -1,7 +1,7 @@
-import {confirm, input} from '@inquirer/prompts'
 import {Flags} from '@oclif/core'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
+import {confirm, input} from '../../../lib/prompts.js'
 import {createContentFlow, updateContentFlow} from '../flows.service.js'
 import {renderImportSummary} from './import.presenter.js'
 import {ImportFlow, ImportResult, ImportSummary, parseFlows} from './import.service.js'
@@ -180,6 +180,6 @@ export default class FlowsImport extends BaseCommandWithProfile<typeof FlowsImpo
   }
 
   private showsLiveProgress(): boolean {
-    return Boolean(process.stdout.isTTY) && !this.jsonEnabled()
+    return Boolean(process.stdout.isTTY)
   }
 }

@@ -1,10 +1,10 @@
-import {confirm} from '@inquirer/prompts'
 import {Command, Flags, type Interfaces} from '@oclif/core'
 import {openSync} from 'node:fs'
 import {readFile, stat} from 'node:fs/promises'
 import tty from 'node:tty'
 
 import {getDefaultProfile, getProfile, type Profile} from '../lib/credentials.js'
+import {confirm} from '../lib/prompts.js'
 
 export type ProfileCommandFlags<T extends typeof Command> = Interfaces.InferredFlags<
   (typeof BaseCommandWithProfile)['baseFlags'] & T['flags']
@@ -34,6 +34,7 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
   protected args!: ProfileCommandArgs<T>
   protected flags!: ProfileCommandFlags<T>
   protected profile!: Profile & {hubId: string}
+  private stdinCache?: string
   private terminalStdin?: tty.ReadStream
 
   protected async confirm(message = 'Are you sure?', defaultValue = true): Promise<boolean> {
@@ -67,6 +68,7 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
     })
     this.args = args as ProfileCommandArgs<T>
     this.flags = flags as ProfileCommandFlags<T>
+    await this.maybePreReadStdin()
     this.profile = await this.resolveProfileContext()
   }
 
@@ -91,8 +93,7 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
       this.error(`The --${flagName} flag is required`)
     }
 
-    // Skip interactive prompting under --json (see resolveFlagValue).
-    if (options?.prompt && !this.jsonEnabled()) {
+    if (options?.prompt) {
       const promptValue = await options.prompt()
       return promptValue ?? false
     }
@@ -125,7 +126,7 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
     let value = this.flags[flagName] as undefined | V
 
     if (value === '-') {
-      value = (await this.readStdin()) as V
+      value = (this.stdinCache ?? (await this.readStdin())) as V
       if (value === undefined && this.flags.force) {
         return this.error(`The --${flagName} flag is required when using --force`)
       }
@@ -138,10 +139,7 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
         return this.error(`The --${flagName} flag is required when using --force`)
       }
 
-      // Skip interactive prompting under --json: it is a non-interactive mode
-      // and a prompt would be written to (and corrupt) the JSON on stdout. Fall
-      // through to the required-flag error instead.
-      if (options?.prompt && !this.jsonEnabled()) {
+      if (options?.prompt) {
         value = await options.prompt()
       }
     }
@@ -196,10 +194,7 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
         return this.error(`The --${flagName} flag is required when using --force`)
       }
 
-      // Skip interactive prompting under --json: it is a non-interactive mode
-      // and a prompt would be written to (and corrupt) the JSON on stdout. Fall
-      // through to the required-flag error instead.
-      if (options?.prompt && !this.jsonEnabled()) {
+      if (options?.prompt) {
         value = await options.prompt()
       }
     }
@@ -213,6 +208,19 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
     }
 
     return {source: 'the provided contents', value}
+  }
+
+  /**
+   * Pre-reads stdin in init() if any flag uses the "-" sentinel, so the
+   * terminal is re-attached before interactive prompts run in run(). This
+   * makes the resolution order of flags irrelevant — commands no longer need
+   * to resolve the stdin flag first.
+   */
+  private async maybePreReadStdin(): Promise<void> {
+    const hasStdinFlag = Object.values(this.flags as Record<string, unknown>).includes('-')
+    if (hasStdinFlag) {
+      this.stdinCache = await this.readStdin()
+    }
   }
 
   /**
@@ -247,18 +255,14 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
   }
 
   /**
-   * Re-point `process.stdin` at the controlling terminal so interactive
-   * prompts continue to work after the piped stdin has been consumed.
-   *
-   * The controlling terminal is exposed under a different device name per
-   * platform: POSIX systems use `/dev/tty`, while Windows exposes the console
-   * input buffer as `\\.\CONIN$`. Only attempted when output is an interactive
-   * terminal (so there is a user to prompt). If the terminal cannot be opened
-   * we leave stdin untouched; non-interactive uses (e.g. `--force`) are
-   * unaffected, and prompts that genuinely require input will simply fail.
+   * Re-point `process.stdin` at the controlling terminal (`/dev/tty` on POSIX,
+   * `\\.\CONIN$` on Windows) so prompts can still read input after piped stdin
+   * has been drained. Only done when stderr is a TTY — that's where prompts are
+   * shown (see `src/lib/prompts.ts`), and stdout is often redirected to a file.
+   * If no controlling terminal can be opened, stdin is left as-is.
    */
   private reattachTerminalStdin(): void {
-    if (!process.stdout.isTTY) {
+    if (!process.stderr.isTTY) {
       return
     }
 

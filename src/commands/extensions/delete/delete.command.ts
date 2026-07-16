@@ -1,7 +1,7 @@
-import {input} from '@inquirer/prompts'
 import {Flags} from '@oclif/core'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
+import {input} from '../../../lib/prompts.js'
 import {deleteExtension} from './delete.service.js'
 
 export default class ExtensionsDelete extends BaseCommandWithProfile<typeof ExtensionsDelete> {

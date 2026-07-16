@@ -193,7 +193,7 @@ describe('extensions releases create', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockCreatedRelease(sampleRelease)
 
-    inputMock.mockResolvedValueOnce('ext-1').mockResolvedValueOnce('1.0.0').mockResolvedValueOnce(sourceFilesJson)
+    inputMock.mockResolvedValueOnce(sourceFilesJson).mockResolvedValueOnce('ext-1').mockResolvedValueOnce('1.0.0')
 
     await captureOutput(async () => ExtensionsReleasesCreate.run([]))
 
@@ -268,6 +268,6 @@ describe('extensions releases create', () => {
     const {error} = await captureOutput(async () => ExtensionsReleasesCreate.run(['--force']))
 
     expect(inputMock).not.toHaveBeenCalled()
-    expect(error?.message).to.contain('The --extension-id flag is required when using --force')
+    expect(error?.message).to.contain('The --source-files flag is required when using --force')
   })
 })

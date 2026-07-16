@@ -1,8 +1,8 @@
-import {confirm, input} from '@inquirer/prompts'
 import {captureOutput} from '@oclif/test'
 import {readFile, stat, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {confirm, input} from '../../../lib/prompts.js'
 import {CreatedFlow} from '../flows.service.js'
 import FlowsCreate from './create.command.js'
 
@@ -17,7 +17,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   }
 })
 
-vi.mock('@inquirer/prompts', () => ({
+vi.mock('../../../lib/prompts.js', () => ({
   confirm: vi.fn(),
   input: vi.fn(),
 }))
@@ -259,9 +259,9 @@ describe('flows create', () => {
     mockCreatedFlow(sampleFlow)
 
     inputMock
+      .mockResolvedValueOnce(escapedFlow)
       .mockResolvedValueOnce('Prompted label')
       .mockResolvedValueOnce('Prompted description')
-      .mockResolvedValueOnce(escapedFlow)
 
     await captureOutput(async () => FlowsCreate.run([]))
 
@@ -399,6 +399,6 @@ describe('flows create', () => {
     const {error} = await captureOutput(async () => FlowsCreate.run(['--force']))
 
     expect(inputMock).not.toHaveBeenCalled()
-    expect(error?.message).to.contain('The --label flag is required when using --force')
+    expect(error?.message).to.contain('The --flow flag is required when using --force')
   })
 })

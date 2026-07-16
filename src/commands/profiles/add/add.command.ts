@@ -1,7 +1,7 @@
-import {input, password, select} from '@inquirer/prompts'
 import {Command, Flags} from '@oclif/core'
 
 import {addProfile, isValidProfileName, profileExists} from '../../../lib/credentials.js'
+import {input, password, select} from '../../../lib/prompts.js'
 import {fetchHubs} from '../profiles.service.js'
 
 export default class ProfilesAdd extends Command {

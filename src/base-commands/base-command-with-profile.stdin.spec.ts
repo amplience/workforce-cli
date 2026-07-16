@@ -3,6 +3,7 @@ import {captureOutput} from '@oclif/test'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import * as credentials from '../lib/credentials.js'
+import {input} from '../lib/prompts.js'
 import {BaseCommandWithProfile} from './base-command-with-profile.js'
 
 // Mock the terminal-reattachment primitives so the reattach branch can be
@@ -37,6 +38,14 @@ vi.mock('node:tty', async (importOriginal) => {
   }
 })
 
+const {inputMock} = vi.hoisted(() => ({
+  inputMock: vi.fn<() => Promise<string>>(),
+}))
+
+vi.mock('../lib/prompts.js', () => ({
+  input: inputMock,
+}))
+
 // A command that reads a value from stdin (via the `-` sentinel) which forces
 // the base command to drain stdin and then reattach the controlling terminal.
 class StdinCommand extends BaseCommandWithProfile<typeof StdinCommand> {
@@ -47,6 +56,24 @@ class StdinCommand extends BaseCommandWithProfile<typeof StdinCommand> {
   async run(): Promise<void> {
     const result = await this.resolveFlagFile('value')
     this.log(JSON.stringify(result))
+  }
+}
+
+// A command that resolves a prompted flag BEFORE the stdin flag. This verifies
+// that maybePreReadStdin() in init() makes flag resolution order irrelevant.
+class MultiInputCommand extends BaseCommandWithProfile<typeof MultiInputCommand> {
+  static flags = {
+    file: Flags.string(),
+    name: Flags.string(),
+  }
+
+  async run(): Promise<void> {
+    // Intentionally prompts for name FIRST, then reads stdin for file.
+    const nameResult = await this.resolveFlagValue('name', {
+      prompt: () => input({message: 'Name'}),
+    })
+    const fileResult = await this.resolveFlagFile('file')
+    this.log(JSON.stringify({file: fileResult, name: nameResult}))
   }
 }
 
@@ -64,10 +91,10 @@ function fakeStdin(data: string): NodeJS.ReadStream {
   } as unknown as NodeJS.ReadStream
 }
 
-describe('BaseCommandWithProfile terminal reattachment', () => {
+describe('BaseCommandWithProfile', () => {
   const originalPlatform = process.platform
   const originalStdinDescriptor = Object.getOwnPropertyDescriptor(process, 'stdin')
-  const originalStdoutIsTTY = process.stdout.isTTY
+  const originalStderrIsTTY = process.stderr.isTTY
 
   function setPlatform(platform: NodeJS.Platform): void {
     Object.defineProperty(process, 'platform', {configurable: true, value: platform})
@@ -84,88 +111,131 @@ describe('BaseCommandWithProfile terminal reattachment', () => {
     vi.spyOn(credentials, 'getProfile').mockResolvedValue({hubId: 'test-hub-id', token: 'test-token'})
 
     setPlatform(originalPlatform)
-    process.stdout.isTTY = originalStdoutIsTTY
+    process.stderr.isTTY = originalStderrIsTTY
   })
 
   afterEach(() => {
     // Restore the globals that individual tests mutate so later specs are
     // unaffected (a leaked reattached stdin would break other tests).
     setPlatform(originalPlatform)
-    process.stdout.isTTY = originalStdoutIsTTY
+    process.stderr.isTTY = originalStderrIsTTY
     if (originalStdinDescriptor) {
       Object.defineProperty(process, 'stdin', originalStdinDescriptor)
     }
   })
 
-  it('reads piped stdin and returns it as the flag value', async () => {
-    process.stdout.isTTY = false
-    setStdin(fakeStdin('piped contents'))
+  describe('terminal reattachment', () => {
+    it('reads piped stdin and returns it as the flag value', async () => {
+      process.stderr.isTTY = false
+      setStdin(fakeStdin('piped contents'))
 
-    const {stdout} = await captureOutput(async () => StdinCommand.run(['--value', '-']))
-    expect(JSON.parse(stdout)).toEqual({source: 'stdin', value: 'piped contents'})
-  })
-
-  it('does not reattach a terminal when stdout is not a TTY', async () => {
-    process.stdout.isTTY = false
-    setStdin(fakeStdin('piped contents'))
-
-    await captureOutput(async () => StdinCommand.run(['--value', '-']))
-
-    expect(openSyncMock).not.toHaveBeenCalled()
-    expect(readStreamMock).not.toHaveBeenCalled()
-  })
-
-  it('reattaches the POSIX controlling terminal (/dev/tty) after draining stdin', async () => {
-    setPlatform('linux')
-    process.stdout.isTTY = true
-    setStdin(fakeStdin('piped contents'))
-
-    await captureOutput(async () => StdinCommand.run(['--value', '-']))
-
-    expect(openSyncMock).toHaveBeenCalledWith('/dev/tty', 'r')
-    expect(readStreamMock).toHaveBeenCalledWith(3)
-    // The controlling terminal is closed in finally() so it can't keep the
-    // event loop alive.
-    expect(destroyMock).toHaveBeenCalledOnce()
-  })
-
-  it('reattaches the Windows console input (CONIN$) after draining stdin', async () => {
-    setPlatform('win32')
-    process.stdout.isTTY = true
-    setStdin(fakeStdin('piped contents'))
-
-    await captureOutput(async () => StdinCommand.run(['--value', '-']))
-
-    expect(openSyncMock).toHaveBeenCalledWith(String.raw`\\.\CONIN$`, 'r')
-    expect(readStreamMock).toHaveBeenCalledWith(3)
-    expect(destroyMock).toHaveBeenCalledOnce()
-  })
-
-  it('points process.stdin at the reattached terminal stream', async () => {
-    setPlatform('win32')
-    process.stdout.isTTY = true
-    setStdin(fakeStdin('piped contents'))
-
-    await captureOutput(async () => StdinCommand.run(['--value', '-']))
-
-    const reattached = readStreamMock.mock.results[0].value
-    expect(process.stdin).toBe(reattached)
-  })
-
-  it('leaves stdin untouched when the controlling terminal cannot be opened', async () => {
-    setPlatform('win32')
-    process.stdout.isTTY = true
-    const stdin = fakeStdin('piped contents')
-    setStdin(stdin)
-    openSyncMock.mockImplementation(() => {
-      throw new Error('ENOENT')
+      const {stdout} = await captureOutput(async () => StdinCommand.run(['--value', '-']))
+      expect(JSON.parse(stdout)).toEqual({source: 'stdin', value: 'piped contents'})
     })
 
-    const {stdout} = await captureOutput(async () => StdinCommand.run(['--value', '-']))
+    it('does not reattach a terminal when stderr is not a TTY', async () => {
+      process.stderr.isTTY = false
+      setStdin(fakeStdin('piped contents'))
 
-    expect(readStreamMock).not.toHaveBeenCalled()
-    expect(destroyMock).not.toHaveBeenCalled()
-    expect(process.stdin).toBe(stdin)
-    expect(JSON.parse(stdout)).toEqual({source: 'stdin', value: 'piped contents'})
+      await captureOutput(async () => StdinCommand.run(['--value', '-']))
+
+      expect(openSyncMock).not.toHaveBeenCalled()
+      expect(readStreamMock).not.toHaveBeenCalled()
+    })
+
+    it('reattaches the POSIX controlling terminal (/dev/tty) after draining stdin', async () => {
+      setPlatform('linux')
+      process.stderr.isTTY = true
+      setStdin(fakeStdin('piped contents'))
+
+      await captureOutput(async () => StdinCommand.run(['--value', '-']))
+
+      expect(openSyncMock).toHaveBeenCalledWith('/dev/tty', 'r')
+      expect(readStreamMock).toHaveBeenCalledWith(3)
+      // The controlling terminal is closed in finally() so it can't keep the
+      // event loop alive.
+      expect(destroyMock).toHaveBeenCalledOnce()
+    })
+
+    it('reattaches the Windows console input (CONIN$) after draining stdin', async () => {
+      setPlatform('win32')
+      process.stderr.isTTY = true
+      setStdin(fakeStdin('piped contents'))
+
+      await captureOutput(async () => StdinCommand.run(['--value', '-']))
+
+      expect(openSyncMock).toHaveBeenCalledWith(String.raw`\\.\CONIN$`, 'r')
+      expect(readStreamMock).toHaveBeenCalledWith(3)
+      expect(destroyMock).toHaveBeenCalledOnce()
+    })
+
+    it('points process.stdin at the reattached terminal stream', async () => {
+      setPlatform('win32')
+      process.stderr.isTTY = true
+      setStdin(fakeStdin('piped contents'))
+
+      await captureOutput(async () => StdinCommand.run(['--value', '-']))
+
+      const reattached = readStreamMock.mock.results[0].value
+      expect(process.stdin).toBe(reattached)
+    })
+
+    it('leaves stdin untouched when the controlling terminal cannot be opened', async () => {
+      setPlatform('win32')
+      process.stderr.isTTY = true
+      const stdin = fakeStdin('piped contents')
+      setStdin(stdin)
+      openSyncMock.mockImplementation(() => {
+        throw new Error('ENOENT')
+      })
+
+      const {stdout} = await captureOutput(async () => StdinCommand.run(['--value', '-']))
+
+      expect(readStreamMock).not.toHaveBeenCalled()
+      expect(destroyMock).not.toHaveBeenCalled()
+      expect(process.stdin).toBe(stdin)
+      expect(JSON.parse(stdout)).toEqual({source: 'stdin', value: 'piped contents'})
+    })
+  })
+
+  describe('stdin pre-read', () => {
+    it('resolves the stdin flag correctly when a prompted flag is resolved first', async () => {
+      process.stderr.isTTY = false
+      setStdin(fakeStdin('piped contents'))
+      inputMock.mockResolvedValue('prompted-name')
+
+      const {stdout} = await captureOutput(async () => MultiInputCommand.run(['--file', '-']))
+
+      expect(JSON.parse(stdout)).toEqual({
+        file: {source: 'stdin', value: 'piped contents'},
+        name: {source: 'the provided contents', value: 'prompted-name'},
+      })
+    })
+
+    it('reattaches the terminal during init() — before any prompts in run() execute', async () => {
+      setPlatform('linux')
+      process.stderr.isTTY = true
+      setStdin(fakeStdin('piped contents'))
+      inputMock.mockResolvedValue('prompted-name')
+
+      await captureOutput(async () => MultiInputCommand.run(['--file', '-']))
+
+      // Terminal was re-attached once, during init(), before run() started.
+      expect(openSyncMock).toHaveBeenCalledWith('/dev/tty', 'r')
+      expect(openSyncMock).toHaveBeenCalledOnce()
+    })
+
+    it('does not drain stdin when no flag uses the "-" sentinel', async () => {
+      process.stderr.isTTY = false
+      const stdin = fakeStdin('piped contents')
+      setStdin(stdin)
+      inputMock.mockResolvedValue('prompted-name')
+
+      await captureOutput(async () => MultiInputCommand.run(['--name', 'explicit-name']))
+
+      // stdin was never consumed — no reattachment needed.
+      expect(openSyncMock).not.toHaveBeenCalled()
+      expect(process.stdin).toBe(stdin)
+    })
   })
 })

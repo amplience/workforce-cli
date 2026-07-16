@@ -1,7 +1,7 @@
-import {confirm, select} from '@inquirer/prompts'
 import {Command, Flags} from '@oclif/core'
 
 import {listProfiles, profileExists, removeProfile} from '../../../lib/credentials.js'
+import {confirm, select} from '../../../lib/prompts.js'
 
 export default class ProfilesRemove extends Command {
   static args = {}

@@ -228,11 +228,19 @@ workforce flows create
 
 Update a content flow on the hub assigned to the default profile. Omit flags to be prompted interactively: when `--id` is omitted you are prompted for it, and when none of `--label`, `--description` or `--flow` are provided you are prompted for each of them.
 
+The `--flow` value is an escaped JSON string (the same representation `flow` has inside an exported file); the command decodes it before sending it to the API. Because the flow JSON can be large, `--flow` also accepts a path to a file containing the escaped JSON string, so you can pass `--flow ./flow.json` instead of inlining it with `--flow "$(cat ./flow.json)"`.
+
 Alternatively, pass `--file` with the path to a JSON file containing `id`, `label`, `description` and `flow` string properties to update every property from a single exported flow. `--file` cannot be combined with the other flags. Before updating the flow you are asked to confirm; pass `--force` to skip the confirmation prompt.
 
 ```sh
 # Update the label of a flow
 workforce flows update --id <flow-id> --label "New label"
+
+# Update the flow definition (--flow is an escaped JSON string)
+workforce flows update --id <flow-id> --flow "<escaped flow JSON string>"
+
+# Read the escaped flow JSON from a file (path or inline contents both work)
+workforce flows update --id <flow-id> --flow ./flow.json
 
 # Update a flow interactively (prompts for the new values)
 workforce flows update --id <flow-id>
@@ -241,14 +249,14 @@ workforce flows update --id <flow-id>
 workforce flows update --file ./flow.json
 ```
 
-| Flag            | Alias | Description                                                           |
-| --------------- | ----- | --------------------------------------------------------------------- |
-| `--id`          | `-i`  | ID of the content flow to update                                      |
-| `--label`       | `-l`  | New label of the content flow                                         |
-| `--description` | `-d`  | New description of the content flow                                   |
-| `--flow`        | `-f`  | New flow JSON                                                         |
-| `--file`        | `-F`  | Path to a JSON file with the flow data to update (excludes the above) |
-| `--force`       |       | Skip the confirmation prompt                                          |
+| Flag            | Alias | Description                                                                      |
+| --------------- | ----- | -------------------------------------------------------------------------------- |
+| `--id`          | `-i`  | ID of the content flow to update                                                 |
+| `--label`       | `-l`  | New label of the content flow                                                    |
+| `--description` | `-d`  | New description of the content flow                                              |
+| `--flow`        | `-f`  | New flow definition as an escaped JSON string, or a path to a file containing it |
+| `--file`        | `-F`  | Path to a JSON file with the flow data to update (excludes the above)            |
+| `--force`       |       | Skip the confirmation prompt                                                     |
 
 ### `workforce flows delete`
 

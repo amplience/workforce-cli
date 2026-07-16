@@ -128,11 +128,13 @@ By the time `run()` executes, `this.profile` is guaranteed to be a validated `Pr
 
 Read flag values through the `resolveFlag*` helpers rather than reading `this.flags` directly (see [Resolving flag values](#resolving-flag-values)). They centralise interactive prompting, `--force` handling, `required` enforcement and file/stdin resolution.
 
+**Import interactive prompts from `src/lib/prompts.ts`, never directly from `@inquirer/prompts`.** The wrappers in `src/lib/prompts.ts` (`confirm`, `input`, `password`, `select`) render the prompt UI to **stderr** instead of stdout, so a command's real output (a table or `--json`) can be redirected to a file or piped without the prompt polluting it (e.g. `workforce flows get --json > flow.json` still shows the "Id" prompt on the terminal but writes only the flow to the file). In specs, `vi.mock('../../../lib/prompts.js', …)` instead of mocking `@inquirer/prompts`.
+
 ```ts
-import {input} from '@inquirer/prompts'
 import {Flags} from '@oclif/core'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
+import {input} from '../../../lib/prompts.js'
 import {fetchSomething} from './my-command.service.js'
 
 export default class MyCommand extends BaseCommandWithProfile<typeof MyCommand> {

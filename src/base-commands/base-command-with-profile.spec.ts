@@ -1,13 +1,13 @@
-import {confirm} from '@inquirer/prompts'
 import {Flags} from '@oclif/core'
 import {captureOutput} from '@oclif/test'
 import {readFile, stat} from 'node:fs/promises'
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 
 import * as credentials from '../lib/credentials.js'
+import {confirm} from '../lib/prompts.js'
 import {BaseCommandWithProfile} from './base-command-with-profile.js'
 
-vi.mock('@inquirer/prompts', () => ({
+vi.mock('../lib/prompts.js', () => ({
   confirm: vi.fn(),
 }))
 
@@ -296,15 +296,6 @@ describe('BaseCommandWithProfile', () => {
       const {stdout} = await captureOutput(async () => ResolveValueCommand.run([]))
       expect(JSON.parse(stdout)).toEqual({source: 'the provided contents'})
     })
-
-    it('does not prompt under --json and errors when the flag is required', async () => {
-      const prompt = vi.fn().mockResolvedValue('prompted-value')
-      valueOptions = {prompt, required: true}
-
-      const {stdout} = await captureOutput(async () => ResolveValueCommand.run(['--json']))
-      expect(prompt).not.toHaveBeenCalled()
-      expect(stdout).toContain('"error"')
-    })
   })
 
   describe('resolveFlagFile', () => {
@@ -331,16 +322,6 @@ describe('BaseCommandWithProfile', () => {
 
       const {error} = await captureOutput(async () => ResolveFileCommand.run(['--value', '/path/to/file.json']))
       expect(error?.message).toContain('Could not read file at "/path/to/file.json"')
-    })
-
-    it('does not prompt under --json and errors when the flag is required', async () => {
-      const prompt = vi.fn().mockResolvedValue('/path/to/file.json')
-      fileOptions = {prompt, required: true}
-
-      const {stdout} = await captureOutput(async () => ResolveFileCommand.run(['--json']))
-      expect(prompt).not.toHaveBeenCalled()
-      expect(readFileMock).not.toHaveBeenCalled()
-      expect(stdout).toContain('"error"')
     })
   })
 })

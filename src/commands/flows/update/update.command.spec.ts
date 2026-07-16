@@ -1,8 +1,8 @@
-import {confirm, input} from '@inquirer/prompts'
 import {captureOutput} from '@oclif/test'
 import {readFile, stat, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {confirm, input} from '../../../lib/prompts.js'
 import {UpdatedFlow} from '../flows.service.js'
 import FlowsUpdate from './update.command.js'
 
@@ -17,7 +17,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   }
 })
 
-vi.mock('@inquirer/prompts', () => ({
+vi.mock('../../../lib/prompts.js', () => ({
   confirm: vi.fn(),
   input: vi.fn(),
 }))
@@ -63,9 +63,17 @@ describe('flows update', () => {
     vi.clearAllMocks()
 
     confirmMock.mockResolvedValue(true)
-    // By default treat any --file value as a path to an existing file so
-    // resolveFlagValue reads its contents via readFileMock.
-    statMock.mockResolvedValue({isFile: () => true} as Awaited<ReturnType<typeof stat>>)
+    // By default treat path-like --file/--flow values as existing files so
+    // resolveFlagFile reads their contents via readFileMock. Inline JSON values
+    // (starting with `{` or `"`) are treated as raw contents rather than paths.
+    statMock.mockImplementation(async (path) => {
+      const value = String(path)
+      if (value.trim() === '' || value.startsWith('{') || value.startsWith('"')) {
+        throw new Error('ENOENT')
+      }
+
+      return {isFile: () => true} as Awaited<ReturnType<typeof stat>>
+    })
 
     originalColumns = process.env.COLUMNS
     // Render the table wide enough that cell values are not wrapped.
@@ -152,6 +160,21 @@ describe('flows update', () => {
     expect(variables).to.deep.equal({flow: '{"nodes":[]}', id: 'flow-1'})
   })
 
+  it('reads the escaped --flow value from a file when it is a path', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    storedFiles['./flow.json'] = JSON.stringify('{"nodes":[]}')
+    mockUpdatedFlow(sampleFlow)
+
+    await captureOutput(async () => FlowsUpdate.run(['--id', 'flow-1', '--flow', './flow.json']))
+
+    expect(inputMock).not.toHaveBeenCalled()
+
+    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+    const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
+    const {variables} = JSON.parse(init.body) as {variables: Record<string, unknown>}
+    expect(variables).to.deep.equal({flow: '{"nodes":[]}', id: 'flow-1'})
+  })
+
   it('errors when the --flow flag is not valid escaped JSON', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockUpdatedFlow(sampleFlow)
@@ -193,6 +216,40 @@ describe('flows update', () => {
       id: 'mock-flow-id',
       label: 'Prompted label',
     })
+  })
+
+  it('omits blank prompt answers from the update', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockUpdatedFlow(sampleFlow)
+
+    // Provide the id, then leave label, description and flow blank.
+    inputMock
+      .mockResolvedValueOnce('flow-1')
+      .mockResolvedValueOnce('Prompted label')
+      .mockResolvedValueOnce('   ')
+      .mockResolvedValueOnce('')
+
+    await captureOutput(async () => FlowsUpdate.run([]))
+
+    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+    const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
+    const {variables} = JSON.parse(init.body) as {variables: Record<string, unknown>}
+    // Only the id and the non-blank label are sent.
+    expect(variables).to.deep.equal({id: 'flow-1', label: 'Prompted label'})
+  })
+
+  it('does not prompt in non-interactive mode and sends only the id', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockUpdatedFlow(sampleFlow)
+
+    await captureOutput(async () => FlowsUpdate.run(['--id', 'flow-1', '--force']))
+
+    expect(inputMock).not.toHaveBeenCalled()
+
+    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+    const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
+    const {variables} = JSON.parse(init.body) as {variables: Record<string, unknown>}
+    expect(variables).to.deep.equal({id: 'flow-1'})
   })
 
   it('does not prompt when at least one optional flag is provided', async () => {

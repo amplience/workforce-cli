@@ -1,9 +1,9 @@
-import {select} from '@inquirer/prompts'
 import {Flags} from '@oclif/core'
 
 import type {FlowRunsPagination, FlowsPage} from '../../../types/flows.js'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
+import {select} from '../../../lib/prompts.js'
 import {fetchContentFlows} from '../flows.service.js'
 import {renderFlows} from './list.presenter.js'
 

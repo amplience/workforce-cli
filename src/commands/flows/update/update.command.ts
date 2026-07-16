@@ -1,9 +1,13 @@
-import {input} from '@inquirer/prompts'
 import {Flags} from '@oclif/core'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
-import {updateContentFlow, UpdatedFlow} from '../flows.service.js'
+import {input} from '../../../lib/prompts.js'
+import {updateContentFlow, UpdatedFlow, UpdateFlowInput} from '../flows.service.js'
 import {renderUpdatedFlow} from './update.presenter.js'
+
+/** Treat a blank (or whitespace-only) interactive answer as "leave unchanged". */
+const blankToUndefined = (value: string | undefined): string | undefined =>
+  value === undefined || value.trim() === '' ? undefined : value
 
 export default class FlowsUpdate extends BaseCommandWithProfile<typeof FlowsUpdate> {
   static description = 'Update a content flow for the hub assigned to the default profile'
@@ -20,104 +24,139 @@ export default class FlowsUpdate extends BaseCommandWithProfile<typeof FlowsUpda
       description: 'Path to a JSON file containing the flow data to update, instead of passing the other flags',
       exclusive: ['id', 'label', 'description', 'flow'],
     }),
-    flow: Flags.string({char: 'f', description: 'The new flow JSON'}),
+    flow: Flags.string({
+      char: 'f',
+      description: 'The new flow definition as an escaped JSON string, or a path to a file containing it',
+    }),
     force: Flags.boolean({description: 'Skip the confirmation prompt'}),
     id: Flags.string({char: 'i', description: 'The id of the content flow to update'}),
     label: Flags.string({char: 'l', description: 'The new label of the content flow'}),
   }
 
   async run(): Promise<UpdatedFlow> {
-    let {description, flow, id, label} = this.flags
+    const fields = this.flags.file === undefined ? await this.resolveFromFlags() : await this.resolveFromFile()
 
-    if (this.flags.file === undefined) {
-      id = (
-        await this.resolveFlagValue('id', {
-          prompt: () => input({message: 'Id'}),
-          required: true,
-        })
-      ).value
-
-      // When none of the optional fields are supplied as flags, prompt for them
-      // interactively (or error under --force) so the user can enter the new
-      // values.
-      if (label === undefined && description === undefined && flow === undefined) {
-        label = (
-          await this.resolveFlagValue('label', {
-            prompt: () => input({message: 'Label'}),
-          })
-        ).value
-
-        description = (
-          await this.resolveFlagValue('description', {
-            prompt: () => input({message: 'Description'}),
-          })
-        ).value
-
-        flow = (
-          await this.resolveFlagValue('flow', {
-            prompt: () => input({message: 'Flow (escaped JSON)'}),
-          })
-        ).value
-      }
-
-      // `--flow` (or the prompt) is an escaped JSON string, so decode it before
-      // sending, matching the behaviour of `flows create`.
-      if (flow !== undefined) {
-        let decodedFlow: unknown
-        try {
-          decodedFlow = JSON.parse(flow)
-        } catch {
-          return this.error('The --flow value is not valid escaped JSON')
-        }
-
-        if (typeof decodedFlow !== 'string') {
-          return this.error('The --flow value must be an escaped JSON string')
-        }
-
-        flow = decodedFlow
-      }
-    } else {
-      // The `--file` flag may point at an exported flow file or contain the raw
-      // JSON directly. `resolveFlagFile` reads the file when the value is a
-      // path to one, otherwise it uses the value as-is.
-      const {source, value} = await this.resolveFlagFile('file')
-
-      let parsedFile: unknown
-      try {
-        parsedFile = JSON.parse(value ?? '')
-      } catch {
-        return this.error(`Flow data from ${source} is not valid JSON`)
-      }
-
-      const fileData = parsedFile as UpdatedFlow
-
-      if (
-        typeof fileData?.id !== 'string' ||
-        typeof fileData?.label !== 'string' ||
-        typeof fileData?.description !== 'string' ||
-        typeof fileData?.flow !== 'string'
-      ) {
-        return this.error(
-          `Flow data from ${source} must contain "id", "label", "description" and "flow" string properties`,
-        )
-      }
-
-      id = fileData.id
-      label = fileData.label
-      description = fileData.description
-      flow = fileData.flow
-    }
-
-    const confirmed = await this.confirm(`Are you sure you want to update flow "${id}"?`)
+    const confirmed = await this.confirm(`Are you sure you want to update flow "${fields.id}"?`)
 
     if (!confirmed) {
       return this.error('Aborted', {exit: 1})
     }
 
-    const updated = await updateContentFlow(this.profile.token, {description, flow, id, label})
+    const updated = await updateContentFlow(this.profile.token, fields)
 
     this.log(renderUpdatedFlow(updated))
 
     return updated
+  }
+
+  /**
+   * Decode an escaped `--flow` JSON string (the same representation used inside
+   * an exported flow file) into the raw flow JSON, erroring (and halting the
+   * command) when it is not a valid escaped JSON string.
+   */
+  private decodeFlow(flow: string): string {
+    let decodedFlow: unknown
+    try {
+      decodedFlow = JSON.parse(flow)
+    } catch {
+      return this.error('The --flow value is not valid escaped JSON')
+    }
+
+    if (typeof decodedFlow !== 'string') {
+      return this.error('The --flow value must be an escaped JSON string')
+    }
+
+    return decodedFlow
+  }
+
+  /**
+   * Resolve the flow fields from the `--file` flag. The value may point at an
+   * exported flow file or contain the raw JSON directly. Errors (halting the
+   * command) when the data is not valid JSON or is missing required properties.
+   */
+  private async resolveFromFile(): Promise<UpdateFlowInput> {
+    // The `--file` flag may point at an exported flow file or contain the raw
+    // JSON directly. `resolveFlagFile` reads the file when the value is a path
+    // to one, otherwise it uses the value as-is.
+    const {source, value} = await this.resolveFlagFile('file')
+
+    let parsedFile: unknown
+    try {
+      parsedFile = JSON.parse(value ?? '')
+    } catch {
+      return this.error(`Flow data from ${source} is not valid JSON`)
+    }
+
+    const fileData = parsedFile as UpdatedFlow
+
+    if (
+      typeof fileData?.id !== 'string' ||
+      typeof fileData?.label !== 'string' ||
+      typeof fileData?.description !== 'string' ||
+      typeof fileData?.flow !== 'string'
+    ) {
+      return this.error(
+        `Flow data from ${source} must contain "id", "label", "description" and "flow" string properties`,
+      )
+    }
+
+    return {
+      description: fileData.description,
+      flow: fileData.flow,
+      id: fileData.id,
+      label: fileData.label,
+    }
+  }
+
+  /**
+   * Resolve the flow fields from the individual flags. Only `id` is mandatory
+   * (prompted for when omitted). When no updatable field is supplied and the
+   * command is interactive (not --force or --json), prompt for each field,
+   * treating a blank answer as "leave unchanged". Only the provided fields are
+   * returned so only they are sent in the update.
+   */
+  private async resolveFromFlags(): Promise<UpdateFlowInput> {
+    let {description, flow, label} = this.flags
+
+    const {value: id} = await this.resolveFlagValue('id', {
+      prompt: () => input({message: 'Id'}),
+      required: true,
+    })
+
+    // When none of the optional fields are supplied as flags, prompt for each
+    // of them interactively so the user can enter the new values. A blank
+    // answer is treated as "leave unchanged" and omitted from the update.
+    // Prompting is skipped in non-interactive mode (--force), where
+    // only the flags actually provided are sent.
+    const promptForOptional =
+      label === undefined && description === undefined && flow === undefined && !this.flags.force
+
+    if (promptForOptional) {
+      label = blankToUndefined((await this.resolveFlagValue('label', {prompt: () => input({message: 'Label'})})).value)
+
+      description = blankToUndefined(
+        (await this.resolveFlagValue('description', {prompt: () => input({message: 'Description'})})).value,
+      )
+
+      // `--flow` is an escaped JSON string, or a path to a file containing it.
+      // `resolveFlagFile` reads the file when the value is a path to one,
+      // otherwise it uses the value as-is.
+      flow = blankToUndefined(
+        (await this.resolveFlagFile('flow', {prompt: () => input({message: 'Flow (escaped JSON or file path)'})}))
+          .value,
+      )
+    } else if (flow !== undefined) {
+      // `--flow` was supplied as a flag. It may be an escaped JSON string, or a
+      // path to a file containing it; `resolveFlagFile` reads the file when the
+      // value is a path to one, otherwise it uses the value as-is.
+      flow = (await this.resolveFlagFile('flow')).value
+    }
+
+    return {
+      description,
+      flow: flow === undefined ? undefined : this.decodeFlow(flow),
+      id,
+      label,
+    }
   }
 }

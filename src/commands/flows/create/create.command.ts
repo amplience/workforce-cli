@@ -1,7 +1,7 @@
-import {input} from '@inquirer/prompts'
 import {Flags} from '@oclif/core'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
+import {input} from '../../../lib/prompts.js'
 import {createContentFlow, CreatedFlow} from '../flows.service.js'
 import {renderCreatedFlow} from './create.presenter.js'
 
@@ -51,16 +51,16 @@ export default class FlowsCreate extends BaseCommandWithProfile<typeof FlowsCrea
       // is an escaped JSON string; `resolveFlagFile` reads it from a file when
       // the value is a path to one, otherwise it uses the value as-is. Either
       // way it is decoded before sending.
+      const flowResult = await this.resolveFlagFile('flow', {
+        prompt: () => input({message: 'Flow (escaped JSON or file path)'}),
+        required: true,
+      })
       const labelResult = await this.resolveFlagValue('label', {
         prompt: () => input({message: 'Label'}),
         required: true,
       })
       const descriptionResult = await this.resolveFlagValue('description', {
         prompt: () => input({message: 'Description'}),
-        required: true,
-      })
-      const flowResult = await this.resolveFlagFile('flow', {
-        prompt: () => input({message: 'Flow (escaped JSON or file path)'}),
         required: true,
       })
 

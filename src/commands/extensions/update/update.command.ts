@@ -1,9 +1,9 @@
-import {input} from '@inquirer/prompts'
 import {Flags} from '@oclif/core'
 
 import type {Extension, ExtensionVisibility} from '../../../types/extensions.js'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
+import {input} from '../../../lib/prompts.js'
 import {updateExtension} from '../extensions.service.js'
 import {renderUpdatedExtension} from './update.presenter.js'
 
@@ -153,9 +153,9 @@ export default class ExtensionsUpdate extends BaseCommandWithProfile<typeof Exte
 
     // No updatable field supplied as a flag. When running interactively, prompt
     // for each field so the user can change only the ones they want. In
-    // non-interactive mode (--force or --json) there is nothing to prompt, so
+    // non-interactive mode (--force) there is nothing to prompt, so
     // require at least one field up front.
-    if (!this.hasUpdate(fields) && !this.flags.force && !this.jsonEnabled()) {
+    if (!this.hasUpdate(fields) && !this.flags.force) {
       fields = await this.promptForFields(id)
     }
 
