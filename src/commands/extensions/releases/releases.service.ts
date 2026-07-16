@@ -1,4 +1,10 @@
-import type {ExtensionRelease, ExtensionReleaseSourceFile} from '../../../types/extensions.js'
+import type {
+  ExtensionRelease,
+  ExtensionReleaseSourceFile,
+  ExtensionReleasesPage,
+  ExtensionReleasesPagination,
+  PageInfo,
+} from '../../../types/extensions.js'
 
 import {graphqlRequest} from '../../../lib/graphql.js'
 
@@ -19,6 +25,69 @@ export const EXTENSION_RELEASE_FIELDS = `id
       updatedDate
       sourceFiles { path content }
       actions { name label description inputSchema outputSchema }`
+
+const LIST_EXTENSION_RELEASES_QUERY = `query ListExtensionReleases(
+  $extensionId: ID!
+  $first: Int
+  $last: Int
+  $before: String
+  $after: String
+) {
+  node(id: $extensionId) {
+    ... on Extension {
+      releases( first: $first last: $last before: $before after: $after ) {
+        pageInfo { hasNextPage hasPreviousPage startCursor endCursor }
+        edges { node { ${EXTENSION_RELEASE_FIELDS} } }
+      }
+    }
+  }
+}`
+
+type ListExtensionReleasesResponse = {
+  node?: {
+    releases?: {
+      edges?: Array<{node?: ExtensionRelease}>
+      pageInfo?: PageInfo
+    }
+  }
+}
+
+/**
+ * Fetch a page of releases for the given extension from the Amplience GraphQL
+ * API. The returned page exposes the releases along with the cursors needed to
+ * navigate to the next or previous page.
+ */
+export async function fetchExtensionReleases(
+  token: string,
+  extensionId: string,
+  pagination: ExtensionReleasesPagination = {},
+): Promise<ExtensionReleasesPage> {
+  const data = await graphqlRequest<ListExtensionReleasesResponse>(
+    token,
+    LIST_EXTENSION_RELEASES_QUERY,
+    'fetch extension releases',
+    {
+      after: pagination.after ?? null,
+      before: pagination.before ?? null,
+      extensionId,
+      first: pagination.first ?? null,
+      last: pagination.last ?? null,
+    },
+  )
+
+  const connection = data.node?.releases
+
+  const releases = (connection?.edges ?? []).flatMap((edge) => (edge.node ? [edge.node] : []))
+
+  const pageInfo: PageInfo = connection?.pageInfo ?? {
+    endCursor: null,
+    hasNextPage: false,
+    hasPreviousPage: false,
+    startCursor: null,
+  }
+
+  return {pageInfo, releases}
+}
 
 /**
  * Normalise an arbitrary value into an array of source files, or return `null`
