@@ -65,8 +65,6 @@ src/
 
 **Do not regenerate the manifest after creating new commands.** We only generate the manifest for production builds, and oclif automatically discovers commands in development mode.
 
-**All arguments should be flags** — do not use positional arguments.
-
 Commands that return data must **always** output human-readable tables by default. Use `tty-table` (`createTable`) to render the output — both for lists (one row per item) and for single items (one row per field, e.g. a Name/Value table). Never print data as ad-hoc `this.log` lines, key/value strings, or `console.table`.
 
 ### JSON output
@@ -249,6 +247,22 @@ describe('<command name>', () => {
   })
 })
 ```
+
+## CLI Design
+
+Follow the [Command Line Interface Guidelines](https://clig.dev/) (clig.dev) as the primary reference for CLI design decisions. Key principles to apply:
+
+- **Prefer flags over positional args** — clearer intent, easier to extend without breaking changes.
+- **Human-readable output by default; machine-readable via `--json`** — already enforced via oclif's `enableJsonFlag`.
+- **Prompt interactively only when stdin is a TTY** — skip prompts and require flags when running non-interactively (e.g. in CI).
+- **Never prompt under `--force`** — required flags that are missing should error, not hang.
+- **Confirm before destructive actions** — use `this.confirm()` with a `--force` bypass flag.
+- **Send output to stdout, messaging to stderr** — oclif's `this.log()` / `this.warn()` / `this.error()` handles this correctly.
+- **Output success state changes** — tell the user what changed after a mutating command.
+- **Return zero on success, non-zero on failure** — oclif handles this; never swallow errors silently.
+- **Avoid reading secrets from flags or env vars** — use credential files or prompts with hidden input instead.
+
+When in doubt, read the relevant section of clig.dev before making a design decision.
 
 ## Code Conventions
 
