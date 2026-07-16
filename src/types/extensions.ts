@@ -22,6 +22,28 @@ export type Extension = {
   visibility: ExtensionVisibility
 }
 
+/** Cursor-based page metadata returned by paginated Amplience connections. */
+export type PageInfo = {
+  endCursor: null | string
+  hasNextPage: boolean
+  hasPreviousPage: boolean
+  startCursor: null | string
+}
+
+/** A page of extensions along with the cursors needed to navigate. */
+export type ExtensionsPage = {
+  extensions: Extension[]
+  pageInfo: PageInfo
+}
+
+/** Cursor-based pagination arguments for listing extensions. */
+export type ExtensionsPagination = {
+  after?: string
+  before?: string
+  first?: number
+  last?: number
+}
+
 /** A source file that makes up an extension release. */
 export type ExtensionReleaseSourceFile = {
   content: string

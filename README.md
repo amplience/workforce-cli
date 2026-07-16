@@ -383,6 +383,31 @@ These commands output a human-readable table by default and support `--json` for
 
 The `create`, `update` and `delete` commands always ask you to confirm before making a change; pass `--force` to skip the confirmation and run non-interactively. Because `get --json` returns the same shape `create`/`update` accept via `--file`, output from one command can be saved to a file (or piped) and fed back into another.
 
+### `workforce extensions list`
+
+List extensions on the hub assigned to the default profile. When run interactively without pagination flags, you can page forward and backward through the results. Pass pagination flags or `--json` for non-interactive output.
+
+```sh
+# List extensions
+workforce extensions list
+
+# Fetch the first 10 extensions
+workforce extensions list --first 10
+
+# Page forward using a cursor
+workforce extensions list --first 10 --after Y3Vyc29yOjEw
+
+# Page backward using a cursor
+workforce extensions list --last 10 --before Y3Vyc29yOjEw
+```
+
+| Flag       | Description                                  |
+| ---------- | -------------------------------------------- |
+| `--first`  | Number of extensions to fetch from the start |
+| `--last`   | Number of extensions to fetch from the end   |
+| `--after`  | Fetch extensions after this cursor           |
+| `--before` | Fetch extensions before this cursor          |
+
 ### `workforce extensions get`
 
 Get a single extension by its id.
