@@ -33,6 +33,10 @@ import {fileURLToPath} from 'node:url'
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 
+// On Windows `npm` is a `.cmd` batch file and cannot be launched by execFileSync
+// without shell:true. Using `npm.cmd` directly avoids spawning a shell.
+const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
+
 // The command tests use to launch the CLI, e.g. ['node', '/abs/bin/run.js'].
 declare module 'vitest' {
   interface ProvidedContext {
@@ -52,18 +56,21 @@ function run(command: string, args: string[], cwd: string): void {
   // generates the manifest (via prepack), recording `src/...` command paths that
   // do not exist in the packaged output. NODE_ENV=production makes oclif emit
   // the compiled `dist/` paths, matching the real published package.
-  execFileSync(command, args, {cwd, env: {...process.env, NODE_ENV: 'production'}, stdio: 'inherit'})
+  // .cmd batch files (e.g. npm.cmd on Windows) require shell:true — Node
+  // refuses to spawn them directly since the CVE-2024-27980 security fix.
+  const shell = command.endsWith('.cmd') || command.endsWith('.bat')
+  execFileSync(command, args, {cwd, env: {...process.env, NODE_ENV: 'production'}, shell, stdio: 'inherit'})
 }
 
 /** Compile the CLI to `dist/` and generate its command manifest. */
 function build(): void {
-  run('npm', ['run', 'build'], repoRoot)
+  run(npm, ['run', 'build'], repoRoot)
   // Generate the manifest ourselves rather than relying on the package's
   // `prepack` script: `run()` forces NODE_ENV=production, so oclif records the
   // compiled `dist/...` command paths. (Both `dist/` and `oclif.manifest.json`
   // are gitignored build artifacts, so regenerating them is not a side effect on
   // tracked files.)
-  run('npm', ['exec', '--', 'oclif', 'manifest'], repoRoot)
+  run(npm, ['exec', '--', 'oclif', 'manifest'], repoRoot)
 }
 
 /**
@@ -121,7 +128,7 @@ async function setupTarball(): Promise<{invoker: string[]; teardown: () => Promi
   // Skipping prepack is deliberate: npm runs lifecycle scripts with a
   // non-production NODE_ENV, which would make oclif regenerate the manifest with
   // TypeScript `src/...` paths and clobber the correct one from build().
-  run('npm', ['pack', '--ignore-scripts', '--pack-destination', workdir], repoRoot)
+  run(npm, ['pack', '--ignore-scripts', '--pack-destination', workdir], repoRoot)
   const tarball = readdirSync(workdir).find((file) => file.endsWith('.tgz'))
 
   if (tarball === undefined) {
@@ -131,7 +138,7 @@ async function setupTarball(): Promise<{invoker: string[]; teardown: () => Promi
   // A minimal package.json lets npm install the tarball and its dependencies
   // into an isolated node_modules tree.
   await writeFile(path.join(workdir, 'package.json'), JSON.stringify({name: 'workforce-e2e', private: true}, null, 2))
-  run('npm', ['install', '--no-audit', '--no-fund', path.join(workdir, tarball)], workdir)
+  run(npm, ['install', '--no-audit', '--no-fund', path.join(workdir, tarball)], workdir)
 
   // Launch via the `workforce` bin shim npm installs into node_modules/.bin,
   // exactly as a user who ran `npm install -g workforce-cli` would type
