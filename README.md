@@ -745,6 +745,28 @@ workforce extensions instances list
 workforce extensions instances list --json
 ```
 
+### `workforce extensions instances export`
+
+Export all extension instances on the hub assigned to the default profile. Outputs newline-delimited JSON (one instance per line) by default, or a single JSON array with `--output json`. Redirect the output to save it to a file.
+
+```sh
+# Export all instances as newline-delimited JSON
+workforce extensions instances export
+
+# Export all instances as a single JSON array
+workforce extensions instances export --output json
+
+# Save the export to a file
+workforce extensions instances export > export.jsonl
+
+# Save a JSON array export to a file
+workforce extensions instances export --output json > export.json
+```
+
+| Flag       | Description                                 |
+| ---------- | ------------------------------------------- |
+| `--output` | Output format: `ndjson` (default) or `json` |
+
 ---
 
 ### `workforce plugins`
@@ -852,6 +874,21 @@ const replace = await this.resolveFlagBoolean('replace', {
   prompt: () => confirm({default: false, message: 'Replace flows that already exist?'}),
 })
 ```
+
+### Progress spinners
+
+Commands can display a reusable progress spinner for long-running operations. `BaseCommand` provides a `spinner()` method that returns a spinner instance with `start()`, `update()`, and `stop()` methods:
+
+```ts
+const spinner = this.spinner()
+spinner.start('Loading data...')
+// ... do async work ...
+spinner.update('Processing...')
+// ... continue work ...
+spinner.stop('Done!')
+```
+
+The spinner automatically handles rendering without interfering with command output, and is only shown when stdout is a TTY (not when piping output or running non-interactively).
 
 ### Commit Convention
 
