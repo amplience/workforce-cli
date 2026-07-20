@@ -70,7 +70,6 @@ const EXPORTED_INSTANCE_BODY = `id
       id
       label
       name
-      userPermissions
     }
     organization {
       id
@@ -86,6 +85,10 @@ const EXPORTED_INSTANCE_BODY = `id
       visibility
       createdDate
       updatedDate
+      cmsHub {
+        id
+        userPermissions
+      }
     }`
 
 const GET_FULL_INSTANCE_WITH_SOURCE_FILES_QUERY = `query GetExtensionInstanceWithSourceFiles($id: ID!) {
@@ -115,12 +118,13 @@ type GetFullInstanceResponse = {
 }
 
 type RawFullInstance = {
-  cmsHub: {id: string; label: string; name: string; userPermissions: string[]}
+  cmsHub: {id: string; label: string; name: string}
   createdBy: {email: string; id: string; name: string}
   createdDate: string
   description: null | string
   env: unknown
   extension: {
+    cmsHub: {id: string; userPermissions: string[]}
     createdDate: string
     description: string
     icon: null | string

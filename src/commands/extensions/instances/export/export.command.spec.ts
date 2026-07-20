@@ -21,12 +21,13 @@ const writeFileMock = vi.mocked(writeFile)
 
 function makeInstance(id: string): ExportedExtensionInstance {
   return {
-    cmsHub: {id: 'hub-123', label: 'My Hub', name: 'my-hub', userPermissions: ['READ']},
+    cmsHub: {id: 'hub-123', label: 'My Hub', name: 'my-hub'},
     createdBy: {email: 'user@example.com', id: 'user-1', name: 'User One'},
     createdDate: '2026-01-01T00:00:00.000Z',
     description: null,
     env: {ENDPOINT: 'https://example.com'},
     extension: {
+      cmsHub: {id: 'source-hub-1', userPermissions: ['READ']},
       createdDate: '2025-01-01T00:00:00.000Z',
       description: 'An extension',
       icon: null,
