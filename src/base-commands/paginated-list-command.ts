@@ -56,7 +56,7 @@ export abstract class PaginatedListCommand<T extends typeof Command> extends Bas
 
     let pagination: Pagination = hasPaginationFlags ? {after, before, first, last} : {first: DEFAULT_PAGE_SIZE}
 
-    let page = await config.fetchPage(pagination)
+    let page = await this.withProgress('Loading...', () => config.fetchPage(pagination))
 
     this.log(config.render(page))
 
@@ -94,7 +94,7 @@ export abstract class PaginatedListCommand<T extends typeof Command> extends Bas
           : {before: page.pageInfo.startCursor ?? undefined, last: DEFAULT_PAGE_SIZE}
 
       // eslint-disable-next-line no-await-in-loop
-      page = await config.fetchPage(pagination)
+      page = await this.withProgress('Loading...', () => config.fetchPage(pagination))
 
       this.log(config.render(page))
     }

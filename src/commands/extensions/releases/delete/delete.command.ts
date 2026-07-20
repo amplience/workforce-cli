@@ -28,7 +28,9 @@ export default class ExtensionsReleasesDelete extends BaseCommandWithProfile<typ
       return this.error('Aborted', {exit: 1})
     }
 
-    const deleted = await deleteExtensionRelease(this.profile.token, id)
+    const deleted = await this.withProgress('Deleting extension release...', () =>
+      deleteExtensionRelease(this.profile.token, id),
+    )
 
     this.log(deleted ? `Deleted release "${id}"` : `Release "${id}" was not deleted`)
 

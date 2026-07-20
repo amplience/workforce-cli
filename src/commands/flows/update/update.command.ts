@@ -42,7 +42,7 @@ export default class FlowsUpdate extends BaseCommandWithProfile<typeof FlowsUpda
       return this.error('Aborted', {exit: 1})
     }
 
-    const updated = await updateContentFlow(this.profile.token, fields)
+    const updated = await this.withProgress('Updating flow...', () => updateContentFlow(this.profile.token, fields))
 
     this.log(renderUpdatedFlow(updated))
 

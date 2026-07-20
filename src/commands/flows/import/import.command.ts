@@ -1,6 +1,7 @@
 import {Flags} from '@oclif/core'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
+import {Spinner} from '../../../lib/progress.js'
 import {confirm, input} from '../../../lib/prompts.js'
 import {createContentFlow, updateContentFlow} from '../flows.service.js'
 import {renderImportSummary} from './import.presenter.js'
@@ -70,12 +71,16 @@ export default class FlowsImport extends BaseCommandWithProfile<typeof FlowsImpo
     this.log(`Importing ${total} ${total === 1 ? 'flow' : 'flows'} from ${source}...`)
     this.log('')
 
+    const spinner = new Spinner('').start()
+
     for (let index = 0; index < total; index++) {
       const percent = Math.round(((index + 1) / total) * 100)
       const progress = `[${percent}%]`.padStart(6)
       // eslint-disable-next-line no-await-in-loop
-      results.push(await this.importFlow({flow: flows[index], hubId, progress, replace, token}))
+      results.push(await this.importFlow({flow: flows[index], hubId, progress, replace, spinner, token}))
     }
+
+    spinner.stop()
 
     const summary: ImportSummary = {
       created: results.filter((result) => result.action === 'created').length,
@@ -86,7 +91,6 @@ export default class FlowsImport extends BaseCommandWithProfile<typeof FlowsImpo
       updated: results.filter((result) => result.action === 'updated').length,
     }
 
-    this.clearProgressLine()
     this.log('')
     this.log(renderImportSummary(summary))
 
@@ -94,38 +98,28 @@ export default class FlowsImport extends BaseCommandWithProfile<typeof FlowsImpo
   }
 
   /**
-   * Erase the current live progress line, if one is active, so the next
-   * permanent line is rendered cleanly.
-   */
-  private clearProgressLine(): void {
-    if (this.showsLiveProgress()) {
-      process.stdout.write('\r\u001B[K')
-    }
-  }
-
-  /**
    * Import a single flow, creating it, updating it or skipping it based on
-   * whether it already exists and whether `replace` is set. Logs progress and
-   * returns the result for the summary tally.
+   * whether it already exists and whether `replace` is set. Updates the spinner
+   * for transient progress and persists permanent lines for skips and errors.
    */
   private async importFlow(options: {
     flow: ImportFlow
     hubId: string
     progress: string
     replace: boolean
+    spinner: Spinner
     token: string
   }): Promise<ImportResult> {
-    const {flow, hubId, progress, replace, token} = options
+    const {flow, hubId, progress, replace, spinner, token} = options
 
     if (flow.id && !replace) {
-      this.clearProgressLine()
-      this.log(`${progress} Skipping existing flow "${flow.id}" (use --replace to overwrite)`)
+      spinner.persist(`${progress} Skipping existing flow "${flow.id}" (use --replace to overwrite)`)
       return {action: 'skipped', flow}
     }
 
     try {
       if (flow.id) {
-        this.logProgress(`${progress} Updating flow "${flow.id}"`)
+        spinner.update(`${progress} Updating flow "${flow.id}"`)
         await updateContentFlow(token, {
           description: flow.description,
           flow: flow.flow,
@@ -135,7 +129,7 @@ export default class FlowsImport extends BaseCommandWithProfile<typeof FlowsImpo
         return {action: 'updated', flow}
       }
 
-      this.logProgress(`${progress} Creating flow "${flow.label}"`)
+      spinner.update(`${progress} Creating flow "${flow.label}"`)
       await createContentFlow(token, {
         cmsHubId: hubId,
         description: flow.description,
@@ -145,22 +139,8 @@ export default class FlowsImport extends BaseCommandWithProfile<typeof FlowsImpo
       return {action: 'created', flow}
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
-      this.clearProgressLine()
-      this.log(`${progress} Failed to import flow "${flow.id ?? flow.label}": ${message}`)
+      spinner.persist(`${progress} Failed to import flow "${flow.id ?? flow.label}": ${message}`)
       return {action: 'failed', error: message, flow}
-    }
-  }
-
-  /**
-   * Log a transient progress message. On an interactive terminal this
-   * overwrites the previous progress line so only a single, updating line is
-   * shown. Otherwise it falls back to a regular log line.
-   */
-  private logProgress(message: string): void {
-    if (this.showsLiveProgress()) {
-      process.stdout.write(`\r\u001B[K${message}`)
-    } else {
-      this.log(message)
     }
   }
 
@@ -177,9 +157,5 @@ export default class FlowsImport extends BaseCommandWithProfile<typeof FlowsImpo
     }
 
     return flows
-  }
-
-  private showsLiveProgress(): boolean {
-    return Boolean(process.stdout.isTTY)
   }
 }

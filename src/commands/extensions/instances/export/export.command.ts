@@ -26,7 +26,9 @@ export default class ExtensionsInstancesExport extends BaseCommandWithProfile<ty
     const {hubId, token} = this.profile
     const {value: format} = await this.resolveFlagValue('output', {required: true})
 
-    const instances = await fetchExtensionInstancesForExport(token, hubId)
+    const instances = await this.withProgress('Exporting extension instances...', () =>
+      fetchExtensionInstancesForExport(token, hubId),
+    )
 
     const output =
       format === 'json'

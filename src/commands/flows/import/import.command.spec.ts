@@ -155,15 +155,13 @@ describe('flows import', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockFetch()
 
-    const {stdout} = await captureOutput(async () =>
+    const {stderr, stdout} = await captureOutput(async () =>
       FlowsImport.run(['--file', './export.jsonl', '--replace', '--force']),
     )
 
     expect(stdout).toMatchInlineSnapshot(`
       "Importing 2 flows from "./export.jsonl"...
 
-       [50%] Updating flow "flow-existing"
-      [100%] Creating flow "New label"
 
 
         ┌────────────────┬───┐
@@ -181,6 +179,8 @@ describe('flows import', () => {
         └────────────────┴───┘
       "
     `)
+    expect(stderr).to.contain('[50%] Updating flow "flow-existing"')
+    expect(stderr).to.contain('[100%] Creating flow "New label"')
     expect(confirmMock).not.toHaveBeenCalled()
   })
 
@@ -189,15 +189,13 @@ describe('flows import', () => {
     importFileContent = makeJsonArray()
     mockFetch()
 
-    const {stdout} = await captureOutput(async () =>
+    const {stderr, stdout} = await captureOutput(async () =>
       FlowsImport.run(['--file', './export.json', '--replace', '--force']),
     )
 
     expect(stdout).toMatchInlineSnapshot(`
       "Importing 2 flows from "./export.json"...
 
-       [50%] Updating flow "flow-existing"
-      [100%] Creating flow "New label"
 
 
         ┌────────────────┬───┐
@@ -215,6 +213,8 @@ describe('flows import', () => {
         └────────────────┴───┘
       "
     `)
+    expect(stderr).to.contain('[50%] Updating flow "flow-existing"')
+    expect(stderr).to.contain('[100%] Creating flow "New label"')
   })
 
   it('imports flows from the raw file contents passed to --file', async () => {
@@ -223,13 +223,13 @@ describe('flows import', () => {
     statMock.mockRejectedValue(Object.assign(new Error('ENOENT'), {code: 'ENOENT'}))
     mockFetch()
 
-    const {stdout} = await captureOutput(async () => FlowsImport.run(['--file', makeJsonl(), '--replace', '--force']))
+    const {stderr, stdout} = await captureOutput(async () =>
+      FlowsImport.run(['--file', makeJsonl(), '--replace', '--force']),
+    )
 
     expect(stdout).toMatchInlineSnapshot(`
       "Importing 2 flows from the provided contents...
 
-       [50%] Updating flow "flow-existing"
-      [100%] Creating flow "New label"
 
 
         ┌────────────────┬───┐
@@ -247,6 +247,8 @@ describe('flows import', () => {
         └────────────────┴───┘
       "
     `)
+    expect(stderr).to.contain('[50%] Updating flow "flow-existing"')
+    expect(stderr).to.contain('[100%] Creating flow "New label"')
     // The contents should not be read from disk when passed inline.
     const readImportFile = readFileMock.mock.calls.some(([path]) => !String(path).endsWith('credentials.json'))
     expect(readImportFile).toBe(false)
@@ -256,15 +258,13 @@ describe('flows import', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     const fetchMock = mockFetch()
 
-    const {stdout} = await captureOutput(async () =>
+    const {stderr, stdout} = await captureOutput(async () =>
       FlowsImport.run(['--file', './export.jsonl', '--no-replace', '--force']),
     )
 
     expect(stdout).toMatchInlineSnapshot(`
       "Importing 2 flows from "./export.jsonl"...
 
-       [50%] Skipping existing flow "flow-existing" (use --replace to overwrite)
-      [100%] Creating flow "New label"
 
 
         ┌────────────────┬───┐
@@ -282,6 +282,8 @@ describe('flows import', () => {
         └────────────────┴───┘
       "
     `)
+    expect(stderr).to.contain('[50%] Skipping existing flow "flow-existing" (use --replace to overwrite)')
+    expect(stderr).to.contain('[100%] Creating flow "New label"')
 
     // No update mutation should have been sent for the existing flow.
     const sentUpdate = fetchMock.mock.calls.some(([, init]) =>

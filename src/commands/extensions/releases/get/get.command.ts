@@ -24,7 +24,9 @@ export default class ExtensionsReleasesGet extends BaseCommandWithProfile<typeof
       required: true,
     })
 
-    const release = await fetchExtensionRelease(this.profile.token, id)
+    const release = await this.withProgress('Fetching extension release...', () =>
+      fetchExtensionRelease(this.profile.token, id),
+    )
 
     if (release === undefined) {
       this.error(

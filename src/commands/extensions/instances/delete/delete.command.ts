@@ -28,7 +28,9 @@ export default class ExtensionsInstancesDelete extends BaseCommandWithProfile<ty
       return this.error('Aborted', {exit: 1})
     }
 
-    const deleted = await deleteExtensionInstance(this.profile.token, id)
+    const deleted = await this.withProgress('Deleting extension instance...', () =>
+      deleteExtensionInstance(this.profile.token, id),
+    )
 
     this.log(deleted ? `Deleted instance "${id}"` : `Instance "${id}" was not deleted`)
 

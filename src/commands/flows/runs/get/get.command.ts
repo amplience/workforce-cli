@@ -17,7 +17,7 @@ export default class FlowsRunsGet extends BaseCommandWithProfile<typeof FlowsRun
   async run(): Promise<FlowRun> {
     const {value: id} = await this.resolveFlagValue('id', {required: true})
 
-    const run = await fetchContentFlowRun(this.profile.token, id)
+    const run = await this.withProgress('Fetching flow run...', () => fetchContentFlowRun(this.profile.token, id))
 
     if (run === undefined) {
       this.error(`No flow run found with id "${id}". Run "workforce flows runs list" to see available run IDs.`)

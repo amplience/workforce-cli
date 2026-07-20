@@ -1,0 +1,105 @@
+const FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏']
+const INTERVAL_MS = 80
+
+/**
+ * Animated terminal spinner that writes to stderr.
+ *
+ * On an interactive TTY the spinner frame rotates in-place. On a non-TTY
+ * (CI, piped output) each state change is written as a plain line so the log
+ * still captures meaningful progress without ANSI escape sequences.
+ *
+ * Because progress is written to stderr, stdout remains clean for piped data
+ * and `--json` output.
+ */
+export class Spinner {
+  private frameIndex = 0
+  private message: string
+  private timer?: NodeJS.Timeout
+
+  constructor(message: string) {
+    this.message = message
+  }
+
+  /**
+   * Stop the spinner and optionally print a failure line prefixed with `✗`.
+   */
+  fail(finalMessage?: string): void {
+    this.pause()
+    if (finalMessage) {
+      process.stderr.write(`✗ ${finalMessage}\n`)
+    }
+  }
+
+  /**
+   * Write a permanent log line without stopping the spinner.
+   * On a TTY: clears the spinner line, prints the message, then redraws the
+   * spinner. On a non-TTY: just prints the message.
+   */
+  persist(message: string): void {
+    if (this.isLive()) {
+      this.pause()
+      process.stderr.write(`${message}\n`)
+      this.render()
+      this.timer = setInterval(() => this.render(), INTERVAL_MS)
+    } else {
+      process.stderr.write(`${message}\n`)
+    }
+  }
+
+  /**
+   * Start the spinner. Returns `this` for chaining.
+   * On a TTY the spinner animates; on a non-TTY the initial message is printed.
+   */
+  start(): this {
+    if (this.isLive()) {
+      this.render()
+      this.timer = setInterval(() => this.render(), INTERVAL_MS)
+    } else if (this.message) {
+      process.stderr.write(`${this.message}...\n`)
+    }
+
+    return this
+  }
+
+  /**
+   * Stop the spinner and optionally print a final success line.
+   */
+  stop(finalMessage?: string): void {
+    this.pause()
+    if (finalMessage) {
+      process.stderr.write(`${finalMessage}\n`)
+    }
+  }
+
+  /**
+   * Update the spinner text. On a TTY the line is overwritten; on a non-TTY
+   * the new message is printed as a plain line.
+   */
+  update(message: string): void {
+    this.message = message
+    if (!this.isLive()) {
+      process.stderr.write(`${message}\n`)
+    }
+  }
+
+  private isLive(): boolean {
+    return Boolean(process.stderr.isTTY)
+  }
+
+  private pause(): void {
+    if (this.timer !== undefined) {
+      clearInterval(this.timer)
+      this.timer = undefined
+    }
+
+    if (this.isLive()) {
+      process.stderr.write('\r\u001B[K')
+    }
+  }
+
+  private render(): void {
+    const frame = FRAMES[this.frameIndex % FRAMES.length]
+    this.frameIndex++
+    process.stderr.write(`\r\u001B[K${frame} ${this.message}`)
+  }
+}

@@ -113,12 +113,14 @@ export default class FlowsCreate extends BaseCommandWithProfile<typeof FlowsCrea
       return this.error('Aborted', {exit: 1})
     }
 
-    const created = await createContentFlow(this.profile.token, {
-      cmsHubId: this.profile.hubId,
-      description,
-      flow,
-      label,
-    })
+    const created = await this.withProgress('Creating flow...', () =>
+      createContentFlow(this.profile.token, {
+        cmsHubId: this.profile.hubId,
+        description,
+        flow,
+        label,
+      }),
+    )
 
     this.log(renderCreatedFlow(created))
 

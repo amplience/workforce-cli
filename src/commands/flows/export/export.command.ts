@@ -25,7 +25,7 @@ export default class FlowsExport extends BaseCommandWithProfile<typeof FlowsExpo
     const {profile} = this
     const {value: format} = await this.resolveFlagValue('output', {required: true})
 
-    const flows = await fetchAllContentFlows(profile.token, profile.hubId)
+    const flows = await this.withProgress('Fetching flows...', () => fetchAllContentFlows(profile.token, profile.hubId))
 
     const output =
       format === 'json' ? JSON.stringify(flows, null, 2) : flows.map((flow) => JSON.stringify(flow)).join('\n')

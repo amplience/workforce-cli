@@ -28,7 +28,7 @@ export default class FlowsDelete extends BaseCommandWithProfile<typeof FlowsDele
       return this.error('Aborted', {exit: 1})
     }
 
-    const deleted = await deleteContentFlow(this.profile.token, id)
+    const deleted = await this.withProgress('Deleting flow...', () => deleteContentFlow(this.profile.token, id))
 
     this.log(deleted ? `Deleted flow "${id}"` : `Flow "${id}" was not deleted`)
 
