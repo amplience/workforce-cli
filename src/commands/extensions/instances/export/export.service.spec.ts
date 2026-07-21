@@ -2,11 +2,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import type {ExportedExtensionInstance} from '../../../../types/extensions.js'
 
-import {
-  applyWriteOnlyPlaceholders,
-  fetchExtensionInstancesForExport,
-  WRITE_ONLY_ENV_VAR_PLACEHOLDER,
-} from './export.service.js'
+import {applyWriteOnlyPlaceholders, fetchExtensionInstancesForExport} from './export.service.js'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -111,7 +107,7 @@ describe('export service', () => {
         {ENDPOINT: 'https://example.com'},
         {properties: {API_KEY: {writeOnly: true}, ENDPOINT: {type: 'string'}}},
       )
-      expect(result).toEqual({API_KEY: WRITE_ONLY_ENV_VAR_PLACEHOLDER, ENDPOINT: 'https://example.com'})
+      expect(result).toEqual({API_KEY: '{{WORKFORCE_CLI_ENV_SECRET:API_KEY}}', ENDPOINT: 'https://example.com'})
     })
 
     it('does not overwrite a writeOnly key that is already present', () => {
@@ -147,7 +143,10 @@ describe('export service', () => {
         {},
         {properties: {SECRET_A: {writeOnly: true}, SECRET_B: {writeOnly: true}}},
       )
-      expect(result).toEqual({SECRET_A: WRITE_ONLY_ENV_VAR_PLACEHOLDER, SECRET_B: WRITE_ONLY_ENV_VAR_PLACEHOLDER})
+      expect(result).toEqual({
+        SECRET_A: '{{WORKFORCE_CLI_ENV_SECRET:SECRET_A}}',
+        SECRET_B: '{{WORKFORCE_CLI_ENV_SECRET:SECRET_B}}',
+      })
     })
   })
 
@@ -219,7 +218,7 @@ describe('export service', () => {
 
       const result = await fetchExtensionInstancesForExport('token', 'hub-123')
 
-      expect(result[0].env).toEqual({API_KEY: WRITE_ONLY_ENV_VAR_PLACEHOLDER, ENDPOINT: 'https://example.com'})
+      expect(result[0].env).toEqual({API_KEY: '{{WORKFORCE_CLI_ENV_SECRET:API_KEY}}', ENDPOINT: 'https://example.com'})
     })
 
     it('fetches multiple instances in batches', async () => {

@@ -6,7 +6,7 @@ import type {
 
 import {graphqlRequest} from '../../../../lib/graphql.js'
 
-export const WRITE_ONLY_ENV_VAR_PLACEHOLDER = '__SENSITIVE__'
+const WRITE_ONLY_PLACEHOLDER_PREFIX = 'WORKFORCE_CLI_ENV_SECRET'
 
 const LIST_INSTANCES_FOR_EXPORT_QUERY = `query ListExtensionInstancesForExport($hubId: ID!) {
   node(id: $hubId) {
@@ -141,11 +141,7 @@ type RawFullInstance = {
   updatedDate: string
 }
 
-export function applyWriteOnlyPlaceholders(
-  env: unknown,
-  envSchema: unknown,
-  placeholder = WRITE_ONLY_ENV_VAR_PLACEHOLDER,
-): Record<string, unknown> {
+export function applyWriteOnlyPlaceholders(env: unknown, envSchema: unknown): Record<string, unknown> {
   const envObj = (typeof env === 'object' && env !== null ? env : {}) as Record<string, unknown>
 
   if (typeof envSchema !== 'object' || envSchema === null) {
@@ -162,7 +158,7 @@ export function applyWriteOnlyPlaceholders(
 
   for (const [key, propSchema] of Object.entries(schema.properties)) {
     if (propSchema.writeOnly === true && !(key in result)) {
-      result[key] = placeholder
+      result[key] = `{{${WRITE_ONLY_PLACEHOLDER_PREFIX}:${key}}}`
     }
   }
 
