@@ -431,6 +431,27 @@ When in doubt, read the relevant section of clig.dev before making a design deci
 - Keep command implementations thin — extract data-fetching logic into a co-located `<command>.service.ts` (or a topic-level `<topic>.service.ts` when shared), and put shared types in `src/types/`.
 - All generated code must conform to the project's ESLint rules. Run `pnpm lint` after making changes and fix any errors before finishing.
 
+## Comments
+
+Write comments only when they add information the code cannot express on its own. Apply these rules consistently:
+
+**Remove** comments that:
+
+- Restate what a function name, type name, or return type already says (e.g. `/** Build zeroed action counts. */` above `emptyCounts()`)
+- Describe what a code branch obviously does (e.g. `// Return undefined when no log file was requested` above an `if (x === undefined) return undefined`)
+- Repeat the function signature in prose
+
+**Keep** comments that explain:
+
+- _Why_ a non-obvious decision was made (e.g. `// Extension ids are not stable across hubs — label is the match key.`)
+- A subtle invariant or constraint that isn't visible from the types (e.g. `// A brand new extension cannot already have this release, so it must be created rather than updated.`)
+- A deliberate policy with a surprising edge case (e.g. `// When two extensions share a label the first one wins.`)
+- Runtime behaviour that isn't obvious from the code structure (e.g. `// Suppress detail on interactive terminals to avoid flooding; surface only failures.`)
+- Why a failure is captured rather than thrown, when that pattern is intentional
+
+**Prefer renaming** over commenting when a better name removes the need for the comment entirely (e.g. rename `importInstanceRecord` → `upsertInstance` rather than adding `// create or update`).
+**Prefer extracting** a function over commenting when a block of code is complex enough to need explanation (e.g. `// Build the table rows` → `const rows = buildTableRows(...)`).
+
 ## Commit Messages
 
 Follow [Conventional Commits](https://www.conventionalcommits.org/):

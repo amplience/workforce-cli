@@ -149,3 +149,38 @@ export type ExportedExtensionInstance = {
   organization: {id: string; label: string; name: string}
   updatedDate: string
 }
+
+export type ImportAction = 'created' | 'failed' | 'none' | 'skipped' | 'updated'
+
+export type DependencyImportOutcome = {
+  action: ImportAction
+  id?: string
+  reason?: string
+}
+
+export type InstanceImportResult = {
+  action: ImportAction
+  error?: string
+  extension?: DependencyImportOutcome
+  id?: string
+  label: string
+  reason?: string
+  release?: DependencyImportOutcome
+}
+
+export type ImportActionCounts = {
+  created: number
+  failed: number
+  skipped: number
+  updated: number
+}
+
+export type InstanceImportSummary = {
+  dryRun: boolean
+  extensions?: ImportActionCounts
+  instances: ImportActionCounts
+  releases?: ImportActionCounts
+  results: InstanceImportResult[]
+  total: number
+  withDependencies: boolean
+}
