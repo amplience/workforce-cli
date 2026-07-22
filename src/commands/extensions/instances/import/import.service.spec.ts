@@ -301,13 +301,14 @@ describe('import service', () => {
         expect(createExtensionReleaseMock).toHaveBeenCalledWith(TOKEN, expect.objectContaining({extensionId: 'ext-1'}))
       })
 
-      it('skips updating a published release', async () => {
+      it('updates a published release without sourceFiles', async () => {
         const existingExtensionsByLabel = new Map([
           ['My Extension', asExtension({cmsHub: {id: HUB_ID}, id: 'ext-1', label: 'My Extension'})],
         ])
         fetchExtensionReleasesMock.mockResolvedValue(
           releasePage([asRelease({draft: false, id: 'target-rel', label: 'v1.0.0'})]),
         )
+        updateExtensionReleaseMock.mockResolvedValue(asRelease({draft: false, id: 'target-rel'}))
         createExtensionInstanceMock.mockResolvedValue(asInstance({id: 'new-inst'}))
 
         const result = await importInstance(
@@ -315,12 +316,11 @@ describe('import service', () => {
           makeInstance(),
         )
 
-        expect(result.release).toEqual({
-          action: 'skipped',
-          id: 'target-rel',
-          reason: 'release is published and cannot be updated',
-        })
-        expect(updateExtensionReleaseMock).not.toHaveBeenCalled()
+        expect(result.release).toEqual({action: 'updated', id: 'target-rel'})
+        expect(updateExtensionReleaseMock).toHaveBeenCalledWith(
+          TOKEN,
+          expect.not.objectContaining({sourceFiles: expect.anything()}),
+        )
       })
 
       it('skips release creation when the export has no source files', async () => {

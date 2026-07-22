@@ -303,14 +303,6 @@ async function computeReleaseOutcome(
     return createRelease(context, instance, targetExtensionId)
   }
 
-  if (existing.draft === false) {
-    return {
-      action: 'skipped',
-      id: existing.id,
-      reason: 'release is published and cannot be updated',
-    }
-  }
-
   if (context.dryRun) {
     return {action: 'updated', id: existing.id}
   }
@@ -319,8 +311,9 @@ async function computeReleaseOutcome(
     draft: extensionRelease.draft,
     id: existing.id,
     label: extensionRelease.label,
+    ...(extensionRelease.latest && {latest: true}),
     releaseNotes: extensionRelease.releaseNotes ?? undefined,
-    ...(extensionRelease.sourceFiles !== undefined && {sourceFiles: extensionRelease.sourceFiles}),
+    ...(existing.draft && extensionRelease.sourceFiles !== undefined && {sourceFiles: extensionRelease.sourceFiles}),
   })
   return {action: 'updated', id: existing.id}
 }
@@ -347,6 +340,7 @@ async function createRelease(
     draft: extensionRelease.draft,
     extensionId: targetExtensionId,
     label: extensionRelease.label,
+    ...(extensionRelease.latest && {latest: true}),
     releaseNotes: extensionRelease.releaseNotes ?? undefined,
     sourceFiles: extensionRelease.sourceFiles,
   })
