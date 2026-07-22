@@ -135,46 +135,79 @@ export async function importInstance(
   context: ImportContext,
   instance: ExportedExtensionInstance,
 ): Promise<InstanceImportResult> {
-  const result: InstanceImportResult = {action: 'skipped', label: instance.label}
+  if (!context.withDependencies) {
+    return upsertInstance({
+      context,
+      extensionId: instance.extension.id,
+      instance,
+      releaseId: instance.extensionRelease.id,
+      result: {action: 'skipped', label: instance.label},
+    })
+  }
 
-  let extensionId = instance.extension.id
-  let releaseId: string | undefined = instance.extensionRelease.id
+  const {extensionId, extensionOutcome, releaseId, releaseOutcome} = await resolveDependencies(context, instance)
 
-  if (context.withDependencies) {
-    const canManage = instance.extension.cmsHub.userPermissions.includes('READ')
+  return upsertInstance({
+    context,
+    extensionId,
+    instance,
+    releaseId,
+    result: {action: 'skipped', extension: extensionOutcome, label: instance.label, release: releaseOutcome},
+  })
+}
 
-    const extensionOutcome = await resolveExtension(context, instance, canManage)
-    result.extension = extensionOutcome
-    if (extensionOutcome.id !== undefined) {
-      extensionId = extensionOutcome.id
-    }
+type ResolvedDependencies = {
+  extensionId: string
+  extensionOutcome: DependencyImportOutcome
+  releaseId: string | undefined
+  releaseOutcome: DependencyImportOutcome
+}
 
-    if (canManage) {
-      const releaseOutcome = await resolveRelease(context, instance, extensionOutcome)
-      result.release = releaseOutcome
-      releaseId = releaseOutcome.id ?? releaseId
-    } else {
-      result.release = {action: 'skipped', reason: 'missing READ permission on extension'}
+async function resolveDependencies(
+  context: ImportContext,
+  instance: ExportedExtensionInstance,
+): Promise<ResolvedDependencies> {
+  const canManage = instance.extension.cmsHub.userPermissions.includes('READ')
+  const extensionOutcome = await resolveExtension(context, instance, canManage)
+  const extensionId = extensionOutcome.id ?? instance.extension.id
+
+  if (!canManage) {
+    return {
+      extensionId,
+      extensionOutcome,
+      releaseId: instance.extensionRelease.id,
+      releaseOutcome: {action: 'skipped', reason: 'missing READ permission on extension'},
     }
   }
 
-  return upsertInstance({context, extensionId, instance, releaseId, result})
+  const releaseOutcome = await resolveRelease(context, instance, extensionOutcome)
+  return {
+    extensionId,
+    extensionOutcome,
+    releaseId: releaseOutcome.id ?? instance.extensionRelease.id,
+    releaseOutcome,
+  }
 }
 
-async function resolveExtension(
-  context: ImportContext,
-  instance: ExportedExtensionInstance,
-  canManage: boolean,
-): Promise<DependencyImportOutcome> {
-  const exportedId = instance.extension.id
-  const cached = context.extensionCache.get(exportedId)
+async function getOrCompute<K, V>(cache: Map<K, V>, key: K, compute: () => Promise<V>): Promise<V> {
+  const cached = cache.get(key)
   if (cached !== undefined) {
     return cached
   }
 
-  const outcome = await computeExtensionOutcome(context, instance, canManage)
-  context.extensionCache.set(exportedId, outcome)
-  return outcome
+  const value = await compute()
+  cache.set(key, value)
+  return value
+}
+
+function resolveExtension(
+  context: ImportContext,
+  instance: ExportedExtensionInstance,
+  canManage: boolean,
+): Promise<DependencyImportOutcome> {
+  return getOrCompute(context.extensionCache, instance.extension.id, () =>
+    computeExtensionOutcome(context, instance, canManage),
+  )
 }
 
 async function computeExtensionOutcome(
@@ -227,7 +260,7 @@ async function computeExtensionOutcome(
   return {action: 'updated', id: existing.id}
 }
 
-async function resolveRelease(
+function resolveRelease(
   context: ImportContext,
   instance: ExportedExtensionInstance,
   extensionOutcome: DependencyImportOutcome,
@@ -235,32 +268,18 @@ async function resolveRelease(
   const targetExtensionId = extensionOutcome.id ?? instance.extension.id
   const cacheKey = `${targetExtensionId}:${instance.extensionRelease.label}`
 
-  const cached = context.releaseCache.get(cacheKey)
-  if (cached !== undefined) {
-    return cached
-  }
-
-  const outcome = await computeReleaseOutcome(context, instance, extensionOutcome, targetExtensionId)
-  context.releaseCache.set(cacheKey, outcome)
-  return outcome
+  return getOrCompute(context.releaseCache, cacheKey, () =>
+    computeReleaseOutcome(context, instance, extensionOutcome, targetExtensionId),
+  )
 }
 
-async function fetchReleasesByLabel(
-  context: ImportContext,
-  extensionId: string,
-): Promise<Map<string, ExtensionRelease>> {
-  const cached = context.releasesByExtensionId.get(extensionId)
-  if (cached !== undefined) {
-    return cached
-  }
-
-  const byLabel = await paginateAllByLabel(async (after) => {
-    const page = await fetchExtensionReleases(context.token, extensionId, {after, first: 50})
-    return {items: page.releases, pageInfo: page.pageInfo}
-  })
-
-  context.releasesByExtensionId.set(extensionId, byLabel)
-  return byLabel
+function fetchReleasesByLabel(context: ImportContext, extensionId: string): Promise<Map<string, ExtensionRelease>> {
+  return getOrCompute(context.releasesByExtensionId, extensionId, () =>
+    paginateAllByLabel(async (after) => {
+      const page = await fetchExtensionReleases(context.token, extensionId, {after, first: 50})
+      return {items: page.releases, pageInfo: page.pageInfo}
+    }),
+  )
 }
 
 async function computeReleaseOutcome(
