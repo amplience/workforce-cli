@@ -12,6 +12,7 @@ import type {
 import {BaseCommandWithProfile} from '../../../../base-commands/base-command-with-profile.js'
 import {Spinner} from '../../../../lib/progress.js'
 import {input} from '../../../../lib/prompts.js'
+import {fetchHubName} from '../../../profiles/profiles.service.js'
 import {fetchExtensionInstances} from '../instances.service.js'
 import {buildImportSummary, formatResultLines, renderImportSummary} from './import.presenter.js'
 import {createImportContext, fetchExtensionsByLabel, importInstance, parseInstances} from './import.service.js'
@@ -66,8 +67,9 @@ export default class ExtensionsInstancesImport extends BaseCommandWithProfile<ty
     const withDependencies = this.flags['with-dependencies']
 
     if (!dryRun) {
+      const hubDisplay = this.flags.force ? hubId : await fetchHubName(token, hubId)
       const confirmed = await this.confirm(
-        `You are about to import ${total} ${instanceWord} into hub "${hubId}". Are you sure?`,
+        `You are about to import ${total} ${instanceWord} into hub "${hubDisplay}" (${hubId}). Are you sure?`,
       )
 
       if (!confirmed) {

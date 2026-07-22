@@ -47,3 +47,8 @@ export async function fetchHubs(token: string): Promise<Hub[]> {
 
   return hubs.sort((a, b) => a.name.localeCompare(b.name))
 }
+
+export async function fetchHubName(token: string, hubId: string): Promise<string> {
+  const hubs = await fetchHubs(token)
+  return hubs.find((h) => h.id === hubId)?.name ?? hubId
+}
