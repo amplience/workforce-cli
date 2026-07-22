@@ -1,6 +1,4 @@
 import {Flags} from '@oclif/core'
-import {createWriteStream, mkdirSync, type WriteStream} from 'node:fs'
-import path from 'node:path'
 
 import type {
   ExportedExtensionInstance,
@@ -10,6 +8,8 @@ import type {
 } from '../../../../types/extensions.js'
 
 import {BaseCommandWithProfile} from '../../../../base-commands/base-command-with-profile.js'
+import {ImportLog} from '../../../../lib/import/import-log.js'
+import {forEachWithProgress} from '../../../../lib/import/progress-loop.js'
 import {Spinner} from '../../../../lib/progress.js'
 import {input} from '../../../../lib/prompts.js'
 import {fetchHubName} from '../../../profiles/profiles.service.js'
@@ -95,29 +95,23 @@ export default class ExtensionsInstancesImport extends BaseCommandWithProfile<ty
       withDependencies,
     })
 
-    const logStream = this.openLogStream(source, total, dryRun)
+    const log = ImportLog.open(
+      this.flags['log-file'],
+      `${dryRun ? 'dry run: ' : ''}import ${total} instance(s) from ${source}`,
+    )
 
     this.log(`${dryRun ? 'Previewing import of' : 'Importing'} ${total} ${instanceWord} from ${source}...`)
     this.log('')
 
-    const results: InstanceImportResult[] = []
-    const spinner = new Spinner('').start()
+    const results = await forEachWithProgress<ExportedExtensionInstance, InstanceImportResult>(instances, {
+      label: (instance) => `Importing instance "${instance.label}"`,
+      onResult: (result, _item, _index, spinner) => this.emitActionLog(result, dryRun, spinner, log),
+      process(instance) {
+        return importInstance(context, instance)
+      },
+    })
 
-    for (let index = 0; index < total; index++) {
-      const instance = instances[index]
-      const percent = Math.round(((index + 1) / total) * 100)
-      const progress = `[${percent}%]`.padStart(6)
-      spinner.update(`${progress} Importing instance "${instance.label}"`)
-
-      // eslint-disable-next-line no-await-in-loop
-      const result = await importInstance(context, instance)
-      results.push(result)
-
-      this.emitActionLog(result, dryRun, spinner, logStream)
-    }
-
-    spinner.stop()
-    logStream?.end()
+    await log?.close()
 
     const summary = buildImportSummary(results, {dryRun, withDependencies})
 
@@ -131,17 +125,15 @@ export default class ExtensionsInstancesImport extends BaseCommandWithProfile<ty
     result: InstanceImportResult,
     dryRun: boolean,
     spinner: Spinner,
-    logStream?: WriteStream,
+    log: ImportLog | undefined,
   ): void {
     const lines = formatResultLines(result, dryRun)
 
-    if (logStream !== undefined) {
-      const timestamp = new Date().toISOString()
-      for (const [index, line] of lines.entries()) {
-        const isInstanceLine = index === lines.length - 1
-        const level = isInstanceLine && result.action === 'failed' ? '[ERROR]' : '[INFO] '
-        logStream.write(`${timestamp} ${level} ${line}\n`)
-      }
+    if (log !== undefined) {
+      const infoLines = result.action === 'failed' ? lines.slice(0, -1) : lines
+      const errorLines = result.action === 'failed' ? lines.slice(-1) : []
+      if (infoLines.length > 0) log.write(infoLines)
+      if (errorLines.length > 0) log.write(errorLines, 'error')
     }
 
     if (process.stderr.isTTY) {
@@ -156,22 +148,6 @@ export default class ExtensionsInstancesImport extends BaseCommandWithProfile<ty
     for (const line of lines) {
       process.stderr.write(`${line}\n`)
     }
-  }
-
-  private openLogStream(source: string, total: number, dryRun: boolean): undefined | WriteStream {
-    const logFile = this.flags['log-file']
-    if (logFile === undefined) {
-      return undefined
-    }
-
-    mkdirSync(path.dirname(path.resolve(logFile)), {recursive: true})
-    const stream = createWriteStream(logFile, {flags: 'a'})
-
-    // Header marks the start of each run so successive appends are distinguishable.
-    const header = `# ${new Date().toISOString()} — ${dryRun ? 'dry run: ' : ''}import ${total} instance(s) from ${source}`
-    stream.write(`${header}\n`)
-
-    return stream
   }
 
   private parseInstancesContent(contents: string, source: string): ExportedExtensionInstance[] {

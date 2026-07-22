@@ -1,25 +1,13 @@
 import type {
   DependencyImportOutcome,
-  ImportActionCounts,
   InstanceImportResult,
   InstanceImportSummary,
 } from '../../../../types/extensions.js'
 
+import {countsLine, emptyCounts, tally} from '../../../../lib/import/counts.js'
 import {renderKeyValueTable} from '../../../../lib/table.js'
 
 const DRY_RUN_PREFIX = '[dry run] '
-
-function emptyCounts(): ImportActionCounts {
-  return {created: 0, failed: 0, skipped: 0, updated: 0}
-}
-
-function tally(counts: ImportActionCounts, action: InstanceImportResult['action']): void {
-  if (action === 'none') {
-    return
-  }
-
-  counts[action] += 1
-}
 
 export function buildImportSummary(
   results: InstanceImportResult[],
@@ -136,10 +124,6 @@ function describeInstance(result: InstanceImportResult): string {
       return `Skipped instance ${target}`
     }
   }
-}
-
-function countsLine(counts: ImportActionCounts): string {
-  return `${counts.created} created, ${counts.updated} updated, ${counts.skipped} skipped, ${counts.failed} failed`
 }
 
 export function renderImportSummary(summary: InstanceImportSummary): string {

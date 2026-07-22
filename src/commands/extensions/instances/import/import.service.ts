@@ -8,6 +8,7 @@ import type {
   PageInfo,
 } from '../../../../types/extensions.js'
 
+import {parseImportFile} from '../../../../lib/import/parse-import-file.js'
 import {createExtension, fetchExtensions, updateExtension} from '../../extensions.service.js'
 import {
   createExtensionRelease,
@@ -79,37 +80,8 @@ export async function fetchExtensionsByLabel(token: string, hubId: string): Prom
 }
 
 export function parseInstances(contents: string): ExportedExtensionInstance[] {
-  const trimmed = contents.trim()
-
-  if (trimmed.startsWith('[')) {
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(trimmed)
-    } catch {
-      throw new Error('File is not valid JSON')
-    }
-
-    if (!Array.isArray(parsed)) {
-      throw new TypeError('File must contain a JSON array of extension instances')
-    }
-
-    return parsed.map((entry, index) => toInstance(entry, `Item ${index + 1}`))
-  }
-
-  const lines = trimmed
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0)
-
-  return lines.map((line, index) => {
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(line)
-    } catch {
-      throw new Error(`Line ${index + 1} is not valid JSON`)
-    }
-
-    return toInstance(parsed, `Line ${index + 1}`)
+  return parseImportFile(contents, toInstance, {
+    arrayTypeError: 'File must contain a JSON array of extension instances',
   })
 }
 
