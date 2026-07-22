@@ -11,6 +11,6 @@ export default defineConfig({
     globalSetup: ['./e2e/setup/global-setup.ts'],
     hookTimeout: 120_000,
     include: ['e2e/**/*.spec.ts'],
-    testTimeout: 30_000,
+    testTimeout: process.platform === 'win32' ? 90_000 : 30_000,
   },
 })

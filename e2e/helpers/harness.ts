@@ -27,7 +27,7 @@ export type ScenarioResult = {
 }
 
 /** How long to wait for the CLI before assuming it is stuck on a prompt. */
-const CLI_TIMEOUT_MS = 20_000
+const CLI_TIMEOUT_MS = process.platform === 'win32' ? 60_000 : 20_000
 
 /**
  * Environment variables the spawned CLI (and, on Windows, the shell/shim that
