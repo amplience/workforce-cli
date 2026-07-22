@@ -135,8 +135,13 @@ export default class ExtensionsInstancesImport extends BaseCommandWithProfile<ty
   ): void {
     const lines = formatResultLines(result, dryRun)
 
-    for (const line of lines) {
-      logStream?.write(`${line}\n`)
+    if (logStream !== undefined) {
+      const timestamp = new Date().toISOString()
+      for (const [index, line] of lines.entries()) {
+        const isInstanceLine = index === lines.length - 1
+        const level = isInstanceLine && result.action === 'failed' ? '[ERROR]' : '[INFO] '
+        logStream.write(`${timestamp} ${level} ${line}\n`)
+      }
     }
 
     if (process.stderr.isTTY) {

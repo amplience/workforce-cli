@@ -162,10 +162,12 @@ export type InstanceImportResult = {
   action: ImportAction
   error?: string
   extension?: DependencyImportOutcome
+  extensionLabel?: string
   id?: string
   label: string
   reason?: string
   release?: DependencyImportOutcome
+  releaseLabel?: string
 }
 
 export type ImportActionCounts = {

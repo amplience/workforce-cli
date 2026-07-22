@@ -152,7 +152,14 @@ export async function importInstance(
     extensionId,
     instance,
     releaseId,
-    result: {action: 'skipped', extension: extensionOutcome, label: instance.label, release: releaseOutcome},
+    result: {
+      action: 'skipped',
+      extension: extensionOutcome,
+      extensionLabel: instance.extension.label,
+      label: instance.label,
+      release: releaseOutcome,
+      releaseLabel: instance.extensionRelease.label,
+    },
   })
 }
 
@@ -170,17 +177,8 @@ async function resolveDependencies(
   const canManage = instance.extension.cmsHub.userPermissions.includes('READ')
   const extensionOutcome = await resolveExtension(context, instance, canManage)
   const extensionId = extensionOutcome.id ?? instance.extension.id
+  const releaseOutcome = await resolveRelease(context, instance, extensionOutcome, canManage)
 
-  if (!canManage) {
-    return {
-      extensionId,
-      extensionOutcome,
-      releaseId: instance.extensionRelease.id,
-      releaseOutcome: {action: 'skipped', reason: 'missing READ permission on extension'},
-    }
-  }
-
-  const releaseOutcome = await resolveRelease(context, instance, extensionOutcome)
   return {
     extensionId,
     extensionOutcome,
@@ -264,12 +262,16 @@ function resolveRelease(
   context: ImportContext,
   instance: ExportedExtensionInstance,
   extensionOutcome: DependencyImportOutcome,
+  canManage: boolean,
 ): Promise<DependencyImportOutcome> {
   const targetExtensionId = extensionOutcome.id ?? instance.extension.id
   const cacheKey = `${targetExtensionId}:${instance.extensionRelease.label}`
 
-  return getOrCompute(context.releaseCache, cacheKey, () =>
-    computeReleaseOutcome(context, instance, extensionOutcome, targetExtensionId),
+  // No READ permission — cannot match release by label; skip and link the exported release id as-is.
+  return getOrCompute(context.releaseCache, cacheKey, async () =>
+    canManage
+      ? computeReleaseOutcome(context, instance, extensionOutcome, targetExtensionId)
+      : {action: 'skipped', reason: 'missing READ permission on extension'},
   )
 }
 

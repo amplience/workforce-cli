@@ -29,13 +29,18 @@ export function buildImportSummary(
   const extensions = emptyCounts()
   const releases = emptyCounts()
 
+  const seenExtensions = new Set<DependencyImportOutcome>()
+  const seenReleases = new Set<DependencyImportOutcome>()
+
   for (const result of results) {
     tally(instances, result.action)
-    if (result.extension !== undefined) {
+    if (result.extension !== undefined && !seenExtensions.has(result.extension)) {
+      seenExtensions.add(result.extension)
       tally(extensions, result.extension.action)
     }
 
-    if (result.release !== undefined) {
+    if (result.release !== undefined && !seenReleases.has(result.release)) {
+      seenReleases.add(result.release)
       tally(releases, result.release.action)
     }
   }
@@ -55,11 +60,11 @@ export function formatResultLines(result: InstanceImportResult, dryRun: boolean)
   const lines: string[] = []
 
   if (result.extension !== undefined) {
-    lines.push(prefix + describeDependency('extension', result.extension, result.label))
+    lines.push(prefix + describeDependency('extension', result.extension, result.extensionLabel, result.label))
   }
 
   if (result.release !== undefined) {
-    lines.push(prefix + describeDependency('release', result.release, result.label))
+    lines.push(prefix + describeDependency('release', result.release, result.releaseLabel, result.label))
   }
 
   lines.push(prefix + describeInstance(result))
@@ -67,8 +72,20 @@ export function formatResultLines(result: InstanceImportResult, dryRun: boolean)
   return lines
 }
 
-function describeDependency(kind: string, outcome: DependencyImportOutcome, label: string): string {
-  const target = outcome.id === undefined ? `for "${label}"` : `"${outcome.id}"`
+function describeDependency(
+  kind: string,
+  outcome: DependencyImportOutcome,
+  entityLabel: string | undefined,
+  instanceLabel: string,
+): string {
+  let target: string
+  if (entityLabel !== undefined) {
+    target = outcome.id === undefined ? `"${entityLabel}"` : `"${entityLabel}" (${outcome.id})`
+  } else if (outcome.id === undefined) {
+    target = `for "${instanceLabel}"`
+  } else {
+    target = `"${outcome.id}"`
+  }
 
   switch (outcome.action) {
     case 'created': {
@@ -111,7 +128,8 @@ function describeInstance(result: InstanceImportResult): string {
     }
 
     case 'updated': {
-      return `Updated instance ${target}`
+      const suffix = result.id === undefined ? '' : ` (${result.id})`
+      return `Updated instance ${target}${suffix}`
     }
 
     default: {

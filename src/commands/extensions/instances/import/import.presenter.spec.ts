@@ -1,6 +1,6 @@
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
 
-import type {InstanceImportResult} from '../../../../types/extensions.js'
+import type {DependencyImportOutcome, InstanceImportResult} from '../../../../types/extensions.js'
 
 import {buildImportSummary, formatResultLines, renderImportSummary} from './import.presenter.js'
 
@@ -44,6 +44,24 @@ describe('import presenter', () => {
       expect(summary.extensions).toEqual({created: 1, failed: 0, skipped: 0, updated: 0})
       expect(summary.releases).toEqual({created: 1, failed: 0, skipped: 1, updated: 0})
     })
+
+    it('counts each unique extension and release outcome once, not once per instance', () => {
+      const sharedExtension: DependencyImportOutcome = {action: 'updated', id: 'ext-1'}
+      const sharedRelease: DependencyImportOutcome = {action: 'created', id: 'rel-1'}
+
+      const results: InstanceImportResult[] = [
+        {action: 'created', extension: sharedExtension, id: 'inst-1', label: 'A', release: sharedRelease},
+        {action: 'created', extension: sharedExtension, id: 'inst-2', label: 'B', release: sharedRelease},
+        {action: 'created', extension: sharedExtension, id: 'inst-3', label: 'C', release: sharedRelease},
+      ]
+
+      const summary = buildImportSummary(results, {dryRun: false, withDependencies: true})
+
+      expect(summary.total).toBe(3)
+      expect(summary.instances).toEqual({created: 3, failed: 0, skipped: 0, updated: 0})
+      expect(summary.extensions).toEqual({created: 0, failed: 0, skipped: 0, updated: 1})
+      expect(summary.releases).toEqual({created: 1, failed: 0, skipped: 0, updated: 0})
+    })
   })
 
   describe('formatResultLines', () => {
@@ -67,6 +85,26 @@ describe('import presenter', () => {
         '[dry run] Created extension for "My Instance"',
         '[dry run] Skipped release for "My Instance" — release is published and cannot be updated',
         '[dry run] Created instance "My Instance"',
+      ])
+    })
+
+    it('shows entity label and id for extensions, releases, and instances', () => {
+      const result: InstanceImportResult = {
+        action: 'updated',
+        extension: {action: 'updated', id: 'ext-abc'},
+        extensionLabel: 'My Extension',
+        id: 'inst-abc',
+        label: 'My Instance',
+        release: {action: 'updated', id: 'rel-abc'},
+        releaseLabel: 'v1.0.0',
+      }
+
+      const lines = formatResultLines(result, false)
+
+      expect(lines).toEqual([
+        'Updated extension "My Extension" (ext-abc)',
+        'Updated release "v1.0.0" (rel-abc)',
+        'Updated instance "My Instance" (inst-abc)',
       ])
     })
 
