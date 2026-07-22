@@ -5,6 +5,7 @@ import type {
   ExtensionInstance,
   ExtensionRelease,
   InstanceImportResult,
+  PageInfo,
 } from '../../../../types/extensions.js'
 
 import {createExtension, fetchExtensions, updateExtension} from '../../extensions.service.js'
@@ -36,16 +37,34 @@ export function createImportContext(options: {
   withDependencies: boolean
 }): ImportContext {
   return {
-    dryRun: options.dryRun,
-    existingExtensionsByLabel: options.existingExtensionsByLabel,
-    existingInstancesByLabel: options.existingInstancesByLabel,
+    ...options,
     extensionCache: new Map(),
-    hubId: options.hubId,
     releaseCache: new Map(),
     releasesByExtensionId: new Map(),
-    token: options.token,
-    withDependencies: options.withDependencies,
   }
+}
+
+async function paginateAllByLabel<T extends {label: string}>(
+  fetchPage: (cursor: string | undefined) => Promise<{items: T[]; pageInfo: PageInfo}>,
+): Promise<Map<string, T>> {
+  const byLabel = new Map<string, T>()
+  let after: string | undefined
+  let hasNextPage = true
+
+  while (hasNextPage) {
+    // eslint-disable-next-line no-await-in-loop
+    const {items, pageInfo} = await fetchPage(after)
+    for (const item of items) {
+      if (!byLabel.has(item.label)) {
+        byLabel.set(item.label, item)
+      }
+    }
+
+    hasNextPage = pageInfo.hasNextPage
+    after = pageInfo.endCursor ?? undefined
+  }
+
+  return byLabel
 }
 
 /**
@@ -53,24 +72,10 @@ export function createImportContext(options: {
  * When two extensions share a label the first one wins.
  */
 export async function fetchExtensionsByLabel(token: string, hubId: string): Promise<Map<string, Extension>> {
-  const byLabel = new Map<string, Extension>()
-  let after: string | undefined
-  let hasNextPage = true
-
-  while (hasNextPage) {
-    // eslint-disable-next-line no-await-in-loop
+  return paginateAllByLabel(async (after) => {
     const page = await fetchExtensions(token, hubId, {after, first: 50})
-    for (const extension of page.extensions) {
-      if (!byLabel.has(extension.label)) {
-        byLabel.set(extension.label, extension)
-      }
-    }
-
-    hasNextPage = page.pageInfo.hasNextPage
-    after = page.pageInfo.endCursor ?? undefined
-  }
-
-  return byLabel
+    return {items: page.extensions, pageInfo: page.pageInfo}
+  })
 }
 
 export function parseInstances(contents: string): ExportedExtensionInstance[] {
@@ -240,28 +245,19 @@ async function resolveRelease(
   return outcome
 }
 
-async function getReleasesByLabel(context: ImportContext, extensionId: string): Promise<Map<string, ExtensionRelease>> {
+async function fetchReleasesByLabel(
+  context: ImportContext,
+  extensionId: string,
+): Promise<Map<string, ExtensionRelease>> {
   const cached = context.releasesByExtensionId.get(extensionId)
   if (cached !== undefined) {
     return cached
   }
 
-  const byLabel = new Map<string, ExtensionRelease>()
-  let after: string | undefined
-  let hasNextPage = true
-
-  while (hasNextPage) {
-    // eslint-disable-next-line no-await-in-loop
+  const byLabel = await paginateAllByLabel(async (after) => {
     const page = await fetchExtensionReleases(context.token, extensionId, {after, first: 50})
-    for (const release of page.releases) {
-      if (!byLabel.has(release.label)) {
-        byLabel.set(release.label, release)
-      }
-    }
-
-    hasNextPage = page.pageInfo.hasNextPage
-    after = page.pageInfo.endCursor ?? undefined
-  }
+    return {items: page.releases, pageInfo: page.pageInfo}
+  })
 
   context.releasesByExtensionId.set(extensionId, byLabel)
   return byLabel
@@ -281,7 +277,7 @@ async function computeReleaseOutcome(
     return createRelease(context, instance, targetExtensionId)
   }
 
-  const releasesByLabel = await getReleasesByLabel(context, targetExtensionId)
+  const releasesByLabel = await fetchReleasesByLabel(context, targetExtensionId)
   const existing = releasesByLabel.get(extensionRelease.label)
 
   if (existing === undefined) {

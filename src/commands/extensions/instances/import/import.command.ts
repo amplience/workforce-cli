@@ -4,6 +4,7 @@ import path from 'node:path'
 
 import type {
   ExportedExtensionInstance,
+  Extension,
   InstanceImportResult,
   InstanceImportSummary,
 } from '../../../../types/extensions.js'
@@ -59,13 +60,14 @@ export default class ExtensionsInstancesImport extends BaseCommandWithProfile<ty
 
     const instances = this.parseInstancesContent(contents, source)
     const total = instances.length
+    const instanceWord = total === 1 ? 'instance' : 'instances'
 
     const dryRun = this.flags['dry-run']
     const withDependencies = this.flags['with-dependencies']
 
     if (!dryRun) {
       const confirmed = await this.confirm(
-        `You are about to import ${total} ${total === 1 ? 'instance' : 'instances'} into hub "${hubId}". Are you sure?`,
+        `You are about to import ${total} ${instanceWord} into hub "${hubId}". Are you sure?`,
       )
 
       if (!confirmed) {
@@ -80,7 +82,7 @@ export default class ExtensionsInstancesImport extends BaseCommandWithProfile<ty
 
     const existingExtensionsByLabel = withDependencies
       ? await this.withProgress('Loading existing extensions...', () => fetchExtensionsByLabel(token, hubId))
-      : new Map()
+      : new Map<string, Extension>()
 
     const context = createImportContext({
       dryRun,
@@ -93,9 +95,7 @@ export default class ExtensionsInstancesImport extends BaseCommandWithProfile<ty
 
     const logStream = this.openLogStream(source, total, dryRun)
 
-    this.log(
-      `${dryRun ? 'Previewing import of' : 'Importing'} ${total} ${total === 1 ? 'instance' : 'instances'} from ${source}...`,
-    )
+    this.log(`${dryRun ? 'Previewing import of' : 'Importing'} ${total} ${instanceWord} from ${source}...`)
     this.log('')
 
     const results: InstanceImportResult[] = []
@@ -105,7 +105,7 @@ export default class ExtensionsInstancesImport extends BaseCommandWithProfile<ty
       const instance = instances[index]
       const percent = Math.round(((index + 1) / total) * 100)
       const progress = `[${percent}%]`.padStart(6)
-      spinner.update(`${progress} Importing "${instance.label}"`)
+      spinner.update(`${progress} Importing instance "${instance.label}"`)
 
       // eslint-disable-next-line no-await-in-loop
       const result = await importInstance(context, instance)
