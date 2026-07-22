@@ -108,11 +108,43 @@ export async function importInstance(
   instance: ExportedExtensionInstance,
 ): Promise<InstanceImportResult> {
   if (!context.withDependencies) {
+    if (context.existingInstancesByLabel.has(instance.label)) {
+      // Instance exists — update mutable fields only; don't change the extension/release.
+      return upsertInstance({
+        context,
+        extensionId: instance.extension.id,
+        instance,
+        result: {action: 'skipped', label: instance.label},
+      })
+    }
+
+    // New instance — match extension and release by label in the target hub.
+    const targetExtension = context.existingExtensionsByLabel.get(instance.extension.label)
+
+    if (targetExtension === undefined) {
+      return {
+        action: 'skipped',
+        label: instance.label,
+        reason: `extension "${instance.extension.label}" not found in target hub — run with --with-dependencies to create missing extensions`,
+      }
+    }
+
+    const releasesByLabel = await fetchReleasesByLabel(context, targetExtension.id)
+    const targetRelease = releasesByLabel.get(instance.extensionRelease.label)
+
+    if (targetRelease === undefined) {
+      return {
+        action: 'skipped',
+        label: instance.label,
+        reason: `release "${instance.extensionRelease.label}" not found on extension "${instance.extension.label}" in target hub — run with --with-dependencies to create missing releases`,
+      }
+    }
+
     return upsertInstance({
       context,
-      extensionId: instance.extension.id,
+      extensionId: targetExtension.id,
       instance,
-      releaseId: instance.extensionRelease.id,
+      releaseId: targetRelease.id,
       result: {action: 'skipped', label: instance.label},
     })
   }
@@ -326,7 +358,7 @@ async function upsertInstance(options: {
   context: ImportContext
   extensionId: string
   instance: ExportedExtensionInstance
-  releaseId: string | undefined
+  releaseId?: string
   result: InstanceImportResult
 }): Promise<InstanceImportResult> {
   const {context, extensionId, instance, releaseId, result} = options

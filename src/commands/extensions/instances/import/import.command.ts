@@ -2,7 +2,6 @@ import {Flags} from '@oclif/core'
 
 import type {
   ExportedExtensionInstance,
-  Extension,
   InstanceImportResult,
   InstanceImportSummary,
 } from '../../../../types/extensions.js'
@@ -82,9 +81,9 @@ export default class ExtensionsInstancesImport extends BaseCommandWithProfile<ty
     )
     const existingInstancesByLabel = new Map(existing.map((instance) => [instance.label, instance]))
 
-    const existingExtensionsByLabel = withDependencies
-      ? await this.withProgress('Loading existing extensions...', () => fetchExtensionsByLabel(token, hubId))
-      : new Map<string, Extension>()
+    const existingExtensionsByLabel = await this.withProgress('Loading existing extensions...', () =>
+      fetchExtensionsByLabel(token, hubId),
+    )
 
     const context = createImportContext({
       dryRun,

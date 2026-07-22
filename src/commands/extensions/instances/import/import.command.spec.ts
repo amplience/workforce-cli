@@ -184,17 +184,17 @@ describe('extensions instances import', () => {
         ├────────────────┼───────────────────────────────────────────┤
         │ Total          │ 2                                         │
         ├────────────────┼───────────────────────────────────────────┤
-        │ Instances      │ 1 created, 1 updated, 0 skipped, 0 failed │
+        │ Instances      │ 0 created, 1 updated, 1 skipped, 0 failed │
         └────────────────┴───────────────────────────────────────────┘
       "
     `)
     expect(stderr).to.contain('Updated instance "Existing Instance"')
-    expect(stderr).to.contain('Created instance "New Instance"')
+    expect(stderr).to.contain('Skipped instance "New Instance"')
     expect(confirmMock).not.toHaveBeenCalled()
 
     const operations = fetchMock.mock.calls.map(([, init]) => JSON.parse((init as {body: string}).body).query as string)
     expect(operations.some((query) => query.includes('UpdateExtensionInstance'))).toBe(true)
-    expect(operations.some((query) => query.includes('CreateExtensionInstance'))).toBe(true)
+    expect(operations.some((query) => query.includes('CreateExtensionInstance'))).toBe(false)
   })
 
   it('makes no mutations in dry-run mode', async () => {

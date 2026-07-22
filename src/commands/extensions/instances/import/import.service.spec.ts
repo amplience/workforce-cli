@@ -169,22 +169,42 @@ describe('import service', () => {
   })
 
   describe('importInstance', () => {
-    it('creates a new instance when none exists with the label', async () => {
+    it('skips when extension is not found in target hub (without --with-dependencies)', async () => {
+      const result = await importInstance(makeContext(), makeInstance())
+
+      expect(result.action).toBe('skipped')
+      expect(result.reason).toContain('--with-dependencies')
+      expect(createExtensionInstanceMock).not.toHaveBeenCalled()
+    })
+
+    it('creates a new instance using target hub ids when extension and release are found by label', async () => {
+      const existingExtensionsByLabel = new Map([
+        ['My Extension', asExtension({cmsHub: {id: HUB_ID}, id: 'target-ext', label: 'My Extension'})],
+      ])
+      fetchExtensionReleasesMock.mockResolvedValue(releasePage([asRelease({id: 'target-rel', label: 'v1.0.0'})]))
       createExtensionInstanceMock.mockResolvedValue(asInstance({id: 'new-inst'}))
 
-      const result = await importInstance(makeContext(), makeInstance())
+      const result = await importInstance(makeContext({existingExtensionsByLabel}), makeInstance())
 
       expect(result.action).toBe('created')
       expect(result.id).toBe('new-inst')
       expect(createExtensionInstanceMock).toHaveBeenCalledWith(
         TOKEN,
-        expect.objectContaining({
-          cmsHubId: HUB_ID,
-          extensionId: 'ext-1',
-          extensionReleaseId: 'rel-1',
-          label: 'My Instance',
-        }),
+        expect.objectContaining({extensionId: 'target-ext', extensionReleaseId: 'target-rel'}),
       )
+    })
+
+    it('skips when release label is not found on the matched extension in target hub', async () => {
+      const existingExtensionsByLabel = new Map([
+        ['My Extension', asExtension({cmsHub: {id: HUB_ID}, id: 'target-ext', label: 'My Extension'})],
+      ])
+      fetchExtensionReleasesMock.mockResolvedValue(releasePage([]))
+
+      const result = await importInstance(makeContext({existingExtensionsByLabel}), makeInstance())
+
+      expect(result.action).toBe('skipped')
+      expect(result.reason).toContain('--with-dependencies')
+      expect(createExtensionInstanceMock).not.toHaveBeenCalled()
     })
 
     it('updates an existing instance matched by label', async () => {
@@ -202,19 +222,26 @@ describe('import service', () => {
     })
 
     it('captures a failed instance mutation without throwing', async () => {
-      createExtensionInstanceMock.mockRejectedValue(new Error('boom'))
+      updateExtensionInstanceMock.mockRejectedValue(new Error('boom'))
+      const existingInstancesByLabel = new Map([
+        ['My Instance', asInstance({id: 'existing-inst', label: 'My Instance'})],
+      ])
 
-      const result = await importInstance(makeContext(), makeInstance())
+      const result = await importInstance(makeContext({existingInstancesByLabel}), makeInstance())
 
       expect(result.action).toBe('failed')
       expect(result.error).toBe('boom')
     })
 
     it('does not mutate in dry-run mode', async () => {
-      const result = await importInstance(makeContext({dryRun: true}), makeInstance())
+      const existingInstancesByLabel = new Map([
+        ['My Instance', asInstance({id: 'existing-inst', label: 'My Instance'})],
+      ])
 
-      expect(result.action).toBe('created')
-      expect(createExtensionInstanceMock).not.toHaveBeenCalled()
+      const result = await importInstance(makeContext({dryRun: true, existingInstancesByLabel}), makeInstance())
+
+      expect(result.action).toBe('updated')
+      expect(updateExtensionInstanceMock).not.toHaveBeenCalled()
     })
 
     describe('with dependencies', () => {

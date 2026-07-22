@@ -1,6 +1,20 @@
-import {describe, expect, it} from 'vitest'
+import {describe, expect, it, vi} from 'vitest'
 
 import {forEachWithProgress} from './progress-loop.js'
+
+vi.mock('../progress.js', () => ({
+  Spinner: class {
+    persist() {}
+
+    start() {
+      return this
+    }
+
+    stop() {}
+
+    update() {}
+  },
+}))
 
 describe('forEachWithProgress', () => {
   it('processes each item in order and returns the results', async () => {
@@ -17,7 +31,7 @@ describe('forEachWithProgress', () => {
 
     await forEachWithProgress(['x', 'y'], {
       label: (item) => item,
-      onResult: (result) => seen.push(result),
+      onResult: (result: string) => seen.push(result),
       process: async (item) => item.toUpperCase(),
     })
 
