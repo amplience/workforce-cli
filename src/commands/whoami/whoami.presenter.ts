@@ -28,9 +28,14 @@ export function renderUser(result: WhoamiResult): string {
 
 export function renderHub(hub: WhoamiResult['hub'], hubId: string | undefined): string {
   if (hub === null) {
-    return hubId === undefined
-      ? 'No hub is assigned to this profile. Assign one with "workforce profiles set-hub".'
-      : `Hub "${hubId}" assigned to this profile was not found.`
+    const rows: Array<[string, string]> = hubId === undefined ? [] : [['ID', hubId]]
+    rows.push([
+      'Status',
+      hubId === undefined
+        ? 'No hub assigned. Assign one with "workforce profiles set-hub".'
+        : 'Hub assigned to this profile was not found.',
+    ])
+    return renderKeyValueTable('Hub', rows)
   }
 
   return renderKeyValueTable('Hub', [

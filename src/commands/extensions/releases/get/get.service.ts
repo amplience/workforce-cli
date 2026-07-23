@@ -1,6 +1,6 @@
 import type {ExtensionRelease} from '../../../../types/extensions.js'
 
-import {graphqlRequest} from '../../../../lib/graphql.js'
+import {ApiError, graphqlRequest} from '../../../../lib/graphql.js'
 import {EXTENSION_RELEASE_FIELDS} from '../releases.service.js'
 
 const GET_EXTENSION_RELEASE_QUERY = `query GetExtensionRelease($id: ID!) {
@@ -20,14 +20,19 @@ type GetExtensionReleaseResponse = {
  * Returns `undefined` when no release matches the given id.
  */
 export async function fetchExtensionRelease(token: string, id: string): Promise<ExtensionRelease | undefined> {
-  const data = await graphqlRequest<GetExtensionReleaseResponse>(
-    token,
-    GET_EXTENSION_RELEASE_QUERY,
-    'fetch extension release',
-    {
-      id,
-    },
-  )
+  let data: GetExtensionReleaseResponse
+  try {
+    data = await graphqlRequest<GetExtensionReleaseResponse>(
+      token,
+      GET_EXTENSION_RELEASE_QUERY,
+      'fetch extension release',
+      {id},
+    )
+  } catch (error) {
+    if (error instanceof ApiError && error.type === 'graphql-invalid-id' && error.message.includes(`"${id}"`))
+      return undefined
+    throw error
+  }
 
   const {node} = data
 

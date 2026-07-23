@@ -110,6 +110,7 @@ describe('flows runs get', () => {
 
     const {error} = await captureOutput(async () => FlowsRunsGet.run(['--id', 'missing']))
     expect(error?.message).to.contain('No flow run found with id "missing"')
+    expect(error?.message).to.contain('Run "workforce flows runs list"')
   })
 
   it('passes the id to the API', async () => {

@@ -1,9 +1,8 @@
-import {Command} from '@oclif/core'
-
+import {BaseCommand} from '../../../base-commands/base-command.js'
 import {getDefaultProfile, listProfiles} from '../../../lib/credentials.js'
 import {renderProfiles} from './list.presenter.js'
 
-export default class ProfilesList extends Command {
+export default class ProfilesList extends BaseCommand {
   static description = 'List available profiles'
   static enableJsonFlag = true
   static examples = [`<%= config.bin %> <%= command.id %>`]

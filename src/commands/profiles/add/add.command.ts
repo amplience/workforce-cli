@@ -1,10 +1,13 @@
-import {Command, Flags} from '@oclif/core'
+import {Flags} from '@oclif/core'
 
+import {BaseCommand} from '../../../base-commands/base-command.js'
+import {getApiErrorMessage} from '../../../lib/api-error.js'
 import {addProfile, isValidProfileName, profileExists} from '../../../lib/credentials.js'
+import {ApiError} from '../../../lib/graphql.js'
 import {input, password, select} from '../../../lib/prompts.js'
 import {fetchHubs} from '../profiles.service.js'
 
-export default class ProfilesAdd extends Command {
+export default class ProfilesAdd extends BaseCommand {
   static args = {}
   static description = 'Add a profile to store credentials for later CLI use'
   static examples = [
@@ -54,7 +57,16 @@ export default class ProfilesAdd extends Command {
     // When the token was entered interactively, offer the available hubs so the
     // user can assign one as part of creating the profile.
     if (hubId === undefined && flags.token === undefined) {
-      const hubs = await fetchHubs(token)
+      let hubs
+      try {
+        hubs = await fetchHubs(token)
+      } catch (error) {
+        this.error(
+          error instanceof ApiError && (error.statusCode === 401 || error.statusCode === 403)
+            ? 'Could not authenticate with the provided token. Check your personal access token and try again.'
+            : (getApiErrorMessage(error) ?? (error instanceof Error ? error.message : String(error))),
+        )
+      }
 
       if (hubs.length > 0) {
         hubId = await select({

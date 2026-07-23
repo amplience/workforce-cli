@@ -20,6 +20,20 @@ type GraphQlResponse<T> = {
   errors?: Array<{message: string}>
 }
 
+export type ApiErrorType = 'graphql' | 'graphql-invalid-id' | 'http' | 'network'
+
+/** Structured error thrown by graphqlRequest — carries the HTTP status code when applicable. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public readonly type: ApiErrorType,
+    public readonly statusCode?: number,
+  ) {
+    super(message)
+    this.name = 'ApiError'
+  }
+}
+
 export type RateLimiter = {
   /**
    * React to a 429 response. Waits using exponential backoff (capped at one
@@ -108,6 +122,11 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
   }
 }
 
+/** GraphQL error messages from the Amplience API that indicate an authentication failure. */
+const GRAPHQL_AUTH_ERRORS = new Set(['Forbidden resource', 'Unauthorized'])
+const GRAPHQL_MISSING_PERMISSION_PREFIX = 'Missing permission'
+const GRAPHQL_INVALID_ID_PREFIX = 'Invalid node ID'
+
 /**
  * Process-wide rate limiter shared by every GraphQL request the CLI makes, so
  * the tool as a whole never exceeds the API's limit of 60 requests per minute.
@@ -142,7 +161,7 @@ export async function graphqlRequest<T>(
       })
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error)
-      throw new Error(`Failed to reach the Amplience API: ${reason}`)
+      throw new ApiError(`Failed to reach the Amplience API: ${reason}`, 'network')
     }
   }
 
@@ -162,13 +181,21 @@ export async function graphqlRequest<T>(
   }
 
   if (!response.ok) {
-    throw new Error(`Failed to ${action}: ${response.status} ${response.statusText}`)
+    throw new ApiError(`Failed to ${action}: ${response.status} ${response.statusText}`, 'http', response.status)
   }
 
   const payload = (await response.json()) as GraphQlResponse<T>
 
   if (payload.errors && payload.errors.length > 0) {
-    throw new Error(`Failed to ${action}: ${payload.errors.map((graphQlError) => graphQlError.message).join(', ')}`)
+    const isAuthError = payload.errors.some(
+      (e) => GRAPHQL_AUTH_ERRORS.has(e.message) || e.message.startsWith(GRAPHQL_MISSING_PERMISSION_PREFIX),
+    )
+    const isInvalidId = payload.errors.some((e) => e.message.startsWith(GRAPHQL_INVALID_ID_PREFIX))
+    throw new ApiError(
+      `Failed to ${action}: ${payload.errors.map((graphQlError) => graphQlError.message).join(', ')}`,
+      isAuthError ? 'graphql' : isInvalidId ? 'graphql-invalid-id' : 'graphql',
+      isAuthError ? 403 : undefined,
+    )
   }
 
   return payload.data as T

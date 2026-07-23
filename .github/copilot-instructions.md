@@ -20,6 +20,8 @@
 src/
   index.ts                         # Entry point — re-exports oclif run()
   base-commands/                   # Shared oclif base command classes
+    base-command.ts                # Base class with centralised error handling for every command
+    base-command.spec.ts
     base-command-with-profile.ts   # Base class that resolves the default profile + hub
     base-command-with-profile.spec.ts
   commands/
@@ -50,22 +52,20 @@ src/
 - **Data-fetching logic lives in `*.service.ts` files.** Each command that fetches data has a co-located `<command>.service.ts` (e.g. a GraphQL query plus the function that runs it). When the same fetch is shared by several subcommands of a topic, put it in a topic-level `<topic>.service.ts` (e.g. `src/commands/profiles/profiles.service.ts`) and import it from the subcommands.
 - **Shared types live in `src/types/`**, grouped by domain (e.g. `src/types/flows.ts`, `src/types/hubs.ts`). Import them with `import type {...}`. Types that are specific to a single service/command may stay co-located in that file.
 - Keep `src/lib/` for genuinely cross-cutting helpers only (e.g. `credentials.ts`, `graphql.ts`, `table.ts`). Do not add per-command fetch logic here.
-- **Shared oclif base command classes live in `src/base-commands/`** (e.g. `base-command-with-profile.ts`). Use them to avoid repeating profile/hub resolution in every command — see [Commands that need the default profile](#commands-that-need-the-default-profile).
+- **Shared oclif base command classes live in `src/base-commands/`**. `base-command.ts` (`BaseCommand`) is the root class for every command and centralises error handling — see [Error handling](#error-handling). `base-command-with-profile.ts` (`BaseCommandWithProfile`) extends it to also resolve the default profile/hub — see [Commands that need the default profile](#commands-that-need-the-default-profile).
 - The compiled output goes to `dist/` — never edit `dist/` directly.
 - The binary entry point is `bin/run.js` (production) and `bin/dev.js` (development/ts-node).
 
 ## Adding a New Command
 
 1. Create `src/commands/<topic>/<command>/` directory.
-2. Create `<command>.command.ts` with a **default export**. Extend `BaseCommandWithProfile` from `src/base-commands/base-command-with-profile.ts` if the command needs the default profile/hub (see [Commands that need the default profile](#commands-that-need-the-default-profile)); otherwise extend `Command` from `@oclif/core`.
+2. Create `<command>.command.ts` with a **default export**. Extend `BaseCommandWithProfile` from `src/base-commands/base-command-with-profile.ts` if the command needs the default profile/hub (see [Commands that need the default profile](#commands-that-need-the-default-profile)); otherwise extend `BaseCommand` from `src/base-commands/base-command.ts` (see [Error handling](#error-handling)). Do not extend `Command` from `@oclif/core` directly — always go through `BaseCommand` so error reporting is consistent.
 3. Define `static description`, `static flags`, and `static examples`.
 4. Create `index.ts` that re-exports the default: `export {default} from './<command>.command.js'`.
 5. Add a co-located `<command>.command.spec.ts` test file.
 6. If the command fetches data, put that logic in a co-located `<command>.service.ts` (with a `<command>.service.spec.ts`), and define any shared types under `src/types/`.
 
 **Do not regenerate the manifest after creating new commands.** We only generate the manifest for production builds, and oclif automatically discovers commands in development mode.
-
-**All arguments should be flags** — do not use positional arguments.
 
 Commands that return data must **always** output human-readable tables by default. Use `tty-table` (`createTable`) to render the output — both for lists (one row per item) and for single items (one row per field, e.g. a Name/Value table). Never print data as ad-hoc `this.log` lines, key/value strings, or `console.table`.
 
@@ -90,9 +90,11 @@ async run(): Promise<MyData> {
 Use this template for commands that do **not** need the default profile. Commands that operate against the hub assigned to the default profile should extend `BaseCommandWithProfile` instead — see [Commands that need the default profile](#commands-that-need-the-default-profile).
 
 ```ts
-import {Command, Flags} from '@oclif/core'
+import {Flags} from '@oclif/core'
 
-export default class MyCommand extends Command {
+import {BaseCommand} from '../../base-commands/base-command.js'
+
+export default class MyCommand extends BaseCommand {
   static description = 'Short description of what this command does'
   static examples = [`<%= config.bin %> <%= command.id %> --flag value`]
   static flags = {
@@ -106,11 +108,30 @@ export default class MyCommand extends Command {
 }
 ```
 
+## Error handling
+
+Every command extends `BaseCommand` (directly, or via `BaseCommandWithProfile`), which centralises error handling through an oclif `catch()` hook. Do not add per-command `try`/`catch` around whole `run()` bodies just to render errors — let them propagate to `BaseCommand`. It classifies each error and:
+
+- **Deliberate `this.error()` calls (`CLIError`)** — rendered as-is (they already carry a user-facing message), and still logged.
+- **Known API errors** (an `ApiError` from `src/lib/graphql.js`) — rendered as a short, friendly message via `getApiErrorMessage` in `src/lib/api-error.ts` (network failure, `429`, `401`/`403`), and logged.
+- **Any other (unexpected) error** — a generic message plus a link to the issue tracker, and logged.
+
+`ApiError` is a structured error thrown by `graphqlRequest`; it carries a `type` (`network`, `http`, `graphql`, `graphql-invalid-id`) and an optional `statusCode`. Throw or re-throw `ApiError` from services so `BaseCommand` can classify it — do not flatten it into a plain `Error`.
+
+### Verbose output and error reports
+
+- `BaseCommand` adds a `--verbose` flag (also enabled by setting the `DEBUG` env var) to every command. When verbose, the full stack trace is printed to stderr; otherwise the user is told to re-run with `--verbose`.
+- Every failure is written as a detailed report to a rolling log at `~/.amplience/workforce/logs/error.log` (see `src/lib/error-report.ts`). The report includes the command, redacted arguments, environment and stack trace. Secrets (token/password flags and `Bearer` tokens) are redacted, and the log is rotated once it exceeds ~1 MB. Writing a report must never mask the original error.
+
+### Command-specific error messages
+
+A command (or `BaseCommandWithProfile`) may override `catch()` to add a friendlier message for a specific case before delegating to `super.catch(err)`. For example, `BaseCommandWithProfile` maps a `graphql-invalid-id` error for the profile's hub to "Invalid hub ID in profile. Update it with \"workforce profiles set-hub\".", and `whoami` maps a `401`/`403` to a token-specific message. Always call `super.catch(err)` for anything you do not handle.
+
 ## Commands that need the default profile
 
 Most commands operate against the hub assigned to the **default profile**. Do **not** re-implement the profile/hub lookup in each command — extend `BaseCommandWithProfile` from `src/base-commands/base-command-with-profile.ts` instead.
 
-`BaseCommandWithProfile` adds a `--profile` flag (via `static baseFlags`) to every command that extends it, letting users override the default profile per-invocation. During `init()` it resolves the profile and exposes it as a protected property:
+`BaseCommandWithProfile` extends `BaseCommand`, so it inherits the centralised error handling and `--verbose` flag (see [Error handling](#error-handling)) on top of resolving the profile. It adds a `--profile` flag (via `static baseFlags`) to every command that extends it, letting users override the default profile per-invocation. During `init()` it resolves the profile and exposes it as a protected property:
 
 ```ts
 protected profile: Profile & {hubId: string}
@@ -159,7 +180,7 @@ export default class MyCommand extends BaseCommandWithProfile<typeof MyCommand> 
 }
 ```
 
-**When not to use it:** if a command needs to behave differently when no hub is assigned (e.g. `whoami`, which warns and renders partial output rather than erroring), keep extending `Command` and resolve the profile manually with the helpers in `src/lib/credentials.ts`.
+**When not to use it:** if a command needs to behave differently when no hub is assigned (e.g. `whoami`, which renders partial output rather than erroring), extend `BaseCommand` instead and resolve the profile manually with the helpers in `src/lib/credentials.ts`.
 
 ## Resolving flag values
 
@@ -250,6 +271,22 @@ describe('<command name>', () => {
 })
 ```
 
+## CLI Design
+
+Follow the [Command Line Interface Guidelines](https://clig.dev/) (clig.dev) as the primary reference for CLI design decisions. Key principles to apply:
+
+- **Prefer flags over positional args** — clearer intent, easier to extend without breaking changes.
+- **Human-readable output by default; machine-readable via `--json`** — already enforced via oclif's `enableJsonFlag`.
+- **Prompt interactively only when stdin is a TTY** — skip prompts and require flags when running non-interactively (e.g. in CI).
+- **Never prompt under `--force`** — required flags that are missing should error, not hang.
+- **Confirm before destructive actions** — use `this.confirm()` with a `--force` bypass flag.
+- **Send output to stdout, messaging to stderr** — oclif's `this.log()` / `this.warn()` / `this.error()` handles this correctly.
+- **Output success state changes** — tell the user what changed after a mutating command.
+- **Return zero on success, non-zero on failure** — oclif handles this; never swallow errors silently.
+- **Avoid reading secrets from flags or env vars** — use credential files or prompts with hidden input instead.
+
+When in doubt, read the relevant section of clig.dev before making a design decision.
+
 ## Code Conventions
 
 - All imports must use **ES module** syntax (no `require()`).
@@ -257,6 +294,7 @@ describe('<command name>', () => {
 - TypeScript strict mode is enabled — no implicit `any`, no unsafe assignments.
 - Do not use `console.log` in command implementations; use `this.log()`, `this.warn()`, or `this.error()` from the oclif `Command` base class.
 - Keep command implementations thin — extract data-fetching logic into a co-located `<command>.service.ts` (or a topic-level `<topic>.service.ts` when shared), and put shared types in `src/types/`.
+- All generated code must conform to the project's ESLint rules. Run `pnpm lint` after making changes and fix any errors before finishing.
 
 ## Commit Messages
 

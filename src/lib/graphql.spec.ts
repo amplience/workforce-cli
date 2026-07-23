@@ -1,6 +1,6 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
 
-import {createRateLimiter, graphqlRequest} from './graphql.js'
+import {ApiError, createRateLimiter, graphqlRequest} from './graphql.js'
 
 const ENDPOINT = 'https://api.amplience.net/graphql'
 
@@ -62,6 +62,9 @@ describe('graphqlRequest', () => {
     await expect(graphqlRequest('token', 'query', 'fetch viewer')).rejects.toThrow(
       'Failed to reach the Amplience API: ECONNREFUSED',
     )
+    await expect(graphqlRequest('token', 'query', 'fetch viewer')).rejects.toMatchObject(
+      expect.objectContaining({statusCode: undefined, type: 'network'}),
+    )
   })
 
   it('stringifies non-Error rejection reasons', async () => {
@@ -84,6 +87,9 @@ describe('graphqlRequest', () => {
     await expect(graphqlRequest('token', 'query', 'fetch hubs')).rejects.toThrow(
       'Failed to fetch hubs: 401 Unauthorized',
     )
+    await expect(graphqlRequest('token', 'query', 'fetch hubs')).rejects.toMatchObject(
+      expect.objectContaining({statusCode: 401, type: 'http'}),
+    )
   })
 
   it('throws with the GraphQL error messages', async () => {
@@ -95,6 +101,48 @@ describe('graphqlRequest', () => {
     })
 
     await expect(graphqlRequest('token', 'query', 'fetch hubs')).rejects.toThrow('Failed to fetch hubs: Invalid token')
+    await expect(graphqlRequest('token', 'query', 'fetch hubs')).rejects.toMatchObject(
+      expect.objectContaining({statusCode: undefined, type: 'graphql'}),
+    )
+  })
+
+  it('classifies "Forbidden resource" as a graphql auth error with statusCode 403', async () => {
+    mockFetch({
+      json: async () => ({errors: [{message: 'Forbidden resource'}]}),
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+    })
+    const error = (await graphqlRequest('token', 'query', 'fetch hubs').catch((error_) => error_)) as ApiError
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error.type).toBe('graphql')
+    expect(error.statusCode).toBe(403)
+  })
+
+  it('classifies "Missing permission" as a graphql auth error with statusCode 403', async () => {
+    mockFetch({
+      json: async () => ({errors: [{message: 'Missing permission read on Hub abc123'}]}),
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+    })
+    const error = (await graphqlRequest('token', 'query', 'fetch flows').catch((error_) => error_)) as ApiError
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error.type).toBe('graphql')
+    expect(error.statusCode).toBe(403)
+  })
+
+  it('classifies "Invalid node ID" as graphql-invalid-id with no statusCode', async () => {
+    mockFetch({
+      json: async () => ({errors: [{message: 'Invalid node ID "abc123"'}]}),
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+    })
+    const error = (await graphqlRequest('token', 'query', 'fetch flow').catch((error_) => error_)) as ApiError
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error.type).toBe('graphql-invalid-id')
+    expect(error.statusCode).toBeUndefined()
   })
 
   it('joins multiple GraphQL error messages with commas', async () => {

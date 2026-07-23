@@ -120,7 +120,12 @@ describe('whoami', () => {
         ├─────────┼─────────────────┤
         │ ID      │ user-1          │
         └─────────┴─────────────────┘
-      No hub is assigned to this profile. Assign one with "workforce profiles set-hub".
+
+        ┌────────┬────────────────────────────────────────────────────────────────┐
+        │  Hub   │                                                                │
+        ├────────┼────────────────────────────────────────────────────────────────┤
+        │ Status │ No hub assigned. Assign one with "workforce profiles set-hub". │
+        └────────┴────────────────────────────────────────────────────────────────┘
       "
     `)
   })
@@ -129,8 +134,7 @@ describe('whoami', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-missing', token: 'abc123'}}})
     mockApi({email: 'ada@example.com', id: 'user-1', name: 'Ada Lovelace'}, [{id: 'hub-123', name: 'Production Hub'}])
 
-    const {stderr, stdout} = await captureOutput(async () => Whoami.run([]))
-    expect(stderr).to.contain('was not found')
+    const {stdout} = await captureOutput(async () => Whoami.run([]))
     expect(stdout).toMatchInlineSnapshot(`
       "
         ┌─────────┬─────────────────┐
@@ -144,7 +148,14 @@ describe('whoami', () => {
         ├─────────┼─────────────────┤
         │ ID      │ user-1          │
         └─────────┴─────────────────┘
-      Hub "hub-missing" assigned to this profile was not found.
+
+        ┌────────┬─────────────────────────────────────────────┐
+        │  Hub   │                                             │
+        ├────────┼─────────────────────────────────────────────┤
+        │ ID     │ hub-missing                                 │
+        ├────────┼─────────────────────────────────────────────┤
+        │ Status │ Hub assigned to this profile was not found. │
+        └────────┴─────────────────────────────────────────────┘
       "
     `)
   })

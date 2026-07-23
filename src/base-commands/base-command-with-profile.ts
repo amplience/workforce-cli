@@ -4,7 +4,18 @@ import {readFile, stat} from 'node:fs/promises'
 import tty from 'node:tty'
 
 import {getDefaultProfile, getProfile, type Profile} from '../lib/credentials.js'
+import {ApiError} from '../lib/graphql.js'
 import {confirm} from '../lib/prompts.js'
+import {BaseCommand} from './base-command.js'
+
+function isInvalidHubIdError(error: unknown, hubId: string | undefined): boolean {
+  return (
+    error instanceof ApiError &&
+    error.type === 'graphql-invalid-id' &&
+    hubId !== undefined &&
+    error.message.includes(`"${hubId}"`)
+  )
+}
 
 export type ProfileCommandFlags<T extends typeof Command> = Interfaces.InferredFlags<
   (typeof BaseCommandWithProfile)['baseFlags'] & T['flags']
@@ -24,8 +35,9 @@ interface ResolveFlagOptions<
   required?: R
 }
 
-export abstract class BaseCommandWithProfile<T extends typeof Command> extends Command {
+export abstract class BaseCommandWithProfile<T extends typeof Command> extends BaseCommand {
   static baseFlags = {
+    ...BaseCommand.baseFlags,
     profile: Flags.string({
       description: 'Profile to use instead of the default profile',
       required: false,
@@ -36,6 +48,14 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends C
   protected profile!: Profile & {hubId: string}
   private stdinCache?: string
   private terminalStdin?: tty.ReadStream
+
+  protected async catch(err: Error & {exitCode?: number}): Promise<unknown> {
+    if (isInvalidHubIdError(err, this.profile?.hubId)) {
+      this.error('Invalid hub ID in profile. Update it with "workforce profiles set-hub".')
+    }
+
+    return super.catch(err)
+  }
 
   protected async confirm(message = 'Are you sure?', defaultValue = true): Promise<boolean> {
     if (this.flags.force) {

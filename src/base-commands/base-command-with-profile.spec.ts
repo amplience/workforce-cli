@@ -4,6 +4,7 @@ import {readFile, stat} from 'node:fs/promises'
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 
 import * as credentials from '../lib/credentials.js'
+import {ApiError} from '../lib/graphql.js'
 import {confirm} from '../lib/prompts.js'
 import {BaseCommandWithProfile} from './base-command-with-profile.js'
 
@@ -28,6 +29,15 @@ class TestCommand extends BaseCommandWithProfile<typeof TestCommand> {
   async run(): Promise<void> {
     const {profile} = this
     this.log(`Hub: ${profile.hubId}, Token: ${profile.token}`)
+  }
+}
+
+// Error thrown from run() in ThrowingCommand — configured per test.
+let errorToThrow: Error | undefined
+
+class ThrowingCommand extends BaseCommandWithProfile<typeof ThrowingCommand> {
+  async run(): Promise<void> {
+    if (errorToThrow !== undefined) throw errorToThrow
   }
 }
 
@@ -103,6 +113,7 @@ describe('BaseCommandWithProfile', () => {
     booleanOptions = undefined
     valueOptions = undefined
     fileOptions = undefined
+    errorToThrow = undefined
     vi.spyOn(credentials, 'getDefaultProfile').mockResolvedValue('test-profile')
     vi.spyOn(credentials, 'getProfile').mockResolvedValue({hubId: 'test-hub-id', token: 'test-token'})
   })
@@ -322,6 +333,42 @@ describe('BaseCommandWithProfile', () => {
 
       const {error} = await captureOutput(async () => ResolveFileCommand.run(['--value', '/path/to/file.json']))
       expect(error?.message).toContain('Could not read file at "/path/to/file.json"')
+    })
+  })
+
+  describe('catch()', () => {
+    it('converts a network error to a friendly message', async () => {
+      errorToThrow = new ApiError('Failed to reach the Amplience API: ECONNREFUSED', 'network')
+      const {error} = await captureOutput(async () => ThrowingCommand.run([]))
+      expect(error?.message).toContain('Could not reach the Amplience API')
+    })
+
+    it('converts an HTTP auth error to a friendly message', async () => {
+      errorToThrow = new ApiError('Failed to fetch flows: 403 Forbidden', 'http', 403)
+      const {error} = await captureOutput(async () => ThrowingCommand.run([]))
+      expect(error?.message).toContain('Authentication failed')
+      expect(error?.message).toContain('workforce whoami')
+    })
+
+    it('shows a hub ID error when the error message references the profile hub ID', async () => {
+      // Profile hub ID is 'test-hub-id' (from beforeEach mock).
+      errorToThrow = new ApiError('Failed to fetch flows: Invalid node ID "test-hub-id"', 'graphql-invalid-id')
+      const {error} = await captureOutput(async () => ThrowingCommand.run([]))
+      expect(error?.message).toContain('Invalid hub ID in profile')
+      expect(error?.message).toContain('workforce profiles set-hub')
+    })
+
+    it('does not show a hub ID error when the error references a different node ID', async () => {
+      errorToThrow = new ApiError('Failed to fetch flow: Invalid node ID "some-resource-id"', 'graphql-invalid-id')
+      const {error} = await captureOutput(async () => ThrowingCommand.run([]))
+      expect(error?.message).toContain('Invalid node ID "some-resource-id"')
+      expect(error?.message).not.toContain('Invalid hub ID in profile')
+    })
+
+    it('passes through unrecognised errors unchanged', async () => {
+      errorToThrow = new ApiError('Failed to fetch flows: Some unexpected error', 'graphql')
+      const {error} = await captureOutput(async () => ThrowingCommand.run([]))
+      expect(error?.message).toContain('Some unexpected error')
     })
   })
 })
