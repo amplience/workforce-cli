@@ -224,4 +224,70 @@ describe('extensions instances import', () => {
 
     expect(error?.message).to.contain('No extension instances found')
   })
+
+  it('processes instances ordered by release createdDate ascending', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+
+    // File has instances in reverse release-date order; expect them processed oldest-first.
+    importFileContent = [
+      makeInstance('Instance C', {
+        extensionRelease: {
+          createdDate: '2025-09-01T00:00:00.000Z',
+          deprecated: false,
+          draft: true,
+          envSchema: {},
+          id: 'rel-3',
+          label: 'v3.0.0',
+          latest: true,
+          releaseNotes: null,
+          sourceFiles: [],
+          updatedDate: '2025-09-01T00:00:00.000Z',
+        },
+      }),
+      makeInstance('Instance A', {
+        extensionRelease: {
+          createdDate: '2025-01-01T00:00:00.000Z',
+          deprecated: false,
+          draft: true,
+          envSchema: {},
+          id: 'rel-1',
+          label: 'v1.0.0',
+          latest: false,
+          releaseNotes: null,
+          sourceFiles: [],
+          updatedDate: '2025-01-01T00:00:00.000Z',
+        },
+      }),
+      makeInstance('Instance B', {
+        extensionRelease: {
+          createdDate: '2025-06-01T00:00:00.000Z',
+          deprecated: false,
+          draft: true,
+          envSchema: {},
+          id: 'rel-2',
+          label: 'v2.0.0',
+          latest: false,
+          releaseNotes: null,
+          sourceFiles: [],
+          updatedDate: '2025-06-01T00:00:00.000Z',
+        },
+      }),
+    ]
+      .map((i) => JSON.stringify(i))
+      .join('\n')
+
+    mockFetch()
+
+    const {stderr} = await captureOutput(async () =>
+      ExtensionsInstancesImport.run(['--file', './export.jsonl', '--force']),
+    )
+
+    // All three are skipped (no matching extension in target hub), but their log
+    // lines appear in release-date order: A (Jan) → B (Jun) → C (Sep).
+    const posA = stderr.indexOf('Instance A')
+    const posB = stderr.indexOf('Instance B')
+    const posC = stderr.indexOf('Instance C')
+    expect(posA).toBeLessThan(posB)
+    expect(posB).toBeLessThan(posC)
+  })
 })

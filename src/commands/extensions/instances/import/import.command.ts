@@ -59,6 +59,8 @@ export default class ExtensionsInstancesImport extends BaseCommandWithProfile<ty
     })
 
     const instances = this.parseInstancesContent(contents, source)
+    // maintain order of creation for releases, so that older releases are created first
+    instances.sort((a, b) => a.extensionRelease.createdDate.localeCompare(b.extensionRelease.createdDate))
     const total = instances.length
     const instanceWord = total === 1 ? 'instance' : 'instances'
 
