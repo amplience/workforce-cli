@@ -234,6 +234,14 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends B
     return {source: 'the provided contents', value}
   }
 
+  private looksLikeFilePath(value: string): boolean {
+    // Values starting with JSON delimiters (`"`, `{`, `[`) are always raw content.
+    if (/^["{[]/.test(value)) return false
+    // True when value looks like a file path rather than raw content:
+    // no whitespace, and either contains a path separator or has a file extension.
+    return !/\s/.test(value) && (/[/\\]/.test(value) || /^[.~]/.test(value) || /\.[a-z]{1,8}$/i.test(value))
+  }
+
   /**
    * Pre-reads stdin in init() if any flag uses the "-" sentinel, so the
    * terminal is re-attached before interactive prompts run in run(). This
@@ -343,11 +351,5 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends B
     } catch {
       return false
     }
-  }
-
-  // True when value looks like a file path rather than raw content:
-  // no whitespace, and either contains a path separator or has a file extension.
-  private looksLikeFilePath(value: string): boolean {
-    return !/\s/.test(value) && (/[/\\]/.test(value) || /^[.~]/.test(value) || /\.[a-z]{1,8}$/i.test(value))
   }
 }
