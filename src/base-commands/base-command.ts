@@ -2,6 +2,7 @@ import {Command, Flags} from '@oclif/core'
 
 import {getApiErrorMessage} from '../lib/api-error.js'
 import {writeErrorReport} from '../lib/error-report.js'
+import {Spinner} from '../lib/progress.js'
 
 const ISSUES_URL = 'https://github.com/amplience/workforce-cli/issues'
 
@@ -51,6 +52,22 @@ export abstract class BaseCommand extends Command {
    */
   protected isVerbose(): boolean {
     return Boolean(process.env.DEBUG) || this.argv.includes('--verbose')
+  }
+
+  protected async withProgress<T>(message: string, fn: () => Promise<T>): Promise<T> {
+    if (this.jsonEnabled()) {
+      return fn()
+    }
+
+    const spinner = new Spinner(message).start()
+    try {
+      const result = await fn()
+      spinner.stop()
+      return result
+    } catch (error) {
+      spinner.fail()
+      throw error
+    }
   }
 
   /**

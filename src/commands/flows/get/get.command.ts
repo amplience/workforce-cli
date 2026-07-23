@@ -21,7 +21,7 @@ export default class FlowsGet extends BaseCommandWithProfile<typeof FlowsGet> {
       required: true,
     })
 
-    const flow = await fetchContentFlow(this.profile.token, id)
+    const flow = await this.withProgress('Fetching flow...', () => fetchContentFlow(this.profile.token, id))
 
     if (flow === undefined) {
       this.error(`No flow found with id "${id}". Run "workforce flows list" to see available flow IDs.`)

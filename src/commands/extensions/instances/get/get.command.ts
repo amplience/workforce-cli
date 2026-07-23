@@ -24,7 +24,9 @@ export default class ExtensionsInstancesGet extends BaseCommandWithProfile<typeo
       required: true,
     })
 
-    const instance = await fetchExtensionInstance(this.profile.token, id)
+    const instance = await this.withProgress('Fetching extension instance...', () =>
+      fetchExtensionInstance(this.profile.token, id),
+    )
 
     if (instance === undefined) {
       this.error(`No extension instance found with id "${id}"`)

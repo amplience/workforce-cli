@@ -117,14 +117,16 @@ export default class ExtensionsInstancesCreate extends BaseCommandWithProfile<ty
       return this.error('Aborted', {exit: 1})
     }
 
-    const created = await createExtensionInstance(this.profile.token, {
-      cmsHubId: this.profile.hubId,
-      description,
-      env,
-      extensionId,
-      extensionReleaseId,
-      label,
-    })
+    const created = await this.withProgress('Creating extension instance...', () =>
+      createExtensionInstance(this.profile.token, {
+        cmsHubId: this.profile.hubId,
+        description,
+        env,
+        extensionId,
+        extensionReleaseId,
+        label,
+      }),
+    )
 
     this.log(renderCreatedExtensionInstance(created))
 

@@ -133,14 +133,16 @@ export default class ExtensionsReleasesCreate extends BaseCommandWithProfile<typ
       return this.error('Aborted', {exit: 1})
     }
 
-    const created = await createExtensionRelease(this.profile.token, {
-      draft,
-      extensionId,
-      label,
-      latest,
-      releaseNotes,
-      sourceFiles,
-    })
+    const created = await this.withProgress('Creating extension release...', () =>
+      createExtensionRelease(this.profile.token, {
+        draft,
+        extensionId,
+        label,
+        latest,
+        releaseNotes,
+        sourceFiles,
+      }),
+    )
 
     this.log(renderCreatedExtensionRelease(created))
 

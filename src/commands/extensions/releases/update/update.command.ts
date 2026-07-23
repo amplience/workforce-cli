@@ -69,7 +69,9 @@ export default class ExtensionsReleasesUpdate extends BaseCommandWithProfile<typ
       return this.error('Aborted', {exit: 1})
     }
 
-    const updated = await updateExtensionRelease(this.profile.token, fields)
+    const updated = await this.withProgress('Updating extension release...', () =>
+      updateExtensionRelease(this.profile.token, fields),
+    )
 
     this.log(renderUpdatedExtensionRelease(updated))
 

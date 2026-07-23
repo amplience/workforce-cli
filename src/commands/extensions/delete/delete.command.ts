@@ -28,7 +28,7 @@ export default class ExtensionsDelete extends BaseCommandWithProfile<typeof Exte
       return this.error('Aborted', {exit: 1})
     }
 
-    const deleted = await deleteExtension(this.profile.token, id)
+    const deleted = await this.withProgress('Deleting extension...', () => deleteExtension(this.profile.token, id))
 
     this.log(deleted ? `Deleted extension "${id}"` : `Extension "${id}" was not deleted`)
 

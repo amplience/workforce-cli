@@ -745,6 +745,67 @@ workforce extensions instances list
 workforce extensions instances list --json
 ```
 
+### `workforce extensions instances export`
+
+Export all extension instances on the hub assigned to the default profile. Outputs newline-delimited JSON (one instance per line) by default, or a single JSON array with `--output json`. Redirect the output to save it to a file.
+
+```sh
+# Export all instances as newline-delimited JSON
+workforce extensions instances export
+
+# Export all instances as a single JSON array
+workforce extensions instances export --output json
+
+# Save the export to a file
+workforce extensions instances export > export.jsonl
+
+# Save a JSON array export to a file
+workforce extensions instances export --output json > export.json
+```
+
+| Flag       | Description                                 |
+| ---------- | ------------------------------------------- |
+| `--output` | Output format: `ndjson` (default) or `json` |
+
+#### Secret env var placeholders
+
+Extension instances can have env vars that are marked `writeOnly` in their schema — typically API keys, tokens, and other secrets. The Amplience API never returns the values of these fields, so the export command replaces any missing `writeOnly` field with a placeholder of the form:
+
+```
+{{WORKFORCE_CLI_ENV_SECRET:FIELD_NAME}}
+```
+
+For example, an instance with `CLIENT_SECRET` and `CLIENT_ID` env vars where `CLIENT_SECRET` is write-only would export as:
+
+```json
+{
+  "env": {
+    "CLIENT_ID": "my-client-id",
+    "CLIENT_SECRET": "{{WORKFORCE_CLI_ENV_SECRET:CLIENT_SECRET}}"
+  }
+}
+```
+
+Before importing the export into another hub (or restoring it to the same hub), placeholders must be replaced with the real secret values. You can do this in several ways:
+
+- **Manually** — find and replace all `{{WORKFORCE_CLI_ENV_SECRET:...}}` occurrences in the exported file before importing.
+- **Programmatically** — the format is designed to be easy to target with standard tools:
+
+  ```sh
+  # Replace a specific field using sed
+  sed 's/{{WORKFORCE_CLI_ENV_SECRET:CLIENT_SECRET}}/my-real-secret/g' export.jsonl > import-ready.jsonl
+
+  # Find all placeholders with grep
+  grep -o '{{WORKFORCE_CLI_ENV_SECRET:[^}]*}}' export.jsonl | sort -u
+  ```
+
+- **With `jq`** — extract and inspect placeholders across all instances:
+  ```sh
+  jq -r '.env | to_entries[] | select(.value | startswith("{{WORKFORCE_CLI_ENV_SECRET:")) | "\(.key): \(.value)"' export.jsonl
+  ```
+
+Fields that already have a value (non-`writeOnly`, or `writeOnly` fields that were set and returned by the API) are exported as-is and do not require replacement.
+
 ---
 
 ### `workforce plugins`
@@ -852,6 +913,21 @@ const replace = await this.resolveFlagBoolean('replace', {
   prompt: () => confirm({default: false, message: 'Replace flows that already exist?'}),
 })
 ```
+
+### Progress spinners
+
+Commands can display a reusable progress spinner for long-running operations. `BaseCommand` provides a `spinner()` method that returns a spinner instance with `start()`, `update()`, and `stop()` methods:
+
+```ts
+const spinner = this.spinner()
+spinner.start('Loading data...')
+// ... do async work ...
+spinner.update('Processing...')
+// ... continue work ...
+spinner.stop('Done!')
+```
+
+The spinner automatically handles rendering without interfering with command output, and is only shown when stdout is a TTY (not when piping output or running non-interactively).
 
 ### Commit Convention
 

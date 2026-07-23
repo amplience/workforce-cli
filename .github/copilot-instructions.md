@@ -127,6 +127,32 @@ Every command extends `BaseCommand` (directly, or via `BaseCommandWithProfile`),
 
 A command (or `BaseCommandWithProfile`) may override `catch()` to add a friendlier message for a specific case before delegating to `super.catch(err)`. For example, `BaseCommandWithProfile` maps a `graphql-invalid-id` error for the profile's hub to "Invalid hub ID in profile. Update it with \"workforce profiles set-hub\".", and `whoami` maps a `401`/`403` to a token-specific message. Always call `super.catch(err)` for anything you do not handle.
 
+### ApiError structure and handling
+
+The `ApiError` class (from `src/lib/graphql.ts`) carries structured error information:
+
+- **`type`**: One of `'network'`, `'http'`, `'graphql'`, or `'graphql-invalid-id'`
+- **`statusCode`** (optional): HTTP status code (e.g., `401`, `429`, `500`)
+- **Message**: Human-readable description of the error
+
+`getApiErrorMessage()` from `src/lib/api-error.ts` translates these to friendly user-facing messages:
+
+```ts
+import {getApiErrorMessage} from '../lib/api-error.ts'
+
+try {
+  await graphqlRequest(/* ... */)
+} catch (error) {
+  if (error instanceof ApiError) {
+    // ApiError becomes: "Network failure", "Rate limited", "Authentication failed", etc.
+    this.log(getApiErrorMessage(error))
+  }
+  throw error // Let BaseCommand classify and log it
+}
+```
+
+**Always throw or re-throw `ApiError`** from services and commands so `BaseCommand` can classify it. Do not flatten it to a plain `Error`.
+
 ## Commands that need the default profile
 
 Most commands operate against the hub assigned to the **default profile**. Do **not** re-implement the profile/hub lookup in each command — extend `BaseCommandWithProfile` from `src/base-commands/base-command-with-profile.ts` instead.
@@ -182,7 +208,116 @@ export default class MyCommand extends BaseCommandWithProfile<typeof MyCommand> 
 
 **When not to use it:** if a command needs to behave differently when no hub is assigned (e.g. `whoami`, which renders partial output rather than erroring), extend `BaseCommand` instead and resolve the profile manually with the helpers in `src/lib/credentials.ts`.
 
-## Resolving flag values
+## Bulk export operations
+
+Commands that export all resources of a type (e.g. `flows export`, `extensions instances export`) should output newline-delimited JSON (NDJSON) by default and support `--output json` to output a single JSON array. This pattern is useful for large datasets as it allows streaming and processing line-by-line.
+
+```ts
+export default class ExportCommand extends BaseCommandWithProfile<typeof ExportCommand> {
+  static description = 'Export all resources'
+  static enableJsonFlag = true
+  static flags = {
+    output: Flags.string({description: 'Output format: ndjson (default) or json'}),
+  }
+
+  async run(): Promise<Resource[]> {
+    const {output} = this.flags
+    const resources = await fetchAllResources(this.profile)
+
+    if (output === 'json') {
+      this.log(JSON.stringify(resources, null, 2))
+    } else {
+      // NDJSON: one JSON object per line
+      resources.forEach((resource) => this.log(JSON.stringify(resource)))
+    }
+
+    return resources
+  }
+}
+```
+
+When `--json` is set by the user, oclif automatically returns the structured data and suppresses `this.log` output, so the export format flag doesn't conflict with JSON mode.
+
+## Progress spinners
+
+Commands that perform long-running operations should use the spinner helper from `BaseCommand` to provide visual feedback. The spinner automatically adapts based on whether stdout is a TTY and doesn't interfere with piped output.
+
+```ts
+async run(): Promise<void> {
+  const spinner = this.spinner()
+  spinner.start('Loading data...')
+
+  try {
+    const data = await fetchData()
+    spinner.update('Processing...')
+    await processData(data)
+    spinner.stop('Complete!')
+  } catch (error) {
+    spinner.stop('Failed!')
+    throw error
+  }
+}
+```
+
+The spinner is only displayed when stdout is a TTY (interactive terminal), making it safe for piped output and CI environments. Use `spinner.update()` to show progress without restarting, and always call `spinner.stop()` to clean up.
+
+## Service layer patterns
+
+Extract complex data-fetching and business logic into `*.service.ts` files to keep commands thin and testable. Services should:
+
+- Handle API calls and data transformations
+- Throw `ApiError` from `src/lib/graphql.ts` for API failures (so `BaseCommand` can classify them)
+- Be stateless functions rather than classes, unless managing lifecycle (e.g. pagination state)
+- Include comprehensive test coverage with mocked API calls
+
+```ts
+// service.ts
+import {graphqlRequest, ApiError} from '../../../lib/graphql.js'
+
+export async function fetchResources(token: string, hubId: string): Promise<Resource[]> {
+  try {
+    const response = await graphqlRequest(/* ... */)
+    return response.data
+  } catch (error) {
+    // Re-throw ApiError so BaseCommand can handle it
+    if (error instanceof ApiError) throw error
+    throw new Error(`Failed to fetch resources: ${error}`)
+  }
+}
+
+// command.ts
+async run(): Promise<Resource[]> {
+  const resources = await fetchResources(this.profile.token, this.profile.hubId)
+  this.log(renderTable(resources))
+  return resources
+}
+```
+
+## Pagination patterns
+
+For commands that list paginated results:
+
+- Use `PaginatedListCommand` (in `src/base-commands/paginated-list-command.ts`) to handle cursor-based pagination
+- Support `--first`, `--last`, `--after`, `--before` flags for pagination
+- When run interactively without pagination flags, allow users to page forward/backward through results
+- Always support `--json` for machine-readable paginated output
+
+The `PaginatedListCommand` base class handles interactive pagination UI and flag parsing automatically, so commands only need to implement the data fetching:
+
+```ts
+export default class ListCommand extends PaginatedListCommand<typeof ListCommand> {
+  static description = 'List resources'
+
+  protected async fetch(cursor?: CursorInfo): Promise<PaginatedResponse<Resource>> {
+    return fetchResources(this.profile.token, this.profile.hubId, cursor)
+  }
+
+  protected async render(items: Resource[], hasMore: boolean): Promise<void> {
+    this.log(renderTable(items))
+    if (hasMore) this.log('(Use --first/--last to paginate)')
+  }
+}
+```
 
 Commands that extend `BaseCommandWithProfile` should read flag values through the `resolveFlag*` helpers rather than reading `this.flags` directly. The helpers centralise the interactive prompting, `--force` handling, `required` enforcement, file/stdin resolution and error messaging that every command needs, so behaviour stays consistent across the CLI and each command stays thin.
 

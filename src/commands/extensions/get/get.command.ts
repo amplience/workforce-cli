@@ -24,7 +24,7 @@ export default class ExtensionsGet extends BaseCommandWithProfile<typeof Extensi
       required: true,
     })
 
-    const extension = await fetchExtension(this.profile.token, id)
+    const extension = await this.withProgress('Fetching extension...', () => fetchExtension(this.profile.token, id))
 
     if (extension === undefined) {
       this.error(`No extension found with id "${id}". Run "workforce extensions list" to see available extension IDs.`)

@@ -32,12 +32,12 @@ export default class Whoami extends BaseCommand {
       this.error(`Profile "${profileName}" does not exist`)
     }
 
-    const user = await fetchViewer(profile.token)
+    const user = await this.withProgress('Fetching user...', () => fetchViewer(profile.token))
 
     let hub: WhoamiResult['hub'] = null
 
     if (profile.hubId !== undefined) {
-      const hubs = await fetchHubsWithOrganizations(profile.token)
+      const hubs = await this.withProgress('Fetching hubs...', () => fetchHubsWithOrganizations(profile.token))
       const hubMatch = hubs.find((candidate) => candidate.id === profile.hubId)
 
       if (hubMatch) {
