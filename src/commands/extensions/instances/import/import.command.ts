@@ -7,9 +7,9 @@ import type {
 } from '../../../../types/extensions.js'
 
 import {BaseCommandWithProfile} from '../../../../base-commands/base-command-with-profile.js'
-import {ImportLog} from '../../../../lib/import/import-log.js'
+import {FileLogger} from '../../../../lib/file-logger.js'
+import {emitActionLog} from '../../../../lib/import/action-log.js'
 import {forEachWithProgress} from '../../../../lib/import/progress-loop.js'
-import {Spinner} from '../../../../lib/progress.js'
 import {input} from '../../../../lib/prompts.js'
 import {fetchHubName} from '../../../profiles/profiles.service.js'
 import {fetchExtensionInstances} from '../instances.service.js'
@@ -96,7 +96,7 @@ export default class ExtensionsInstancesImport extends BaseCommandWithProfile<ty
       withDependencies,
     })
 
-    const log = ImportLog.open(
+    const log = FileLogger.open(
       this.flags['log-file'],
       `${dryRun ? 'dry run: ' : ''}import ${total} instance(s) from ${source}`,
     )
@@ -106,7 +106,13 @@ export default class ExtensionsInstancesImport extends BaseCommandWithProfile<ty
 
     const results = await forEachWithProgress<ExportedExtensionInstance, InstanceImportResult>(instances, {
       label: (instance) => `Importing instance "${instance.label}"`,
-      onResult: (result, _item, _index, spinner) => this.emitActionLog(result, dryRun, spinner, log),
+      onResult: (result, _item, _index, spinner) =>
+        emitActionLog({
+          failed: result.action === 'failed',
+          lines: formatResultLines(result, dryRun),
+          log,
+          spinner,
+        }),
       process(instance) {
         return importInstance(context, instance)
       },
@@ -120,35 +126,6 @@ export default class ExtensionsInstancesImport extends BaseCommandWithProfile<ty
     this.log(renderImportSummary(summary))
 
     return summary
-  }
-
-  private emitActionLog(
-    result: InstanceImportResult,
-    dryRun: boolean,
-    spinner: Spinner,
-    log: ImportLog | undefined,
-  ): void {
-    const lines = formatResultLines(result, dryRun)
-
-    if (log !== undefined) {
-      const infoLines = result.action === 'failed' ? lines.slice(0, -1) : lines
-      const errorLines = result.action === 'failed' ? lines.slice(-1) : []
-      if (infoLines.length > 0) log.write(infoLines)
-      if (errorLines.length > 0) log.write(errorLines, 'error')
-    }
-
-    if (process.stderr.isTTY) {
-      // Suppress detail on interactive terminals to avoid flooding; surface only failures.
-      if (result.action === 'failed') {
-        spinner.persist(lines.at(-1) as string)
-      }
-
-      return
-    }
-
-    for (const line of lines) {
-      process.stderr.write(`${line}\n`)
-    }
   }
 
   private parseInstancesContent(contents: string, source: string): ExportedExtensionInstance[] {

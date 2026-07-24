@@ -1,9 +1,9 @@
 import {Flags} from '@oclif/core'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
-import {ImportLog} from '../../../lib/import/import-log.js'
+import {FileLogger} from '../../../lib/file-logger.js'
+import {emitActionLog} from '../../../lib/import/action-log.js'
 import {forEachWithProgress} from '../../../lib/import/progress-loop.js'
-import {Spinner} from '../../../lib/progress.js'
 import {input} from '../../../lib/prompts.js'
 import {fetchHubName} from '../../profiles/profiles.service.js'
 import {buildImportSummary, formatResultLines, renderImportSummary, TemplateImportSummary} from './import.presenter.js'
@@ -78,7 +78,7 @@ export default class CustomTemplatesImport extends BaseCommandWithProfile<typeof
 
     const context = createImportContext({dryRun, existingByLabel, hubId, token})
 
-    const log = ImportLog.open(
+    const log = FileLogger.open(
       this.flags['log-file'],
       `${dryRun ? 'dry run: ' : ''}import ${total} custom template(s) from ${source}`,
     )
@@ -88,7 +88,13 @@ export default class CustomTemplatesImport extends BaseCommandWithProfile<typeof
 
     const results = await forEachWithProgress<ImportTemplate, TemplateImportResult>(templates, {
       label: (template) => `Importing template "${template.label}"`,
-      onResult: (result, _item, _index, spinner) => this.emitActionLog(result, dryRun, spinner, log),
+      onResult: (result, _item, _index, spinner) =>
+        emitActionLog({
+          failed: result.action === 'failed',
+          lines: formatResultLines(result, dryRun),
+          log,
+          spinner,
+        }),
       process(template) {
         return importTemplate(context, template)
       },
@@ -102,32 +108,6 @@ export default class CustomTemplatesImport extends BaseCommandWithProfile<typeof
     this.log(renderImportSummary(summary))
 
     return summary
-  }
-
-  private emitActionLog(
-    result: TemplateImportResult,
-    dryRun: boolean,
-    spinner: Spinner,
-    log: ImportLog | undefined,
-  ): void {
-    const lines = formatResultLines(result, dryRun)
-
-    if (log !== undefined) {
-      log.write(lines, result.action === 'failed' ? 'error' : 'info')
-    }
-
-    if (process.stderr.isTTY) {
-      // Suppress detail on interactive terminals to avoid flooding; surface only failures.
-      if (result.action === 'failed') {
-        spinner.persist(lines.at(-1) as string)
-      }
-
-      return
-    }
-
-    for (const line of lines) {
-      process.stderr.write(`${line}\n`)
-    }
   }
 
   private parseTemplatesContent(contents: string, source: string): ImportTemplate[] {

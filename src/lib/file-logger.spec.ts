@@ -3,13 +3,13 @@ import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
 
-import {ImportLog} from './import-log.js'
+import {FileLogger} from './file-logger.js'
 
-describe('ImportLog', () => {
+describe('FileLogger', () => {
   let dir: string
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'import-log-'))
+    dir = await mkdtemp(path.join(tmpdir(), 'file-logger-'))
   })
 
   afterEach(async () => {
@@ -17,12 +17,12 @@ describe('ImportLog', () => {
   })
 
   it('returns undefined when no log file is given', () => {
-    expect(ImportLog.open(undefined, 'header')).toBeUndefined()
+    expect(FileLogger.open(undefined, 'header')).toBeUndefined()
   })
 
   it('writes a header and timestamped, levelled lines', async () => {
     const file = path.join(dir, 'out.log')
-    const log = ImportLog.open(file, 'import 2 items')
+    const log = FileLogger.open(file, 'import 2 items')
     if (log === undefined) {
       throw new Error('expected a log')
     }
@@ -40,7 +40,7 @@ describe('ImportLog', () => {
   it('appends across successive opens of the same file', async () => {
     const file = path.join(dir, 'append.log')
 
-    const first = ImportLog.open(file, 'run 1')
+    const first = FileLogger.open(file, 'run 1')
     if (first === undefined) {
       throw new Error('expected a log')
     }
@@ -48,7 +48,7 @@ describe('ImportLog', () => {
     first.write(['line one'])
     await first.close()
 
-    const second = ImportLog.open(file, 'run 2')
+    const second = FileLogger.open(file, 'run 2')
     if (second === undefined) {
       throw new Error('expected a log')
     }
