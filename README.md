@@ -21,6 +21,65 @@ pnpm install
 pnpm build
 ```
 
+## Contents
+
+- [Amplience Workforce CLI](#amplience-workforce-cli)
+  - [Requirements](#requirements)
+  - [Installation](#installation)
+  - [Contents](#contents)
+  - [Usage](#usage)
+  - [Commands](#commands)
+    - [`workforce help [COMMAND]`](#workforce-help-command)
+    - [`workforce whoami`](#workforce-whoami)
+    - [`workforce profiles`](#workforce-profiles)
+    - [`workforce profiles add`](#workforce-profiles-add)
+    - [`workforce profiles list`](#workforce-profiles-list)
+    - [`workforce profiles use`](#workforce-profiles-use)
+    - [`workforce profiles remove`](#workforce-profiles-remove)
+    - [`workforce profiles set-hub`](#workforce-profiles-set-hub)
+    - [`workforce flows`](#workforce-flows)
+    - [`workforce flows list`](#workforce-flows-list)
+    - [`workforce flows get`](#workforce-flows-get)
+    - [`workforce flows create`](#workforce-flows-create)
+    - [`workforce flows update`](#workforce-flows-update)
+    - [`workforce flows delete`](#workforce-flows-delete)
+    - [`workforce flows export`](#workforce-flows-export)
+    - [`workforce flows import`](#workforce-flows-import)
+    - [`workforce flows runs list`](#workforce-flows-runs-list)
+    - [`workforce flows runs get`](#workforce-flows-runs-get)
+    - [`workforce extensions`](#workforce-extensions)
+    - [`workforce extensions list`](#workforce-extensions-list)
+    - [`workforce extensions get`](#workforce-extensions-get)
+    - [`workforce extensions create`](#workforce-extensions-create)
+    - [`workforce extensions update`](#workforce-extensions-update)
+    - [`workforce extensions delete`](#workforce-extensions-delete)
+    - [`workforce extensions releases`](#workforce-extensions-releases)
+    - [`workforce extensions releases list`](#workforce-extensions-releases-list)
+    - [`workforce extensions releases get`](#workforce-extensions-releases-get)
+    - [`workforce extensions releases create`](#workforce-extensions-releases-create)
+    - [`workforce extensions releases update`](#workforce-extensions-releases-update)
+    - [`workforce extensions releases delete`](#workforce-extensions-releases-delete)
+    - [`workforce extensions instances`](#workforce-extensions-instances)
+    - [`workforce extensions instances get`](#workforce-extensions-instances-get)
+    - [`workforce extensions instances create`](#workforce-extensions-instances-create)
+    - [`workforce extensions instances update`](#workforce-extensions-instances-update)
+    - [`workforce extensions instances delete`](#workforce-extensions-instances-delete)
+    - [`workforce extensions instances list`](#workforce-extensions-instances-list)
+    - [`workforce extensions instances export`](#workforce-extensions-instances-export)
+      - [Secret env var placeholders](#secret-env-var-placeholders)
+    - [`workforce plugins`](#workforce-plugins)
+  - [Troubleshooting](#troubleshooting)
+    - [Friendly error messages](#friendly-error-messages)
+    - [Verbose output](#verbose-output)
+    - [Error reports](#error-reports)
+  - [Development](#development)
+    - [Resolving flag values](#resolving-flag-values)
+      - [`resolveFlagValue(flagName, options)`](#resolveflagvalueflagname-options)
+      - [`resolveFlagFile(flagName, options)`](#resolveflagfileflagname-options)
+      - [`resolveFlagBoolean(flagName, options)`](#resolveflagbooleanflagname-options)
+    - [Progress spinners](#progress-spinners)
+    - [Commit Convention](#commit-convention)
+
 ## Usage
 
 ```sh
@@ -170,12 +229,13 @@ workforce flows list --first 10 --after Y3Vyc29yOjEw
 workforce flows list --last 10 --before Y3Vyc29yOjEw
 ```
 
-| Flag       | Description                             |
-| ---------- | --------------------------------------- |
-| `--first`  | Number of flows to fetch from the start |
-| `--last`   | Number of flows to fetch from the end   |
-| `--after`  | Fetch flows after this cursor           |
-| `--before` | Fetch flows before this cursor          |
+| Flag        | Description                                   |
+| ----------- | --------------------------------------------- |
+| `--first`   | Number of flows to fetch from the start       |
+| `--last`    | Number of flows to fetch from the end         |
+| `--after`   | Fetch flows after this cursor                 |
+| `--before`  | Fetch flows before this cursor                |
+| `--profile` | Profile to use instead of the default profile |
 
 ### `workforce flows get`
 
@@ -183,11 +243,15 @@ Get a single content flow by its id. The `flow` field is returned as an escaped 
 
 ```sh
 workforce flows get --id <flow-id>
+
+# Interactive (prompts for the id)
+workforce flows get
 ```
 
-| Flag   | Alias | Description                     |
-| ------ | ----- | ------------------------------- |
-| `--id` | `-i`  | ID of the content flow to fetch |
+| Flag        | Alias | Description                                   |
+| ----------- | ----- | --------------------------------------------- |
+| `--id`      | `-i`  | ID of the content flow to fetch               |
+| `--profile` |       | Profile to use instead of the default profile |
 
 ### `workforce flows create`
 
@@ -223,6 +287,7 @@ workforce flows create
 | `--description` | `-d`  | Description of the content flow                                                  |
 | `--flow`        | `-f`  | The flow definition as an escaped JSON string, or a path to a file containing it |
 | `--force`       |       | Skip the confirmation prompt                                                     |
+| `--profile`     |       | Profile to use instead of the default profile                                    |
 
 ### `workforce flows update`
 
@@ -242,11 +307,14 @@ workforce flows update --id <flow-id> --flow "<escaped flow JSON string>"
 # Read the escaped flow JSON from a file (path or inline contents both work)
 workforce flows update --id <flow-id> --flow ./flow.json
 
-# Update a flow interactively (prompts for the new values)
-workforce flows update --id <flow-id>
-
 # Update a flow from a JSON file
 workforce flows update --file ./flow.json
+
+# Interactive (prompts for the new values)
+workforce flows update --id <flow-id>
+
+# Interactive (prompts for the id and new values)
+workforce flows update
 ```
 
 | Flag            | Alias | Description                                                                      |
@@ -257,6 +325,7 @@ workforce flows update --file ./flow.json
 | `--flow`        | `-f`  | New flow definition as an escaped JSON string, or a path to a file containing it |
 | `--file`        | `-F`  | Path to a JSON file with the flow data to update (excludes the above)            |
 | `--force`       |       | Skip the confirmation prompt                                                     |
+| `--profile`     |       | Profile to use instead of the default profile                                    |
 
 ### `workforce flows delete`
 
@@ -273,10 +342,11 @@ workforce flows delete --id <flow-id> --force
 workforce flows delete
 ```
 
-| Flag      | Alias | Description                      |
-| --------- | ----- | -------------------------------- |
-| `--id`    | `-i`  | ID of the content flow to delete |
-| `--force` |       | Skip the confirmation prompt     |
+| Flag        | Alias | Description                                   |
+| ----------- | ----- | --------------------------------------------- |
+| `--id`      | `-i`  | ID of the content flow to delete              |
+| `--force`   |       | Skip the confirmation prompt                  |
+| `--profile` |       | Profile to use instead of the default profile |
 
 ### `workforce flows export`
 
@@ -296,9 +366,10 @@ workforce flows export > export.jsonl
 workforce flows export --output json > export.json
 ```
 
-| Flag       | Description                                 |
-| ---------- | ------------------------------------------- |
-| `--output` | Output format: `ndjson` (default) or `json` |
+| Flag        | Description                                   |
+| ----------- | --------------------------------------------- |
+| `--output`  | Output format: `ndjson` (default) or `json`   |
+| `--profile` | Profile to use instead of the default profile |
 
 ### `workforce flows import`
 
@@ -335,6 +406,7 @@ workforce flows import
 | `--file`    | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import |
 | `--replace` | `-r`  | Replace flows that already exist on the hub                          |
 | `--force`   | `-f`  | Skip the confirmation prompt                                         |
+| `--profile` |       | Profile to use instead of the default profile                        |
 
 ### `workforce flows runs list`
 
@@ -354,12 +426,13 @@ workforce flows runs list --first 10 --after Y3Vyc29yOjEw
 workforce flows runs list --last 10 --before Y3Vyc29yOjEw
 ```
 
-| Flag       | Description                            |
-| ---------- | -------------------------------------- |
-| `--first`  | Number of runs to fetch from the start |
-| `--last`   | Number of runs to fetch from the end   |
-| `--after`  | Fetch runs after this cursor           |
-| `--before` | Fetch runs before this cursor          |
+| Flag        | Description                                   |
+| ----------- | --------------------------------------------- |
+| `--first`   | Number of runs to fetch from the start        |
+| `--last`    | Number of runs to fetch from the end          |
+| `--after`   | Fetch runs after this cursor                  |
+| `--before`  | Fetch runs before this cursor                 |
+| `--profile` | Profile to use instead of the default profile |
 
 ### `workforce flows runs get`
 
@@ -367,11 +440,15 @@ Get a single content flow run by its id.
 
 ```sh
 workforce flows runs get --id <run-id>
+
+# Interactive (prompts for the id)
+workforce flows runs get
 ```
 
-| Flag   | Alias | Description                         |
-| ------ | ----- | ----------------------------------- |
-| `--id` | `-i`  | ID of the content flow run to fetch |
+| Flag        | Alias | Description                                   |
+| ----------- | ----- | --------------------------------------------- |
+| `--id`      | `-i`  | ID of the content flow run to fetch           |
+| `--profile` |       | Profile to use instead of the default profile |
 
 ---
 
@@ -401,12 +478,13 @@ workforce extensions list --first 10 --after Y3Vyc29yOjEw
 workforce extensions list --last 10 --before Y3Vyc29yOjEw
 ```
 
-| Flag       | Description                                  |
-| ---------- | -------------------------------------------- |
-| `--first`  | Number of extensions to fetch from the start |
-| `--last`   | Number of extensions to fetch from the end   |
-| `--after`  | Fetch extensions after this cursor           |
-| `--before` | Fetch extensions before this cursor          |
+| Flag        | Description                                   |
+| ----------- | --------------------------------------------- |
+| `--first`   | Number of extensions to fetch from the start  |
+| `--last`    | Number of extensions to fetch from the end    |
+| `--after`   | Fetch extensions after this cursor            |
+| `--before`  | Fetch extensions before this cursor           |
+| `--profile` | Profile to use instead of the default profile |
 
 ### `workforce extensions get`
 
@@ -417,11 +495,15 @@ workforce extensions get --id <extension-id>
 
 # Save the full extension to a file
 workforce extensions get --id <extension-id> --json > extension.json
+
+# Interactive (prompts for the id)
+workforce extensions get
 ```
 
-| Flag   | Alias | Description                  |
-| ------ | ----- | ---------------------------- |
-| `--id` | `-i`  | ID of the extension to fetch |
+| Flag        | Alias | Description                                   |
+| ----------- | ----- | --------------------------------------------- |
+| `--id`      | `-i`  | ID of the extension to fetch                  |
+| `--profile` |       | Profile to use instead of the default profile |
 
 ### `workforce extensions create`
 
@@ -453,6 +535,7 @@ workforce extensions create
 | `--url`         | `-u`  | URL of the extension                                                              |
 | `--icon`        | `-c`  | Icon URL of the extension                                                         |
 | `--force`       |       | Skip the confirmation prompt                                                      |
+| `--profile`     |       | Profile to use instead of the default profile                                     |
 
 ### `workforce extensions update`
 
@@ -471,6 +554,12 @@ workforce extensions update --id <extension-id> --label "New label" --descriptio
 
 # Update an extension from a JSON file
 workforce extensions update --file ./extension.json
+
+# Interactive (prompts for the new values)
+workforce extensions update --id <extension-id>
+
+# Interactive (prompts for the id and new values)
+workforce extensions update
 ```
 
 | Flag            | Alias | Description                                                                |
@@ -483,6 +572,7 @@ workforce extensions update --file ./extension.json
 | `--visibility`  |       | New visibility of the extension: `PRIVATE`, `PUBLIC` or `UNLISTED`         |
 | `--file`        | `-F`  | Path to a JSON file with the extension data to update (excludes the above) |
 | `--force`       |       | Skip the confirmation prompt                                               |
+| `--profile`     |       | Profile to use instead of the default profile                              |
 
 ### `workforce extensions delete`
 
@@ -494,12 +584,16 @@ workforce extensions delete --id <extension-id>
 
 # Delete an extension without the confirmation prompt
 workforce extensions delete --id <extension-id> --force
+
+# Interactive (prompts for the id)
+workforce extensions delete
 ```
 
-| Flag      | Alias | Description                   |
-| --------- | ----- | ----------------------------- |
-| `--id`    | `-i`  | ID of the extension to delete |
-| `--force` |       | Skip the confirmation prompt  |
+| Flag        | Alias | Description                                   |
+| ----------- | ----- | --------------------------------------------- |
+| `--id`      | `-i`  | ID of the extension to delete                 |
+| `--force`   |       | Skip the confirmation prompt                  |
+| `--profile` |       | Profile to use instead of the default profile |
 
 ---
 
@@ -533,15 +627,19 @@ workforce extensions releases list --extension-id <extension-id> --first 10 --af
 
 # Page backward using a cursor
 workforce extensions releases list --extension-id <extension-id> --last 10 --before Y3Vyc29yOjEw
+
+# Interactive (prompts for the extension id, then page through results)
+workforce extensions releases list
 ```
 
-| Flag             | Alias | Description                                |
-| ---------------- | ----- | ------------------------------------------ |
-| `--extension-id` | `-e`  | ID of the extension to list releases for   |
-| `--first`        |       | Number of releases to fetch from the start |
-| `--last`         |       | Number of releases to fetch from the end   |
-| `--after`        |       | Fetch releases after this cursor           |
-| `--before`       |       | Fetch releases before this cursor          |
+| Flag             | Alias | Description                                   |
+| ---------------- | ----- | --------------------------------------------- |
+| `--extension-id` | `-e`  | ID of the extension to list releases for      |
+| `--first`        |       | Number of releases to fetch from the start    |
+| `--last`         |       | Number of releases to fetch from the end      |
+| `--after`        |       | Fetch releases after this cursor              |
+| `--before`       |       | Fetch releases before this cursor             |
+| `--profile`      |       | Profile to use instead of the default profile |
 
 ### `workforce extensions releases get`
 
@@ -552,11 +650,15 @@ workforce extensions releases get --id <release-id>
 
 # Save the full release to a file
 workforce extensions releases get --id <release-id> --json > release.json
+
+# Interactive (prompts for the id)
+workforce extensions releases get
 ```
 
-| Flag   | Alias | Description                          |
-| ------ | ----- | ------------------------------------ |
-| `--id` | `-i`  | ID of the extension release to fetch |
+| Flag        | Alias | Description                                   |
+| ----------- | ----- | --------------------------------------------- |
+| `--id`      | `-i`  | ID of the extension release to fetch          |
+| `--profile` |       | Profile to use instead of the default profile |
 
 ### `workforce extensions releases create`
 
@@ -571,6 +673,9 @@ workforce extensions releases create --extension-id <extension-id> --label "1.0.
 
 # Create and publish a "latest" release in one go
 workforce extensions releases create --extension-id <extension-id> --label "1.0.0" --source-files ./source-files.json --no-draft --latest
+
+# Interactive (prompts for the extension id, label, source files, and other properties)
+workforce extensions releases create
 ```
 
 | Flag              | Alias | Description                                                                           |
@@ -583,6 +688,7 @@ workforce extensions releases create --extension-id <extension-id> --label "1.0.
 | `--draft`         |       | Whether the release is a draft (defaults to true). Use `--no-draft` to publish        |
 | `--latest`        |       | Whether to mark the release as latest (defaults to false)                             |
 | `--force`         |       | Skip the confirmation prompt                                                          |
+| `--profile`       |       | Profile to use instead of the default profile                                         |
 
 ### `workforce extensions releases update`
 
@@ -605,6 +711,9 @@ workforce extensions releases update --id <release-id> --deprecated
 
 # Update from a JSON file
 workforce extensions releases update --file ./release.json
+
+# Interactive (prompts for the id and new values)
+workforce extensions releases update
 ```
 
 | Flag              | Alias | Description                                                                           |
@@ -618,6 +727,7 @@ workforce extensions releases update --file ./release.json
 | `--deprecated`    |       | Whether the release is archived. Use `--deprecated` to archive it                     |
 | `--file`          | `-F`  | Path to a JSON file with the release data to update (excludes the above)              |
 | `--force`         |       | Skip the confirmation prompt                                                          |
+| `--profile`       |       | Profile to use instead of the default profile                                         |
 
 ### `workforce extensions releases delete`
 
@@ -629,12 +739,16 @@ workforce extensions releases delete --id <release-id>
 
 # Delete a release without the confirmation prompt
 workforce extensions releases delete --id <release-id> --force
+
+# Interactive (prompts for the id)
+workforce extensions releases delete
 ```
 
-| Flag      | Alias | Description                           |
-| --------- | ----- | ------------------------------------- |
-| `--id`    | `-i`  | ID of the extension release to delete |
-| `--force` |       | Skip the confirmation prompt          |
+| Flag        | Alias | Description                                   |
+| ----------- | ----- | --------------------------------------------- |
+| `--id`      | `-i`  | ID of the extension release to delete         |
+| `--force`   |       | Skip the confirmation prompt                  |
+| `--profile` |       | Profile to use instead of the default profile |
 
 ---
 
@@ -655,11 +769,15 @@ workforce extensions instances get --id <instance-id>
 
 # Save the full instance to a file
 workforce extensions instances get --id <instance-id> --json > instance.json
+
+# Interactive (prompts for the id)
+workforce extensions instances get
 ```
 
-| Flag   | Alias | Description                           |
-| ------ | ----- | ------------------------------------- |
-| `--id` | `-i`  | ID of the extension instance to fetch |
+| Flag        | Alias | Description                                   |
+| ----------- | ----- | --------------------------------------------- |
+| `--id`      | `-i`  | ID of the extension instance to fetch         |
+| `--profile` |       | Profile to use instead of the default profile |
 
 ### `workforce extensions instances create`
 
@@ -674,6 +792,9 @@ workforce extensions instances create --extension-id <extension-id> --label "My 
 
 # Pin the instance to a specific release and pass env inline
 workforce extensions instances create --extension-id <extension-id> --label "My instance" --env '{"key":"value"}' --extension-release-id <release-id>
+
+# Interactive (prompts for the extension id, label, env, and other properties)
+workforce extensions instances create
 ```
 
 | Flag                     | Alias | Description                                                                      |
@@ -685,6 +806,7 @@ workforce extensions instances create --extension-id <extension-id> --label "My 
 | `--description`          | `-d`  | Description of the instance                                                      |
 | `--extension-release-id` | `-r`  | ID of the extension release to pin the instance to                               |
 | `--force`                |       | Skip the confirmation prompt                                                     |
+| `--profile`              |       | Profile to use instead of the default profile                                    |
 
 ### `workforce extensions instances update`
 
@@ -704,6 +826,9 @@ workforce extensions instances update --id <instance-id> --extension-release-id 
 
 # Update from a JSON file
 workforce extensions instances update --file ./instance.json
+
+# Interactive (prompts for the id and new values)
+workforce extensions instances update
 ```
 
 | Flag                     | Alias | Description                                                                |
@@ -715,6 +840,7 @@ workforce extensions instances update --file ./instance.json
 | `--extension-release-id` | `-r`  | ID of the extension release to pin the instance to                         |
 | `--file`                 | `-F`  | Path to a JSON file with the instance data to update (excludes the above)  |
 | `--force`                |       | Skip the confirmation prompt                                               |
+| `--profile`              |       | Profile to use instead of the default profile                              |
 
 ### `workforce extensions instances delete`
 
@@ -726,16 +852,20 @@ workforce extensions instances delete --id <instance-id>
 
 # Delete an instance without the confirmation prompt
 workforce extensions instances delete --id <instance-id> --force
+
+# Interactive (prompts for the id)
+workforce extensions instances delete
 ```
 
-| Flag      | Alias | Description                            |
-| --------- | ----- | -------------------------------------- |
-| `--id`    | `-i`  | ID of the extension instance to delete |
-| `--force` |       | Skip the confirmation prompt           |
+| Flag        | Alias | Description                                   |
+| ----------- | ----- | --------------------------------------------- |
+| `--id`      | `-i`  | ID of the extension instance to delete        |
+| `--force`   |       | Skip the confirmation prompt                  |
+| `--profile` |       | Profile to use instead of the default profile |
 
 ### `workforce extensions instances list`
 
-List every extension instance on the hub assigned to the default profile. The Amplience API returns all instances for a hub as a single list, so this command is not paginated. Supports `--json` for machine-readable output.
+List every extension instance on the hub assigned to the default profile. The Amplience API returns all instances for a hub as a single list. Supports `--json` for machine-readable output.
 
 ```sh
 # List extension instances
@@ -763,9 +893,10 @@ workforce extensions instances export > export.jsonl
 workforce extensions instances export --output json > export.json
 ```
 
-| Flag       | Description                                 |
-| ---------- | ------------------------------------------- |
-| `--output` | Output format: `ndjson` (default) or `json` |
+| Flag        | Description                                   |
+| ----------- | --------------------------------------------- |
+| `--output`  | Output format: `ndjson` (default) or `json`   |
+| `--profile` | Profile to use instead of the default profile |
 
 #### Secret env var placeholders
 
