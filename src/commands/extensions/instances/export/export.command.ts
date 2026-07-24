@@ -1,8 +1,10 @@
 import {Flags} from '@oclif/core'
 
+import type {ExportFormat} from '../../../../lib/export.js'
 import type {ExportedExtensionInstance} from '../../../../types/extensions.js'
 
 import {BaseCommandWithProfile} from '../../../../base-commands/base-command-with-profile.js'
+import {formatExport} from '../../../../lib/export.js'
 import {fetchExtensionInstancesForExport} from './export.service.js'
 
 export default class ExtensionsInstancesExport extends BaseCommandWithProfile<typeof ExtensionsInstancesExport> {
@@ -30,12 +32,7 @@ export default class ExtensionsInstancesExport extends BaseCommandWithProfile<ty
       fetchExtensionInstancesForExport(token, hubId),
     )
 
-    const output =
-      format === 'json'
-        ? JSON.stringify(instances, null, 2)
-        : instances.map((instance) => JSON.stringify(instance)).join('\n')
-
-    this.log(output)
+    this.log(formatExport(instances, format as ExportFormat))
 
     return instances
   }
