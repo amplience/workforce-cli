@@ -157,7 +157,9 @@ describe('custom-templates service', () => {
     it('converts image fields inside configuration.inputFields', () => {
       const result = parseCustomTemplateFile({
         configuration: {
-          inputFields: [{__typename: 'ContentGenerationBriefTemplateImageField', label: 'Product Image', name: 'productImage'}],
+          inputFields: [
+            {__typename: 'ContentGenerationBriefTemplateImageField', label: 'Product Image', name: 'productImage'},
+          ],
           instructions: 'Do it',
         },
       })
@@ -168,7 +170,9 @@ describe('custom-templates service', () => {
     it('converts keyValue fields inside configuration.inputFields', () => {
       const result = parseCustomTemplateFile({
         configuration: {
-          inputFields: [{__typename: 'ContentGenerationBriefTemplateKeyValueField', label: 'Product Table', name: 'productTable'}],
+          inputFields: [
+            {__typename: 'ContentGenerationBriefTemplateKeyValueField', label: 'Product Table', name: 'productTable'},
+          ],
           instructions: 'Do it',
         },
       })
@@ -180,9 +184,24 @@ describe('custom-templates service', () => {
       const result = parseCustomTemplateFile({
         configuration: {
           inputFields: [
-            {__typename: 'ContentGenerationBriefTemplateTextField', format: 'SINGLE_LINE', label: 'Product ID', name: 'productId'},
-            {__typename: 'ContentGenerationBriefTemplateTextField', format: 'MULTI_LINE', label: 'Product Multi Line', name: 'productMultiLine'},
-            {__typename: 'ContentGenerationBriefTemplateTextField', format: 'MARKDOWN', label: 'Product Rich Text', name: 'productRichText'},
+            {
+              __typename: 'ContentGenerationBriefTemplateTextField',
+              format: 'SINGLE_LINE',
+              label: 'Product ID',
+              name: 'productId',
+            },
+            {
+              __typename: 'ContentGenerationBriefTemplateTextField',
+              format: 'MULTI_LINE',
+              label: 'Product Multi Line',
+              name: 'productMultiLine',
+            },
+            {
+              __typename: 'ContentGenerationBriefTemplateTextField',
+              format: 'MARKDOWN',
+              label: 'Product Rich Text',
+              name: 'productRichText',
+            },
             {__typename: 'ContentGenerationBriefTemplateImageField', label: 'Product Image', name: 'productImage'},
             {__typename: 'ContentGenerationBriefTemplateKeyValueField', label: 'Product Table', name: 'productTable'},
           ],

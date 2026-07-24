@@ -21,12 +21,15 @@ export type ParsedCustomTemplateFile = {
   label?: string
 }
 
+/** Return the value when it is a string, otherwise `undefined`. */
+const asString = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
+
 /**
  * Extract the common optional fields from a value parsed out of a custom
  * template JSON file. Converts `configuration.inputFields` via
  * `toInputFieldsInput` and reads `defaultModel.id` from the nested object.
- * Throws when `configuration.inputFields` contains an unsupported field type
- * so the caller can surface the error with its source description.
+ * Throws when `configuration.inputFields` contains an unsupported field type so
+ * the caller can surface the error with its source description.
  */
 export function parseCustomTemplateFile(parsed: unknown): ParsedCustomTemplateFile {
   const data = parsed as {
@@ -45,14 +48,14 @@ export function parseCustomTemplateFile(parsed: unknown): ParsedCustomTemplateFi
   }
 
   return {
-    category: typeof data?.category === 'string' ? data.category : undefined,
-    defaultModelId: typeof data?.defaultModel?.id === 'string' ? data.defaultModel.id : undefined,
-    description: typeof data?.description === 'string' ? data.description : undefined,
-    id: typeof data?.id === 'string' ? data.id : undefined,
-    imageUrl: typeof data?.imageUrl === 'string' ? data.imageUrl : undefined,
+    category: asString(data?.category),
+    defaultModelId: asString(data?.defaultModel?.id),
+    description: asString(data?.description),
+    id: asString(data?.id),
+    imageUrl: asString(data?.imageUrl),
     inputFields,
-    instructions: typeof data?.configuration?.instructions === 'string' ? data.configuration.instructions : undefined,
-    label: typeof data?.label === 'string' ? data.label : undefined,
+    instructions: asString(data?.configuration?.instructions),
+    label: asString(data?.label),
   }
 }
 
