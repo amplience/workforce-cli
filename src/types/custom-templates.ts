@@ -46,9 +46,30 @@ export type CustomTemplateTextFieldInput = {
   }
 }
 
+/** An image input field in the shape expected by the create/update mutations. */
+export type CustomTemplateImageFieldInput = {
+  image: {
+    label: string
+    name: string
+  }
+}
+
+/** A key/value input field in the shape expected by the create/update mutations. */
+export type CustomTemplateKeyValueFieldInput = {
+  keyValue: {
+    label: string
+    name: string
+  }
+}
+
 /**
- * An input field in the shape expected by the create/update mutations. Only text
- * fields are supported today; other field types cause a clear error rather than
- * being silently dropped.
+ * An input field in the shape expected by the create/update mutations. Each
+ * field is wrapped by a key naming its type (`text`, `image`, `keyValue`, …);
+ * only text fields carry a `format`. The set of field types is open-ended, so
+ * this covers the known types while conversion derives the wrapper key from the
+ * API `__typename` for any others.
  */
-export type CustomTemplateInputFieldInput = CustomTemplateTextFieldInput
+export type CustomTemplateInputFieldInput =
+  | CustomTemplateImageFieldInput
+  | CustomTemplateKeyValueFieldInput
+  | CustomTemplateTextFieldInput

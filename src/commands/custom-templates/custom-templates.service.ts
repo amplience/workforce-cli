@@ -4,9 +4,64 @@ import type {
   CustomTemplateInputFieldInput,
 } from '../../types/custom-templates.js'
 
+/**
+ * The common set of optional fields that can be read from a custom template
+ * JSON file (as produced by `custom-templates get --json` or `export`).
+ * All fields are optional here; each caller enforces which ones are required
+ * for its operation.
+ */
+export type ParsedCustomTemplateFile = {
+  category?: string
+  defaultModelId?: string
+  description?: string
+  id?: string
+  imageUrl?: string
+  inputFields?: CustomTemplateInputFieldInput[]
+  instructions?: string
+  label?: string
+}
+
+/**
+ * Extract the common optional fields from a value parsed out of a custom
+ * template JSON file. Converts `configuration.inputFields` via
+ * `toInputFieldsInput` and reads `defaultModel.id` from the nested object.
+ * Throws when `configuration.inputFields` contains an unsupported field type
+ * so the caller can surface the error with its source description.
+ */
+export function parseCustomTemplateFile(parsed: unknown): ParsedCustomTemplateFile {
+  const data = parsed as {
+    category?: unknown
+    configuration?: {inputFields?: unknown; instructions?: unknown}
+    defaultModel?: null | {id?: unknown}
+    description?: unknown
+    id?: unknown
+    imageUrl?: unknown
+    label?: unknown
+  }
+
+  let inputFields: CustomTemplateInputFieldInput[] | undefined
+  if (data?.configuration?.inputFields !== undefined) {
+    inputFields = toInputFieldsInput(data.configuration.inputFields as CustomTemplateInputField[])
+  }
+
+  return {
+    category: typeof data?.category === 'string' ? data.category : undefined,
+    defaultModelId: typeof data?.defaultModel?.id === 'string' ? data.defaultModel.id : undefined,
+    description: typeof data?.description === 'string' ? data.description : undefined,
+    id: typeof data?.id === 'string' ? data.id : undefined,
+    imageUrl: typeof data?.imageUrl === 'string' ? data.imageUrl : undefined,
+    inputFields,
+    instructions: typeof data?.configuration?.instructions === 'string' ? data.configuration.instructions : undefined,
+    label: typeof data?.label === 'string' ? data.label : undefined,
+  }
+}
+
 import {graphqlRequest} from '../../lib/graphql.js'
 
 const TEXT_FIELD_TYPENAME = 'ContentGenerationBriefTemplateTextField'
+
+const FIELD_TYPENAME_PREFIX = 'ContentGenerationBriefTemplate'
+const FIELD_TYPENAME_SUFFIX = 'Field'
 
 /**
  * GraphQL selection set for every top-level property of the
@@ -41,18 +96,50 @@ export const CUSTOM_TEMPLATE_FIELDS = `createdDate
 
 /**
  * Convert the `configuration.inputFields` returned by the API into the wrapped
- * shape the create/update mutations expect (e.g. `{text: {label, name,
- * format}}`). Only text fields are supported; any other field type throws so the
- * caller can surface a clear error rather than silently dropping a field.
+ * shape the create/update mutations expect. Each field is wrapped by a key
+ * naming its type — `text`, `image`, `keyValue`, … — derived from the API
+ * `__typename` (e.g. `ContentGenerationBriefTemplateImageField` → `image`). Only
+ * text fields carry a `format`, which is included when present. A `__typename`
+ * that does not follow the `ContentGenerationBriefTemplate<Type>Field`
+ * convention throws so the caller can surface a clear error rather than silently
+ * dropping a field.
  */
 export function toInputFieldsInput(fields: CustomTemplateInputField[]): CustomTemplateInputFieldInput[] {
   return fields.map((field) => {
-    if (field.__typename === TEXT_FIELD_TYPENAME) {
-      return {text: {format: field.format ?? 'SINGLE_LINE', label: field.label, name: field.name}}
+    const key = inputFieldKey(field.__typename, field.name)
+
+    const inner: {format?: string; label: string; name: string} = {label: field.label, name: field.name}
+    if (field.format !== undefined) {
+      inner.format = field.format
     }
 
-    throw new Error(`Unsupported input field type "${field.__typename}" for field "${field.name}"`)
+    return {[key]: inner} as CustomTemplateInputFieldInput
   })
+}
+
+/**
+ * Derive the create/update input wrapper key for a field from its API
+ * `__typename`, by stripping the `ContentGenerationBriefTemplate` prefix and
+ * `Field` suffix and lower-casing the first letter (e.g. `…TextField` → `text`,
+ * `…KeyValueField` → `keyValue`). Throws for a `__typename` that does not follow
+ * that convention.
+ */
+function inputFieldKey(typename: string, fieldName: string): string {
+  if (
+    typeof typename !== 'string' ||
+    !typename.startsWith(FIELD_TYPENAME_PREFIX) ||
+    !typename.endsWith(FIELD_TYPENAME_SUFFIX)
+  ) {
+    throw new Error(`Unsupported input field type "${typename}" for field "${fieldName}"`)
+  }
+
+  const middle = typename.slice(FIELD_TYPENAME_PREFIX.length, typename.length - FIELD_TYPENAME_SUFFIX.length)
+
+  if (middle.length === 0) {
+    throw new Error(`Unsupported input field type "${typename}" for field "${fieldName}"`)
+  }
+
+  return middle.charAt(0).toLowerCase() + middle.slice(1)
 }
 
 /**
