@@ -156,3 +156,77 @@ export async function createAudience(token: string, input: CreateAudienceInput):
 
   return data.createContentGenerationAudience as Audience
 }
+
+/**
+ * Fetch every audience for the given hub by paginating forward through all
+ * pages. Used when an operation needs the full list (e.g. matching an audience
+ * by id or label), since the API has no "get audience by id" query.
+ */
+export async function fetchAllAudiences(token: string, hubId: string): Promise<Audience[]> {
+  const all: Audience[] = []
+
+  let after: string | undefined
+
+  // Keep requesting pages until the API reports that no further pages remain.
+  let hasNextPage = true
+  while (hasNextPage) {
+    // eslint-disable-next-line no-await-in-loop
+    const page = await fetchAudiences(token, hubId, {after, first: 50})
+
+    all.push(...page.audiences)
+
+    hasNextPage = page.pageInfo.hasNextPage
+    after = page.pageInfo.endCursor ?? undefined
+
+    if (after === undefined) {
+      break
+    }
+  }
+
+  return all
+}
+
+export type UpdateAudienceInput = {
+  ageRangeMax: number
+  ageRangeMin: number
+  description?: string
+  gender: string
+  id: string
+  label: string
+}
+
+type UpdateAudienceResponse = {
+  updateContentGenerationAudience?: Audience
+}
+
+const UPDATE_AUDIENCE_MUTATION = `mutation UpdateContentGenerationAudience($input: UpdateContentGenerationAudienceInput!) {
+  updateContentGenerationAudience(input: $input) {
+    ${AUDIENCE_FIELDS}
+  }
+}`
+
+/**
+ * Update an audience via the Amplience GraphQL API. The API requires the full
+ * set of fields (`id`, `label`, `ageRangeMin`, `ageRangeMax`, `gender`), so
+ * callers must merge any overrides onto the existing audience before calling
+ * this. `description` is optional and only included when present.
+ */
+export async function updateAudience(token: string, input: UpdateAudienceInput): Promise<Audience> {
+  const mutationInput: Record<string, unknown> = {
+    ageRangeMax: input.ageRangeMax,
+    ageRangeMin: input.ageRangeMin,
+    gender: input.gender,
+    id: input.id,
+    label: input.label,
+  }
+
+  if (input.description !== undefined) {
+    mutationInput.description = input.description
+  }
+
+  const data = await graphqlRequest<UpdateAudienceResponse>(token, UPDATE_AUDIENCE_MUTATION, 'update audience', {
+    input: mutationInput,
+  })
+
+  return data.updateContentGenerationAudience as Audience
+}
