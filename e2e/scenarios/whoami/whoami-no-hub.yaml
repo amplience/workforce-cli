@@ -37,4 +37,4 @@ expect:
     contains:
       - Ada Lovelace
       - ada@example.com
-      - No hub assigned
+      - No hub assigned. Assign one with "workforce profiles set-hub".
