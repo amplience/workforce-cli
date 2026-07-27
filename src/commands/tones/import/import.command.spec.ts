@@ -1,0 +1,176 @@
+import {captureOutput} from '@oclif/test'
+import {readFile, stat, writeFile} from 'node:fs/promises'
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+
+import {confirm} from '../../../lib/prompts.js'
+import TonesImport from './import.command.js'
+
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs/promises')>()
+  return {
+    ...actual,
+    mkdir: vi.fn(),
+    readFile: vi.fn(),
+    stat: vi.fn(),
+    writeFile: vi.fn(),
+  }
+})
+
+vi.mock('../../../lib/prompts.js', () => ({
+  confirm: vi.fn(),
+  input: vi.fn(),
+}))
+
+const readFileMock = vi.mocked(readFile)
+const statMock = vi.mocked(stat)
+const writeFileMock = vi.mocked(writeFile)
+const confirmMock = vi.mocked(confirm)
+
+const existingLabel = 'Existing tone'
+const existingToneId = 'tone-existing'
+
+type FetchCall = [string, {body: string}]
+
+// Responds to the list query (used to discover existing tones by label) and to
+// the create/update mutations based on the GraphQL operation in the request body.
+function mockFetch(): void {
+  const fetchMock = vi.fn(async (_url: string, init: {body: string}) => {
+    const {query} = JSON.parse(init.body) as {query: string}
+
+    if (query.includes('GetContentGenerationTones')) {
+      return {
+        json: async () => ({
+          data: {
+            node: {
+              contentGenerationTones: {
+                edges: [{node: {description: 'Existing description', id: existingToneId, label: existingLabel}}],
+                pageInfo: {endCursor: null, hasNextPage: false, hasPreviousPage: false, startCursor: null},
+              },
+            },
+          },
+        }),
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+      }
+    }
+
+    if (query.includes('UpdateContentGenerationTone')) {
+      return {
+        json: async () => ({data: {updateContentGenerationTone: {id: existingToneId}}}),
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+      }
+    }
+
+    return {
+      json: async () => ({data: {createContentGenerationTone: {id: 'tone-new'}}}),
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+    }
+  })
+  vi.stubGlobal('fetch', fetchMock)
+}
+
+const importFile = [
+  JSON.stringify({description: 'A brand new voice', label: 'New tone'}),
+  JSON.stringify({description: 'Updated existing description', label: existingLabel}),
+].join('\n')
+
+describe('tones import', () => {
+  let originalColumns: string | undefined
+  let storedProfiles: string | undefined
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    confirmMock.mockResolvedValue(true)
+
+    statMock.mockImplementation(async () => ({isFile: () => true}) as Awaited<ReturnType<typeof stat>>)
+
+    originalColumns = process.env.COLUMNS
+    process.env.COLUMNS = '200'
+
+    readFileMock.mockImplementation(async (filePath) => {
+      if (!String(filePath).endsWith('credentials.json')) {
+        return importFile
+      }
+
+      if (storedProfiles === undefined) {
+        const error = new Error('ENOENT') as Error & {code: string}
+        error.code = 'ENOENT'
+        throw error
+      }
+
+      return storedProfiles
+    })
+
+    writeFileMock.mockImplementation(async (_path, data) => {
+      storedProfiles = data as string
+    })
+  })
+
+  afterEach(() => {
+    process.env.COLUMNS = originalColumns
+    vi.clearAllMocks()
+    vi.unstubAllGlobals()
+    storedProfiles = undefined
+  })
+
+  it('errors when no default profile is set', async () => {
+    const {error} = await captureOutput(async () => TonesImport.run(['--file', './export.jsonl', '--force']))
+    expect(error?.message).to.contain('No default profile is set')
+  })
+
+  it('creates new tones and skips existing ones without --replace', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockFetch()
+
+    const {stdout} = await captureOutput(async () => TonesImport.run(['--file', './export.jsonl', '--force']))
+
+    expect(stdout).to.contain('Created')
+    expect(stdout).to.contain('Skipped')
+
+    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+    const bodies = (fetchMock.mock.calls as FetchCall[]).map(([, init]) => init.body)
+    // The existing tone must not be updated when --replace is not set.
+    expect(bodies.some((body) => body.includes('UpdateContentGenerationTone'))).toBe(false)
+    expect(bodies.some((body) => body.includes('CreateContentGenerationTone'))).toBe(true)
+  })
+
+  it('updates existing tones matched by label with --replace', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockFetch()
+
+    await captureOutput(async () => TonesImport.run(['--file', './export.jsonl', '--replace', '--force']))
+
+    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+    const calls = fetchMock.mock.calls as FetchCall[]
+    const updateCall = calls.find(([, init]) => init.body.includes('UpdateContentGenerationTone'))
+
+    expect(updateCall).toBeDefined()
+    const {variables} = JSON.parse(updateCall![1].body) as {variables: {input: Record<string, unknown>}}
+    // Matched by label, so the existing tone's id is used for the update.
+    expect(variables.input).toEqual({
+      description: 'Updated existing description',
+      id: existingToneId,
+      label: existingLabel,
+    })
+  })
+
+  it('errors when the file contains no tones', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockFetch()
+    readFileMock.mockImplementation(async (filePath) => {
+      if (!String(filePath).endsWith('credentials.json')) {
+        return '[]'
+      }
+
+      return storedProfiles as string
+    })
+
+    const {error} = await captureOutput(async () => TonesImport.run(['--file', './export.json', '--force']))
+    expect(error?.message).to.contain('No tones found')
+  })
+})
