@@ -1,3 +1,5 @@
+import type {ImportAction, ImportActionCounts} from './import.js'
+
 export type ExtensionVisibility = 'PRIVATE' | 'PUBLIC' | 'UNLISTED'
 
 /**
@@ -150,8 +152,6 @@ export type ExportedExtensionInstance = {
   updatedDate: string
 }
 
-export type ImportAction = 'created' | 'failed' | 'none' | 'skipped' | 'updated'
-
 export type DependencyImportOutcome = {
   action: ImportAction
   id?: string
@@ -168,13 +168,6 @@ export type InstanceImportResult = {
   reason?: string
   release?: DependencyImportOutcome
   releaseLabel?: string
-}
-
-export type ImportActionCounts = {
-  created: number
-  failed: number
-  skipped: number
-  updated: number
 }
 
 export type InstanceImportSummary = {
