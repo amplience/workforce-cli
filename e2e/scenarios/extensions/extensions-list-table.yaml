@@ -1,0 +1,43 @@
+# Example scenario: `extensions list` renders a table of extensions.
+name: extensions list shows extensions in a table
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: ListExtensions
+    response:
+      node:
+        extensions:
+          pageInfo:
+            hasNextPage: false
+            hasPreviousPage: false
+            startCursor: null
+            endCursor: null
+          edges:
+            - node:
+                id: ext-1
+                label: Promo Banner
+                description: A sample extension used in e2e tests
+                url: https://example.com/extensions/promo-banner
+                icon: https://example.com/extensions/icon.png
+                visibility: PRIVATE
+                createdDate: '2026-01-01T00:00:00.000Z'
+                updatedDate: '2026-01-02T00:00:00.000Z'
+                cmsHub:
+                  id: hub-123
+                organization:
+                  id: org-123
+
+command: extensions list
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - ext-1
+      - Promo Banner
+      - PRIVATE
