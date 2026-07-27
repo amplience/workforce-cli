@@ -182,6 +182,10 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends B
       }
     }
 
+    if (typeof value === 'string' && this.looksLikeFilePath(value)) {
+      return this.error(`File not found: "${value}"`)
+    }
+
     return {source: 'the provided contents', value}
   }
 
@@ -228,6 +232,14 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends B
     }
 
     return {source: 'the provided contents', value}
+  }
+
+  private looksLikeFilePath(value: string): boolean {
+    // Values starting with JSON delimiters (`"`, `{`, `[`) are always raw content.
+    if (/^["{[]/.test(value)) return false
+    // True when value looks like a file path rather than raw content:
+    // no whitespace, and either contains a path separator or has a file extension.
+    return !/\s/.test(value) && (/[/\\]/.test(value) || /^[.~]/.test(value) || /\.[a-z]{1,8}$/i.test(value))
   }
 
   /**

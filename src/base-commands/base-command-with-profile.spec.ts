@@ -327,6 +327,13 @@ describe('BaseCommandWithProfile', () => {
       expect(JSON.parse(stdout)).toEqual({source: 'the provided contents', value: '{"raw":true}'})
     })
 
+    it('errors with "File not found" when the value looks like a missing file path', async () => {
+      statMock.mockRejectedValue(new Error('ENOENT'))
+
+      const {error} = await captureOutput(async () => ResolveFileCommand.run(['--value', 'not-found.json']))
+      expect(error?.message).toContain('File not found: "not-found.json"')
+    })
+
     it('errors when the resolved file cannot be read', async () => {
       statMock.mockResolvedValue({isFile: () => true} as Awaited<ReturnType<typeof stat>>)
       readFileMock.mockRejectedValue(new Error('EACCES'))

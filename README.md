@@ -937,6 +937,57 @@ Before importing the export into another hub (or restoring it to the same hub), 
 
 Fields that already have a value (non-`writeOnly`, or `writeOnly` fields that were set and returned by the API) are exported as-is and do not require replacement.
 
+### `workforce extensions instances import`
+
+Import extension instances into the hub assigned to the default profile from a file produced by `workforce extensions instances export`. The file may be either a JSON array of instances (`--output json`) or newline-delimited JSON (`.jsonl`, the default export format).
+
+**Label-based matching** — `label` is the key used to determine whether an entity already exists in the target hub. When an instance, extension, or release with the same label is found it is updated; when none is found a new one is created. IDs are not used for matching because they are not stable across hubs.
+
+Without `--with-dependencies` (the default), every extension and release referenced in the file must already exist in the target hub (matched by label). When an extension or release is not found, the corresponding instance is skipped with a message pointing you to `--with-dependencies`.
+
+With `--with-dependencies`, the command resolves each instance's extension and release from the target hub (again by label) and creates or updates them as needed before creating or updating the instance:
+
+- An extension that does not exist is created; an existing extension is updated (label, description, url, icon, visibility synced from the export).
+- A release that does not exist is created; an existing release is updated. Releases are processed in ascending `createdDate` order (oldest first) so dependencies are always in place before they are needed.
+- Extensions and releases owned by another hub (organization-level or shared) are used as-is and never modified.
+- If a release has no source files in the export it cannot be created — the instance is skipped for that release. Re-export with source files included to avoid this.
+
+```sh
+# Import instances from an NDJSON export (extensions and releases must already exist in the target hub)
+workforce extensions instances import --file ./export.jsonl
+
+# Import instances from a JSON array export
+workforce extensions instances import --file ./export.json
+
+# Preview the changes without making them
+workforce extensions instances import --file ./export.jsonl --dry-run
+
+# Create or update extensions and releases as well as instances
+workforce extensions instances import --file ./export.jsonl --with-dependencies
+
+# Skip the confirmation prompt (for CI / scripts)
+workforce extensions instances import --file ./export.jsonl --with-dependencies --force
+
+# Append a detailed action log to a file
+workforce extensions instances import --file ./export.jsonl --log-file ./import.log
+
+# Redirect stderr separately (useful for separating progress from errors)
+workforce extensions instances import --file ./export.jsonl 2> import.log
+
+# Machine-readable JSON summary
+workforce extensions instances import --file ./export.jsonl --force --json
+```
+
+| Flag                  | Description                                                                         |
+| --------------------- | ----------------------------------------------------------------------------------- |
+| `--file`              | Path to a `.json`/`.jsonl` file, or the raw file contents, to import                |
+| `--with-dependencies` | Create or update each instance's extension and release if they do not already exist |
+| `--dry-run`           | Preview the changes without applying them                                           |
+| `--force`             | Skip the confirmation prompt                                                        |
+| `--log-file`          | Append the action log to this file, in addition to writing it to stderr             |
+
+> **Before importing:** ensure any `{{WORKFORCE_CLI_ENV_SECRET:...}}` placeholders in the export file have been replaced with real secret values. See [Secret env var placeholders](#secret-env-var-placeholders) above.
+
 ---
 
 ### `workforce plugins`
