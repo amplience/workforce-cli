@@ -179,3 +179,55 @@ export async function createBrand(token: string, input: CreateBrandInput): Promi
 
   return data.createContentGenerationBrandVoice as Brand
 }
+
+export type UpdateBrandInput = {
+  brandName?: string
+  brandRuleExclusions: string[]
+  brandRuleSubstitutions: BrandRuleSubstitution[]
+  brandValues: BrandValue[]
+  id: string
+  label: string
+  locale: string
+  tone?: string
+}
+
+type UpdateBrandResponse = {
+  updateContentGenerationBrandVoice?: Brand
+}
+
+const UPDATE_BRAND_MUTATION = `mutation UpdateContentGenerationBrandVoice($input: UpdateContentGenerationBrandVoiceInput!) {
+  updateContentGenerationBrandVoice(input: $input) {
+    ${BRAND_FIELDS}
+  }
+}`
+
+/**
+ * Update a brand via the Amplience GraphQL API. The API requires the full set of
+ * fields (`id`, `label`, `locale` and the three list fields), so callers must
+ * merge any overrides onto the existing brand before calling this. `brandName`
+ * and `tone` (a tone id) are optional and only included when present.
+ */
+export async function updateBrand(token: string, input: UpdateBrandInput): Promise<Brand> {
+  const mutationInput: Record<string, unknown> = {
+    brandRuleExclusions: input.brandRuleExclusions,
+    brandRuleSubstitutions: input.brandRuleSubstitutions,
+    brandValues: input.brandValues,
+    id: input.id,
+    label: input.label,
+    locale: input.locale,
+  }
+
+  if (input.brandName !== undefined) {
+    mutationInput.brandName = input.brandName
+  }
+
+  if (input.tone !== undefined) {
+    mutationInput.tone = input.tone
+  }
+
+  const data = await graphqlRequest<UpdateBrandResponse>(token, UPDATE_BRAND_MUTATION, 'update brand', {
+    input: mutationInput,
+  })
+
+  return data.updateContentGenerationBrandVoice as Brand
+}
