@@ -1,17 +1,15 @@
+import type {ImportActionCounts} from '../../../types/import.js'
+
 import {countsLine, emptyCounts, tally} from '../../../lib/import/counts.js'
 import {renderKeyValueTable} from '../../../lib/table.js'
 import {TemplateImportResult} from './import.service.js'
 
 const DRY_RUN_PREFIX = '[dry run] '
 
-export type TemplateImportSummary = {
-  created: number
+export type TemplateImportSummary = ImportActionCounts & {
   dryRun: boolean
-  failed: number
   results: TemplateImportResult[]
-  skipped: number
   total: number
-  updated: number
 }
 
 export function buildImportSummary(results: TemplateImportResult[], options: {dryRun: boolean}): TemplateImportSummary {

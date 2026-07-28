@@ -1,4 +1,5 @@
 import type {CustomTemplate, CustomTemplateInputFieldInput} from '../../../types/custom-templates.js'
+import type {ImportAction} from '../../../types/import.js'
 
 import {parseImportFile} from '../../../lib/import/parse-import-file.js'
 import {
@@ -19,10 +20,8 @@ export type ImportTemplate = {
   label: string
 }
 
-export type TemplateImportAction = 'created' | 'failed' | 'updated'
-
 export type TemplateImportResult = {
-  action: TemplateImportAction
+  action: ImportAction
   error?: string
   id?: string
   label: string
