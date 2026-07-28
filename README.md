@@ -1289,7 +1289,6 @@ workforce tones export > export.jsonl
 
 # Save a JSON array export to a file
 workforce tones export --output json > export.json
->>>>>>> b04e0f1 (feat: creating tones topic with create delete update export import commands)
 ```
 
 | Flag       | Description                                 |
