@@ -100,6 +100,7 @@ export type ParsedBrandFile = {
   id?: string
   label?: string
   locale?: string
+  toneDescription?: string
   toneId?: string
   toneLabel?: string
 }
@@ -114,7 +115,7 @@ export function parseBrandFile(parsed: unknown): ParsedBrandFile {
     id?: unknown
     label?: unknown
     locale?: unknown
-    tone?: null | {id?: unknown; label?: unknown}
+    tone?: null | {description?: unknown; id?: unknown; label?: unknown}
   }
 
   return {
@@ -125,6 +126,7 @@ export function parseBrandFile(parsed: unknown): ParsedBrandFile {
     id: asString(data?.id),
     label: asString(data?.label),
     locale: asString(data?.locale),
+    toneDescription: asString(data?.tone?.description),
     toneId: asString(data?.tone?.id),
     toneLabel: asString(data?.tone?.label),
   }
