@@ -12,5 +12,8 @@ export default defineConfig({
     hookTimeout: 120_000,
     include: ['e2e/**/*.spec.ts'],
     testTimeout: process.platform === 'win32' ? 110_000 : 30_000,
+    typecheck: {
+      tsconfig: './e2e/tsconfig.e2e.json',
+    },
   },
 })
