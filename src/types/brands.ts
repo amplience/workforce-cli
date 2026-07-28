@@ -1,5 +1,10 @@
-/** The tone of voice a brand may reference, by its identifying fields. */
+/**
+ * The tone of voice a brand may reference. `description` is included so an
+ * exported brand carries enough of its tone to recreate it on another hub
+ * (used by `brands import --with-dependencies`).
+ */
 export type BrandTone = {
+  description?: string
   id: string
   label: string
 }

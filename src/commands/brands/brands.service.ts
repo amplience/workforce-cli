@@ -12,6 +12,7 @@ export const BRAND_FIELDS = `id
       tone {
         id
         label
+        description
       }
       brandValues {
         label
