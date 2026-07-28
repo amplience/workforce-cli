@@ -136,9 +136,9 @@ export async function createContentGenerationTone(token: string, input: CreateTo
 }
 
 export type UpdateToneInput = {
-  description?: string
+  description: string
   id: string
-  label?: string
+  label: string
 }
 
 type UpdateContentGenerationToneResponse = {
@@ -152,22 +152,16 @@ const UPDATE_CONTENT_GENERATION_TONE_MUTATION = `mutation UpdateContentGeneratio
 }`
 
 /**
- * Update a tone of voice via the Amplience GraphQL API. Only the `id` is
- * required; `label` and `description` are optional and only the properties
- * present on `input` are included in the mutation input. Returns the updated
- * tone.
+ * Update a tone of voice via the Amplience GraphQL API. `id`, `label` and
+ * `description` are all required — the API rejects a partial update, so the full
+ * tone must be sent. Returns the updated tone.
  */
 export async function updateContentGenerationTone(token: string, input: UpdateToneInput): Promise<Tone> {
-  const mutationInput: Record<string, unknown> = {id: input.id}
-
-  if (input.label !== undefined) mutationInput.label = input.label
-  if (input.description !== undefined) mutationInput.description = input.description
-
   const data = await graphqlRequest<UpdateContentGenerationToneResponse>(
     token,
     UPDATE_CONTENT_GENERATION_TONE_MUTATION,
     'update tone',
-    {input: mutationInput},
+    {input: {description: input.description, id: input.id, label: input.label}},
   )
 
   return data.updateContentGenerationTone as Tone
