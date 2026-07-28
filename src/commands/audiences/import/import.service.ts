@@ -20,11 +20,6 @@ export type AudienceImportResult = {
   label: string
 }
 
-/**
- * Parse the contents of an import file into audience objects. The file may be
- * either a JSON array of audiences or newline-delimited JSON (`.jsonl`) with one
- * audience per line, as produced by `audiences export`.
- */
 export function parseAudiences(contents: string): ImportAudience[] {
   return parseImportFile(contents, toImportAudience, {
     arrayTypeError: 'File must contain a JSON array of audiences',
@@ -85,11 +80,6 @@ export function createImportContext(options: ImportContext): ImportContext {
   return options
 }
 
-/**
- * Import a single audience, matching by label. When an audience with the same
- * label already exists it is updated in place; otherwise it is created. When
- * `dryRun` is set the outcome is computed without calling the API.
- */
 export async function importAudience(context: ImportContext, audience: ImportAudience): Promise<AudienceImportResult> {
   const {dryRun, existingByLabel, hubId, token} = context
 

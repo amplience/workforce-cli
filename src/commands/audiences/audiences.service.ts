@@ -2,11 +2,6 @@ import type {Audience, AudiencesPage, AudiencesPagination, PageInfo} from '../..
 
 import {graphqlRequest} from '../../lib/graphql.js'
 
-/**
- * GraphQL selection set for every top-level property of the
- * `ContentGenerationAudience` type. Shared by the operations that return an
- * audience so their output shape is consistent.
- */
 export const AUDIENCE_FIELDS = `id
       label
       ageRangeMin
@@ -78,11 +73,6 @@ const asString = (value: unknown): string | undefined => (typeof value === 'stri
 /** Return the value when it is a number, otherwise `undefined`. */
 const asNumber = (value: unknown): number | undefined => (typeof value === 'number' ? value : undefined)
 
-/**
- * The set of fields that can be read from an audience JSON file (as produced by
- * `audiences list --json` or `audiences export`). All fields are optional here;
- * each caller enforces which ones are required for its operation.
- */
 export type ParsedAudienceFile = {
   ageRangeMax?: number
   ageRangeMin?: number
@@ -92,7 +82,6 @@ export type ParsedAudienceFile = {
   label?: string
 }
 
-/** Extract the audience fields from a value parsed out of an audience JSON file. */
 export function parseAudienceFile(parsed: unknown): ParsedAudienceFile {
   const data = parsed as {
     ageRangeMax?: unknown
@@ -132,11 +121,6 @@ const CREATE_AUDIENCE_MUTATION = `mutation CreateContentGenerationAudience($inpu
   }
 }`
 
-/**
- * Create an audience via the Amplience GraphQL API. `label`, `ageRangeMin`,
- * `ageRangeMax`, `gender` and `cmsHubId` are required; `description` is optional
- * and only included when present. Returns the created audience.
- */
 export async function createAudience(token: string, input: CreateAudienceInput): Promise<Audience> {
   const mutationInput: Record<string, unknown> = {
     ageRangeMax: input.ageRangeMax,
@@ -205,12 +189,6 @@ const UPDATE_AUDIENCE_MUTATION = `mutation UpdateContentGenerationAudience($inpu
   }
 }`
 
-/**
- * Update an audience via the Amplience GraphQL API. The API requires the full
- * set of fields (`id`, `label`, `ageRangeMin`, `ageRangeMax`, `gender`), so
- * callers must merge any overrides onto the existing audience before calling
- * this. `description` is optional and only included when present.
- */
 export async function updateAudience(token: string, input: UpdateAudienceInput): Promise<Audience> {
   const mutationInput: Record<string, unknown> = {
     ageRangeMax: input.ageRangeMax,
