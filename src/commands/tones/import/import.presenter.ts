@@ -2,7 +2,9 @@ import {countsLine, emptyCounts, tally} from '../../../lib/import/counts.js'
 import {renderKeyValueTable} from '../../../lib/table.js'
 import {ImportResult, ImportSummary} from './import.service.js'
 
-export function buildImportSummary(results: ImportResult[]): ImportSummary {
+const DRY_RUN_PREFIX = '[dry run] '
+
+export function buildImportSummary(results: ImportResult[], options: {dryRun: boolean}): ImportSummary {
   const counts = emptyCounts()
   for (const result of results) {
     tally(counts, result.action)
@@ -10,6 +12,7 @@ export function buildImportSummary(results: ImportResult[]): ImportSummary {
 
   return {
     created: counts.created,
+    dryRun: options.dryRun,
     failed: counts.failed,
     results,
     skipped: counts.skipped,
@@ -18,8 +21,8 @@ export function buildImportSummary(results: ImportResult[]): ImportSummary {
   }
 }
 
-export function formatResultLines(result: ImportResult): string[] {
-  return [describeTone(result)]
+export function formatResultLines(result: ImportResult, dryRun: boolean): string[] {
+  return [(dryRun ? DRY_RUN_PREFIX : '') + describeTone(result)]
 }
 
 function describeTone(result: ImportResult): string {
@@ -49,7 +52,7 @@ function describeTone(result: ImportResult): string {
 }
 
 export function renderImportSummary(summary: ImportSummary): string {
-  return renderKeyValueTable('Import summary', [
+  const table = renderKeyValueTable('Import summary', [
     ['Total', String(summary.total)],
     [
       'Tones',
@@ -61,4 +64,10 @@ export function renderImportSummary(summary: ImportSummary): string {
       }),
     ],
   ])
+
+  if (summary.dryRun) {
+    return `${table}\nDry run — no changes were made. Re-run without --dry-run to apply.`
+  }
+
+  return table
 }

@@ -163,6 +163,25 @@ describe('tones import', () => {
     })
   })
 
+  it('makes no mutations in dry-run mode', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockFetch()
+
+    const {result} = await captureOutput<ImportSummary>(async () =>
+      TonesImport.run(['--file', './export.jsonl', '--replace', '--dry-run']),
+    )
+
+    expect(result?.dryRun).to.equal(true)
+    expect(result?.created).to.equal(1)
+    expect(result?.updated).to.equal(1)
+    expect(confirmMock).not.toHaveBeenCalled()
+
+    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+    const bodies = (fetchMock.mock.calls as FetchCall[]).map(([, init]) => init.body)
+    expect(bodies.some((body) => body.includes('CreateContentGenerationTone'))).toBe(false)
+    expect(bodies.some((body) => body.includes('UpdateContentGenerationTone'))).toBe(false)
+  })
+
   it('errors when the file contains no tones', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockFetch()

@@ -1,3 +1,4 @@
+import type {ImportAction, ImportActionCounts} from '../../../types/import.js'
 import type {Tone} from '../../../types/tones.js'
 
 import {parseImportFile} from '../../../lib/import/parse-import-file.js'
@@ -12,21 +13,16 @@ export type ImportTone = {
   label: string
 }
 
-export type ImportAction = 'created' | 'failed' | 'skipped' | 'updated'
-
 export type ImportResult = {
   action: ImportAction
   error?: string
   tone: ImportTone
 }
 
-export type ImportSummary = {
-  created: number
-  failed: number
+export type ImportSummary = ImportActionCounts & {
+  dryRun: boolean
   results: ImportResult[]
-  skipped: number
   total: number
-  updated: number
 }
 
 /**
@@ -75,6 +71,7 @@ export async function fetchExistingTonesByLabel(token: string, hubId: string): P
 }
 
 export type ImportContext = {
+  dryRun: boolean
   existingByLabel: Map<string, Tone>
   hubId: string
   replace: boolean
@@ -88,10 +85,11 @@ export function createImportContext(options: ImportContext): ImportContext {
 /**
  * Import a single tone, matching it against the existing tones by label. When a
  * tone with the same label exists it is updated (only when `replace` is set,
- * otherwise it is skipped); when none exists it is created.
+ * otherwise it is skipped); when none exists it is created. When `dryRun` is set
+ * the outcome is computed without calling the API.
  */
 export async function importTone(context: ImportContext, tone: ImportTone): Promise<ImportResult> {
-  const {existingByLabel, hubId, replace, token} = context
+  const {dryRun, existingByLabel, hubId, replace, token} = context
 
   const existing = existingByLabel.get(tone.label)
 
@@ -101,12 +99,20 @@ export async function importTone(context: ImportContext, tone: ImportTone): Prom
 
   try {
     if (existing) {
+      if (dryRun) {
+        return {action: 'updated', tone}
+      }
+
       await updateContentGenerationTone(token, {
         description: tone.description,
         id: existing.id,
         label: tone.label,
       })
       return {action: 'updated', tone}
+    }
+
+    if (dryRun) {
+      return {action: 'created', tone}
     }
 
     await createContentGenerationTone(token, {

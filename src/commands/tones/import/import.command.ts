@@ -22,11 +22,16 @@ export default class TonesImport extends BaseCommandWithProfile<typeof TonesImpo
   static examples = [
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl`,
     `<%= config.bin %> <%= command.id %> --file ./export.json`,
+    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --dry-run`,
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl --replace`,
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl --replace --force`,
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl --log-file ./import.log 2> import.log`,
   ]
   static flags = {
+    'dry-run': Flags.boolean({
+      description: 'Preview the changes without applying them',
+      required: false,
+    }),
     file: Flags.string({
       char: 'F',
       description: 'Path to a .json or .jsonl file, or the raw file contents, to import',
@@ -70,6 +75,8 @@ export default class TonesImport extends BaseCommandWithProfile<typeof TonesImpo
         }),
     })
 
+    const dryRun = this.flags['dry-run']
+
     // Tones are matched by label (name) rather than id, because ids are not
     // stable across hubs. Load the existing tones up front so each imported tone
     // can be resolved to an existing one to update, or created when none matches.
@@ -80,19 +87,24 @@ export default class TonesImport extends BaseCommandWithProfile<typeof TonesImpo
     const toUpdate = replace ? tones.filter((tone) => existingByLabel.has(tone.label)).length : 0
     const toCreate = tones.filter((tone) => !existingByLabel.has(tone.label)).length
 
-    const confirmed = await this.confirm(
-      `You are about to create ${toCreate} and update ${toUpdate} tones. Are you sure?`,
-    )
+    if (!dryRun) {
+      const confirmed = await this.confirm(
+        `You are about to create ${toCreate} and update ${toUpdate} tones. Are you sure?`,
+      )
 
-    if (!confirmed) {
-      return this.error('Aborted', {exit: 1})
+      if (!confirmed) {
+        return this.error('Aborted', {exit: 1})
+      }
     }
 
-    const context = createImportContext({existingByLabel, hubId, replace, token})
+    const context = createImportContext({dryRun, existingByLabel, hubId, replace, token})
 
-    const log = FileLogger.open(this.flags['log-file'], `import ${total} tone(s) from ${source}`)
+    const log = FileLogger.open(
+      this.flags['log-file'],
+      `${dryRun ? 'dry run: ' : ''}import ${total} tone(s) from ${source}`,
+    )
 
-    this.log(`Importing ${total} ${toneWord} from ${source}...`)
+    this.log(`${dryRun ? 'Previewing import of' : 'Importing'} ${total} ${toneWord} from ${source}...`)
     this.log('')
 
     const results = await forEachWithProgress<ImportTone, ImportResult>(tones, {
@@ -100,7 +112,7 @@ export default class TonesImport extends BaseCommandWithProfile<typeof TonesImpo
       onResult: (result, _item, _index, spinner) =>
         emitActionLog({
           failed: result.action === 'failed',
-          lines: formatResultLines(result),
+          lines: formatResultLines(result, dryRun),
           log,
           spinner,
         }),
@@ -111,7 +123,7 @@ export default class TonesImport extends BaseCommandWithProfile<typeof TonesImpo
 
     await log?.close()
 
-    const summary = buildImportSummary(results)
+    const summary = buildImportSummary(results, {dryRun})
 
     this.log('')
     this.log(renderImportSummary(summary))
