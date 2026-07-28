@@ -1,8 +1,10 @@
 import {Flags} from '@oclif/core'
 
+import type {ExportFormat} from '../../../lib/export.js'
 import type {Tone} from '../../../types/tones.js'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
+import {formatExport} from '../../../lib/export.js'
 import {fetchAllContentGenerationTones} from '../tones.service.js'
 
 export default class TonesExport extends BaseCommandWithProfile<typeof TonesExport> {
@@ -30,10 +32,7 @@ export default class TonesExport extends BaseCommandWithProfile<typeof TonesExpo
       fetchAllContentGenerationTones(token, hubId),
     )
 
-    const output =
-      format === 'json' ? JSON.stringify(tones, null, 2) : tones.map((tone) => JSON.stringify(tone)).join('\n')
-
-    this.log(output)
+    this.log(formatExport(tones, format as ExportFormat))
 
     return tones
   }

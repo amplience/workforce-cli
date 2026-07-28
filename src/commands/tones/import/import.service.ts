@@ -1,4 +1,11 @@
+import type {Tone} from '../../../types/tones.js'
+
 import {parseImportFile} from '../../../lib/import/parse-import-file.js'
+import {
+  createContentGenerationTone,
+  fetchAllContentGenerationTones,
+  updateContentGenerationTone,
+} from '../tones.service.js'
 
 export type ImportTone = {
   description: string
@@ -46,4 +53,69 @@ function toTone(parsed: unknown, location: string): ImportTone {
   }
 
   return {description: data.description, label: data.label}
+}
+
+/**
+ * Fetch the hub's existing tones indexed by label, used to detect whether an
+ * imported tone already exists. Tones are matched by label rather than id
+ * because ids are not stable across hubs. When two tones share a label the first
+ * one wins.
+ */
+export async function fetchExistingTonesByLabel(token: string, hubId: string): Promise<Map<string, Tone>> {
+  const tones = await fetchAllContentGenerationTones(token, hubId)
+
+  const byLabel = new Map<string, Tone>()
+  for (const tone of tones) {
+    if (!byLabel.has(tone.label)) {
+      byLabel.set(tone.label, tone)
+    }
+  }
+
+  return byLabel
+}
+
+export type ImportContext = {
+  existingByLabel: Map<string, Tone>
+  hubId: string
+  replace: boolean
+  token: string
+}
+
+export function createImportContext(options: ImportContext): ImportContext {
+  return options
+}
+
+/**
+ * Import a single tone, matching it against the existing tones by label. When a
+ * tone with the same label exists it is updated (only when `replace` is set,
+ * otherwise it is skipped); when none exists it is created.
+ */
+export async function importTone(context: ImportContext, tone: ImportTone): Promise<ImportResult> {
+  const {existingByLabel, hubId, replace, token} = context
+
+  const existing = existingByLabel.get(tone.label)
+
+  if (existing && !replace) {
+    return {action: 'skipped', tone}
+  }
+
+  try {
+    if (existing) {
+      await updateContentGenerationTone(token, {
+        description: tone.description,
+        id: existing.id,
+        label: tone.label,
+      })
+      return {action: 'updated', tone}
+    }
+
+    await createContentGenerationTone(token, {
+      cmsHubId: hubId,
+      description: tone.description,
+      label: tone.label,
+    })
+    return {action: 'created', tone}
+  } catch (error) {
+    return {action: 'failed', error: error instanceof Error ? error.message : String(error), tone}
+  }
 }

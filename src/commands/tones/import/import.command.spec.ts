@@ -4,6 +4,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {confirm} from '../../../lib/prompts.js'
 import TonesImport from './import.command.js'
+import {ImportSummary} from './import.service.js'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
@@ -127,10 +128,13 @@ describe('tones import', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockFetch()
 
-    const {stdout} = await captureOutput(async () => TonesImport.run(['--file', './export.jsonl', '--force']))
+    const {result} = await captureOutput<ImportSummary>(async () =>
+      TonesImport.run(['--file', './export.jsonl', '--force']),
+    )
 
-    expect(stdout).to.contain('Created')
-    expect(stdout).to.contain('Skipped')
+    expect(result?.created).to.equal(1)
+    expect(result?.skipped).to.equal(1)
+    expect(result?.updated).to.equal(0)
 
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
     const bodies = (fetchMock.mock.calls as FetchCall[]).map(([, init]) => init.body)

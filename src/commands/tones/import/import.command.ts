@@ -1,17 +1,20 @@
 import {Flags} from '@oclif/core'
 
-import type {Tone} from '../../../types/tones.js'
-
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
-import {Spinner} from '../../../lib/progress.js'
+import {FileLogger} from '../../../lib/file-logger.js'
+import {emitActionLog} from '../../../lib/import/action-log.js'
+import {forEachWithProgress} from '../../../lib/import/progress-loop.js'
 import {confirm, input} from '../../../lib/prompts.js'
+import {buildImportSummary, formatResultLines, renderImportSummary} from './import.presenter.js'
 import {
-  createContentGenerationTone,
-  fetchAllContentGenerationTones,
-  updateContentGenerationTone,
-} from '../tones.service.js'
-import {renderImportSummary} from './import.presenter.js'
-import {ImportResult, ImportSummary, ImportTone, parseTones} from './import.service.js'
+  createImportContext,
+  fetchExistingTonesByLabel,
+  ImportResult,
+  ImportSummary,
+  ImportTone,
+  importTone,
+  parseTones,
+} from './import.service.js'
 
 export default class TonesImport extends BaseCommandWithProfile<typeof TonesImport> {
   static description = 'Import tones of voice from a .json or .jsonl file into the hub assigned to the default profile'
@@ -21,6 +24,7 @@ export default class TonesImport extends BaseCommandWithProfile<typeof TonesImpo
     `<%= config.bin %> <%= command.id %> --file ./export.json`,
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl --replace`,
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl --replace --force`,
+    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --log-file ./import.log 2> import.log`,
   ]
   static flags = {
     file: Flags.string({
@@ -31,6 +35,10 @@ export default class TonesImport extends BaseCommandWithProfile<typeof TonesImpo
     force: Flags.boolean({
       char: 'f',
       description: 'Skip the confirmation prompt',
+      required: false,
+    }),
+    'log-file': Flags.string({
+      description: 'Append the action log to this file, in addition to writing it to stderr',
       required: false,
     }),
     replace: Flags.boolean({
@@ -50,6 +58,8 @@ export default class TonesImport extends BaseCommandWithProfile<typeof TonesImpo
     })
 
     const tones = this.parseTonesContent(contents, source)
+    const total = tones.length
+    const toneWord = total === 1 ? 'tone' : 'tones'
 
     const replace = await this.resolveFlagBoolean('replace', {
       default: false,
@@ -63,12 +73,10 @@ export default class TonesImport extends BaseCommandWithProfile<typeof TonesImpo
     // Tones are matched by label (name) rather than id, because ids are not
     // stable across hubs. Load the existing tones up front so each imported tone
     // can be resolved to an existing one to update, or created when none matches.
-    const existing = await this.withProgress('Loading existing tones of voice...', () =>
-      fetchAllContentGenerationTones(token, hubId),
+    const existingByLabel = await this.withProgress('Loading existing tones of voice...', () =>
+      fetchExistingTonesByLabel(token, hubId),
     )
-    const existingByLabel = new Map(existing.map((tone) => [tone.label, tone]))
 
-    const total = tones.length
     const toUpdate = replace ? tones.filter((tone) => existingByLabel.has(tone.label)).length : 0
     const toCreate = tones.filter((tone) => !existingByLabel.has(tone.label)).length
 
@@ -80,93 +88,35 @@ export default class TonesImport extends BaseCommandWithProfile<typeof TonesImpo
       return this.error('Aborted', {exit: 1})
     }
 
-    const results: ImportResult[] = []
+    const context = createImportContext({existingByLabel, hubId, replace, token})
 
-    this.log(`Importing ${total} ${total === 1 ? 'tone' : 'tones'} from ${source}...`)
+    const log = FileLogger.open(this.flags['log-file'], `import ${total} tone(s) from ${source}`)
+
+    this.log(`Importing ${total} ${toneWord} from ${source}...`)
     this.log('')
 
-    const spinner = new Spinner('').start()
+    const results = await forEachWithProgress<ImportTone, ImportResult>(tones, {
+      label: (tone) => `Importing tone "${tone.label}"`,
+      onResult: (result, _item, _index, spinner) =>
+        emitActionLog({
+          failed: result.action === 'failed',
+          lines: formatResultLines(result),
+          log,
+          spinner,
+        }),
+      process(tone) {
+        return importTone(context, tone)
+      },
+    })
 
-    for (let index = 0; index < total; index++) {
-      const percent = Math.round(((index + 1) / total) * 100)
-      const progress = `[${percent}%]`.padStart(6)
-      // eslint-disable-next-line no-await-in-loop
-      const result = await this.importTone({
-        existingByLabel,
-        hubId,
-        progress,
-        replace,
-        spinner,
-        token,
-        tone: tones[index],
-      })
-      results.push(result)
-    }
+    await log?.close()
 
-    spinner.stop()
-
-    const summary: ImportSummary = {
-      created: results.filter((result) => result.action === 'created').length,
-      failed: results.filter((result) => result.action === 'failed').length,
-      results,
-      skipped: results.filter((result) => result.action === 'skipped').length,
-      total,
-      updated: results.filter((result) => result.action === 'updated').length,
-    }
+    const summary = buildImportSummary(results)
 
     this.log('')
     this.log(renderImportSummary(summary))
 
     return summary
-  }
-
-  /**
-   * Import a single tone, matching it against the existing tones by label. When
-   * a tone with the same label exists it is updated (only when `replace` is set,
-   * otherwise it is skipped); when none exists it is created. Updates the spinner
-   * for transient progress and persists permanent lines for skips and errors.
-   */
-  private async importTone(options: {
-    existingByLabel: Map<string, Tone>
-    hubId: string
-    progress: string
-    replace: boolean
-    spinner: Spinner
-    token: string
-    tone: ImportTone
-  }): Promise<ImportResult> {
-    const {existingByLabel, hubId, progress, replace, spinner, token, tone} = options
-
-    const existing = existingByLabel.get(tone.label)
-
-    if (existing && !replace) {
-      spinner.persist(`${progress} Skipping existing tone "${tone.label}" (use --replace to overwrite)`)
-      return {action: 'skipped', tone}
-    }
-
-    try {
-      if (existing) {
-        spinner.update(`${progress} Updating tone "${tone.label}"`)
-        await updateContentGenerationTone(token, {
-          description: tone.description,
-          id: existing.id,
-          label: tone.label,
-        })
-        return {action: 'updated', tone}
-      }
-
-      spinner.update(`${progress} Creating tone "${tone.label}"`)
-      await createContentGenerationTone(token, {
-        cmsHubId: hubId,
-        description: tone.description,
-        label: tone.label,
-      })
-      return {action: 'created', tone}
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      spinner.persist(`${progress} Failed to import tone "${tone.label}": ${message}`)
-      return {action: 'failed', error: message, tone}
-    }
   }
 
   private parseTonesContent(contents: string, source: string): ImportTone[] {
