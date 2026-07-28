@@ -65,6 +65,9 @@
     ],
     "topicSeparator": " ",
     "topics": {
+      "ai-models": {
+        "description": "Manage AI models available to content generation"
+      },
       "extensions": {
         "description": "Manage extensions that can be used in content flows"
       },
