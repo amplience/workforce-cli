@@ -25,7 +25,7 @@ describe('emitActionLog', () => {
   it('writes every line at info level for a successful item', () => {
     const log = makeLog()
 
-    emitActionLog({failed: false, lines: ['Created "A"', 'done'], log, spinner: makeSpinner()})
+    emitActionLog({dryRun: false, failed: false, lines: ['Created "A"', 'done'], log, spinner: makeSpinner()})
 
     expect(log.write).toHaveBeenCalledExactlyOnceWith(['Created "A"', 'done'])
   })
@@ -34,6 +34,7 @@ describe('emitActionLog', () => {
     const log = makeLog()
 
     emitActionLog({
+      dryRun: false,
       failed: true,
       lines: ['Created extension "A"', 'Failed to import "A": boom'],
       log,
@@ -47,7 +48,7 @@ describe('emitActionLog', () => {
   it('writes a single failed line at error level with no info write', () => {
     const log = makeLog()
 
-    emitActionLog({failed: true, lines: ['Failed to import "A": boom'], log, spinner: makeSpinner()})
+    emitActionLog({dryRun: false, failed: true, lines: ['Failed to import "A": boom'], log, spinner: makeSpinner()})
 
     expect(log.write).toHaveBeenCalledExactlyOnceWith(['Failed to import "A": boom'], 'error')
   })
@@ -56,7 +57,13 @@ describe('emitActionLog', () => {
     process.stderr.isTTY = true
     const spinner = makeSpinner()
 
-    emitActionLog({failed: true, lines: ['Created "A"', 'Failed to import "A": boom'], log: undefined, spinner})
+    emitActionLog({
+      dryRun: false,
+      failed: true,
+      lines: ['Created "A"', 'Failed to import "A": boom'],
+      log: undefined,
+      spinner,
+    })
 
     expect(spinner.persist).toHaveBeenCalledExactlyOnceWith('Failed to import "A": boom')
     expect(stderrWrite).not.toHaveBeenCalled()
@@ -66,7 +73,7 @@ describe('emitActionLog', () => {
     process.stderr.isTTY = true
     const spinner = makeSpinner()
 
-    emitActionLog({failed: false, lines: ['Created "A"'], log: undefined, spinner})
+    emitActionLog({dryRun: false, failed: false, lines: ['Created "A"'], log: undefined, spinner})
 
     expect(spinner.persist).not.toHaveBeenCalled()
     expect(stderrWrite).not.toHaveBeenCalled()
@@ -75,9 +82,25 @@ describe('emitActionLog', () => {
   it('on a non-TTY, writes every line to stderr', () => {
     process.stderr.isTTY = false
 
-    emitActionLog({failed: false, lines: ['Created "A"', 'done'], log: undefined, spinner: makeSpinner()})
+    emitActionLog({
+      dryRun: false,
+      failed: false,
+      lines: ['Created "A"', 'done'],
+      log: undefined,
+      spinner: makeSpinner(),
+    })
 
     expect(stderrWrite).toHaveBeenCalledWith('Created "A"\n')
     expect(stderrWrite).toHaveBeenCalledWith('done\n')
+  })
+
+  it('prefixes every line with the dry-run marker before file/TTY routing', () => {
+    process.stderr.isTTY = false
+    const log = makeLog()
+
+    emitActionLog({dryRun: true, failed: false, lines: ['Created "A"'], log, spinner: makeSpinner()})
+
+    expect(log.write).toHaveBeenCalledExactlyOnceWith(['[dry run] Created "A"'])
+    expect(stderrWrite).toHaveBeenCalledWith('[dry run] Created "A"\n')
   })
 })

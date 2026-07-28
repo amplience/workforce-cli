@@ -1,8 +1,18 @@
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
 
 import type {DependencyImportOutcome, InstanceImportResult} from '../../../../types/extensions.js'
+import type {ImportSummary} from '../../../../types/import.js'
 
-import {buildImportSummary, formatResultLines, renderImportSummary} from './import.presenter.js'
+import {buildInstanceSummary, formatResultLines, renderInstanceSummary} from './import.presenter.js'
+
+function makeBase(results: InstanceImportResult[], dryRun = false): ImportSummary<InstanceImportResult> {
+  const counts = {created: 0, failed: 0, skipped: 0, updated: 0}
+  for (const r of results) {
+    if (r.action !== 'none') counts[r.action]++
+  }
+
+  return {counts, dryRun, results, total: results.length}
+}
 
 describe('import presenter', () => {
   let originalColumns: string | undefined
@@ -16,18 +26,18 @@ describe('import presenter', () => {
     process.env.COLUMNS = originalColumns
   })
 
-  describe('buildImportSummary', () => {
-    it('tallies instance actions and omits dependency counts without dependencies', () => {
+  describe('buildInstanceSummary', () => {
+    it('omits dependency counts without dependencies', () => {
       const results: InstanceImportResult[] = [
         {action: 'created', label: 'A'},
         {action: 'updated', label: 'B'},
         {action: 'failed', error: 'boom', label: 'C'},
       ]
 
-      const summary = buildImportSummary(results, {dryRun: false, withDependencies: false})
+      const summary = buildInstanceSummary(makeBase(results), {withDependencies: false})
 
       expect(summary.total).toBe(3)
-      expect(summary.instances).toEqual({created: 1, failed: 1, skipped: 0, updated: 1})
+      expect(summary.counts).toEqual({created: 1, failed: 1, skipped: 0, updated: 1})
       expect(summary.extensions).toBeUndefined()
       expect(summary.releases).toBeUndefined()
     })
@@ -38,7 +48,7 @@ describe('import presenter', () => {
         {action: 'updated', extension: {action: 'none'}, label: 'B', release: {action: 'skipped'}},
       ]
 
-      const summary = buildImportSummary(results, {dryRun: false, withDependencies: true})
+      const summary = buildInstanceSummary(makeBase(results), {withDependencies: true})
 
       // `none` is a no-op and must not be counted.
       expect(summary.extensions).toEqual({created: 1, failed: 0, skipped: 0, updated: 0})
@@ -55,10 +65,10 @@ describe('import presenter', () => {
         {action: 'created', extension: sharedExtension, id: 'inst-3', label: 'C', release: sharedRelease},
       ]
 
-      const summary = buildImportSummary(results, {dryRun: false, withDependencies: true})
+      const summary = buildInstanceSummary(makeBase(results), {withDependencies: true})
 
       expect(summary.total).toBe(3)
-      expect(summary.instances).toEqual({created: 3, failed: 0, skipped: 0, updated: 0})
+      expect(summary.counts).toEqual({created: 3, failed: 0, skipped: 0, updated: 0})
       expect(summary.extensions).toEqual({created: 0, failed: 0, skipped: 0, updated: 1})
       expect(summary.releases).toEqual({created: 1, failed: 0, skipped: 0, updated: 0})
     })
@@ -66,12 +76,12 @@ describe('import presenter', () => {
 
   describe('formatResultLines', () => {
     it('describes a created instance with its id', () => {
-      const lines = formatResultLines({action: 'created', id: 'inst-1', label: 'My Instance'}, false)
+      const lines = formatResultLines({action: 'created', id: 'inst-1', label: 'My Instance'})
 
       expect(lines).toEqual(['Created instance "My Instance" (inst-1)'])
     })
 
-    it('prefixes lines in dry-run mode and includes dependency lines', () => {
+    it('returns raw lines without dry-run prefix and includes dependency lines', () => {
       const result: InstanceImportResult = {
         action: 'created',
         extension: {action: 'created'},
@@ -79,12 +89,12 @@ describe('import presenter', () => {
         release: {action: 'skipped', reason: 'release is published and cannot be updated'},
       }
 
-      const lines = formatResultLines(result, true)
+      const lines = formatResultLines(result)
 
       expect(lines).toEqual([
-        '[dry run] Created extension for "My Instance"',
-        '[dry run] Skipped release for "My Instance" — release is published and cannot be updated',
-        '[dry run] Created instance "My Instance"',
+        'Created extension for "My Instance"',
+        'Skipped release for "My Instance" — release is published and cannot be updated',
+        'Created instance "My Instance"',
       ])
     })
 
@@ -99,7 +109,7 @@ describe('import presenter', () => {
         releaseLabel: 'v1.0.0',
       }
 
-      const lines = formatResultLines(result, false)
+      const lines = formatResultLines(result)
 
       expect(lines).toEqual([
         'Updated extension "My Extension" (ext-abc)',
@@ -109,17 +119,17 @@ describe('import presenter', () => {
     })
 
     it('describes a failed instance with its error', () => {
-      const lines = formatResultLines({action: 'failed', error: 'boom', label: 'My Instance'}, false)
+      const lines = formatResultLines({action: 'failed', error: 'boom', label: 'My Instance'})
 
       expect(lines).toEqual(['Failed to import instance "My Instance": boom'])
     })
   })
 
-  describe('renderImportSummary', () => {
+  describe('renderInstanceSummary', () => {
     it('renders a summary without dependency rows', () => {
-      const summary = buildImportSummary([{action: 'created', label: 'A'}], {dryRun: false, withDependencies: false})
+      const summary = buildInstanceSummary(makeBase([{action: 'created', label: 'A'}]), {withDependencies: false})
 
-      expect(renderImportSummary(summary)).toMatchInlineSnapshot(`
+      expect(renderInstanceSummary(summary)).toMatchInlineSnapshot(`
         "
           ┌────────────────┬───────────────────────────────────────────┐
           │ Import summary │                                           │
@@ -132,9 +142,9 @@ describe('import presenter', () => {
     })
 
     it('appends a dry-run notice', () => {
-      const summary = buildImportSummary([{action: 'created', label: 'A'}], {dryRun: true, withDependencies: false})
+      const summary = buildInstanceSummary(makeBase([{action: 'created', label: 'A'}], true), {withDependencies: false})
 
-      expect(renderImportSummary(summary)).toContain('Dry run — no changes were made')
+      expect(renderInstanceSummary(summary)).toContain('Dry run — no changes were made')
     })
   })
 })

@@ -1,22 +1,17 @@
 import {Flags} from '@oclif/core'
 
-import type {
-  ExportedExtensionInstance,
-  InstanceImportResult,
-  InstanceImportSummary,
-} from '../../../../types/extensions.js'
+import type {InstanceImportSummary} from '../../../../types/extensions.js'
+import type {ImportResult, ImportSummary} from '../../../../types/import.js'
 
-import {BaseCommandWithProfile} from '../../../../base-commands/base-command-with-profile.js'
-import {FileLogger} from '../../../../lib/file-logger.js'
-import {emitActionLog} from '../../../../lib/import/action-log.js'
-import {forEachWithProgress} from '../../../../lib/import/progress-loop.js'
-import {input} from '../../../../lib/prompts.js'
+import {BaseImportCommand} from '../../../../base-commands/import-command.js'
+import {importFlags} from '../../../../lib/import/import-flags.js'
 import {fetchHubName} from '../../../profiles/profiles.service.js'
 import {fetchExtensionInstances} from '../instances.service.js'
-import {buildImportSummary, formatResultLines, renderImportSummary} from './import.presenter.js'
-import {createImportContext, fetchExtensionsByLabel, importInstance, parseInstances} from './import.service.js'
+import {dryRunMutations, liveMutations} from './import.mutations.js'
+import {buildInstanceSummary, formatResultLines, renderInstanceSummary} from './import.presenter.js'
+import {createInstanceImporter, fetchExtensionsByLabel, parseInstances} from './import.service.js'
 
-export default class ExtensionsInstancesImport extends BaseCommandWithProfile<typeof ExtensionsInstancesImport> {
+export default class ExtensionsInstancesImport extends BaseImportCommand<typeof ExtensionsInstancesImport> {
   static description =
     'Import extension instances from a .json or .jsonl file into the hub assigned to the default profile'
   static enableJsonFlag = true
@@ -28,22 +23,7 @@ export default class ExtensionsInstancesImport extends BaseCommandWithProfile<ty
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl --log-file ./import.log 2> import.log`,
   ]
   static flags = {
-    'dry-run': Flags.boolean({
-      description: 'Preview the changes without applying them',
-      required: false,
-    }),
-    file: Flags.string({
-      description: 'Path to a .json or .jsonl file, or the raw file contents, to import',
-      required: false,
-    }),
-    force: Flags.boolean({
-      description: 'Skip the confirmation prompt',
-      required: false,
-    }),
-    'log-file': Flags.string({
-      description: 'Append the action log to this file, in addition to writing it to stderr',
-      required: false,
-    }),
+    ...importFlags({noun: 'extension instances'}),
     'with-dependencies': Flags.boolean({
       description: "Create or update each instance's extension and release if they do not already exist",
       required: false,
@@ -53,21 +33,19 @@ export default class ExtensionsInstancesImport extends BaseCommandWithProfile<ty
   async run(): Promise<InstanceImportSummary> {
     const {hubId, token} = this.profile
 
-    const {source, value: contents} = await this.resolveFlagFile('file', {
-      prompt: () => input({message: 'Path to a .json or .jsonl file to import, or the file contents'}),
-      required: true,
+    const {items: instances, source} = await this.resolveImportItems({
+      emptyMessage: (src) => `No extension instances found in ${src}`,
+      parse: parseInstances,
     })
 
-    const instances = this.parseInstancesContent(contents, source)
     // maintain order of creation for releases, so that older releases are created first
     instances.sort((a, b) => a.extensionRelease.createdDate.localeCompare(b.extensionRelease.createdDate))
     const total = instances.length
     const instanceWord = total === 1 ? 'instance' : 'instances'
 
-    const dryRun = this.flags['dry-run']
-    const withDependencies = this.flags['with-dependencies']
+    const withDependencies = Boolean((this.flags as Record<string, unknown>)['with-dependencies'])
 
-    if (!dryRun) {
+    if (!this.dryRun) {
       const hubDisplay = this.flags.force ? hubId : await fetchHubName(token, hubId)
       const confirmed = await this.confirm(
         `You are about to import ${total} ${instanceWord} into hub "${hubDisplay}" (${hubId}). Are you sure?`,
@@ -87,59 +65,24 @@ export default class ExtensionsInstancesImport extends BaseCommandWithProfile<ty
       fetchExtensionsByLabel(token, hubId),
     )
 
-    const context = createImportContext({
-      dryRun,
+    const mutations = this.dryRun ? dryRunMutations() : liveMutations(token)
+    const importInstance = createInstanceImporter(token, {
       existingExtensionsByLabel,
       existingInstancesByLabel,
       hubId,
-      token,
+      mutations,
       withDependencies,
     })
 
-    const log = FileLogger.open(
-      this.flags['log-file'],
-      `${dryRun ? 'dry run: ' : ''}import ${total} instance(s) from ${source}`,
-    )
-
-    this.log(`${dryRun ? 'Previewing import of' : 'Importing'} ${total} ${instanceWord} from ${source}...`)
-    this.log('')
-
-    const results = await forEachWithProgress<ExportedExtensionInstance, InstanceImportResult>(instances, {
+    return this.runImport<(typeof instances)[number], ImportResult, InstanceImportSummary>({
+      buildSummary: (base: ImportSummary) => buildInstanceSummary(base, {withDependencies}),
+      formatResultLines,
+      items: instances,
       label: (instance) => `Importing instance "${instance.label}"`,
-      onResult: (result, _item, _index, spinner) =>
-        emitActionLog({
-          failed: result.action === 'failed',
-          lines: formatResultLines(result, dryRun),
-          log,
-          spinner,
-        }),
-      process(instance) {
-        return importInstance(context, instance)
-      },
+      noun: {plural: 'instances', singular: 'instance'},
+      process: importInstance,
+      renderSummary: renderInstanceSummary,
+      source,
     })
-
-    await log?.close()
-
-    const summary = buildImportSummary(results, {dryRun, withDependencies})
-
-    this.log('')
-    this.log(renderImportSummary(summary))
-
-    return summary
-  }
-
-  private parseInstancesContent(contents: string, source: string): ExportedExtensionInstance[] {
-    let instances
-    try {
-      instances = parseInstances(contents)
-    } catch (error) {
-      return this.error(error instanceof Error ? error.message : `Could not parse ${source}`)
-    }
-
-    if (instances.length === 0) {
-      return this.error(`No extension instances found in ${source}`)
-    }
-
-    return instances
   }
 }

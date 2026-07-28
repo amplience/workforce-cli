@@ -1,4 +1,4 @@
-import type {ImportAction, ImportActionCounts} from './import.js'
+import type {ImportAction, ImportActionCounts, ImportSummary} from './import.js'
 
 export type ExtensionVisibility = 'PRIVATE' | 'PUBLIC' | 'UNLISTED'
 
@@ -170,12 +170,8 @@ export type InstanceImportResult = {
   releaseLabel?: string
 }
 
-export type InstanceImportSummary = {
-  dryRun: boolean
+export type InstanceImportSummary = ImportSummary<InstanceImportResult> & {
   extensions?: ImportActionCounts
-  instances: ImportActionCounts
   releases?: ImportActionCounts
-  results: InstanceImportResult[]
-  total: number
   withDependencies: boolean
 }

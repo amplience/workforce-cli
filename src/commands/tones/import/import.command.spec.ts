@@ -2,9 +2,10 @@ import {captureOutput} from '@oclif/test'
 import {readFile, stat, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import type {ImportSummary} from '../../../types/import.js'
+
 import {confirm} from '../../../lib/prompts.js'
 import TonesImport from './import.command.js'
-import {ImportSummary} from './import.service.js'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
@@ -132,9 +133,9 @@ describe('tones import', () => {
       TonesImport.run(['--file', './export.jsonl', '--force']),
     )
 
-    expect(result?.created).to.equal(1)
-    expect(result?.skipped).to.equal(1)
-    expect(result?.updated).to.equal(0)
+    expect(result?.counts.created).to.equal(1)
+    expect(result?.counts.skipped).to.equal(1)
+    expect(result?.counts.updated).to.equal(0)
 
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
     const bodies = (fetchMock.mock.calls as FetchCall[]).map(([, init]) => init.body)
@@ -172,8 +173,8 @@ describe('tones import', () => {
     )
 
     expect(result?.dryRun).to.equal(true)
-    expect(result?.created).to.equal(1)
-    expect(result?.updated).to.equal(1)
+    expect(result?.counts.created).to.equal(1)
+    expect(result?.counts.updated).to.equal(1)
     expect(confirmMock).not.toHaveBeenCalled()
 
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>

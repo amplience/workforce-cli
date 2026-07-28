@@ -1,22 +1,23 @@
 import {Flags} from '@oclif/core'
 
-import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
-import {FileLogger} from '../../../lib/file-logger.js'
-import {emitActionLog} from '../../../lib/import/action-log.js'
-import {forEachWithProgress} from '../../../lib/import/progress-loop.js'
-import {confirm, input} from '../../../lib/prompts.js'
-import {buildImportSummary, formatResultLines, renderImportSummary} from './import.presenter.js'
+import type {ImportResult, ImportSummary} from '../../../types/import.js'
+
+import {BaseImportCommand} from '../../../base-commands/import-command.js'
+import {importFlags} from '../../../lib/import/import-flags.js'
+import {confirm} from '../../../lib/prompts.js'
+import {formatResultLines} from './import.presenter.js'
 import {
-  createImportContext,
+  applyTonePlan,
   fetchExistingTonesByLabel,
-  ImportResult,
-  ImportSummary,
   ImportTone,
-  importTone,
   parseTones,
+  planCounts,
+  planToneImport,
+  TonePlan,
+  toPlannedResult,
 } from './import.service.js'
 
-export default class TonesImport extends BaseCommandWithProfile<typeof TonesImport> {
+export default class TonesImport extends BaseImportCommand<typeof TonesImport> {
   static description = 'Import tones of voice from a .json or .jsonl file into the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
@@ -28,24 +29,7 @@ export default class TonesImport extends BaseCommandWithProfile<typeof TonesImpo
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl --log-file ./import.log 2> import.log`,
   ]
   static flags = {
-    'dry-run': Flags.boolean({
-      description: 'Preview the changes without applying them',
-      required: false,
-    }),
-    file: Flags.string({
-      char: 'F',
-      description: 'Path to a .json or .jsonl file, or the raw file contents, to import',
-      required: false,
-    }),
-    force: Flags.boolean({
-      char: 'f',
-      description: 'Skip the confirmation prompt',
-      required: false,
-    }),
-    'log-file': Flags.string({
-      description: 'Append the action log to this file, in addition to writing it to stderr',
-      required: false,
-    }),
+    ...importFlags({fileChar: 'F', forceChar: 'f', noun: 'tones'}),
     replace: Flags.boolean({
       allowNo: true,
       char: 'r',
@@ -57,14 +41,10 @@ export default class TonesImport extends BaseCommandWithProfile<typeof TonesImpo
   async run(): Promise<ImportSummary> {
     const {hubId, token} = this.profile
 
-    const {source, value: contents} = await this.resolveFlagFile('file', {
-      prompt: () => input({message: 'Path to a .json or .jsonl file to import, or the file contents'}),
-      required: true,
+    const {items: tones, source} = await this.resolveImportItems<ImportTone>({
+      emptyMessage: (src) => `No tones found in ${src}`,
+      parse: parseTones,
     })
-
-    const tones = this.parseTonesContent(contents, source)
-    const total = tones.length
-    const toneWord = total === 1 ? 'tone' : 'tones'
 
     const replace = await this.resolveFlagBoolean('replace', {
       default: false,
@@ -75,21 +55,16 @@ export default class TonesImport extends BaseCommandWithProfile<typeof TonesImpo
         }),
     })
 
-    const dryRun = this.flags['dry-run']
-
-    // Tones are matched by label (name) rather than id, because ids are not
-    // stable across hubs. Load the existing tones up front so each imported tone
-    // can be resolved to an existing one to update, or created when none matches.
     const existingByLabel = await this.withProgress('Loading existing tones of voice...', () =>
       fetchExistingTonesByLabel(token, hubId),
     )
 
-    const toUpdate = replace ? tones.filter((tone) => existingByLabel.has(tone.label)).length : 0
-    const toCreate = tones.filter((tone) => !existingByLabel.has(tone.label)).length
+    const plans = planToneImport(tones, existingByLabel, {replace})
+    const counts = planCounts(plans)
 
-    if (!dryRun) {
+    if (!this.dryRun) {
       const confirmed = await this.confirm(
-        `You are about to create ${toCreate} and update ${toUpdate} tones. Are you sure?`,
+        `You are about to create ${counts.create} and update ${counts.update} tones. Are you sure?`,
       )
 
       if (!confirmed) {
@@ -97,52 +72,13 @@ export default class TonesImport extends BaseCommandWithProfile<typeof TonesImpo
       }
     }
 
-    const context = createImportContext({dryRun, existingByLabel, hubId, replace, token})
-
-    const log = FileLogger.open(
-      this.flags['log-file'],
-      `${dryRun ? 'dry run: ' : ''}import ${total} tone(s) from ${source}`,
-    )
-
-    this.log(`${dryRun ? 'Previewing import of' : 'Importing'} ${total} ${toneWord} from ${source}...`)
-    this.log('')
-
-    const results = await forEachWithProgress<ImportTone, ImportResult>(tones, {
-      label: (tone) => `Importing tone "${tone.label}"`,
-      onResult: (result, _item, _index, spinner) =>
-        emitActionLog({
-          failed: result.action === 'failed',
-          lines: formatResultLines(result, dryRun),
-          log,
-          spinner,
-        }),
-      process(tone) {
-        return importTone(context, tone)
-      },
+    return this.runImport<TonePlan, ImportResult>({
+      formatResultLines,
+      items: plans,
+      label: (plan) => `Importing tone "${plan.tone.label}"`,
+      noun: {plural: 'tones', singular: 'tone'},
+      process: (plan) => (this.dryRun ? Promise.resolve(toPlannedResult(plan)) : applyTonePlan(token, hubId, plan)),
+      source,
     })
-
-    await log?.close()
-
-    const summary = buildImportSummary(results, {dryRun})
-
-    this.log('')
-    this.log(renderImportSummary(summary))
-
-    return summary
-  }
-
-  private parseTonesContent(contents: string, source: string): ImportTone[] {
-    let tones
-    try {
-      tones = parseTones(contents)
-    } catch (error) {
-      return this.error(error instanceof Error ? error.message : `Could not parse ${source}`)
-    }
-
-    if (tones.length === 0) {
-      return this.error(`No tones found in ${source}`)
-    }
-
-    return tones
   }
 }

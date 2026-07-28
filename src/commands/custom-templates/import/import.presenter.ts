@@ -1,39 +1,10 @@
-import type {ImportActionCounts} from '../../../types/import.js'
+import type {ImportResult} from '../../../types/import.js'
 
-import {countsLine, emptyCounts, tally} from '../../../lib/import/counts.js'
-import {renderKeyValueTable} from '../../../lib/table.js'
-import {TemplateImportResult} from './import.service.js'
-
-const DRY_RUN_PREFIX = '[dry run] '
-
-export type TemplateImportSummary = ImportActionCounts & {
-  dryRun: boolean
-  results: TemplateImportResult[]
-  total: number
+export function formatResultLines(result: ImportResult): string[] {
+  return [describeTemplate(result)]
 }
 
-export function buildImportSummary(results: TemplateImportResult[], options: {dryRun: boolean}): TemplateImportSummary {
-  const counts = emptyCounts()
-  for (const result of results) {
-    tally(counts, result.action)
-  }
-
-  return {
-    created: counts.created,
-    dryRun: options.dryRun,
-    failed: counts.failed,
-    results,
-    skipped: counts.skipped,
-    total: results.length,
-    updated: counts.updated,
-  }
-}
-
-export function formatResultLines(result: TemplateImportResult, dryRun: boolean): string[] {
-  return [(dryRun ? DRY_RUN_PREFIX : '') + describeTemplate(result)]
-}
-
-function describeTemplate(result: TemplateImportResult): string {
+function describeTemplate(result: ImportResult): string {
   const target = `"${result.label}"`
 
   switch (result.action) {
@@ -53,24 +24,4 @@ function describeTemplate(result: TemplateImportResult): string {
       return `Imported template ${target}`
     }
   }
-}
-
-export function renderImportSummary(summary: TemplateImportSummary): string {
-  const counts = {
-    created: summary.created,
-    failed: summary.failed,
-    skipped: summary.skipped,
-    updated: summary.updated,
-  }
-
-  const table = renderKeyValueTable('Import summary', [
-    ['Total', String(summary.total)],
-    ['Templates', countsLine(counts)],
-  ])
-
-  if (summary.dryRun) {
-    return `${table}\nDry run — no changes were made. Re-run without --dry-run to apply.`
-  }
-
-  return table
 }

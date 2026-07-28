@@ -3,11 +3,13 @@ import {afterEach, describe, expect, it, vi} from 'vitest'
 import type {CustomTemplate} from '../../../types/custom-templates.js'
 
 import {
-  createImportContext,
+  applyTemplatePlan,
   fetchExistingTemplatesByLabel,
   ImportTemplate,
-  importTemplate,
   parseTemplates,
+  planTemplateImport,
+  TemplatePlan,
+  toPlannedResult,
 } from './import.service.js'
 
 function exportedTemplate(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -70,16 +72,6 @@ function mockGraphql(body: unknown): void {
       statusText: 'OK',
     })),
   )
-}
-
-function makeContext(overrides: Partial<Parameters<typeof createImportContext>[0]> = {}) {
-  return createImportContext({
-    dryRun: false,
-    existingByLabel: new Map(),
-    hubId: 'hub-123',
-    token: 'token',
-    ...overrides,
-  })
 }
 
 describe('custom-templates import service', () => {
@@ -165,13 +157,45 @@ describe('custom-templates import service', () => {
     })
   })
 
-  describe('importTemplate', () => {
-    it('creates a new template when none exists with the label', async () => {
+  describe('planTemplateImport', () => {
+    it('plans create for a template not in existingByLabel', () => {
+      const plans = planTemplateImport([importTemplateFixture()], new Map())
+      expect(plans).toHaveLength(1)
+      expect(plans[0].action).toBe('create')
+    })
+
+    it('plans update for a template that already exists', () => {
+      const existing = new Map([['My Template', hubTemplate({id: 'tmpl-1', label: 'My Template'})]])
+      const plans = planTemplateImport([importTemplateFixture()], existing)
+      expect(plans[0].action).toBe('update')
+      expect(plans[0].existing?.id).toBe('tmpl-1')
+    })
+  })
+
+  describe('toPlannedResult', () => {
+    it('returns created result for a create plan', () => {
+      const plan: TemplatePlan = {action: 'create', template: importTemplateFixture()}
+      expect(toPlannedResult(plan)).toEqual({action: 'created', label: 'My Template'})
+    })
+
+    it('returns updated result with existing id for an update plan', () => {
+      const plan: TemplatePlan = {
+        action: 'update',
+        existing: hubTemplate({id: 'tmpl-1', label: 'My Template'}),
+        template: importTemplateFixture(),
+      }
+      expect(toPlannedResult(plan)).toEqual({action: 'updated', id: 'tmpl-1', label: 'My Template'})
+    })
+  })
+
+  describe('applyTemplatePlan', () => {
+    it('creates a new template when plan action is create', async () => {
       mockGraphql({
         data: {createContentGenerationBriefTemplate: {...hubTemplate({id: 'tmpl-new', label: 'My Template'})}},
       })
 
-      const result = await importTemplate(makeContext(), importTemplateFixture())
+      const plan: TemplatePlan = {action: 'create', template: importTemplateFixture()}
+      const result = await applyTemplatePlan('token', 'hub-123', plan)
 
       expect(result).to.deep.equal({action: 'created', id: 'tmpl-new', label: 'My Template'})
     })
@@ -181,7 +205,8 @@ describe('custom-templates import service', () => {
         data: {createContentGenerationBriefTemplate: {...hubTemplate({id: 'tmpl-new', label: 'My Template'})}},
       })
 
-      await importTemplate(makeContext(), importTemplateFixture())
+      const plan: TemplatePlan = {action: 'create', template: importTemplateFixture()}
+      await applyTemplatePlan('token', 'hub-123', plan)
 
       const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
       const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
@@ -189,13 +214,14 @@ describe('custom-templates import service', () => {
       expect(variables.input).to.include({cmsHubId: 'hub-123', defaultModelId: 'model-1'})
     })
 
-    it('updates an existing template in place', async () => {
-      const existing = new Map([['My Template', hubTemplate({id: 'tmpl-1', label: 'My Template'})]])
+    it('updates an existing template in place when plan action is update', async () => {
+      const existing = hubTemplate({id: 'tmpl-1', label: 'My Template'})
       mockGraphql({
-        data: {updateContentGenerationBriefTemplate: {...hubTemplate({id: 'tmpl-1', label: 'My Template'})}},
+        data: {updateContentGenerationBriefTemplate: {...existing}},
       })
 
-      const result = await importTemplate(makeContext({existingByLabel: existing}), importTemplateFixture())
+      const plan: TemplatePlan = {action: 'update', existing, template: importTemplateFixture()}
+      const result = await applyTemplatePlan('token', 'hub-123', plan)
 
       expect(result).to.deep.equal({action: 'updated', id: 'tmpl-1', label: 'My Template'})
 
@@ -205,32 +231,11 @@ describe('custom-templates import service', () => {
       expect(variables.input).to.include({defaultModelId: 'model-1', id: 'tmpl-1'})
     })
 
-    it('does not call the API on a dry-run create', async () => {
-      mockGraphql({})
-
-      const result = await importTemplate(makeContext({dryRun: true}), importTemplateFixture())
-
-      expect(result).to.deep.equal({action: 'created', label: 'My Template'})
-      expect(globalThis.fetch).not.toHaveBeenCalled()
-    })
-
-    it('does not call the API on a dry-run update', async () => {
-      const existing = new Map([['My Template', hubTemplate({id: 'tmpl-1', label: 'My Template'})]])
-      mockGraphql({})
-
-      const result = await importTemplate(
-        makeContext({dryRun: true, existingByLabel: existing}),
-        importTemplateFixture(),
-      )
-
-      expect(result).to.deep.equal({action: 'updated', id: 'tmpl-1', label: 'My Template'})
-      expect(globalThis.fetch).not.toHaveBeenCalled()
-    })
-
     it('records a failure when the create mutation errors', async () => {
       mockGraphql({errors: [{message: 'Boom'}]})
 
-      const result = await importTemplate(makeContext(), importTemplateFixture())
+      const plan: TemplatePlan = {action: 'create', template: importTemplateFixture()}
+      const result = await applyTemplatePlan('token', 'hub-123', plan)
 
       expect(result.action).to.equal('failed')
       expect(result.error).to.contain('Boom')

@@ -1,22 +1,20 @@
-import {Flags} from '@oclif/core'
+import type {ImportResult, ImportSummary} from '../../../types/import.js'
 
-import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
-import {FileLogger} from '../../../lib/file-logger.js'
-import {emitActionLog} from '../../../lib/import/action-log.js'
-import {forEachWithProgress} from '../../../lib/import/progress-loop.js'
-import {input} from '../../../lib/prompts.js'
+import {BaseImportCommand} from '../../../base-commands/import-command.js'
+import {importFlags} from '../../../lib/import/import-flags.js'
 import {fetchHubName} from '../../profiles/profiles.service.js'
-import {buildImportSummary, formatResultLines, renderImportSummary, TemplateImportSummary} from './import.presenter.js'
+import {formatResultLines} from './import.presenter.js'
 import {
-  createImportContext,
+  applyTemplatePlan,
   fetchExistingTemplatesByLabel,
   ImportTemplate,
-  importTemplate,
   parseTemplates,
-  TemplateImportResult,
+  planTemplateImport,
+  TemplatePlan,
+  toPlannedResult,
 } from './import.service.js'
 
-export default class CustomTemplatesImport extends BaseCommandWithProfile<typeof CustomTemplatesImport> {
+export default class CustomTemplatesImport extends BaseImportCommand<typeof CustomTemplatesImport> {
   static description =
     'Import custom templates from a .json or .jsonl file into the hub assigned to the default profile'
   static enableJsonFlag = true
@@ -27,41 +25,21 @@ export default class CustomTemplatesImport extends BaseCommandWithProfile<typeof
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl --log-file ./import.log 2> import.log`,
   ]
   static flags = {
-    'dry-run': Flags.boolean({
-      description: 'Preview the changes without applying them',
-      required: false,
-    }),
-    file: Flags.string({
-      char: 'F',
-      description: 'Path to a .json or .jsonl file, or the raw file contents, to import',
-      required: false,
-    }),
-    force: Flags.boolean({
-      char: 'f',
-      description: 'Skip the confirmation prompt',
-      required: false,
-    }),
-    'log-file': Flags.string({
-      description: 'Append the action log to this file, in addition to writing it to stderr',
-      required: false,
-    }),
+    ...importFlags({fileChar: 'F', forceChar: 'f', noun: 'custom templates'}),
   }
 
-  async run(): Promise<TemplateImportSummary> {
+  async run(): Promise<ImportSummary> {
     const {hubId, token} = this.profile
 
-    const {source, value: contents} = await this.resolveFlagFile('file', {
-      prompt: () => input({message: 'Path to a .json or .jsonl file to import, or the file contents'}),
-      required: true,
+    const {items: templates, source} = await this.resolveImportItems<ImportTemplate>({
+      emptyMessage: (src) => `No custom templates found in ${src}`,
+      parse: parseTemplates,
     })
 
-    const templates = this.parseTemplatesContent(contents, source)
     const total = templates.length
     const templateWord = total === 1 ? 'template' : 'templates'
 
-    const dryRun = this.flags['dry-run']
-
-    if (!dryRun) {
+    if (!this.dryRun) {
       const hubDisplay = this.flags.force ? hubId : await fetchHubName(token, hubId)
       const confirmed = await this.confirm(
         `You are about to import ${total} ${templateWord} into hub "${hubDisplay}" (${hubId}). Are you sure?`,
@@ -76,52 +54,15 @@ export default class CustomTemplatesImport extends BaseCommandWithProfile<typeof
       fetchExistingTemplatesByLabel(token, hubId),
     )
 
-    const context = createImportContext({dryRun, existingByLabel, hubId, token})
+    const plans = planTemplateImport(templates, existingByLabel)
 
-    const log = FileLogger.open(
-      this.flags['log-file'],
-      `${dryRun ? 'dry run: ' : ''}import ${total} custom template(s) from ${source}`,
-    )
-
-    this.log(`${dryRun ? 'Previewing import of' : 'Importing'} ${total} ${templateWord} from ${source}...`)
-    this.log('')
-
-    const results = await forEachWithProgress<ImportTemplate, TemplateImportResult>(templates, {
-      label: (template) => `Importing template "${template.label}"`,
-      onResult: (result, _item, _index, spinner) =>
-        emitActionLog({
-          failed: result.action === 'failed',
-          lines: formatResultLines(result, dryRun),
-          log,
-          spinner,
-        }),
-      process(template) {
-        return importTemplate(context, template)
-      },
+    return this.runImport<TemplatePlan, ImportResult>({
+      formatResultLines,
+      items: plans,
+      label: (plan) => `Importing template "${plan.template.label}"`,
+      noun: {logSingular: 'custom template', plural: 'templates', singular: 'template'},
+      process: (plan) => (this.dryRun ? Promise.resolve(toPlannedResult(plan)) : applyTemplatePlan(token, hubId, plan)),
+      source,
     })
-
-    await log?.close()
-
-    const summary = buildImportSummary(results, {dryRun})
-
-    this.log('')
-    this.log(renderImportSummary(summary))
-
-    return summary
-  }
-
-  private parseTemplatesContent(contents: string, source: string): ImportTemplate[] {
-    let templates
-    try {
-      templates = parseTemplates(contents)
-    } catch (error) {
-      return this.error(error instanceof Error ? error.message : `Could not parse ${source}`)
-    }
-
-    if (templates.length === 0) {
-      return this.error(`No custom templates found in ${source}`)
-    }
-
-    return templates
   }
 }

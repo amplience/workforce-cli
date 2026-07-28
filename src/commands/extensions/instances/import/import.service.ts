@@ -7,43 +7,11 @@ import type {
   InstanceImportResult,
   PageInfo,
 } from '../../../../types/extensions.js'
+import type {ExtensionMutations} from './import.mutations.js'
 
 import {parseImportFile} from '../../../../lib/import/parse-import-file.js'
-import {createExtension, fetchExtensions, updateExtension} from '../../extensions.service.js'
-import {
-  createExtensionRelease,
-  fetchExtensionReleases,
-  updateExtensionRelease,
-} from '../../releases/releases.service.js'
-import {createExtensionInstance, updateExtensionInstance} from '../instances.service.js'
-
-export type ImportContext = {
-  dryRun: boolean
-  existingExtensionsByLabel: Map<string, Extension>
-  existingInstancesByLabel: Map<string, ExtensionInstance>
-  extensionCache: Map<string, DependencyImportOutcome>
-  hubId: string
-  releaseCache: Map<string, DependencyImportOutcome>
-  releasesByExtensionId: Map<string, Map<string, ExtensionRelease>>
-  token: string
-  withDependencies: boolean
-}
-
-export function createImportContext(options: {
-  dryRun: boolean
-  existingExtensionsByLabel: Map<string, Extension>
-  existingInstancesByLabel: Map<string, ExtensionInstance>
-  hubId: string
-  token: string
-  withDependencies: boolean
-}): ImportContext {
-  return {
-    ...options,
-    extensionCache: new Map(),
-    releaseCache: new Map(),
-    releasesByExtensionId: new Map(),
-  }
-}
+import {fetchExtensions} from '../../extensions.service.js'
+import {fetchExtensionReleases} from '../../releases/releases.service.js'
 
 async function paginateAllByLabel<T extends {label: string}>(
   fetchPage: (cursor: string | undefined) => Promise<{items: T[]; pageInfo: PageInfo}>,
@@ -103,94 +71,6 @@ function toInstance(parsed: unknown, location: string): ExportedExtensionInstanc
   return data as ExportedExtensionInstance
 }
 
-export async function importInstance(
-  context: ImportContext,
-  instance: ExportedExtensionInstance,
-): Promise<InstanceImportResult> {
-  if (!context.withDependencies) {
-    if (context.existingInstancesByLabel.has(instance.label)) {
-      // Instance exists — update mutable fields only; don't change the extension/release.
-      return upsertInstance({
-        context,
-        extensionId: instance.extension.id,
-        instance,
-        result: {action: 'skipped', label: instance.label},
-      })
-    }
-
-    // New instance — match extension and release by label in the target hub.
-    const targetExtension = context.existingExtensionsByLabel.get(instance.extension.label)
-
-    if (targetExtension === undefined) {
-      return {
-        action: 'skipped',
-        label: instance.label,
-        reason: `extension "${instance.extension.label}" not found in target hub — run with --with-dependencies to create missing extensions`,
-      }
-    }
-
-    const releasesByLabel = await fetchReleasesByLabel(context, targetExtension.id)
-    const targetRelease = releasesByLabel.get(instance.extensionRelease.label)
-
-    if (targetRelease === undefined) {
-      return {
-        action: 'skipped',
-        label: instance.label,
-        reason: `release "${instance.extensionRelease.label}" not found on extension "${instance.extension.label}" in target hub — run with --with-dependencies to create missing releases`,
-      }
-    }
-
-    return upsertInstance({
-      context,
-      extensionId: targetExtension.id,
-      instance,
-      releaseId: targetRelease.id,
-      result: {action: 'skipped', label: instance.label},
-    })
-  }
-
-  const {extensionId, extensionOutcome, releaseId, releaseOutcome} = await resolveDependencies(context, instance)
-
-  return upsertInstance({
-    context,
-    extensionId,
-    instance,
-    releaseId,
-    result: {
-      action: 'skipped',
-      extension: extensionOutcome,
-      extensionLabel: instance.extension.label,
-      label: instance.label,
-      release: releaseOutcome,
-      releaseLabel: instance.extensionRelease.label,
-    },
-  })
-}
-
-type ResolvedDependencies = {
-  extensionId: string
-  extensionOutcome: DependencyImportOutcome
-  releaseId: string | undefined
-  releaseOutcome: DependencyImportOutcome
-}
-
-async function resolveDependencies(
-  context: ImportContext,
-  instance: ExportedExtensionInstance,
-): Promise<ResolvedDependencies> {
-  const canManage = instance.extension.cmsHub.userPermissions.includes('READ')
-  const extensionOutcome = await resolveExtension(context, instance, canManage)
-  const extensionId = extensionOutcome.id ?? instance.extension.id
-  const releaseOutcome = await resolveRelease(context, instance, extensionOutcome, canManage)
-
-  return {
-    extensionId,
-    extensionOutcome,
-    releaseId: releaseOutcome.id ?? instance.extensionRelease.id,
-    releaseOutcome,
-  }
-}
-
 async function getOrCompute<K, V>(cache: Map<K, V>, key: K, compute: () => Promise<V>): Promise<V> {
   const cached = cache.get(key)
   if (cached !== undefined) {
@@ -202,200 +82,234 @@ async function getOrCompute<K, V>(cache: Map<K, V>, key: K, compute: () => Promi
   return value
 }
 
-function resolveExtension(
-  context: ImportContext,
-  instance: ExportedExtensionInstance,
-  canManage: boolean,
-): Promise<DependencyImportOutcome> {
-  return getOrCompute(context.extensionCache, instance.extension.id, () =>
-    computeExtensionOutcome(context, instance, canManage),
-  )
+export type InstanceImporterOptions = {
+  existingExtensionsByLabel: Map<string, Extension>
+  existingInstancesByLabel: Map<string, ExtensionInstance>
+  hubId: string
+  mutations: ExtensionMutations
+  withDependencies: boolean
 }
 
-async function computeExtensionOutcome(
-  context: ImportContext,
-  instance: ExportedExtensionInstance,
-  canManage: boolean,
-): Promise<DependencyImportOutcome> {
-  const {extension} = instance
+/**
+ * Build an importer function for a single instance. The caches for extensions,
+ * releases and release-by-label lookups live in the closure so they are shared
+ * across all instances processed in a single import run.
+ * The `withDependencies` strategy is selected once at factory time.
+ */
+export function createInstanceImporter(
+  token: string,
+  options: InstanceImporterOptions,
+): (instance: ExportedExtensionInstance) => Promise<InstanceImportResult> {
+  const {existingExtensionsByLabel, existingInstancesByLabel, hubId, mutations, withDependencies} = options
 
-  if (!canManage) {
-    // No READ permission — cannot match by label; fall back to the exported extension id.
-    return {action: 'skipped', id: extension.id, reason: 'missing READ permission on extension'}
+  const extensionCache = new Map<string, DependencyImportOutcome>()
+  const releaseCache = new Map<string, DependencyImportOutcome>()
+  const releasesByExtensionId = new Map<string, Map<string, ExtensionRelease>>()
+
+  function fetchReleasesForExtension(extensionId: string): Promise<Map<string, ExtensionRelease>> {
+    return getOrCompute(releasesByExtensionId, extensionId, () =>
+      paginateAllByLabel(async (after) => {
+        const page = await fetchExtensionReleases(token, extensionId, {after, first: 50})
+        return {items: page.releases, pageInfo: page.pageInfo}
+      }),
+    )
   }
 
-  // Extension ids are not stable across hubs, so match on the label instead.
-  const existing = context.existingExtensionsByLabel.get(extension.label)
+  async function computeExtensionOutcome(instance: ExportedExtensionInstance): Promise<DependencyImportOutcome> {
+    const {extension} = instance
+    const canManage = extension.cmsHub.userPermissions.includes('READ')
 
-  if (existing === undefined) {
-    if (context.dryRun) {
-      return {action: 'created'}
+    if (!canManage) {
+      return {action: 'skipped', id: extension.id, reason: 'missing READ permission on extension'}
     }
 
-    const created = await createExtension(context.token, {
-      cmsHubId: context.hubId,
+    const existing = existingExtensionsByLabel.get(extension.label)
+
+    if (existing === undefined) {
+      const created = await mutations.createExtension({
+        cmsHubId: hubId,
+        description: extension.description,
+        icon: extension.icon ?? '',
+        label: extension.label,
+        url: extension.url ?? '',
+      })
+      return {action: 'created', id: created.id}
+    }
+
+    if (existing.cmsHub.id !== hubId) {
+      return {action: 'none', id: existing.id}
+    }
+
+    await mutations.updateExtension({
       description: extension.description,
-      icon: extension.icon ?? '',
+      icon: extension.icon ?? undefined,
+      id: existing.id,
       label: extension.label,
-      url: extension.url ?? '',
+      url: extension.url ?? undefined,
+      visibility: extension.visibility,
+    })
+    return {action: 'updated', id: existing.id}
+  }
+
+  function resolveExtension(instance: ExportedExtensionInstance): Promise<DependencyImportOutcome> {
+    return getOrCompute(extensionCache, instance.extension.id, () => computeExtensionOutcome(instance))
+  }
+
+  async function resolveRelease(
+    instance: ExportedExtensionInstance,
+    extensionOutcome: DependencyImportOutcome,
+  ): Promise<DependencyImportOutcome> {
+    const canManage = instance.extension.cmsHub.userPermissions.includes('READ')
+    const targetExtensionId = extensionOutcome.id ?? instance.extension.id
+    const cacheKey = `${targetExtensionId}:${instance.extensionRelease.label}`
+
+    if (!canManage) {
+      return getOrCompute(releaseCache, cacheKey, async () => ({
+        action: 'skipped',
+        reason: 'missing READ permission on extension',
+      }))
+    }
+
+    return getOrCompute(releaseCache, cacheKey, () =>
+      computeReleaseOutcome(instance, extensionOutcome, targetExtensionId),
+    )
+  }
+
+  async function computeReleaseOutcome(
+    instance: ExportedExtensionInstance,
+    extensionOutcome: DependencyImportOutcome,
+    targetExtensionId: string,
+  ): Promise<DependencyImportOutcome> {
+    const {extensionRelease} = instance
+
+    // A brand new extension cannot already have this release, so it must be
+    // created rather than updated.
+    if (extensionOutcome.action === 'created') {
+      return createReleaseOutcome(instance, targetExtensionId)
+    }
+
+    const releasesByLabel = await fetchReleasesForExtension(targetExtensionId)
+    const existing = releasesByLabel.get(extensionRelease.label)
+
+    if (existing === undefined) {
+      return createReleaseOutcome(instance, targetExtensionId)
+    }
+
+    await mutations.updateRelease({
+      draft: extensionRelease.draft,
+      id: existing.id,
+      label: extensionRelease.label,
+      ...(extensionRelease.latest && {latest: true}),
+      releaseNotes: extensionRelease.releaseNotes ?? undefined,
+      ...(existing.draft && extensionRelease.sourceFiles !== undefined && {sourceFiles: extensionRelease.sourceFiles}),
+    })
+    return {action: 'updated', id: existing.id}
+  }
+
+  async function createReleaseOutcome(
+    instance: ExportedExtensionInstance,
+    targetExtensionId: string,
+  ): Promise<DependencyImportOutcome> {
+    const {extensionRelease} = instance
+
+    if (extensionRelease.sourceFiles === undefined || extensionRelease.sourceFiles.length === 0) {
+      return {
+        action: 'skipped',
+        reason: 'no source files in export — re-export with source files to create releases',
+      }
+    }
+
+    const created = await mutations.createRelease({
+      draft: extensionRelease.draft,
+      extensionId: targetExtensionId,
+      label: extensionRelease.label,
+      ...(extensionRelease.latest && {latest: true}),
+      releaseNotes: extensionRelease.releaseNotes ?? undefined,
+      sourceFiles: extensionRelease.sourceFiles,
     })
     return {action: 'created', id: created.id}
   }
 
-  if (existing.cmsHub.id !== context.hubId) {
-    // Shared or organization-level extension owned by another hub — use as-is.
-    return {action: 'none', id: existing.id}
-  }
+  // Failures are captured on the result rather than thrown so the import continues with remaining instances.
+  async function upsertInstance(
+    instance: ExportedExtensionInstance,
+    extensionId: string,
+    releaseId: string | undefined,
+    result: InstanceImportResult,
+  ): Promise<InstanceImportResult> {
+    const existing = existingInstancesByLabel.get(instance.label)
+    const description = instance.description ?? undefined
 
-  if (context.dryRun) {
-    return {action: 'updated', id: existing.id}
-  }
-
-  await updateExtension(context.token, {
-    description: extension.description,
-    icon: extension.icon ?? undefined,
-    id: existing.id,
-    label: extension.label,
-    url: extension.url ?? undefined,
-    visibility: extension.visibility,
-  })
-  return {action: 'updated', id: existing.id}
-}
-
-function resolveRelease(
-  context: ImportContext,
-  instance: ExportedExtensionInstance,
-  extensionOutcome: DependencyImportOutcome,
-  canManage: boolean,
-): Promise<DependencyImportOutcome> {
-  const targetExtensionId = extensionOutcome.id ?? instance.extension.id
-  const cacheKey = `${targetExtensionId}:${instance.extensionRelease.label}`
-
-  // No READ permission — cannot match release by label; skip and link the exported release id as-is.
-  return getOrCompute(context.releaseCache, cacheKey, async () =>
-    canManage
-      ? computeReleaseOutcome(context, instance, extensionOutcome, targetExtensionId)
-      : {action: 'skipped', reason: 'missing READ permission on extension'},
-  )
-}
-
-function fetchReleasesByLabel(context: ImportContext, extensionId: string): Promise<Map<string, ExtensionRelease>> {
-  return getOrCompute(context.releasesByExtensionId, extensionId, () =>
-    paginateAllByLabel(async (after) => {
-      const page = await fetchExtensionReleases(context.token, extensionId, {after, first: 50})
-      return {items: page.releases, pageInfo: page.pageInfo}
-    }),
-  )
-}
-
-async function computeReleaseOutcome(
-  context: ImportContext,
-  instance: ExportedExtensionInstance,
-  extensionOutcome: DependencyImportOutcome,
-  targetExtensionId: string,
-): Promise<DependencyImportOutcome> {
-  const {extensionRelease} = instance
-
-  // A brand new extension cannot already have this release, so it must be
-  // created rather than updated.
-  if (extensionOutcome.action === 'created') {
-    return createRelease(context, instance, targetExtensionId)
-  }
-
-  const releasesByLabel = await fetchReleasesByLabel(context, targetExtensionId)
-  const existing = releasesByLabel.get(extensionRelease.label)
-
-  if (existing === undefined) {
-    return createRelease(context, instance, targetExtensionId)
-  }
-
-  if (context.dryRun) {
-    return {action: 'updated', id: existing.id}
-  }
-
-  await updateExtensionRelease(context.token, {
-    draft: extensionRelease.draft,
-    id: existing.id,
-    label: extensionRelease.label,
-    ...(extensionRelease.latest && {latest: true}),
-    releaseNotes: extensionRelease.releaseNotes ?? undefined,
-    ...(existing.draft && extensionRelease.sourceFiles !== undefined && {sourceFiles: extensionRelease.sourceFiles}),
-  })
-  return {action: 'updated', id: existing.id}
-}
-
-async function createRelease(
-  context: ImportContext,
-  instance: ExportedExtensionInstance,
-  targetExtensionId: string,
-): Promise<DependencyImportOutcome> {
-  const {extensionRelease} = instance
-
-  if (extensionRelease.sourceFiles === undefined || extensionRelease.sourceFiles.length === 0) {
-    return {
-      action: 'skipped',
-      reason: 'no source files in export — re-export with source files to create releases',
-    }
-  }
-
-  if (context.dryRun) {
-    return {action: 'created'}
-  }
-
-  const created = await createExtensionRelease(context.token, {
-    draft: extensionRelease.draft,
-    extensionId: targetExtensionId,
-    label: extensionRelease.label,
-    ...(extensionRelease.latest && {latest: true}),
-    releaseNotes: extensionRelease.releaseNotes ?? undefined,
-    sourceFiles: extensionRelease.sourceFiles,
-  })
-  return {action: 'created', id: created.id}
-}
-
-// Failures are captured on the result rather than thrown so the import continues with remaining instances.
-async function upsertInstance(options: {
-  context: ImportContext
-  extensionId: string
-  instance: ExportedExtensionInstance
-  releaseId?: string
-  result: InstanceImportResult
-}): Promise<InstanceImportResult> {
-  const {context, extensionId, instance, releaseId, result} = options
-  const existing = context.existingInstancesByLabel.get(instance.label)
-  const description = instance.description ?? undefined
-
-  try {
-    if (existing !== undefined) {
-      if (!context.dryRun) {
-        await updateExtensionInstance(context.token, {
+    try {
+      if (existing !== undefined) {
+        await mutations.updateInstance({
           description,
           env: instance.env,
           ...(releaseId !== undefined && {extensionReleaseId: releaseId}),
           id: existing.id,
           label: instance.label,
         })
+        return {...result, action: 'updated', id: existing.id}
       }
 
-      return {...result, action: 'updated', id: existing.id}
+      const created = await mutations.createInstance({
+        cmsHubId: hubId,
+        description,
+        env: instance.env,
+        extensionId,
+        ...(releaseId !== undefined && {extensionReleaseId: releaseId}),
+        label: instance.label,
+      })
+      return {...result, action: 'created', id: created.id}
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      return {...result, action: 'failed', error: message}
     }
-
-    if (context.dryRun) {
-      return {...result, action: 'created'}
-    }
-
-    const created = await createExtensionInstance(context.token, {
-      cmsHubId: context.hubId,
-      description,
-      env: instance.env,
-      extensionId,
-      ...(releaseId !== undefined && {extensionReleaseId: releaseId}),
-      label: instance.label,
-    })
-
-    return {...result, action: 'created', id: created.id}
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    return {...result, action: 'failed', error: message}
   }
+
+  async function importMatchingExisting(instance: ExportedExtensionInstance): Promise<InstanceImportResult> {
+    if (existingInstancesByLabel.has(instance.label)) {
+      return upsertInstance(instance, instance.extension.id, undefined, {action: 'skipped', label: instance.label})
+    }
+
+    const targetExtension = existingExtensionsByLabel.get(instance.extension.label)
+
+    if (targetExtension === undefined) {
+      return {
+        action: 'skipped',
+        label: instance.label,
+        reason: `extension "${instance.extension.label}" not found in target hub — run with --with-dependencies to create missing extensions`,
+      }
+    }
+
+    const releasesByLabel = await fetchReleasesForExtension(targetExtension.id)
+    const targetRelease = releasesByLabel.get(instance.extensionRelease.label)
+
+    if (targetRelease === undefined) {
+      return {
+        action: 'skipped',
+        label: instance.label,
+        reason: `release "${instance.extensionRelease.label}" not found on extension "${instance.extension.label}" in target hub — run with --with-dependencies to create missing releases`,
+      }
+    }
+
+    return upsertInstance(instance, targetExtension.id, targetRelease.id, {action: 'skipped', label: instance.label})
+  }
+
+  async function importWithDependencies(instance: ExportedExtensionInstance): Promise<InstanceImportResult> {
+    const extensionOutcome = await resolveExtension(instance)
+    const extensionId = extensionOutcome.id ?? instance.extension.id
+    const releaseOutcome = await resolveRelease(instance, extensionOutcome)
+
+    return upsertInstance(instance, extensionId, releaseOutcome.id ?? instance.extensionRelease.id, {
+      action: 'skipped',
+      extension: extensionOutcome,
+      extensionLabel: instance.extension.label,
+      label: instance.label,
+      release: releaseOutcome,
+      releaseLabel: instance.extensionRelease.label,
+    })
+  }
+
+  return withDependencies ? importWithDependencies : importMatchingExisting
 }

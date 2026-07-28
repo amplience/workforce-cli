@@ -3,25 +3,22 @@ import type {
   InstanceImportResult,
   InstanceImportSummary,
 } from '../../../../types/extensions.js'
+import type {ImportSummary} from '../../../../types/import.js'
 
 import {countsLine, emptyCounts, tally} from '../../../../lib/import/counts.js'
-import {renderKeyValueTable} from '../../../../lib/table.js'
+import {renderImportSummary} from '../../../../lib/import/summary.js'
 
-const DRY_RUN_PREFIX = '[dry run] '
-
-export function buildImportSummary(
-  results: InstanceImportResult[],
-  options: {dryRun: boolean; withDependencies: boolean},
+export function buildInstanceSummary(
+  base: ImportSummary<InstanceImportResult>,
+  options: {withDependencies: boolean},
 ): InstanceImportSummary {
-  const instances = emptyCounts()
   const extensions = emptyCounts()
   const releases = emptyCounts()
 
   const seenExtensions = new Set<DependencyImportOutcome>()
   const seenReleases = new Set<DependencyImportOutcome>()
 
-  for (const result of results) {
-    tally(instances, result.action)
+  for (const result of base.results) {
     if (result.extension !== undefined && !seenExtensions.has(result.extension)) {
       seenExtensions.add(result.extension)
       tally(extensions, result.extension.action)
@@ -34,28 +31,24 @@ export function buildImportSummary(
   }
 
   return {
-    dryRun: options.dryRun,
-    total: results.length,
+    ...base,
     ...(options.withDependencies && {extensions, releases}),
-    instances,
-    results,
     withDependencies: options.withDependencies,
   }
 }
 
-export function formatResultLines(result: InstanceImportResult, dryRun: boolean): string[] {
-  const prefix = dryRun ? DRY_RUN_PREFIX : ''
+export function formatResultLines(result: InstanceImportResult): string[] {
   const lines: string[] = []
 
   if (result.extension !== undefined) {
-    lines.push(prefix + describeDependency('extension', result.extension, result.extensionLabel, result.label))
+    lines.push(describeDependency('extension', result.extension, result.extensionLabel, result.label))
   }
 
   if (result.release !== undefined) {
-    lines.push(prefix + describeDependency('release', result.release, result.releaseLabel, result.label))
+    lines.push(describeDependency('release', result.release, result.releaseLabel, result.label))
   }
 
-  lines.push(prefix + describeInstance(result))
+  lines.push(describeInstance(result))
 
   return lines
 }
@@ -126,25 +119,16 @@ function describeInstance(result: InstanceImportResult): string {
   }
 }
 
-export function renderImportSummary(summary: InstanceImportSummary): string {
-  const rows: Array<[string, string]> = [
-    ['Total', String(summary.total)],
-    ['Instances', countsLine(summary.instances)],
-  ]
+export function renderInstanceSummary(summary: InstanceImportSummary): string {
+  const nounRows: Array<[string, string]> = [['Instances', countsLine(summary.counts)]]
 
   if (summary.extensions !== undefined) {
-    rows.push(['Extensions', countsLine(summary.extensions)])
+    nounRows.push(['Extensions', countsLine(summary.extensions)])
   }
 
   if (summary.releases !== undefined) {
-    rows.push(['Releases', countsLine(summary.releases)])
+    nounRows.push(['Releases', countsLine(summary.releases)])
   }
 
-  const table = renderKeyValueTable('Import summary', rows)
-
-  if (summary.dryRun) {
-    return `${table}\nDry run — no changes were made. Re-run without --dry-run to apply.`
-  }
-
-  return table
+  return renderImportSummary(summary, nounRows)
 }

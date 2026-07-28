@@ -56,7 +56,7 @@
       "target": "./dist/commands",
       "globPatterns": [
         "**/*.+(js|cjs|mjs|ts|tsx|mts|cts)",
-        "!**/*.+(d.*|test.*|spec.*|service.*|presenter.*|command.*)?(x)"
+        "!**/*.+(d.*|test.*|spec.*|service.*|presenter.*|command.*|mutations.*)?(x)"
       ]
     },
     "plugins": [

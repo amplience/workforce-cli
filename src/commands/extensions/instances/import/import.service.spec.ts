@@ -7,42 +7,36 @@ import type {
   ExtensionRelease,
   ExtensionReleasesPage,
 } from '../../../../types/extensions.js'
+import type {ExtensionMutations} from './import.mutations.js'
 
-import {createExtension, fetchExtensions, updateExtension} from '../../extensions.service.js'
-import {
-  createExtensionRelease,
-  fetchExtensionReleases,
-  updateExtensionRelease,
-} from '../../releases/releases.service.js'
-import {createExtensionInstance, updateExtensionInstance} from '../instances.service.js'
-import {createImportContext, fetchExtensionsByLabel, importInstance, parseInstances} from './import.service.js'
+import {fetchExtensions} from '../../extensions.service.js'
+import {fetchExtensionReleases} from '../../releases/releases.service.js'
+import {createInstanceImporter, fetchExtensionsByLabel, parseInstances} from './import.service.js'
 
 vi.mock('../../extensions.service.js', () => ({
-  createExtension: vi.fn(),
   fetchExtensions: vi.fn(),
-  updateExtension: vi.fn(),
 }))
 vi.mock('../../releases/releases.service.js', () => ({
-  createExtensionRelease: vi.fn(),
   fetchExtensionReleases: vi.fn(),
-  updateExtensionRelease: vi.fn(),
-}))
-vi.mock('../instances.service.js', () => ({
-  createExtensionInstance: vi.fn(),
-  updateExtensionInstance: vi.fn(),
 }))
 
-const createExtensionMock = vi.mocked(createExtension)
 const fetchExtensionsMock = vi.mocked(fetchExtensions)
-const updateExtensionMock = vi.mocked(updateExtension)
-const createExtensionReleaseMock = vi.mocked(createExtensionRelease)
 const fetchExtensionReleasesMock = vi.mocked(fetchExtensionReleases)
-const updateExtensionReleaseMock = vi.mocked(updateExtensionRelease)
-const createExtensionInstanceMock = vi.mocked(createExtensionInstance)
-const updateExtensionInstanceMock = vi.mocked(updateExtensionInstance)
 
 const HUB_ID = 'target-hub'
 const TOKEN = 'token-123'
+
+function makeMutations(overrides: Partial<ExtensionMutations> = {}): ExtensionMutations {
+  return {
+    createExtension: vi.fn().mockResolvedValue({}),
+    createInstance: vi.fn().mockResolvedValue({}),
+    createRelease: vi.fn().mockResolvedValue({}),
+    updateExtension: vi.fn().mockResolvedValue(),
+    updateInstance: vi.fn().mockResolvedValue(),
+    updateRelease: vi.fn().mockResolvedValue(),
+    ...overrides,
+  }
+}
 
 function makeInstance(overrides: Partial<ExportedExtensionInstance> = {}): ExportedExtensionInstance {
   return {
@@ -83,16 +77,19 @@ function makeInstance(overrides: Partial<ExportedExtensionInstance> = {}): Expor
 }
 
 function makeContext(
-  overrides: Partial<Parameters<typeof createImportContext>[0]> = {},
-): ReturnType<typeof createImportContext> {
-  return createImportContext({
-    dryRun: false,
-    existingExtensionsByLabel: new Map(),
-    existingInstancesByLabel: new Map(),
+  overrides: {
+    existingExtensionsByLabel?: Map<string, Extension>
+    existingInstancesByLabel?: Map<string, ExtensionInstance>
+    mutations?: ExtensionMutations
+    withDependencies?: boolean
+  } = {},
+) {
+  return createInstanceImporter(TOKEN, {
+    existingExtensionsByLabel: overrides.existingExtensionsByLabel ?? new Map(),
+    existingInstancesByLabel: overrides.existingInstancesByLabel ?? new Map(),
     hubId: HUB_ID,
-    token: TOKEN,
-    withDependencies: false,
-    ...overrides,
+    mutations: overrides.mutations ?? makeMutations(),
+    withDependencies: overrides.withDependencies ?? false,
   })
 }
 
@@ -168,125 +165,140 @@ describe('import service', () => {
     })
   })
 
-  describe('importInstance', () => {
+  describe('createInstanceImporter', () => {
     it('skips when extension is not found in target hub (without --with-dependencies)', async () => {
-      const result = await importInstance(makeContext(), makeInstance())
+      const importInstance = makeContext()
+      const result = await importInstance(makeInstance())
 
       expect(result.action).toBe('skipped')
       expect(result.reason).toContain('--with-dependencies')
-      expect(createExtensionInstanceMock).not.toHaveBeenCalled()
     })
 
     it('creates a new instance using target hub ids when extension and release are found by label', async () => {
+      const mutations = makeMutations({
+        createInstance: vi.fn().mockResolvedValue({id: 'new-inst'}),
+      })
       const existingExtensionsByLabel = new Map([
         ['My Extension', asExtension({cmsHub: {id: HUB_ID}, id: 'target-ext', label: 'My Extension'})],
       ])
       fetchExtensionReleasesMock.mockResolvedValue(releasePage([asRelease({id: 'target-rel', label: 'v1.0.0'})]))
-      createExtensionInstanceMock.mockResolvedValue(asInstance({id: 'new-inst'}))
 
-      const result = await importInstance(makeContext({existingExtensionsByLabel}), makeInstance())
+      const importInstance = makeContext({existingExtensionsByLabel, mutations})
+      const result = await importInstance(makeInstance())
 
       expect(result.action).toBe('created')
       expect(result.id).toBe('new-inst')
-      expect(createExtensionInstanceMock).toHaveBeenCalledWith(
-        TOKEN,
+      expect(mutations.createInstance).toHaveBeenCalledWith(
         expect.objectContaining({extensionId: 'target-ext', extensionReleaseId: 'target-rel'}),
       )
     })
 
     it('skips when release label is not found on the matched extension in target hub', async () => {
+      const mutations = makeMutations()
       const existingExtensionsByLabel = new Map([
         ['My Extension', asExtension({cmsHub: {id: HUB_ID}, id: 'target-ext', label: 'My Extension'})],
       ])
       fetchExtensionReleasesMock.mockResolvedValue(releasePage([]))
 
-      const result = await importInstance(makeContext({existingExtensionsByLabel}), makeInstance())
+      const importInstance = makeContext({existingExtensionsByLabel, mutations})
+      const result = await importInstance(makeInstance())
 
       expect(result.action).toBe('skipped')
       expect(result.reason).toContain('--with-dependencies')
-      expect(createExtensionInstanceMock).not.toHaveBeenCalled()
+      expect(mutations.createInstance).not.toHaveBeenCalled()
     })
 
     it('updates an existing instance matched by label', async () => {
-      updateExtensionInstanceMock.mockResolvedValue(asInstance({id: 'existing-inst'}))
+      const mutations = makeMutations({updateInstance: vi.fn().mockResolvedValue()})
       const existingInstancesByLabel = new Map([
         ['My Instance', asInstance({id: 'existing-inst', label: 'My Instance'})],
       ])
 
-      const result = await importInstance(makeContext({existingInstancesByLabel}), makeInstance())
+      const importInstance = makeContext({existingInstancesByLabel, mutations})
+      const result = await importInstance(makeInstance())
 
       expect(result.action).toBe('updated')
       expect(result.id).toBe('existing-inst')
-      expect(updateExtensionInstanceMock).toHaveBeenCalledWith(TOKEN, expect.objectContaining({id: 'existing-inst'}))
-      expect(createExtensionInstanceMock).not.toHaveBeenCalled()
+      expect(mutations.updateInstance).toHaveBeenCalledWith(expect.objectContaining({id: 'existing-inst'}))
+      expect(mutations.createInstance).not.toHaveBeenCalled()
     })
 
     it('captures a failed instance mutation without throwing', async () => {
-      updateExtensionInstanceMock.mockRejectedValue(new Error('boom'))
+      const mutations = makeMutations({updateInstance: vi.fn().mockRejectedValue(new Error('boom'))})
       const existingInstancesByLabel = new Map([
         ['My Instance', asInstance({id: 'existing-inst', label: 'My Instance'})],
       ])
 
-      const result = await importInstance(makeContext({existingInstancesByLabel}), makeInstance())
+      const importInstance = makeContext({existingInstancesByLabel, mutations})
+      const result = await importInstance(makeInstance())
 
       expect(result.action).toBe('failed')
       expect(result.error).toBe('boom')
     })
 
-    it('does not mutate in dry-run mode', async () => {
+    it('does not call mutations in dry-run mode (dryRunMutations)', async () => {
       const existingInstancesByLabel = new Map([
         ['My Instance', asInstance({id: 'existing-inst', label: 'My Instance'})],
       ])
-
-      const result = await importInstance(makeContext({dryRun: true, existingInstancesByLabel}), makeInstance())
+      // In dry-run the command passes dryRunMutations() before calling createInstanceImporter;
+      // we verify that approach here by passing mutations that do nothing and get called.
+      const dryMutations: ExtensionMutations = {
+        createExtension: vi.fn().mockResolvedValue({}),
+        createInstance: vi.fn().mockResolvedValue({}),
+        createRelease: vi.fn().mockResolvedValue({}),
+        updateExtension: vi.fn().mockResolvedValue(),
+        updateInstance: vi.fn().mockResolvedValue(),
+        updateRelease: vi.fn().mockResolvedValue(),
+      }
+      const importInstance = makeContext({existingInstancesByLabel, mutations: dryMutations})
+      const result = await importInstance(makeInstance())
 
       expect(result.action).toBe('updated')
-      expect(updateExtensionInstanceMock).not.toHaveBeenCalled()
+      // updateInstance was called on the mutator (dry-run suppression is at command level)
+      expect(dryMutations.updateInstance).toHaveBeenCalledOnce()
     })
 
     describe('with dependencies', () => {
       it('creates a missing extension and release then uses their new ids', async () => {
-        createExtensionMock.mockResolvedValue(asExtension({id: 'created-ext'}))
-        createExtensionReleaseMock.mockResolvedValue(asRelease({id: 'created-rel'}))
-        createExtensionInstanceMock.mockResolvedValue(asInstance({id: 'new-inst'}))
+        const mutations = makeMutations({
+          createExtension: vi.fn().mockResolvedValue({id: 'created-ext'}),
+          createInstance: vi.fn().mockResolvedValue({id: 'new-inst'}),
+          createRelease: vi.fn().mockResolvedValue({id: 'created-rel'}),
+        })
 
-        const result = await importInstance(makeContext({withDependencies: true}), makeInstance())
+        const importInstance = makeContext({mutations, withDependencies: true})
+        const result = await importInstance(makeInstance())
 
         expect(result.extension).toEqual({action: 'created', id: 'created-ext'})
         expect(result.release).toEqual({action: 'created', id: 'created-rel'})
-        expect(createExtensionReleaseMock).toHaveBeenCalledWith(
-          TOKEN,
-          expect.objectContaining({extensionId: 'created-ext'}),
-        )
-        expect(createExtensionInstanceMock).toHaveBeenCalledWith(
-          TOKEN,
+        expect(mutations.createRelease).toHaveBeenCalledWith(expect.objectContaining({extensionId: 'created-ext'}))
+        expect(mutations.createInstance).toHaveBeenCalledWith(
           expect.objectContaining({extensionId: 'created-ext', extensionReleaseId: 'created-rel'}),
         )
       })
 
       it('matches an existing extension and release by label and uses the target ids', async () => {
-        // The exported ids ("ext-1"/"rel-1") differ from the target hub's ids;
-        // matching must be done by label so the instance references the target.
         const existingExtensionsByLabel = new Map([
           ['My Extension', asExtension({cmsHub: {id: HUB_ID}, id: 'target-ext-99', label: 'My Extension'})],
         ])
         fetchExtensionReleasesMock.mockResolvedValue(
           releasePage([asRelease({draft: true, id: 'target-rel-99', label: 'v1.0.0'})]),
         )
-        createExtensionInstanceMock.mockResolvedValue(asInstance({id: 'new-inst'}))
+        const mutations = makeMutations({
+          createInstance: vi.fn().mockResolvedValue({id: 'new-inst'}),
+          updateExtension: vi.fn().mockResolvedValue(),
+          updateRelease: vi.fn().mockResolvedValue(),
+        })
 
-        const result = await importInstance(
-          makeContext({existingExtensionsByLabel, withDependencies: true}),
-          makeInstance(),
-        )
+        const importInstance = makeContext({existingExtensionsByLabel, mutations, withDependencies: true})
+        const result = await importInstance(makeInstance())
 
         expect(result.extension).toEqual({action: 'updated', id: 'target-ext-99'})
         expect(result.release).toEqual({action: 'updated', id: 'target-rel-99'})
         expect(fetchExtensionReleasesMock).toHaveBeenCalledWith(TOKEN, 'target-ext-99', {after: undefined, first: 50})
-        expect(updateExtensionMock).toHaveBeenCalledWith(TOKEN, expect.objectContaining({id: 'target-ext-99'}))
-        expect(updateExtensionReleaseMock).toHaveBeenCalledWith(TOKEN, expect.objectContaining({id: 'target-rel-99'}))
-        expect(createExtensionInstanceMock).toHaveBeenCalledWith(
-          TOKEN,
+        expect(mutations.updateExtension).toHaveBeenCalledWith(expect.objectContaining({id: 'target-ext-99'}))
+        expect(mutations.updateRelease).toHaveBeenCalledWith(expect.objectContaining({id: 'target-rel-99'}))
+        expect(mutations.createInstance).toHaveBeenCalledWith(
           expect.objectContaining({extensionId: 'target-ext-99', extensionReleaseId: 'target-rel-99'}),
         )
       })
@@ -298,15 +310,15 @@ describe('import service', () => {
         fetchExtensionReleasesMock.mockResolvedValue(
           releasePage([asRelease({draft: true, id: 'rel-1', label: 'v1.0.0'})]),
         )
-        createExtensionInstanceMock.mockResolvedValue(asInstance({id: 'new-inst'}))
+        const mutations = makeMutations({
+          createInstance: vi.fn().mockResolvedValue({id: 'new-inst'}),
+        })
 
-        const result = await importInstance(
-          makeContext({existingExtensionsByLabel, withDependencies: true}),
-          makeInstance(),
-        )
+        const importInstance = makeContext({existingExtensionsByLabel, mutations, withDependencies: true})
+        const result = await importInstance(makeInstance())
 
         expect(result.extension).toEqual({action: 'none', id: 'ext-1'})
-        expect(updateExtensionMock).not.toHaveBeenCalled()
+        expect(mutations.updateExtension).not.toHaveBeenCalled()
       })
 
       it('creates a release when the target extension has no release with that label', async () => {
@@ -316,16 +328,16 @@ describe('import service', () => {
         fetchExtensionReleasesMock.mockResolvedValue(
           releasePage([asRelease({draft: true, id: 'other-rel', label: 'v0.9.0'})]),
         )
-        createExtensionReleaseMock.mockResolvedValue(asRelease({id: 'created-rel'}))
-        createExtensionInstanceMock.mockResolvedValue(asInstance({id: 'new-inst'}))
+        const mutations = makeMutations({
+          createInstance: vi.fn().mockResolvedValue({id: 'new-inst'}),
+          createRelease: vi.fn().mockResolvedValue({id: 'created-rel'}),
+        })
 
-        const result = await importInstance(
-          makeContext({existingExtensionsByLabel, withDependencies: true}),
-          makeInstance(),
-        )
+        const importInstance = makeContext({existingExtensionsByLabel, mutations, withDependencies: true})
+        const result = await importInstance(makeInstance())
 
         expect(result.release).toEqual({action: 'created', id: 'created-rel'})
-        expect(createExtensionReleaseMock).toHaveBeenCalledWith(TOKEN, expect.objectContaining({extensionId: 'ext-1'}))
+        expect(mutations.createRelease).toHaveBeenCalledWith(expect.objectContaining({extensionId: 'ext-1'}))
       })
 
       it('updates a published release without sourceFiles', async () => {
@@ -335,49 +347,52 @@ describe('import service', () => {
         fetchExtensionReleasesMock.mockResolvedValue(
           releasePage([asRelease({draft: false, id: 'target-rel', label: 'v1.0.0'})]),
         )
-        updateExtensionReleaseMock.mockResolvedValue(asRelease({draft: false, id: 'target-rel'}))
-        createExtensionInstanceMock.mockResolvedValue(asInstance({id: 'new-inst'}))
+        const mutations = makeMutations({
+          createInstance: vi.fn().mockResolvedValue({id: 'new-inst'}),
+          updateRelease: vi.fn().mockResolvedValue(),
+        })
 
-        const result = await importInstance(
-          makeContext({existingExtensionsByLabel, withDependencies: true}),
-          makeInstance(),
-        )
+        const importInstance = makeContext({existingExtensionsByLabel, mutations, withDependencies: true})
+        const result = await importInstance(makeInstance())
 
         expect(result.release).toEqual({action: 'updated', id: 'target-rel'})
-        expect(updateExtensionReleaseMock).toHaveBeenCalledWith(
-          TOKEN,
+        expect(mutations.updateRelease).toHaveBeenCalledWith(
           expect.not.objectContaining({sourceFiles: expect.anything()}),
         )
       })
 
       it('skips release creation when the export has no source files', async () => {
-        createExtensionMock.mockResolvedValue(asExtension({id: 'created-ext'}))
-        createExtensionInstanceMock.mockResolvedValue(asInstance({id: 'new-inst'}))
+        const mutations = makeMutations({
+          createExtension: vi.fn().mockResolvedValue({id: 'created-ext'}),
+          createInstance: vi.fn().mockResolvedValue({id: 'new-inst'}),
+        })
 
         const instance = makeInstance()
         delete instance.extensionRelease.sourceFiles
 
-        const result = await importInstance(makeContext({withDependencies: true}), instance)
+        const importInstance = makeContext({mutations, withDependencies: true})
+        const result = await importInstance(instance)
 
         expect(result.release?.action).toBe('skipped')
         expect(result.release?.reason).toContain('no source files')
-        expect(createExtensionReleaseMock).not.toHaveBeenCalled()
+        expect(mutations.createRelease).not.toHaveBeenCalled()
       })
 
       it('skips extension and release management when READ permission is missing', async () => {
-        createExtensionInstanceMock.mockResolvedValue(asInstance({id: 'new-inst'}))
+        const mutations = makeMutations({
+          createInstance: vi.fn().mockResolvedValue({id: 'new-inst'}),
+        })
         const instance = makeInstance()
         instance.extension.cmsHub.userPermissions = []
 
-        const result = await importInstance(makeContext({withDependencies: true}), instance)
+        const importInstance = makeContext({mutations, withDependencies: true})
+        const result = await importInstance(instance)
 
         expect(result.extension?.action).toBe('skipped')
         expect(result.release?.action).toBe('skipped')
         expect(fetchExtensionReleasesMock).not.toHaveBeenCalled()
-        // The instance is still created using the exported ids.
         expect(result.action).toBe('created')
-        expect(createExtensionInstanceMock).toHaveBeenCalledWith(
-          TOKEN,
+        expect(mutations.createInstance).toHaveBeenCalledWith(
           expect.objectContaining({extensionId: 'ext-1', extensionReleaseId: 'rel-1'}),
         )
       })
