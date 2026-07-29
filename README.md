@@ -1760,7 +1760,9 @@ Import audiences into the hub assigned to the default profile from a file produc
 
 Audiences are matched by **label** rather than by id, because audience ids are not stable across hubs. For each audience in the file, an existing audience with the same label is **updated in place**; otherwise a new audience is **created**.
 
-`--file` accepts either a path to a `.json`/`.jsonl` file or the raw file contents themselves. The value is treated as a path when it resolves to a file on disk; otherwise it is parsed directly as the file contents. Progress is reported per audience with a running percentage, followed by a summary of how many audiences were created, updated and failed. Pass `--dry-run` to preview the changes without applying them.
+Because audiences are matched by `label`, a label must be unambiguous to be imported. An audience is **skipped** (never created or updated) when its `label` appears more than once **in the import file** or more than once **among the hub's existing audiences** — in either case there is no single audience to match against. Each skipped audience still counts towards the `skipped` total in the summary.
+
+`--file` accepts either a path to a `.json`/`.jsonl` file or the raw file contents themselves. The value is treated as a path when it resolves to a file on disk; otherwise it is parsed directly as the file contents. Progress is reported per audience with a running percentage, followed by a summary of how many audiences were created, updated, skipped and failed. Pass `--dry-run` to preview the changes without applying them.
 
 Omit `--file` to be prompted for the path. Before importing you are asked to confirm how many audiences will be imported into which hub; pass `--force` to skip this confirmation. Supports `--json` for machine-readable output of the import summary.
 

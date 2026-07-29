@@ -44,6 +44,18 @@ describe('audiences import presenter', () => {
       ])
     })
 
+    it('describes an audience skipped for a duplicate label in the import file', () => {
+      expect(
+        formatResultLines({action: 'skipped', label: 'Young adults', reason: 'duplicate-import'}, false),
+      ).to.deep.equal(['Skipped audience "Young adults" (appears more than once in the import file)'])
+    })
+
+    it('describes an audience skipped for a duplicate label on the hub', () => {
+      expect(
+        formatResultLines({action: 'skipped', label: 'Young adults', reason: 'duplicate-existing'}, false),
+      ).to.deep.equal(['Skipped audience "Young adults" (more than one audience with this label exists on the hub)'])
+    })
+
     it('prefixes lines with a dry-run marker', () => {
       expect(formatResultLines({action: 'created', id: 'aud-1', label: 'Young adults'}, true)).to.deep.equal([
         '[dry run] Created audience "Young adults" (aud-1)',

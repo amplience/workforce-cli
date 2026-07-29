@@ -198,4 +198,38 @@ describe('audiences import', () => {
     expect(error?.message).to.contain('Aborted')
     expect(fetchCallsMatching('createContentGenerationAudience')).to.have.length(0)
   })
+
+  it('skips all audiences sharing a label duplicated in the import file', async () => {
+    withProfile()
+    mockRoutedFetch({existing: []})
+
+    const importFile = [exportedAudience({label: 'Young adults'}), exportedAudience({label: 'Young adults'})]
+
+    const {result} = await captureOutput<AudienceImportSummary>(async () =>
+      AudiencesImport.run(['--file', JSON.stringify(importFile), '--force']),
+    )
+
+    expect(result?.created).to.equal(0)
+    expect(result?.updated).to.equal(0)
+    expect(result?.skipped).to.equal(2)
+    expect(fetchCallsMatching('createContentGenerationAudience')).to.have.length(0)
+    expect(fetchCallsMatching('updateContentGenerationAudience')).to.have.length(0)
+  })
+
+  it('skips an audience whose label is duplicated in the existing hub data', async () => {
+    withProfile()
+    mockRoutedFetch({
+      existing: [hubAudience({id: 'aud-1', label: 'Young adults'}), hubAudience({id: 'aud-2', label: 'Young adults'})],
+    })
+
+    const {result} = await captureOutput<AudienceImportSummary>(async () =>
+      AudiencesImport.run(['--file', JSON.stringify([exportedAudience({label: 'Young adults'})]), '--force']),
+    )
+
+    expect(result?.created).to.equal(0)
+    expect(result?.updated).to.equal(0)
+    expect(result?.skipped).to.equal(1)
+    expect(fetchCallsMatching('createContentGenerationAudience')).to.have.length(0)
+    expect(fetchCallsMatching('updateContentGenerationAudience')).to.have.length(0)
+  })
 })

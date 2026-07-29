@@ -4,7 +4,7 @@ import type {Audience} from '../../../types/audiences.js'
 
 import {
   createImportContext,
-  fetchExistingAudiencesByLabel,
+  fetchExistingAudiences,
   ImportAudience,
   importAudience,
   parseAudiences,
@@ -71,6 +71,8 @@ function audiencesPage(audiences: Audience[]): unknown {
 function makeContext(overrides: Partial<Parameters<typeof createImportContext>[0]> = {}) {
   return createImportContext({
     dryRun: false,
+    duplicateExistingLabels: new Set<string>(),
+    duplicateImportLabels: new Set<string>(),
     existingByLabel: new Map(),
     hubId: 'hub-123',
     token: 'token',
@@ -123,8 +125,8 @@ describe('audiences import service', () => {
     })
   })
 
-  describe('fetchExistingAudiencesByLabel', () => {
-    it('indexes audiences by label, first match winning', async () => {
+  describe('fetchExistingAudiences', () => {
+    it('indexes uniquely-labelled audiences and collects duplicate labels', async () => {
       mockGraphql(
         audiencesPage([
           hubAudience({id: 'aud-1', label: 'Young adults'}),
@@ -133,10 +135,10 @@ describe('audiences import service', () => {
         ]),
       )
 
-      const result = await fetchExistingAudiencesByLabel('token', 'hub-123')
+      const {byLabel, duplicateLabels} = await fetchExistingAudiences('token', 'hub-123')
 
-      expect([...result.keys()]).to.deep.equal(['Young adults', 'Retirees'])
-      expect(result.get('Young adults')?.id).to.equal('aud-1')
+      expect([...byLabel.keys()]).to.deep.equal(['Retirees'])
+      expect([...duplicateLabels]).to.deep.equal(['Young adults'])
     })
   })
 
@@ -197,6 +199,30 @@ describe('audiences import service', () => {
 
       expect(result.action).to.equal('failed')
       expect(result.error).to.contain('Boom')
+    })
+
+    it('skips an audience whose label is duplicated in the import file', async () => {
+      mockGraphql({})
+
+      const result = await importAudience(
+        makeContext({duplicateImportLabels: new Set(['Young adults'])}),
+        importAudienceFixture(),
+      )
+
+      expect(result).to.deep.equal({action: 'skipped', label: 'Young adults', reason: 'duplicate-import'})
+      expect(globalThis.fetch).not.toHaveBeenCalled()
+    })
+
+    it('skips an audience whose label is duplicated in the existing data', async () => {
+      mockGraphql({})
+
+      const result = await importAudience(
+        makeContext({duplicateExistingLabels: new Set(['Young adults'])}),
+        importAudienceFixture(),
+      )
+
+      expect(result).to.deep.equal({action: 'skipped', label: 'Young adults', reason: 'duplicate-existing'})
+      expect(globalThis.fetch).not.toHaveBeenCalled()
     })
   })
 })

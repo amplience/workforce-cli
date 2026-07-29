@@ -5,12 +5,12 @@ import {FileLogger} from '../../../lib/file-logger.js'
 import {emitActionLog} from '../../../lib/import/action-log.js'
 import {forEachWithProgress} from '../../../lib/import/progress-loop.js'
 import {input} from '../../../lib/prompts.js'
-import {fetchHubName} from '../../profiles/profiles.service.js'
 import {AudienceImportSummary, buildImportSummary, formatResultLines, renderImportSummary} from './import.presenter.js'
 import {
   AudienceImportResult,
   createImportContext,
-  fetchExistingAudiencesByLabel,
+  fetchExistingAudiences,
+  findDuplicateLabels,
   ImportAudience,
   importAudience,
   parseAudiences,
@@ -60,10 +60,28 @@ export default class AudiencesImport extends BaseCommandWithProfile<typeof Audie
 
     const dryRun = this.flags['dry-run']
 
+    // Audiences are matched by label rather than id, because ids are not stable
+    // across hubs. A label used by more than one audience — in the import file or
+    // on the hub — is ambiguous, so those audiences are ignored rather than
+    // created or updated.
+    const {byLabel: existingByLabel, duplicateLabels: duplicateExistingLabels} = await this.withProgress(
+      'Loading existing audiences...',
+      () => fetchExistingAudiences(token, hubId),
+    )
+
+    const duplicateImportLabels = findDuplicateLabels(audiences)
+
+    const isAmbiguous = (audience: ImportAudience): boolean =>
+      duplicateImportLabels.has(audience.label) || duplicateExistingLabels.has(audience.label)
+
+    const importable = audiences.filter((audience) => !isAmbiguous(audience))
+    const toUpdate = importable.filter((audience) => existingByLabel.has(audience.label)).length
+    const toCreate = importable.filter((audience) => !existingByLabel.has(audience.label)).length
+    const toSkip = total - toUpdate - toCreate
+
     if (!dryRun) {
-      const hubDisplay = this.flags.force ? hubId : await fetchHubName(token, hubId)
       const confirmed = await this.confirm(
-        `You are about to import ${total} ${audienceWord} into hub "${hubDisplay}" (${hubId}). Are you sure?`,
+        `You are about to create ${toCreate}, update ${toUpdate} and skip ${toSkip} audiences. Are you sure?`,
       )
 
       if (!confirmed) {
@@ -71,11 +89,14 @@ export default class AudiencesImport extends BaseCommandWithProfile<typeof Audie
       }
     }
 
-    const existingByLabel = await this.withProgress('Loading existing audiences...', () =>
-      fetchExistingAudiencesByLabel(token, hubId),
-    )
-
-    const context = createImportContext({dryRun, existingByLabel, hubId, token})
+    const context = createImportContext({
+      dryRun,
+      duplicateExistingLabels,
+      duplicateImportLabels,
+      existingByLabel,
+      hubId,
+      token,
+    })
 
     const log = FileLogger.open(
       this.flags['log-file'],

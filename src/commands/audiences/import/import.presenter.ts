@@ -47,12 +47,32 @@ function describeAudience(result: AudienceImportResult): string {
       return `Failed to import audience ${target}${result.error ? `: ${result.error}` : ''}`
     }
 
+    case 'skipped': {
+      return `Skipped audience ${target}${skipDetail(result)}`
+    }
+
     case 'updated': {
       return `Updated audience ${target}${result.id === undefined ? '' : ` (${result.id})`}`
     }
 
     default: {
       return `Imported audience ${target}`
+    }
+  }
+}
+
+function skipDetail(result: AudienceImportResult): string {
+  switch (result.reason) {
+    case 'duplicate-existing': {
+      return ' (more than one audience with this label exists on the hub)'
+    }
+
+    case 'duplicate-import': {
+      return ' (appears more than once in the import file)'
+    }
+
+    default: {
+      return ''
     }
   }
 }
