@@ -96,10 +96,11 @@ export default class TonesImport extends BaseCommandWithProfile<typeof TonesImpo
     const importable = tones.filter((tone) => !isAmbiguous(tone))
     const toUpdate = replace ? importable.filter((tone) => existingByLabel.has(tone.label)).length : 0
     const toCreate = importable.filter((tone) => !existingByLabel.has(tone.label)).length
+    const toSkip = tones.length - toUpdate - toCreate
 
     if (!dryRun) {
       const confirmed = await this.confirm(
-        `You are about to create ${toCreate} and update ${toUpdate} tones. Are you sure?`,
+        `You are about to create ${toCreate}, update ${toUpdate} and skip ${toSkip} tones. Are you sure?`,
       )
 
       if (!confirmed) {
