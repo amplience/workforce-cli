@@ -5,13 +5,13 @@ import {FileLogger} from '../../../lib/file-logger.js'
 import {emitActionLog} from '../../../lib/import/action-log.js'
 import {forEachWithProgress} from '../../../lib/import/progress-loop.js'
 import {input} from '../../../lib/prompts.js'
-import {fetchHubName} from '../../profiles/profiles.service.js'
 import {BrandImportSummary, buildImportSummary, formatResultLines, renderImportSummary} from './import.presenter.js'
 import {
   BrandImportResult,
   createImportContext,
-  fetchExistingBrandsByLabel,
+  fetchExistingBrands,
   fetchExistingTonesByLabel,
+  findDuplicateLabels,
   ImportBrand,
   importBrand,
   parseBrands,
@@ -66,10 +66,28 @@ export default class BrandsImport extends BaseCommandWithProfile<typeof BrandsIm
     const dryRun = this.flags['dry-run']
     const withDependencies = this.flags['with-dependencies']
 
+    // Brands are matched by label rather than id, because ids are not stable
+    // across hubs. A label used by more than one brand — in the import file or on
+    // the hub — is ambiguous, so those brands are ignored rather than created or
+    // updated.
+    const [{byLabel: existingByLabel, duplicateLabels: duplicateExistingLabels}, tonesByLabel] =
+      await this.withProgress('Loading existing brands and tones...', () =>
+        Promise.all([fetchExistingBrands(token, hubId), fetchExistingTonesByLabel(token, hubId)]),
+      )
+
+    const duplicateImportLabels = findDuplicateLabels(brands)
+
+    const isAmbiguous = (brand: ImportBrand): boolean =>
+      duplicateImportLabels.has(brand.label) || duplicateExistingLabels.has(brand.label)
+
+    const importable = brands.filter((brand) => !isAmbiguous(brand))
+    const toUpdate = importable.filter((brand) => existingByLabel.has(brand.label)).length
+    const toCreate = importable.filter((brand) => !existingByLabel.has(brand.label)).length
+    const toSkip = total - toUpdate - toCreate
+
     if (!dryRun) {
-      const hubDisplay = this.flags.force ? hubId : await fetchHubName(token, hubId)
       const confirmed = await this.confirm(
-        `You are about to import ${total} ${brandWord} into hub "${hubDisplay}" (${hubId}). Are you sure?`,
+        `You are about to create ${toCreate}, update ${toUpdate} and skip ${toSkip} brands. Are you sure?`,
       )
 
       if (!confirmed) {
@@ -77,11 +95,16 @@ export default class BrandsImport extends BaseCommandWithProfile<typeof BrandsIm
       }
     }
 
-    const [existingByLabel, tonesByLabel] = await this.withProgress('Loading existing brands and tones...', () =>
-      Promise.all([fetchExistingBrandsByLabel(token, hubId), fetchExistingTonesByLabel(token, hubId)]),
-    )
-
-    const context = createImportContext({dryRun, existingByLabel, hubId, token, tonesByLabel, withDependencies})
+    const context = createImportContext({
+      dryRun,
+      duplicateExistingLabels,
+      duplicateImportLabels,
+      existingByLabel,
+      hubId,
+      token,
+      tonesByLabel,
+      withDependencies,
+    })
 
     const log = FileLogger.open(
       this.flags['log-file'],

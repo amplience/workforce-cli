@@ -5,7 +5,7 @@ import type {Tone} from '../tones.service.js'
 
 import {
   createImportContext,
-  fetchExistingBrandsByLabel,
+  fetchExistingBrands,
   fetchExistingTonesByLabel,
   ImportBrand,
   importBrand,
@@ -91,6 +91,8 @@ function toneCreated(): boolean {
 function makeContext(overrides: Partial<Parameters<typeof createImportContext>[0]> = {}) {
   return createImportContext({
     dryRun: false,
+    duplicateExistingLabels: new Set<string>(),
+    duplicateImportLabels: new Set<string>(),
     existingByLabel: new Map(),
     hubId: 'hub-123',
     token: 'token',
@@ -140,8 +142,8 @@ describe('brands import service', () => {
     })
   })
 
-  describe('fetchExistingBrandsByLabel', () => {
-    it('indexes brands by label, first match winning', async () => {
+  describe('fetchExistingBrands', () => {
+    it('indexes uniquely-labelled brands and collects duplicate labels', async () => {
       vi.stubGlobal(
         'fetch',
         vi.fn(async () => ({
@@ -152,6 +154,7 @@ describe('brands import service', () => {
                   edges: [
                     {node: hubBrand({id: 'brand-1', label: 'Acme Voice'})},
                     {node: hubBrand({id: 'brand-2', label: 'Acme Voice'})},
+                    {node: hubBrand({id: 'brand-3', label: 'Other Voice'})},
                   ],
                 },
               },
@@ -163,10 +166,10 @@ describe('brands import service', () => {
         })),
       )
 
-      const result = await fetchExistingBrandsByLabel('token', 'hub-123')
+      const {byLabel, duplicateLabels} = await fetchExistingBrands('token', 'hub-123')
 
-      expect([...result.keys()]).to.deep.equal(['Acme Voice'])
-      expect(result.get('Acme Voice')?.id).to.equal('brand-1')
+      expect([...byLabel.keys()]).to.deep.equal(['Other Voice'])
+      expect([...duplicateLabels]).to.deep.equal(['Acme Voice'])
     })
   })
 
@@ -270,6 +273,30 @@ describe('brands import service', () => {
 
       expect(result.action).to.equal('failed')
       expect(result.error).to.contain('Boom')
+    })
+
+    it('skips a brand whose label is duplicated in the import file', async () => {
+      mockRoutedFetch({})
+
+      const result = await importBrand(
+        makeContext({duplicateImportLabels: new Set(['Acme Voice'])}),
+        importBrandFixture(),
+      )
+
+      expect(result).to.deep.equal({action: 'skipped', label: 'Acme Voice', reason: 'duplicate-import'})
+      expect(globalThis.fetch).not.toHaveBeenCalled()
+    })
+
+    it('skips a brand whose label is duplicated in the existing data', async () => {
+      mockRoutedFetch({})
+
+      const result = await importBrand(
+        makeContext({duplicateExistingLabels: new Set(['Acme Voice'])}),
+        importBrandFixture(),
+      )
+
+      expect(result).to.deep.equal({action: 'skipped', label: 'Acme Voice', reason: 'duplicate-existing'})
+      expect(globalThis.fetch).not.toHaveBeenCalled()
     })
   })
 })

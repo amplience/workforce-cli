@@ -1472,11 +1472,13 @@ Import brands into the hub assigned to the default profile from a file produced 
 
 Brands are matched by **label** rather than by id, because brand ids are not stable across hubs. For each brand in the file, an existing brand with the same label is **updated in place**; otherwise a new brand is **created**.
 
+Because brands are matched by `label`, a label must be unambiguous to be imported. A brand is **skipped** (never created or updated) when its `label` appears more than once **in the import file** or more than once **among the hub's existing brands** — in either case there is no single brand to match against. Each skipped brand still counts towards the `skipped` total in the summary.
+
 Each brand's tone of voice, if any, is also matched by label. Pass `--with-dependencies` to create any referenced tone that does not already exist on the target hub (using the tone's embedded label and description); otherwise brands with a missing tone are imported without one.
 
-`--file` accepts either a path to a `.json`/`.jsonl` file or the raw file contents themselves. Progress is reported per brand with a running percentage, followed by a summary of how many brands were created, updated and failed (and how many tones were created, when `--with-dependencies` is used). Pass `--dry-run` to preview the changes without applying them.
+`--file` accepts either a path to a `.json`/`.jsonl` file or the raw file contents themselves. Progress is reported per brand with a running percentage, followed by a summary of how many brands were created, updated, skipped and failed (and how many tones were created, when `--with-dependencies` is used). Pass `--dry-run` to preview the changes without applying them.
 
-Omit `--file` to be prompted for the path. Before importing you are asked to confirm how many brands will be imported into which hub; pass `--force` to skip this confirmation. Supports `--json` for machine-readable output of the import summary.
+Omit `--file` to be prompted for the path. Before importing you are asked to confirm how many brands will be created, updated and skipped; pass `--force` to skip this confirmation. Supports `--json` for machine-readable output of the import summary.
 
 ```sh
 # Import brands from an NDJSON export

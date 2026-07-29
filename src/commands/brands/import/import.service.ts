@@ -15,13 +15,16 @@ export type ImportBrand = {
   toneLabel?: string
 }
 
-export type BrandImportAction = 'created' | 'failed' | 'updated'
+export type BrandImportAction = 'created' | 'failed' | 'skipped' | 'updated'
+
+export type SkipReason = 'duplicate-existing' | 'duplicate-import'
 
 export type BrandImportResult = {
   action: BrandImportAction
   error?: string
   id?: string
   label: string
+  reason?: SkipReason
 }
 
 /**
@@ -61,21 +64,58 @@ function toImportBrand(parsed: unknown, location: string): ImportBrand {
 }
 
 /**
- * Fetch the hub's brands indexed by label, used to detect whether an imported
- * brand already exists. Brand ids are not stable across hubs, so the label is
- * the match key. When two brands share a label the first one wins.
+ * Find the labels that appear more than once in a list of brands. Duplicated
+ * labels are ambiguous — we cannot tell which brand to match against — so brands
+ * carrying them are ignored on import rather than created or updated.
  */
-export async function fetchExistingBrandsByLabel(token: string, hubId: string): Promise<Map<string, Brand>> {
+export function findDuplicateLabels(brands: ImportBrand[]): Set<string> {
+  const seen = new Set<string>()
+  const duplicates = new Set<string>()
+
+  for (const {label} of brands) {
+    if (seen.has(label)) {
+      duplicates.add(label)
+    } else {
+      seen.add(label)
+    }
+  }
+
+  return duplicates
+}
+
+export type ExistingBrands = {
+  /** Labels that map to exactly one existing brand, keyed by label. */
+  byLabel: Map<string, Brand>
+  /** Labels shared by more than one existing brand, which are ignored on import. */
+  duplicateLabels: Set<string>
+}
+
+/**
+ * Fetch the hub's brands, split into those with a unique label and the set of
+ * labels shared by more than one brand. Brand ids are not stable across hubs, so
+ * the label is the match key. A label used by more than one existing brand is
+ * ambiguous, so imported brands with that label are ignored rather than updating
+ * an arbitrary match.
+ */
+export async function fetchExistingBrands(token: string, hubId: string): Promise<ExistingBrands> {
   const brands = await fetchBrands(token, hubId)
 
-  const byLabel = new Map<string, Brand>()
+  const counts = new Map<string, number>()
   for (const brand of brands) {
-    if (!byLabel.has(brand.label)) {
+    counts.set(brand.label, (counts.get(brand.label) ?? 0) + 1)
+  }
+
+  const byLabel = new Map<string, Brand>()
+  const duplicateLabels = new Set<string>()
+  for (const brand of brands) {
+    if ((counts.get(brand.label) ?? 0) > 1) {
+      duplicateLabels.add(brand.label)
+    } else {
       byLabel.set(brand.label, brand)
     }
   }
 
-  return byLabel
+  return {byLabel, duplicateLabels}
 }
 
 /** Fetch the hub's tones of voice indexed by label, for dependency resolution. */
@@ -95,6 +135,8 @@ export async function fetchExistingTonesByLabel(token: string, hubId: string): P
 export type ImportContext = {
   createdToneLabels: Set<string>
   dryRun: boolean
+  duplicateExistingLabels: Set<string>
+  duplicateImportLabels: Set<string>
   existingByLabel: Map<string, Brand>
   hubId: string
   token: string
@@ -146,14 +188,24 @@ async function resolveToneId(context: ImportContext, brand: ImportBrand): Promis
 }
 
 /**
- * Import a single brand, matching by label. When a brand with the same label
+ * Import a single brand, matching by label. A brand is ignored when its label
+ * appears more than once in the import data or in the hub's existing brands,
+ * because the match is ambiguous. Otherwise, when a brand with the same label
  * already exists it is updated in place; otherwise it is created. The referenced
  * tone is resolved (and created when `--with-dependencies` is set) before the
  * brand is written. When `dryRun` is set the outcome is computed without calling
  * the API.
  */
 export async function importBrand(context: ImportContext, brand: ImportBrand): Promise<BrandImportResult> {
-  const {dryRun, existingByLabel, hubId, token} = context
+  const {dryRun, duplicateExistingLabels, duplicateImportLabels, existingByLabel, hubId, token} = context
+
+  if (duplicateImportLabels.has(brand.label)) {
+    return {action: 'skipped', label: brand.label, reason: 'duplicate-import'}
+  }
+
+  if (duplicateExistingLabels.has(brand.label)) {
+    return {action: 'skipped', label: brand.label, reason: 'duplicate-existing'}
+  }
 
   const existing = existingByLabel.get(brand.label)
 

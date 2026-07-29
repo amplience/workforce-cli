@@ -221,4 +221,36 @@ describe('brands import', () => {
     expect(error?.message).to.contain('Aborted')
     expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
   })
+
+  it('skips all brands sharing a label duplicated in the import file', async () => {
+    withProfile()
+    mockRoutedFetch({existingBrands: []})
+
+    const file = JSON.stringify([exportedBrand({label: 'Acme Voice'}), exportedBrand({label: 'Acme Voice'})])
+
+    const {result} = await captureOutput<BrandImportSummary>(async () => BrandsImport.run(['--file', file, '--force']))
+
+    expect(result?.created).to.equal(0)
+    expect(result?.updated).to.equal(0)
+    expect(result?.skipped).to.equal(2)
+    expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
+    expect(fetchCallsMatching('updateContentGenerationBrandVoice')).to.have.length(0)
+  })
+
+  it('skips a brand whose label is duplicated in the existing hub data', async () => {
+    withProfile()
+    mockRoutedFetch({
+      existingBrands: [hubBrand({id: 'brand-1', label: 'Acme Voice'}), hubBrand({id: 'brand-2', label: 'Acme Voice'})],
+    })
+
+    const {result} = await captureOutput<BrandImportSummary>(async () =>
+      BrandsImport.run(['--file', JSON.stringify([exportedBrand({label: 'Acme Voice'})]), '--force']),
+    )
+
+    expect(result?.created).to.equal(0)
+    expect(result?.updated).to.equal(0)
+    expect(result?.skipped).to.equal(1)
+    expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
+    expect(fetchCallsMatching('updateContentGenerationBrandVoice')).to.have.length(0)
+  })
 })

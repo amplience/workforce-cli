@@ -52,12 +52,32 @@ function describeBrand(result: BrandImportResult): string {
       return `Failed to import brand ${target}${result.error ? `: ${result.error}` : ''}`
     }
 
+    case 'skipped': {
+      return `Skipped brand ${target}${skipDetail(result)}`
+    }
+
     case 'updated': {
       return `Updated brand ${target}${result.id === undefined ? '' : ` (${result.id})`}`
     }
 
     default: {
       return `Imported brand ${target}`
+    }
+  }
+}
+
+function skipDetail(result: BrandImportResult): string {
+  switch (result.reason) {
+    case 'duplicate-existing': {
+      return ' (more than one brand with this label exists on the hub)'
+    }
+
+    case 'duplicate-import': {
+      return ' (appears more than once in the import file)'
+    }
+
+    default: {
+      return ''
     }
   }
 }

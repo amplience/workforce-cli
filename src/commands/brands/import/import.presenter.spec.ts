@@ -39,6 +39,18 @@ describe('brands import presenter', () => {
       ])
     })
 
+    it('describes a brand skipped for a duplicate label in the import file', () => {
+      expect(
+        formatResultLines({action: 'skipped', label: 'Acme Voice', reason: 'duplicate-import'}, false),
+      ).to.deep.equal(['Skipped brand "Acme Voice" (appears more than once in the import file)'])
+    })
+
+    it('describes a brand skipped for a duplicate label on the hub', () => {
+      expect(
+        formatResultLines({action: 'skipped', label: 'Acme Voice', reason: 'duplicate-existing'}, false),
+      ).to.deep.equal(['Skipped brand "Acme Voice" (more than one brand with this label exists on the hub)'])
+    })
+
     it('prefixes lines with a dry-run marker', () => {
       expect(formatResultLines({action: 'updated', id: 'brand-1', label: 'Acme Voice'}, true)).to.deep.equal([
         '[dry run] Updated brand "Acme Voice" (brand-1)',
