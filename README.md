@@ -1293,6 +1293,49 @@ workforce tones export --output json > export.json
 | ---------- | ------------------------------------------- |
 | `--output` | Output format: `ndjson` (default) or `json` |
 
+### `workforce tones import`
+
+Import tones of voice into the hub assigned to the default profile from a file produced by `workforce tones export`. The file may be either a JSON array of tones (`--output json`) or newline-delimited JSON (`.jsonl`, the default export format). Each tone must be a JSON object containing `label` and `description` string properties. Any `id` property is ignored — tones are matched by `label` because ids are not stable across hubs.
+
+`--file` accepts either a path to a `.json`/`.jsonl` file or the raw file contents themselves. The value is treated as a path when it resolves to a file on disk; otherwise it is parsed directly as the file contents. This lets you pipe or paste an export inline without writing it to a file first.
+
+The command loops through each tone and either creates a new tone or, when a tone with the same `label` already exists on the hub, updates it. Existing tones are only updated when `--replace` is set; otherwise they are skipped.
+
+Because tones are matched by `label`, a label must be unambiguous to be imported. A tone is **skipped** (never created or updated) when its `label` appears more than once **in the import file** or more than once **among the hub's existing tones** — in either case there is no single tone to match against. Each skipped tone still counts towards the `skipped` total in the summary. Progress is reported per tone with a running percentage and the current action, followed by a summary of how many tones were created, updated, skipped and failed.
+
+Omit `--file` to be prompted for the path, and omit `--replace` / `--no-replace` to be prompted whether existing tones should be replaced. Before importing, you are asked to confirm how many tones will be created and updated; pass `--force` to skip this confirmation. Pass `--dry-run` to preview the outcome without making any changes. Supports `--json` for machine-readable output of the import summary.
+
+```sh
+# Import tones from an NDJSON export, skipping any that already exist
+workforce tones import --file ./export.jsonl
+
+# Import tones from a JSON array export
+workforce tones import --file ./export.json
+
+# Import tones by piping the file contents instead of passing a path
+cat ./export.jsonl | workforce tones import --file -
+
+# Import tones, replacing any that already exist
+workforce tones import --file ./export.jsonl --replace
+
+# Preview the import without making any changes
+workforce tones import --file ./export.jsonl --dry-run
+
+# Import tones without the confirmation prompt
+workforce tones import --file ./export.jsonl --replace --force
+
+# Interactive (prompts for the file path or contents and whether to replace existing tones)
+workforce tones import
+```
+
+| Flag         | Alias | Description                                                                   |
+| ------------ | ----- | ----------------------------------------------------------------------------- |
+| `--file`     | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents                     |
+| `--replace`  | `-r`  | Replace tones that already exist on the hub (use `--no-replace` to keep them) |
+| `--dry-run`  |       | Preview the changes without applying them                                     |
+| `--force`    | `-f`  | Skip the confirmation prompt                                                  |
+| `--log-file` |       | Append the action log to this file, in addition to stderr                     |
+
 ---
 
 ### `workforce plugins`
