@@ -1231,18 +1231,16 @@ workforce tones create
 
 ### `workforce tones update`
 
-Update a tone of voice on the hub assigned to the default profile. Only `--id` is mandatory (you are prompted for it when omitted); provide at least one of `--label` or `--description` to update just those fields.
+Update a tone of voice on the hub assigned to the default profile. All of `--id`, `--label` and `--description` are required, because the API rejects a partial update. Omit any of them to be prompted interactively.
 
-When run interactively with only `--id` (and no update fields), you are prompted for each field in turn; leave a field blank to keep its current value. You must change at least one field, so leaving every prompt blank is an error. In non-interactive mode (`--force` or `--json`) at least one update field must be supplied up front.
-
-Alternatively, pass `--file` with the path to a JSON file (or the raw contents) containing an `id` plus at least one updatable property. `--file` cannot be combined with the other flags. You are asked to confirm before the tone is updated; pass `--force` to skip the prompt.
+Alternatively, pass `--file` with the path to a JSON file (or the raw contents) containing `id`, `label` and `description` properties. `--file` cannot be combined with the other flags. You are asked to confirm before the tone is updated; pass `--force` to skip the prompt.
 
 ```sh
-# Update just the label of a tone
-workforce tones update --id <tone-id> --label "New label"
-
-# Update several fields at once
+# Update a tone (both label and description are required)
 workforce tones update --id <tone-id> --label "New label" --description "New description"
+
+# Interactive (prompts for the id, label, and description)
+workforce tones update --id <tone-id>
 
 # Update a tone from a JSON file
 workforce tones update --file ./tone.json
@@ -1250,9 +1248,9 @@ workforce tones update --file ./tone.json
 
 | Flag            | Alias | Description                                                           |
 | --------------- | ----- | --------------------------------------------------------------------- |
-| `--id`          | `-i`  | ID of the tone of voice to update (the only mandatory field)          |
-| `--label`       | `-l`  | New label of the tone of voice                                        |
-| `--description` | `-d`  | New description of the tone of voice                                  |
+| `--id`          | `-i`  | ID of the tone of voice to update (required)                          |
+| `--label`       | `-l`  | New label of the tone of voice (required)                             |
+| `--description` | `-d`  | New description of the tone of voice (required)                       |
 | `--file`        | `-F`  | Path to a JSON file with the tone data to update (excludes the above) |
 | `--force`       |       | Skip the confirmation prompt                                          |
 
