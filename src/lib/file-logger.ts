@@ -4,19 +4,20 @@ import path from 'node:path'
 type LogLevel = 'error' | 'info'
 
 /**
- * Appends a timestamped, levelled action log to a file. Each run starts with a
- * `#` header line so successive appends to the same file stay distinguishable,
- * and every subsequent line is prefixed with an ISO-8601 timestamp and a level
- * tag (`[INFO] ` or `[ERROR]`).
+ * Appends a timestamped, levelled log to a file. Each run starts with a `#`
+ * header line so successive appends to the same file stay distinguishable, and
+ * every subsequent line is prefixed with an ISO-8601 timestamp and a level tag
+ * (`[INFO] ` or `[ERROR]`). Suitable for any long-running command that wants an
+ * optional persistent action log (imports, exports, and similar).
  */
-export class ImportLog {
+export class FileLogger {
   private constructor(private readonly stream: WriteStream) {}
 
   /**
    * Open a log for the given file, writing the run header. Returns `undefined`
    * when no log file is requested so callers can treat logging as optional.
    */
-  static open(logFile: string | undefined, header: string): ImportLog | undefined {
+  static open(logFile: string | undefined, header: string): FileLogger | undefined {
     if (logFile === undefined) {
       return undefined
     }
@@ -25,7 +26,7 @@ export class ImportLog {
     const stream = createWriteStream(logFile, {flags: 'a'})
     stream.write(`# ${new Date().toISOString()} — ${header}\n`)
 
-    return new ImportLog(stream)
+    return new FileLogger(stream)
   }
 
   /** Flush and close the underlying stream. Resolves once the file is written. */

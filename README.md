@@ -990,6 +990,183 @@ workforce extensions instances import --file ./export.jsonl --force --json
 
 ---
 
+### `workforce custom-templates`
+
+Manage custom templates (content generation brief templates) on the hub assigned to the default profile.
+
+### `workforce custom-templates list`
+
+List custom templates on the hub assigned to the default profile. The list is not paginated (the API returns every template, up to a limit of 150 per hub). Each row's `Scope` column shows whether the template is specific to the hub or globally installed.
+
+```sh
+# List custom templates
+workforce custom-templates list
+
+# Machine-readable output
+workforce custom-templates list --json
+```
+
+### `workforce custom-templates get`
+
+Get a single custom template by its id. Omit `--id` to be prompted for it.
+
+```sh
+workforce custom-templates get --id <template-id>
+
+# Save the full template (including its configuration) to a file
+workforce custom-templates get --id <template-id> --json > template.json
+```
+
+| Flag   | Alias | Description                        |
+| ------ | ----- | ---------------------------------- |
+| `--id` | `-i`  | ID of the custom template to fetch |
+
+### `workforce custom-templates create`
+
+Create a custom template on the hub assigned to the default profile. The `cmsHubId` is taken from the hub assigned to the default profile, so make sure the profile has a hub set (see `workforce profiles set-hub`).
+
+There are two ways to provide the template:
+
+- Pass `--file` with a template JSON file (the shape produced by `custom-templates get --json` or `custom-templates export`). The instructions and input fields are read from the nested `configuration`, and the default model from `defaultModel.id`.
+- Pass the properties individually with `--label`, `--description`, `--category`, `--instructions` and `--default-model-id` (and optionally `--image-url`). Templates created this way have no input fields — use `--file` to supply them.
+
+`--file` cannot be combined with the individual flags. When using the individual flags, omit any of them to be prompted interactively. Before creating the template you are asked to confirm; pass `--force` to skip the confirmation prompt. Supports `--json` for machine-readable output.
+
+```sh
+# Create from a template file (e.g. produced by "get --json" or "export")
+workforce custom-templates create --file ./template.json
+
+# Provide the properties individually
+workforce custom-templates create --label "My Template" --description "A template" --category "General Purpose" --instructions "Write copy" --default-model-id <model-id>
+
+# Interactive (prompts for the required properties)
+workforce custom-templates create
+```
+
+| Flag                 | Alias | Description                                                               |
+| -------------------- | ----- | ------------------------------------------------------------------------- |
+| `--file`             | `-F`  | Path to a custom template JSON file, or the raw contents (excludes below) |
+| `--label`            | `-l`  | Label of the template                                                     |
+| `--description`      | `-d`  | Description of the template                                               |
+| `--category`         | `-c`  | Category of the template                                                  |
+| `--instructions`     | `-n`  | Instructions for the template                                             |
+| `--default-model-id` | `-m`  | ID of the default model to use                                            |
+| `--image-url`        |       | Image URL of the template                                                 |
+| `--force`            |       | Skip the confirmation prompt                                              |
+
+### `workforce custom-templates update`
+
+Update a custom template on the hub assigned to the default profile. Omit flags to be prompted interactively: when `--id` is omitted you are prompted for it, and when no updatable flags are provided you are prompted for each scalar field (leave a prompt blank to leave that property unchanged).
+
+Alternatively, pass `--file` with a template JSON file containing an `id` plus at least one updatable property to update from a single exported template (input fields are taken from its `configuration`). `--file` cannot be combined with the other flags. Before updating the template you are asked to confirm; pass `--force` to skip the confirmation prompt.
+
+```sh
+# Update the label of a template
+workforce custom-templates update --id <template-id> --label "New label"
+
+# Update several properties at once
+workforce custom-templates update --id <template-id> --category "General Purpose" --instructions "New instructions"
+
+# Update a template interactively (prompts for the new values)
+workforce custom-templates update --id <template-id>
+
+# Update a template from a file (including its input fields)
+workforce custom-templates update --file ./template.json
+```
+
+| Flag                 | Alias | Description                                                               |
+| -------------------- | ----- | ------------------------------------------------------------------------- |
+| `--id`               | `-i`  | ID of the custom template to update                                       |
+| `--label`            | `-l`  | New label of the template                                                 |
+| `--description`      | `-d`  | New description of the template                                           |
+| `--category`         | `-c`  | New category of the template                                              |
+| `--instructions`     | `-n`  | New instructions for the template                                         |
+| `--default-model-id` | `-m`  | New default model id of the template                                      |
+| `--image-url`        |       | New image URL of the template                                             |
+| `--file`             | `-F`  | Path to a template JSON file with the data to update (excludes the above) |
+| `--force`            |       | Skip the confirmation prompt                                              |
+
+### `workforce custom-templates delete`
+
+Delete a custom template on the hub assigned to the default profile. Omit `--id` to be prompted for it. Before deleting the template you are asked to confirm; pass `--force` to skip the confirmation prompt.
+
+```sh
+# Delete a template
+workforce custom-templates delete --id <template-id>
+
+# Delete a template without the confirmation prompt
+workforce custom-templates delete --id <template-id> --force
+
+# Interactive (prompts for the id)
+workforce custom-templates delete
+```
+
+| Flag      | Alias | Description                         |
+| --------- | ----- | ----------------------------------- |
+| `--id`    | `-i`  | ID of the custom template to delete |
+| `--force` |       | Skip the confirmation prompt        |
+
+### `workforce custom-templates export`
+
+Export all **hub-specific** custom templates on the hub assigned to the default profile. Globally installed templates (available to every hub) are excluded. Outputs newline-delimited JSON (one template per line) by default, or a single JSON array with `--output json`. Redirect the output to save it to a file.
+
+```sh
+# Export all hub-specific templates as newline-delimited JSON
+workforce custom-templates export
+
+# Export as a single JSON array
+workforce custom-templates export --output json
+
+# Save the export to a file
+workforce custom-templates export > export.jsonl
+
+# Save a JSON array export to a file
+workforce custom-templates export --output json > export.json
+```
+
+| Flag       | Description                                 |
+| ---------- | ------------------------------------------- |
+| `--output` | Output format: `ndjson` (default) or `json` |
+
+### `workforce custom-templates import`
+
+Import custom templates into the hub assigned to the default profile from a file produced by `workforce custom-templates export`. The file may be either a JSON array of templates (`--output json`) or newline-delimited JSON (`.jsonl`, the default export format).
+
+Templates are matched by **label** rather than by id, because template ids are not stable across hubs. For each template in the file, an existing hub-specific template with the same label is **updated in place**; otherwise a new template is **created**.
+
+`--file` accepts either a path to a `.json`/`.jsonl` file or the raw file contents themselves. The value is treated as a path when it resolves to a file on disk; otherwise it is parsed directly as the file contents. Progress is reported per template with a running percentage, followed by a summary of how many templates were created, updated and failed. Pass `--dry-run` to preview the changes without applying them.
+
+Omit `--file` to be prompted for the path. Before importing you are asked to confirm how many templates will be imported into which hub; pass `--force` to skip this confirmation. Supports `--json` for machine-readable output of the import summary.
+
+```sh
+# Import templates from an NDJSON export
+workforce custom-templates import --file ./export.jsonl
+
+# Preview the changes without applying them
+workforce custom-templates import --file ./export.jsonl --dry-run
+
+# Import without the confirmation prompt (for CI / scripts)
+workforce custom-templates import --file ./export.jsonl --force
+
+# Append a detailed action log to a file
+workforce custom-templates import --file ./export.jsonl --log-file ./import.log
+
+# Machine-readable JSON summary
+workforce custom-templates import --file ./export.jsonl --force --json
+
+# Interactive (prompts for the file path or contents)
+workforce custom-templates import
+```
+
+| Flag         | Alias | Description                                                             |
+| ------------ | ----- | ----------------------------------------------------------------------- |
+| `--file`     | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import    |
+| `--dry-run`  |       | Preview the changes without applying them                               |
+| `--force`    | `-f`  | Skip the confirmation prompt                                            |
+| `--log-file` |       | Append the action log to this file, in addition to writing it to stderr |
+
+---
+
 ### `workforce plugins`
 
 List installed plugins.
