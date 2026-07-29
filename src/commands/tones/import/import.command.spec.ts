@@ -32,9 +32,15 @@ const existingToneId = 'tone-existing'
 
 type FetchCall = [string, {body: string}]
 
+type ToneNode = {description: string; id: string; label: string}
+
+const defaultExistingTones: ToneNode[] = [
+  {description: 'Existing description', id: existingToneId, label: existingLabel},
+]
+
 // Responds to the list query (used to discover existing tones by label) and to
 // the create/update mutations based on the GraphQL operation in the request body.
-function mockFetch(): void {
+function mockFetch(existingTones: ToneNode[] = defaultExistingTones): void {
   const fetchMock = vi.fn(async (_url: string, init: {body: string}) => {
     const {query} = JSON.parse(init.body) as {query: string}
 
@@ -44,7 +50,7 @@ function mockFetch(): void {
           data: {
             node: {
               contentGenerationTones: {
-                edges: [{node: {description: 'Existing description', id: existingToneId, label: existingLabel}}],
+                edges: existingTones.map((node) => ({node})),
                 pageInfo: {endCursor: null, hasNextPage: false, hasPreviousPage: false, startCursor: null},
               },
             },
@@ -175,6 +181,66 @@ describe('tones import', () => {
     expect(result?.created).to.equal(1)
     expect(result?.updated).to.equal(1)
     expect(confirmMock).not.toHaveBeenCalled()
+
+    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+    const bodies = (fetchMock.mock.calls as FetchCall[]).map(([, init]) => init.body)
+    expect(bodies.some((body) => body.includes('CreateContentGenerationTone'))).toBe(false)
+    expect(bodies.some((body) => body.includes('UpdateContentGenerationTone'))).toBe(false)
+  })
+
+  it('ignores all tones sharing a label when it appears more than once in the import file', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockFetch([])
+
+    const duplicateFile = [
+      JSON.stringify({description: "Write as if you're 5 years old.", label: 'Like a child'}),
+      JSON.stringify({description: "Write as if you're 12 years old.", label: 'Like a child'}),
+    ].join('\n')
+
+    readFileMock.mockImplementation(async (filePath) => {
+      if (!String(filePath).endsWith('credentials.json')) {
+        return duplicateFile
+      }
+
+      return storedProfiles as string
+    })
+
+    const {result} = await captureOutput<ImportSummary>(async () =>
+      TonesImport.run(['--file', './export.jsonl', '--replace', '--force']),
+    )
+
+    expect(result?.created).to.equal(0)
+    expect(result?.updated).to.equal(0)
+    expect(result?.skipped).to.equal(2)
+
+    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+    const bodies = (fetchMock.mock.calls as FetchCall[]).map(([, init]) => init.body)
+    expect(bodies.some((body) => body.includes('CreateContentGenerationTone'))).toBe(false)
+    expect(bodies.some((body) => body.includes('UpdateContentGenerationTone'))).toBe(false)
+  })
+
+  it('ignores a tone whose label appears more than once in the live data', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockFetch([
+      {description: "Write as if you're 5 years old.", id: 'tone-1', label: 'Like a child'},
+      {description: "Write as if you're 12 years old.", id: 'tone-2', label: 'Like a child'},
+    ])
+
+    readFileMock.mockImplementation(async (filePath) => {
+      if (!String(filePath).endsWith('credentials.json')) {
+        return JSON.stringify({description: "Write as if you're 5 years old.", label: 'Like a child'})
+      }
+
+      return storedProfiles as string
+    })
+
+    const {result} = await captureOutput<ImportSummary>(async () =>
+      TonesImport.run(['--file', './export.jsonl', '--replace', '--force']),
+    )
+
+    expect(result?.created).to.equal(0)
+    expect(result?.updated).to.equal(0)
+    expect(result?.skipped).to.equal(1)
 
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
     const bodies = (fetchMock.mock.calls as FetchCall[]).map(([, init]) => init.body)

@@ -38,7 +38,7 @@ function describeTone(result: ImportResult): string {
     }
 
     case 'skipped': {
-      return `Skipped tone ${target} (use --replace to overwrite)`
+      return `Skipped tone ${target}${skipDetail(result)}`
     }
 
     case 'updated': {
@@ -47,6 +47,22 @@ function describeTone(result: ImportResult): string {
 
     default: {
       return `Imported tone ${target}`
+    }
+  }
+}
+
+function skipDetail(result: ImportResult): string {
+  switch (result.reason) {
+    case 'duplicate-existing': {
+      return ' (more than one tone with this label exists on the hub)'
+    }
+
+    case 'duplicate-import': {
+      return ' (appears more than once in the import file)'
+    }
+
+    default: {
+      return ' (use --replace to overwrite)'
     }
   }
 }

@@ -8,7 +8,8 @@ import {confirm, input} from '../../../lib/prompts.js'
 import {buildImportSummary, formatResultLines, renderImportSummary} from './import.presenter.js'
 import {
   createImportContext,
-  fetchExistingTonesByLabel,
+  fetchExistingTones,
+  findDuplicateLabels,
   ImportResult,
   ImportSummary,
   ImportTone,
@@ -80,12 +81,21 @@ export default class TonesImport extends BaseCommandWithProfile<typeof TonesImpo
     // Tones are matched by label (name) rather than id, because ids are not
     // stable across hubs. Load the existing tones up front so each imported tone
     // can be resolved to an existing one to update, or created when none matches.
-    const existingByLabel = await this.withProgress('Loading existing tones of voice...', () =>
-      fetchExistingTonesByLabel(token, hubId),
+    // A label used by more than one tone — in the import file or on the hub — is
+    // ambiguous, so those tones are ignored rather than updated.
+    const {byLabel: existingByLabel, duplicateLabels: duplicateExistingLabels} = await this.withProgress(
+      'Loading existing tones of voice...',
+      () => fetchExistingTones(token, hubId),
     )
 
-    const toUpdate = replace ? tones.filter((tone) => existingByLabel.has(tone.label)).length : 0
-    const toCreate = tones.filter((tone) => !existingByLabel.has(tone.label)).length
+    const duplicateImportLabels = findDuplicateLabels(tones)
+
+    const isAmbiguous = (tone: ImportTone): boolean =>
+      duplicateImportLabels.has(tone.label) || duplicateExistingLabels.has(tone.label)
+
+    const importable = tones.filter((tone) => !isAmbiguous(tone))
+    const toUpdate = replace ? importable.filter((tone) => existingByLabel.has(tone.label)).length : 0
+    const toCreate = importable.filter((tone) => !existingByLabel.has(tone.label)).length
 
     if (!dryRun) {
       const confirmed = await this.confirm(
@@ -97,7 +107,15 @@ export default class TonesImport extends BaseCommandWithProfile<typeof TonesImpo
       }
     }
 
-    const context = createImportContext({dryRun, existingByLabel, hubId, replace, token})
+    const context = createImportContext({
+      dryRun,
+      duplicateExistingLabels,
+      duplicateImportLabels,
+      existingByLabel,
+      hubId,
+      replace,
+      token,
+    })
 
     const log = FileLogger.open(
       this.flags['log-file'],
