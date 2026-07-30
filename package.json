@@ -76,6 +76,9 @@
       },
       "profiles": {
         "description": "Manage profiles that store credentials for CLI use"
+      },
+      "webhooks": {
+        "description": "Manage webhooks that notify external systems of hub events"
       }
     }
   },
