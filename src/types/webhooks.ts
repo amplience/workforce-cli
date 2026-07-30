@@ -57,7 +57,6 @@ export type WebhookListenersPage = {
 export type CreateWebhookListenerSecurity =
   | {
       algorithm: WebhookListenerSecurityHMACAlgorithm
-      digestPrefix?: string
       encoding: WebhookListenerSecurityHMACEncoding
       header: string
       secret: string
@@ -71,6 +70,30 @@ export type CreateWebhookListenerInput = {
   label: string
   schema: string
   security: CreateWebhookListenerSecurity
+}
+
+/**
+ * The security configuration provided when updating a webhook. Unlike
+ * `CreateWebhookListenerSecurity`, every HMAC property is optional — the API
+ * accepts a partial update, leaving any omitted property unchanged (e.g. rotating
+ * just the secret, or just the header).
+ */
+export type UpdateWebhookListenerSecurity =
+  | {
+      algorithm?: WebhookListenerSecurityHMACAlgorithm
+      encoding?: WebhookListenerSecurityHMACEncoding
+      header?: string
+      secret?: string
+      type: 'hmac'
+    }
+  | {type: 'none'}
+
+/** Input for updating a webhook listener. Only `id` is required. */
+export type UpdateWebhookListenerInput = {
+  id: string
+  label?: string
+  schema?: string
+  security?: UpdateWebhookListenerSecurity
 }
 
 /** Cursor-based pagination arguments for listing webhook listeners. */

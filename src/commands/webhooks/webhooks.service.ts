@@ -1,6 +1,7 @@
 import type {
   CreateWebhookListenerInput,
   PageInfo,
+  UpdateWebhookListenerInput,
   WebhookListener,
   WebhookListenerSecurity,
   WebhookListenerSecurityHMACAlgorithm,
@@ -13,11 +14,10 @@ import {graphqlRequest} from '../../lib/graphql.js'
 
 /**
  * GraphQL selection set for every top-level property of the `WebhookListener`
- * type. Shared by every operation (get, list, create for now; update will reuse
- * it as it's added) so their output shape is consistent. The object-typed
- * references are represented by their id. `security` is a union — an inline
- * fragment is used to select the HMAC-only fields, and `__typename`
- * distinguishes it from the "none" variant.
+ * type. Shared by every operation (get, list, create, update) so their output
+ * shape is consistent. The object-typed references are represented by their id.
+ * `security` is a union — an inline fragment is used to select the HMAC-only
+ * fields, and `__typename` distinguishes it from the "none" variant.
  */
 export const WEBHOOK_FIELDS = `id
       label
@@ -152,7 +152,6 @@ function toCreateSecurityInput(security: CreateWebhookListenerInput['security'])
     return {
       hmac: {
         algorithm: security.algorithm,
-        digestPrefix: security.digestPrefix ?? null,
         encoding: security.encoding,
         header: security.header,
         secret: security.secret,
@@ -197,4 +196,82 @@ export async function createWebhookListener(
   )
 
   return normalizeWebhookListener(data.createWebhookListener as RawWebhookListener)
+}
+
+type UpdateWebhookListenerResponse = {
+  updateWebhookListener?: RawWebhookListener
+}
+
+const UPDATE_SECURITY_FIELD_TYPE = 'UpdateWebhookListenerSecurityInput'
+
+/**
+ * Build the GraphQL `UpdateWebhookListenerSecurityInput` value for the given
+ * security configuration. The "none" variant requires explicitly setting
+ * `dangerouslyAllowUnauthenticated`. For "hmac", only the properties present on
+ * `security` are included, so the API leaves any omitted property (e.g. the
+ * secret) unchanged.
+ */
+function toUpdateSecurityInput(security: NonNullable<UpdateWebhookListenerInput['security']>) {
+  if (security.type === 'none') {
+    return {none: {dangerouslyAllowUnauthenticated: true}}
+  }
+
+  const hmac: Record<string, unknown> = {}
+  if (security.algorithm !== undefined) hmac.algorithm = security.algorithm
+  if (security.encoding !== undefined) hmac.encoding = security.encoding
+  if (security.header !== undefined) hmac.header = security.header
+  if (security.secret !== undefined) hmac.secret = security.secret
+
+  return {hmac}
+}
+
+const UPDATE_OPTIONAL_FIELD_TYPES = {
+  label: 'String',
+  schema: 'String',
+  security: UPDATE_SECURITY_FIELD_TYPE,
+} as const
+
+/**
+ * Update a webhook listener via the Amplience GraphQL API. Only the `id` is
+ * required; the remaining fields are optional and only the properties present on
+ * `input` are included in the mutation arguments and variables. Returns the
+ * updated webhook.
+ */
+export async function updateWebhookListener(
+  token: string,
+  input: UpdateWebhookListenerInput,
+): Promise<WebhookListener> {
+  const providedFields = (
+    Object.keys(UPDATE_OPTIONAL_FIELD_TYPES) as Array<keyof typeof UPDATE_OPTIONAL_FIELD_TYPES>
+  ).filter((name) => input[name] !== undefined)
+
+  const variableDefinitions = [
+    '$id: ID!',
+    ...providedFields.map((name) => `$${name}: ${UPDATE_OPTIONAL_FIELD_TYPES[name]}`),
+  ]
+  const inputArguments = ['id: $id', ...providedFields.map((name) => `${name}: $${name}`)]
+
+  const UPDATE_WEBHOOK_LISTENER_MUTATION = `mutation UpdateWebhookListener(
+    ${variableDefinitions.join('\n    ')}
+  ) {
+    updateWebhookListener(input: {
+      ${inputArguments.join(',\n      ')}
+    }) {
+      ${WEBHOOK_FIELDS}
+    }
+  }`
+
+  const variables: Record<string, unknown> = {id: input.id}
+  if (input.label !== undefined) variables.label = input.label
+  if (input.schema !== undefined) variables.schema = input.schema
+  if (input.security !== undefined) variables.security = toUpdateSecurityInput(input.security)
+
+  const data = await graphqlRequest<UpdateWebhookListenerResponse>(
+    token,
+    UPDATE_WEBHOOK_LISTENER_MUTATION,
+    'update webhook',
+    variables,
+  )
+
+  return normalizeWebhookListener(data.updateWebhookListener as RawWebhookListener)
 }
