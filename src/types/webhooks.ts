@@ -5,8 +5,7 @@ export type WebhookListenerSecurityHMACEncoding = 'BASE64' | 'HEX'
 /**
  * Normalized form of the GraphQL `WebhookListenerSecurity` union. The HMAC
  * `secret` is write-only on the API — it is never returned by a query, so it is
- * intentionally absent here (see `ExportedWebhookListener` for the export-only
- * placeholder).
+ * intentionally absent here.
  */
 export type WebhookListenerSecurity =
   | {
@@ -34,4 +33,26 @@ export type WebhookListener = {
   security: WebhookListenerSecurity
   updatedDate: string
   url: null | string
+}
+
+/** Cursor-based page metadata returned by paginated Amplience connections. */
+export type PageInfo = {
+  endCursor: null | string
+  hasNextPage: boolean
+  hasPreviousPage: boolean
+  startCursor: null | string
+}
+
+/** A page of webhook listeners along with the cursors needed to navigate. */
+export type WebhookListenersPage = {
+  pageInfo: PageInfo
+  webhookListeners: WebhookListener[]
+}
+
+/** Cursor-based pagination arguments for listing webhook listeners. */
+export type WebhookListenersPagination = {
+  after?: string
+  before?: string
+  first?: number
+  last?: number
 }
