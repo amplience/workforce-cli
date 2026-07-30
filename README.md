@@ -1141,9 +1141,11 @@ Import custom templates into the hub assigned to the default profile from a file
 
 Templates are matched by **label** rather than by id, because template ids are not stable across hubs. For each template in the file, an existing hub-specific template with the same label is **updated in place**; otherwise a new template is **created**.
 
-`--file` accepts either a path to a `.json`/`.jsonl` file or the raw file contents themselves. The value is treated as a path when it resolves to a file on disk; otherwise it is parsed directly as the file contents. Progress is reported per template with a running percentage, followed by a summary of how many templates were created, updated and failed. Pass `--dry-run` to preview the changes without applying them.
+Because templates are matched by `label`, a label must be unambiguous to be imported. A template is **skipped** (never created or updated) when its `label` appears more than once **in the import file** or more than once **among the hub's existing hub-specific templates** — in either case there is no single template to match against. Each skipped template still counts towards the `skipped` total in the summary.
 
-Omit `--file` to be prompted for the path. Before importing you are asked to confirm how many templates will be imported into which hub; pass `--force` to skip this confirmation. Supports `--json` for machine-readable output of the import summary.
+`--file` accepts either a path to a `.json`/`.jsonl` file or the raw file contents themselves. The value is treated as a path when it resolves to a file on disk; otherwise it is parsed directly as the file contents. Progress is reported per template with a running percentage, followed by a summary of how many templates were created, updated, skipped and failed. Pass `--dry-run` to preview the changes without applying them.
+
+Omit `--file` to be prompted for the path. Before importing you are asked to confirm how many templates will be created, updated and skipped; pass `--force` to skip this confirmation. Supports `--json` for machine-readable output of the import summary.
 
 ```sh
 # Import templates from an NDJSON export

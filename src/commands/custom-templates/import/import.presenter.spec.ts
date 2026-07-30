@@ -44,6 +44,18 @@ describe('custom-templates import presenter', () => {
       ])
     })
 
+    it('describes a template skipped for a duplicate label in the import file', () => {
+      expect(
+        formatResultLines({action: 'skipped', label: 'My Template', reason: 'duplicate-import'}, false),
+      ).to.deep.equal(['Skipped template "My Template" (appears more than once in the import file)'])
+    })
+
+    it('describes a template skipped for a duplicate label on the hub', () => {
+      expect(
+        formatResultLines({action: 'skipped', label: 'My Template', reason: 'duplicate-existing'}, false),
+      ).to.deep.equal(['Skipped template "My Template" (more than one template with this label exists on the hub)'])
+    })
+
     it('prefixes lines with a dry-run marker', () => {
       expect(formatResultLines({action: 'created', id: 'tmpl-1', label: 'My Template'}, true)).to.deep.equal([
         '[dry run] Created template "My Template" (tmpl-1)',

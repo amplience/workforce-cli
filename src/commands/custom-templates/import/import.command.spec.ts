@@ -202,4 +202,38 @@ describe('custom-templates import', () => {
     expect(error?.message).to.contain('Aborted')
     expect(fetchCallsMatching('createContentGenerationBriefTemplate')).to.have.length(0)
   })
+
+  it('skips all templates sharing a label duplicated in the import file', async () => {
+    withProfile()
+    mockRoutedFetch({existing: []})
+
+    const file = JSON.stringify([exportedTemplate({label: 'My Template'}), exportedTemplate({label: 'My Template'})])
+
+    const {result} = await captureOutput<TemplateImportSummary>(async () =>
+      CustomTemplatesImport.run(['--file', file, '--force']),
+    )
+
+    expect(result?.created).to.equal(0)
+    expect(result?.updated).to.equal(0)
+    expect(result?.skipped).to.equal(2)
+    expect(fetchCallsMatching('createContentGenerationBriefTemplate')).to.have.length(0)
+    expect(fetchCallsMatching('updateContentGenerationBriefTemplate')).to.have.length(0)
+  })
+
+  it('skips a template whose label is duplicated in the existing hub data', async () => {
+    withProfile()
+    mockRoutedFetch({
+      existing: [hubTemplate({id: 'tmpl-1', label: 'My Template'}), hubTemplate({id: 'tmpl-2', label: 'My Template'})],
+    })
+
+    const {result} = await captureOutput<TemplateImportSummary>(async () =>
+      CustomTemplatesImport.run(['--file', JSON.stringify([exportedTemplate({label: 'My Template'})]), '--force']),
+    )
+
+    expect(result?.created).to.equal(0)
+    expect(result?.updated).to.equal(0)
+    expect(result?.skipped).to.equal(1)
+    expect(fetchCallsMatching('createContentGenerationBriefTemplate')).to.have.length(0)
+    expect(fetchCallsMatching('updateContentGenerationBriefTemplate')).to.have.length(0)
+  })
 })

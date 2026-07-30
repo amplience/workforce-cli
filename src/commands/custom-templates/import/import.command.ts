@@ -5,11 +5,11 @@ import {FileLogger} from '../../../lib/file-logger.js'
 import {emitActionLog} from '../../../lib/import/action-log.js'
 import {forEachWithProgress} from '../../../lib/import/progress-loop.js'
 import {input} from '../../../lib/prompts.js'
-import {fetchHubName} from '../../profiles/profiles.service.js'
 import {buildImportSummary, formatResultLines, renderImportSummary, TemplateImportSummary} from './import.presenter.js'
 import {
   createImportContext,
-  fetchExistingTemplatesByLabel,
+  fetchExistingTemplates,
+  findDuplicateLabels,
   ImportTemplate,
   importTemplate,
   parseTemplates,
@@ -61,10 +61,29 @@ export default class CustomTemplatesImport extends BaseCommandWithProfile<typeof
 
     const dryRun = this.flags['dry-run']
 
+    // Templates are matched by label rather than id, because ids are not stable
+    // across hubs. Only hub-specific templates are matched (globally installed
+    // ones are excluded). A label used by more than one template — in the import
+    // file or on the hub — is ambiguous, so those templates are ignored rather
+    // than created or updated.
+    const {byLabel: existingByLabel, duplicateLabels: duplicateExistingLabels} = await this.withProgress(
+      'Loading existing custom templates...',
+      () => fetchExistingTemplates(token, hubId),
+    )
+
+    const duplicateImportLabels = findDuplicateLabels(templates)
+
+    const isAmbiguous = (template: ImportTemplate): boolean =>
+      duplicateImportLabels.has(template.label) || duplicateExistingLabels.has(template.label)
+
+    const importable = templates.filter((template) => !isAmbiguous(template))
+    const toUpdate = importable.filter((template) => existingByLabel.has(template.label)).length
+    const toCreate = importable.filter((template) => !existingByLabel.has(template.label)).length
+    const toSkip = total - toUpdate - toCreate
+
     if (!dryRun) {
-      const hubDisplay = this.flags.force ? hubId : await fetchHubName(token, hubId)
       const confirmed = await this.confirm(
-        `You are about to import ${total} ${templateWord} into hub "${hubDisplay}" (${hubId}). Are you sure?`,
+        `You are about to create ${toCreate}, update ${toUpdate} and skip ${toSkip} templates. Are you sure?`,
       )
 
       if (!confirmed) {
@@ -72,11 +91,14 @@ export default class CustomTemplatesImport extends BaseCommandWithProfile<typeof
       }
     }
 
-    const existingByLabel = await this.withProgress('Loading existing custom templates...', () =>
-      fetchExistingTemplatesByLabel(token, hubId),
-    )
-
-    const context = createImportContext({dryRun, existingByLabel, hubId, token})
+    const context = createImportContext({
+      dryRun,
+      duplicateExistingLabels,
+      duplicateImportLabels,
+      existingByLabel,
+      hubId,
+      token,
+    })
 
     const log = FileLogger.open(
       this.flags['log-file'],
