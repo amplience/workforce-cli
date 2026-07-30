@@ -233,6 +233,82 @@ describe('brands import', () => {
     expect(result?.tonesUpdated).to.equal(0)
   })
 
+  it('skips a brand referencing a tone label duplicated on the hub', async () => {
+    withProfile()
+    mockRoutedFetch({
+      existingBrands: [],
+      existingTones: [
+        {description: 'Cold', id: 'tone-1', label: 'Friendly'},
+        {description: 'Warm', id: 'tone-2', label: 'Friendly'},
+      ],
+    })
+
+    const file = JSON.stringify([exportedBrand({tone: {description: 'Warm', id: 'tone-1', label: 'Friendly'}})])
+
+    const {result} = await captureOutput<BrandImportSummary>(async () =>
+      BrandsImport.run(['--file', file, '--with-dependencies', '--force']),
+    )
+
+    expect(result?.skipped).to.equal(1)
+    expect(result?.created).to.equal(0)
+    expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
+    expect(fetchCallsMatching('updateContentGenerationTone')).to.have.length(0)
+  })
+
+  it('imports a brand referencing a tone label duplicated on the hub without --with-dependencies', async () => {
+    withProfile()
+    mockRoutedFetch({
+      existingBrands: [],
+      existingTones: [
+        {description: 'Cold', id: 'tone-1', label: 'Friendly'},
+        {description: 'Warm', id: 'tone-2', label: 'Friendly'},
+      ],
+    })
+
+    const file = JSON.stringify([exportedBrand({tone: {description: 'Warm', id: 'tone-1', label: 'Friendly'}})])
+
+    const {result} = await captureOutput<BrandImportSummary>(async () => BrandsImport.run(['--file', file, '--force']))
+
+    expect(result?.created).to.equal(1)
+    expect(result?.skipped).to.equal(0)
+    expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(1)
+  })
+
+  it('skips brands referencing a tone label shared by different ids in the import file', async () => {
+    withProfile()
+    mockRoutedFetch({existingBrands: [], existingTones: []})
+
+    const file = JSON.stringify([
+      exportedBrand({label: 'One', tone: {description: 'Warm', id: 'tone-1', label: 'Friendly'}}),
+      exportedBrand({label: 'Two', tone: {description: 'Cold', id: 'tone-2', label: 'Friendly'}}),
+    ])
+
+    const {result} = await captureOutput<BrandImportSummary>(async () =>
+      BrandsImport.run(['--file', file, '--with-dependencies', '--force']),
+    )
+
+    expect(result?.skipped).to.equal(2)
+    expect(result?.created).to.equal(0)
+    expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
+  })
+
+  it('imports brands sharing a tone label backed by the same id in the import file', async () => {
+    withProfile()
+    mockRoutedFetch({existingBrands: [], existingTones: [{description: 'Warm', id: 'tone-1', label: 'Friendly'}]})
+
+    const file = JSON.stringify([
+      exportedBrand({label: 'One', tone: {description: 'Warm', id: 'tone-1', label: 'Friendly'}}),
+      exportedBrand({label: 'Two', tone: {description: 'Warm', id: 'tone-1', label: 'Friendly'}}),
+    ])
+
+    const {result} = await captureOutput<BrandImportSummary>(async () =>
+      BrandsImport.run(['--file', file, '--with-dependencies', '--force']),
+    )
+
+    expect(result?.created).to.equal(2)
+    expect(result?.skipped).to.equal(0)
+  })
+
   it('does not mutate anything on a dry run', async () => {
     withProfile()
     mockRoutedFetch({existingBrands: []})

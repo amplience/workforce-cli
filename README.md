@@ -1474,9 +1474,11 @@ Brands are matched by **label** rather than by id, because brand ids are not sta
 
 Because brands are matched by `label`, a label must be unambiguous to be imported. A brand is **skipped** (never created or updated) when its `label` appears more than once **in the import file** or more than once **among the hub's existing brands** — in either case there is no single brand to match against. Each skipped brand still counts towards the `skipped` total in the summary.
 
-Each brand's tone of voice, if any, is also matched by label. Pass `--with-dependencies` to create any referenced tone that does not already exist on the target hub (using the tone's embedded label and description); otherwise brands with a missing tone are imported without one.
+Each brand's tone of voice, if any, is also matched by label. Pass `--with-dependencies` to bring the brands' tones across too: any referenced tone that does not already exist on the target hub is **created** (using the tone's embedded label and description), and any that does exist is **updated** to match. Without `--with-dependencies` the tone is ignored — the brand is imported without changing or linking a tone.
 
-`--file` accepts either a path to a `.json`/`.jsonl` file or the raw file contents themselves. Progress is reported per brand with a running percentage, followed by a summary of how many brands were created, updated, skipped and failed (and how many tones were created, when `--with-dependencies` is used). Pass `--dry-run` to preview the changes without applying them.
+When `--with-dependencies` is set, a tone must be unambiguous to be applied. A brand is **skipped** when its tone's `label` is ambiguous — either it appears in the import file against more than one tone **id** (the same id repeated is fine, since several brands can share one tone), or more than one existing tone on the hub shares that label. In either case there is no single tone to create or update, so the brand is skipped and counts towards the `skipped` total. Without `--with-dependencies` this check does not apply, because the tone is ignored.
+
+`--file` accepts either a path to a `.json`/`.jsonl` file or the raw file contents themselves. Progress is reported per brand with a running percentage, followed by a summary of how many brands were created, updated, skipped and failed (and how many tones were created and updated, when `--with-dependencies` is used). Pass `--dry-run` to preview the changes without applying them.
 
 Omit `--file` to be prompted for the path. Before importing you are asked to confirm how many brands will be created, updated and skipped; pass `--force` to skip this confirmation. Supports `--json` for machine-readable output of the import summary.
 
@@ -1494,13 +1496,13 @@ workforce brands import --file ./export.jsonl --dry-run
 workforce brands import --file ./export.jsonl --force
 ```
 
-| Flag                  | Alias | Description                                                                           |
-| --------------------- | ----- | ------------------------------------------------------------------------------------- |
-| `--file`              | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import                  |
-| `--with-dependencies` |       | Create any tones of voice referenced by the brands that are missing on the target hub |
-| `--dry-run`           |       | Preview the changes without applying them                                             |
-| `--force`             | `-f`  | Skip the confirmation prompt                                                          |
-| `--log-file`          |       | Append the action log to this file, in addition to writing it to stderr               |
+| Flag                  | Alias | Description                                                                    |
+| --------------------- | ----- | ------------------------------------------------------------------------------ |
+| `--file`              | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import           |
+| `--with-dependencies` |       | Create or update the tones of voice referenced by the brands on the target hub |
+| `--dry-run`           |       | Preview the changes without applying them                                      |
+| `--force`             | `-f`  | Skip the confirmation prompt                                                   |
+| `--log-file`          |       | Append the action log to this file, in addition to writing it to stderr        |
 
 ---
 

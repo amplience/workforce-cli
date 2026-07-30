@@ -12,12 +12,13 @@ export type ImportBrand = {
   label: string
   locale: string
   toneDescription?: string
+  toneId?: string
   toneLabel?: string
 }
 
 export type BrandImportAction = 'created' | 'failed' | 'skipped' | 'updated'
 
-export type SkipReason = 'duplicate-existing' | 'duplicate-import'
+export type SkipReason = 'duplicate-existing' | 'duplicate-import' | 'tone-duplicate-existing' | 'tone-duplicate-import'
 
 export type BrandImportResult = {
   action: BrandImportAction
@@ -41,8 +42,9 @@ export function parseBrands(contents: string): ImportBrand[] {
 /**
  * Validate a parsed value as a brand and normalise it into an `ImportBrand`.
  * `location` describes where the value came from (e.g. a line or array index)
- * and is used in error messages. The tone is captured by label and description
- * (not id) so it can be matched or recreated on the target hub.
+ * and is used in error messages. The tone is captured by label, description and
+ * id so it can be matched or recreated on the target hub, and so ambiguous tone
+ * references (a label shared by more than one tone id) can be detected.
  */
 function toImportBrand(parsed: unknown, location: string): ImportBrand {
   const fields = parseBrandFile(parsed)
@@ -59,6 +61,7 @@ function toImportBrand(parsed: unknown, location: string): ImportBrand {
     label: fields.label,
     locale: fields.locale,
     toneDescription: fields.toneDescription,
+    toneId: fields.toneId,
     toneLabel: fields.toneLabel,
   }
 }
@@ -81,6 +84,36 @@ export function findDuplicateLabels(brands: ImportBrand[]): Set<string> {
   }
 
   return duplicates
+}
+
+/**
+ * Find the tone labels that are ambiguous in the import data. Multiple brands
+ * may reference the same tone, so a label repeated with the *same* id is fine.
+ * A label that appears with more than one distinct tone id refers to two
+ * different tones, so we cannot tell which one to use and brands referencing it
+ * are skipped.
+ */
+export function findAmbiguousToneLabels(brands: ImportBrand[]): Set<string> {
+  const idsByLabel = new Map<string, Set<string>>()
+
+  for (const {toneId, toneLabel} of brands) {
+    if (toneLabel === undefined) {
+      continue
+    }
+
+    const ids = idsByLabel.get(toneLabel) ?? new Set<string>()
+    ids.add(toneId ?? '')
+    idsByLabel.set(toneLabel, ids)
+  }
+
+  const ambiguous = new Set<string>()
+  for (const [label, ids] of idsByLabel) {
+    if (ids.size > 1) {
+      ambiguous.add(label)
+    }
+  }
+
+  return ambiguous
 }
 
 export type ExistingBrands = {
@@ -118,24 +151,46 @@ export async function fetchExistingBrands(token: string, hubId: string): Promise
   return {byLabel, duplicateLabels}
 }
 
-/** Fetch the hub's tones of voice indexed by label, for dependency resolution. */
-export async function fetchExistingTonesByLabel(token: string, hubId: string): Promise<Map<string, Tone>> {
+export type ExistingTones = {
+  /** Labels that map to exactly one existing tone, keyed by label. */
+  byLabel: Map<string, Tone>
+  /** Labels shared by more than one existing tone, which are ambiguous to match. */
+  duplicateLabels: Set<string>
+}
+
+/**
+ * Fetch the hub's tones of voice, split into those with a unique label and the
+ * set of labels shared by more than one tone. Tones are matched by label, so a
+ * label used by more than one existing tone is ambiguous and brands referencing
+ * it are skipped rather than updating or linking an arbitrary match.
+ */
+export async function fetchExistingTones(token: string, hubId: string): Promise<ExistingTones> {
   const tones = await fetchTones(token, hubId)
 
-  const byLabel = new Map<string, Tone>()
+  const counts = new Map<string, number>()
   for (const tone of tones) {
-    if (!byLabel.has(tone.label)) {
+    counts.set(tone.label, (counts.get(tone.label) ?? 0) + 1)
+  }
+
+  const byLabel = new Map<string, Tone>()
+  const duplicateLabels = new Set<string>()
+  for (const tone of tones) {
+    if ((counts.get(tone.label) ?? 0) > 1) {
+      duplicateLabels.add(tone.label)
+    } else {
       byLabel.set(tone.label, tone)
     }
   }
 
-  return byLabel
+  return {byLabel, duplicateLabels}
 }
 
 export type ImportContext = {
+  ambiguousImportToneLabels: Set<string>
   createdToneLabels: Set<string>
   dryRun: boolean
   duplicateExistingLabels: Set<string>
+  duplicateExistingToneLabels: Set<string>
   duplicateImportLabels: Set<string>
   existingByLabel: Map<string, Brand>
   hubId: string
@@ -154,11 +209,11 @@ export function createImportContext(
 /**
  * Resolve the tone id to assign to a brand. When the brand references a tone by
  * label, an existing tone with that label is used — and, when `withDependencies`
- * is set and the imported description differs, updated in place (recorded in
- * `updatedToneLabels`). When the tone is missing and `withDependencies` is set,
- * it is created (recorded in `createdToneLabels`). Dry runs note the outcome
- * without calling the API. Returns `undefined` when no tone can be resolved, in
- * which case the brand is imported without a tone.
+ * is set, updated in place (recorded in `updatedToneLabels`). When the tone is
+ * missing and `withDependencies` is set, it is created (recorded in
+ * `createdToneLabels`). Dry runs note the outcome without calling the API.
+ * Returns `undefined` when no tone can be resolved, in which case the brand is
+ * imported without a tone.
  */
 async function resolveToneId(context: ImportContext, brand: ImportBrand): Promise<string | undefined> {
   if (brand.toneLabel === undefined) {
@@ -196,13 +251,13 @@ async function resolveToneId(context: ImportContext, brand: ImportBrand): Promis
 }
 
 /**
- * Update an existing tone when the imported brand carries a different
- * description. The brand is skipped when it has no tone description (there is
- * nothing to update towards) or when the description already matches, so tones
- * are only touched when they have genuinely changed.
+ * Update an existing tone to match the imported brand's tone description. The
+ * update is skipped when the brand carries no tone description (so an existing
+ * description is never blanked) or when this tone has already been updated in
+ * this run (several brands may reference the same tone).
  */
 async function updateExistingTone(context: ImportContext, brand: ImportBrand, existing: Tone): Promise<void> {
-  if (brand.toneDescription === undefined || brand.toneDescription === existing.description) {
+  if (brand.toneDescription === undefined || context.updatedToneLabels.has(existing.label)) {
     return
   }
 
@@ -224,14 +279,27 @@ async function updateExistingTone(context: ImportContext, brand: ImportBrand, ex
 /**
  * Import a single brand, matching by label. A brand is ignored when its label
  * appears more than once in the import data or in the hub's existing brands,
- * because the match is ambiguous. Otherwise, when a brand with the same label
- * already exists it is updated in place; otherwise it is created. The referenced
- * tone is resolved (and created when `--with-dependencies` is set) before the
- * brand is written. When `dryRun` is set the outcome is computed without calling
- * the API.
+ * because the match is ambiguous. When `--with-dependencies` is set it is also
+ * ignored when it references a tone whose label is ambiguous (shared by more
+ * than one tone id in the import data, or by more than one existing tone on the
+ * hub); without that flag the tone is ignored, so an ambiguous tone does not
+ * block the brand. Otherwise, when a brand with the same label already exists it
+ * is updated in place; otherwise it is created. The referenced tone is resolved
+ * (and created or updated when `--with-dependencies` is set) before the brand is
+ * written. When `dryRun` is set the outcome is computed without calling the API.
  */
 export async function importBrand(context: ImportContext, brand: ImportBrand): Promise<BrandImportResult> {
-  const {dryRun, duplicateExistingLabels, duplicateImportLabels, existingByLabel, hubId, token} = context
+  const {
+    ambiguousImportToneLabels,
+    dryRun,
+    duplicateExistingLabels,
+    duplicateExistingToneLabels,
+    duplicateImportLabels,
+    existingByLabel,
+    hubId,
+    token,
+    withDependencies,
+  } = context
 
   if (duplicateImportLabels.has(brand.label)) {
     return {action: 'skipped', label: brand.label, reason: 'duplicate-import'}
@@ -239,6 +307,18 @@ export async function importBrand(context: ImportContext, brand: ImportBrand): P
 
   if (duplicateExistingLabels.has(brand.label)) {
     return {action: 'skipped', label: brand.label, reason: 'duplicate-existing'}
+  }
+
+  // An ambiguous tone only blocks the brand when --with-dependencies is set;
+  // otherwise the tone is ignored and the brand is imported without one.
+  if (withDependencies && brand.toneLabel !== undefined) {
+    if (ambiguousImportToneLabels.has(brand.toneLabel)) {
+      return {action: 'skipped', label: brand.label, reason: 'tone-duplicate-import'}
+    }
+
+    if (duplicateExistingToneLabels.has(brand.toneLabel)) {
+      return {action: 'skipped', label: brand.label, reason: 'tone-duplicate-existing'}
+    }
   }
 
   const existing = existingByLabel.get(brand.label)

@@ -78,6 +78,14 @@ function skipDetail(result: BrandImportResult): string {
       return ' (appears more than once in the import file)'
     }
 
+    case 'tone-duplicate-existing': {
+      return ' (its tone label matches more than one tone on the hub)'
+    }
+
+    case 'tone-duplicate-import': {
+      return ' (its tone label refers to more than one tone in the import file)'
+    }
+
     default: {
       return ''
     }

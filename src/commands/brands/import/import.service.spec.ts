@@ -6,7 +6,8 @@ import type {Tone} from '../tones.service.js'
 import {
   createImportContext,
   fetchExistingBrands,
-  fetchExistingTonesByLabel,
+  fetchExistingTones,
+  findAmbiguousToneLabels,
   ImportBrand,
   importBrand,
   parseBrands,
@@ -102,8 +103,10 @@ function toneUpdated(): boolean {
 
 function makeContext(overrides: Partial<Parameters<typeof createImportContext>[0]> = {}) {
   return createImportContext({
+    ambiguousImportToneLabels: new Set<string>(),
     dryRun: false,
     duplicateExistingLabels: new Set<string>(),
+    duplicateExistingToneLabels: new Set<string>(),
     duplicateImportLabels: new Set<string>(),
     existingByLabel: new Map(),
     hubId: 'hub-123',
@@ -135,6 +138,7 @@ describe('brands import service', () => {
         label: 'One',
         locale: 'en_GB',
         toneDescription: 'Warm and welcoming',
+        toneId: 'tone-1',
         toneLabel: 'Friendly',
       })
     })
@@ -185,8 +189,34 @@ describe('brands import service', () => {
     })
   })
 
-  describe('fetchExistingTonesByLabel', () => {
-    it('indexes tones by label', async () => {
+  describe('findAmbiguousToneLabels', () => {
+    it('ignores a tone label repeated with the same id', () => {
+      const brands = [
+        importBrandFixture({label: 'A', toneId: 'tone-1', toneLabel: 'Friendly'}),
+        importBrandFixture({label: 'B', toneId: 'tone-1', toneLabel: 'Friendly'}),
+      ]
+
+      expect([...findAmbiguousToneLabels(brands)]).to.deep.equal([])
+    })
+
+    it('flags a tone label shared by more than one id', () => {
+      const brands = [
+        importBrandFixture({label: 'A', toneId: 'tone-1', toneLabel: 'Friendly'}),
+        importBrandFixture({label: 'B', toneId: 'tone-2', toneLabel: 'Friendly'}),
+      ]
+
+      expect([...findAmbiguousToneLabels(brands)]).to.deep.equal(['Friendly'])
+    })
+
+    it('ignores brands without a tone', () => {
+      const brands = [importBrandFixture({label: 'A'}), importBrandFixture({label: 'B'})]
+
+      expect([...findAmbiguousToneLabels(brands)]).to.deep.equal([])
+    })
+  })
+
+  describe('fetchExistingTones', () => {
+    it('indexes uniquely-labelled tones and collects duplicate labels', async () => {
       vi.stubGlobal(
         'fetch',
         vi.fn(async () => ({
@@ -194,7 +224,11 @@ describe('brands import service', () => {
             data: {
               node: {
                 contentGenerationTones: {
-                  edges: [{node: {description: 'd', id: 'tone-1', label: 'Friendly'}}],
+                  edges: [
+                    {node: {description: 'd', id: 'tone-1', label: 'Friendly'}},
+                    {node: {description: 'e', id: 'tone-2', label: 'Friendly'}},
+                    {node: {description: 'f', id: 'tone-3', label: 'Formal'}},
+                  ],
                 },
               },
             },
@@ -205,9 +239,10 @@ describe('brands import service', () => {
         })),
       )
 
-      const result = await fetchExistingTonesByLabel('token', 'hub-123')
+      const {byLabel, duplicateLabels} = await fetchExistingTones('token', 'hub-123')
 
-      expect([...result.keys()]).to.deep.equal(['Friendly'])
+      expect([...byLabel.keys()]).to.deep.equal(['Formal'])
+      expect([...duplicateLabels]).to.deep.equal(['Friendly'])
     })
   })
 
@@ -252,7 +287,7 @@ describe('brands import service', () => {
       expect([...context.createdToneLabels]).to.deep.equal(['Friendly'])
     })
 
-    it('updates an existing tone when --with-dependencies is set and its description changed', async () => {
+    it('updates an existing tone when --with-dependencies is set', async () => {
       mockRoutedFetch({updateTone: {description: 'Warm', id: 'tone-1', label: 'Friendly'}})
       const tones = new Map<string, Tone>([['Friendly', {description: 'Cold', id: 'tone-1', label: 'Friendly'}]])
 
@@ -264,15 +299,20 @@ describe('brands import service', () => {
       expect([...context.updatedToneLabels]).to.deep.equal(['Friendly'])
     })
 
-    it('does not update an existing tone whose description is unchanged', async () => {
-      mockRoutedFetch({})
-      const tones = new Map<string, Tone>([['Friendly', {description: 'Warm', id: 'tone-1', label: 'Friendly'}]])
+    it('updates a tone shared by several brands only once', async () => {
+      mockRoutedFetch({updateTone: {description: 'Warm', id: 'tone-1', label: 'Friendly'}})
+      const tones = new Map<string, Tone>([['Friendly', {description: 'Cold', id: 'tone-1', label: 'Friendly'}]])
 
       const context = makeContext({tonesByLabel: tones, withDependencies: true})
-      await importBrand(context, importBrandFixture({toneDescription: 'Warm', toneLabel: 'Friendly'}))
+      await importBrand(context, importBrandFixture({label: 'One', toneDescription: 'Warm', toneLabel: 'Friendly'}))
+      await importBrand(context, importBrandFixture({label: 'Two', toneDescription: 'Warm', toneLabel: 'Friendly'}))
 
-      expect(toneUpdated()).to.equal(false)
-      expect([...context.updatedToneLabels]).to.deep.equal([])
+      const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+      const toneUpdateCalls = fetchMock.mock.calls.filter(([, init]) =>
+        (init as {body: string}).body.includes('updateContentGenerationTone'),
+      )
+      expect(toneUpdateCalls).to.have.length(1)
+      expect([...context.updatedToneLabels]).to.deep.equal(['Friendly'])
     })
 
     it('does not update an existing tone when the import carries no tone description', async () => {
@@ -316,6 +356,56 @@ describe('brands import service', () => {
 
       expect(toneCreated()).to.equal(false)
       expect(brandInput()).to.not.have.property('tone')
+    })
+
+    it('skips a brand whose tone label is ambiguous in the import data when --with-dependencies is set', async () => {
+      mockRoutedFetch({})
+
+      const result = await importBrand(
+        makeContext({ambiguousImportToneLabels: new Set(['Friendly']), withDependencies: true}),
+        importBrandFixture({toneLabel: 'Friendly'}),
+      )
+
+      expect(result).to.deep.equal({action: 'skipped', label: 'Acme Voice', reason: 'tone-duplicate-import'})
+      expect(globalThis.fetch).not.toHaveBeenCalled()
+    })
+
+    it('skips a brand whose tone label is duplicated in the existing hub tones when --with-dependencies is set', async () => {
+      mockRoutedFetch({})
+
+      const result = await importBrand(
+        makeContext({duplicateExistingToneLabels: new Set(['Friendly']), withDependencies: true}),
+        importBrandFixture({toneLabel: 'Friendly'}),
+      )
+
+      expect(result).to.deep.equal({action: 'skipped', label: 'Acme Voice', reason: 'tone-duplicate-existing'})
+      expect(globalThis.fetch).not.toHaveBeenCalled()
+    })
+
+    it('imports a brand referencing an ambiguous tone when --with-dependencies is not set', async () => {
+      mockRoutedFetch({})
+
+      const result = await importBrand(
+        makeContext({
+          ambiguousImportToneLabels: new Set(['Friendly']),
+          duplicateExistingToneLabels: new Set(['Friendly']),
+        }),
+        importBrandFixture({toneLabel: 'Friendly'}),
+      )
+
+      expect(result).to.deep.equal({action: 'created', id: 'brand-new', label: 'Acme Voice'})
+      expect(brandInput()).to.not.have.property('tone')
+    })
+
+    it('does not skip a brand without a tone when a tone label is ambiguous', async () => {
+      mockRoutedFetch({})
+
+      const result = await importBrand(
+        makeContext({ambiguousImportToneLabels: new Set(['Friendly']), withDependencies: true}),
+        importBrandFixture(),
+      )
+
+      expect(result).to.deep.equal({action: 'created', id: 'brand-new', label: 'Acme Voice'})
     })
 
     it('does not call the API on a dry-run create', async () => {

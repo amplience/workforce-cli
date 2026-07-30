@@ -10,7 +10,8 @@ import {
   BrandImportResult,
   createImportContext,
   fetchExistingBrands,
-  fetchExistingTonesByLabel,
+  fetchExistingTones,
+  findAmbiguousToneLabels,
   findDuplicateLabels,
   ImportBrand,
   importBrand,
@@ -46,7 +47,7 @@ export default class BrandsImport extends BaseCommandWithProfile<typeof BrandsIm
       required: false,
     }),
     'with-dependencies': Flags.boolean({
-      description: 'Create any tones of voice referenced by the brands that are missing on the target hub',
+      description: 'Create or update the tones of voice referenced by the brands on the target hub',
       required: false,
     }),
   }
@@ -69,16 +70,28 @@ export default class BrandsImport extends BaseCommandWithProfile<typeof BrandsIm
     // Brands are matched by label rather than id, because ids are not stable
     // across hubs. A label used by more than one brand — in the import file or on
     // the hub — is ambiguous, so those brands are ignored rather than created or
-    // updated.
-    const [{byLabel: existingByLabel, duplicateLabels: duplicateExistingLabels}, tonesByLabel] =
-      await this.withProgress('Loading existing brands and tones...', () =>
-        Promise.all([fetchExistingBrands(token, hubId), fetchExistingTonesByLabel(token, hubId)]),
-      )
+    // updated. The same applies to a brand's referenced tone, but only when
+    // --with-dependencies is set: a tone label shared by more than one tone id in
+    // the import data, or by more than one existing tone on the hub, is ambiguous,
+    // so brands referencing it are skipped. Without --with-dependencies the tone
+    // is ignored, so tone ambiguity does not block the brand.
+    const [
+      {byLabel: existingByLabel, duplicateLabels: duplicateExistingLabels},
+      {byLabel: tonesByLabel, duplicateLabels: duplicateExistingToneLabels},
+    ] = await this.withProgress('Loading existing brands and tones...', () =>
+      Promise.all([fetchExistingBrands(token, hubId), fetchExistingTones(token, hubId)]),
+    )
 
     const duplicateImportLabels = findDuplicateLabels(brands)
+    const ambiguousImportToneLabels = findAmbiguousToneLabels(brands)
+
+    const hasAmbiguousTone = (brand: ImportBrand): boolean =>
+      withDependencies &&
+      brand.toneLabel !== undefined &&
+      (ambiguousImportToneLabels.has(brand.toneLabel) || duplicateExistingToneLabels.has(brand.toneLabel))
 
     const isAmbiguous = (brand: ImportBrand): boolean =>
-      duplicateImportLabels.has(brand.label) || duplicateExistingLabels.has(brand.label)
+      duplicateImportLabels.has(brand.label) || duplicateExistingLabels.has(brand.label) || hasAmbiguousTone(brand)
 
     const importable = brands.filter((brand) => !isAmbiguous(brand))
     const toUpdate = importable.filter((brand) => existingByLabel.has(brand.label)).length
@@ -96,8 +109,10 @@ export default class BrandsImport extends BaseCommandWithProfile<typeof BrandsIm
     }
 
     const context = createImportContext({
+      ambiguousImportToneLabels,
       dryRun,
       duplicateExistingLabels,
+      duplicateExistingToneLabels,
       duplicateImportLabels,
       existingByLabel,
       hubId,

@@ -52,6 +52,18 @@ describe('brands import presenter', () => {
       ).to.deep.equal(['Skipped brand "Acme Voice" (more than one brand with this label exists on the hub)'])
     })
 
+    it('describes a brand skipped for an ambiguous tone label in the import file', () => {
+      expect(
+        formatResultLines({action: 'skipped', label: 'Acme Voice', reason: 'tone-duplicate-import'}, false),
+      ).to.deep.equal(['Skipped brand "Acme Voice" (its tone label refers to more than one tone in the import file)'])
+    })
+
+    it('describes a brand skipped for a tone label duplicated on the hub', () => {
+      expect(
+        formatResultLines({action: 'skipped', label: 'Acme Voice', reason: 'tone-duplicate-existing'}, false),
+      ).to.deep.equal(['Skipped brand "Acme Voice" (its tone label matches more than one tone on the hub)'])
+    })
+
     it('prefixes lines with a dry-run marker', () => {
       expect(formatResultLines({action: 'updated', id: 'brand-1', label: 'Acme Voice'}, true)).to.deep.equal([
         '[dry run] Updated brand "Acme Voice" (brand-1)',
