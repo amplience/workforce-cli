@@ -103,3 +103,23 @@ export type WebhookListenersPagination = {
   first?: number
   last?: number
 }
+
+/**
+ * The security configuration for an exported webhook. Unlike `WebhookListenerSecurity`,
+ * the HMAC variant includes `secret` — since it is write-only on the API and never
+ * returned by a query, it is populated with a placeholder that identifies which webhook
+ * it belongs to, for the user to fill in (or leave, for `import` to detect) before re-import.
+ */
+export type ExportedWebhookListenerSecurity =
+  | {
+      algorithm: WebhookListenerSecurityHMACAlgorithm
+      digestPrefix: null | string
+      encoding: WebhookListenerSecurityHMACEncoding
+      header: string
+      secret: string
+      type: 'hmac'
+    }
+  | {type: 'none'}
+
+/** A webhook listener as represented in an export file. */
+export type ExportedWebhookListener = Omit<WebhookListener, 'security'> & {security: ExportedWebhookListenerSecurity}

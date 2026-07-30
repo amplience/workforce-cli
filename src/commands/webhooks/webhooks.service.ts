@@ -1,5 +1,7 @@
 import type {
   CreateWebhookListenerInput,
+  ExportedWebhookListener,
+  ExportedWebhookListenerSecurity,
   PageInfo,
   UpdateWebhookListenerInput,
   WebhookListener,
@@ -299,4 +301,55 @@ export async function deleteWebhookListener(token: string, id: string): Promise<
   )
 
   return data.deleteWebhookListener ?? false
+}
+
+const WRITE_ONLY_PLACEHOLDER_PREFIX = 'WORKFORCE_CLI_WEBHOOK_SECRET'
+
+/**
+ * Fill in the write-only HMAC `secret` with a placeholder identifying the webhook it
+ * belongs to, since the API never returns it. `import` can detect this placeholder and
+ * skip re-sending a secret for a webhook that already exists.
+ */
+function toExportedSecurity(security: WebhookListenerSecurity, label: string): ExportedWebhookListenerSecurity {
+  if (security.type === 'none') return security
+
+  return {...security, secret: `{{${WRITE_ONLY_PLACEHOLDER_PREFIX}:${label}}}`}
+}
+
+const EXPORT_PAGE_SIZE = 50
+
+/**
+ * Fetch every webhook listener for the given hub by paginating through the
+ * Amplience GraphQL API until there are no further pages.
+ */
+export async function fetchAllWebhookListenersForExport(
+  token: string,
+  hubId: string,
+): Promise<ExportedWebhookListener[]> {
+  const webhookListeners: ExportedWebhookListener[] = []
+
+  let after: string | undefined
+
+  // Keep requesting pages until the API reports that no further pages remain.
+  let hasNextPage = true
+  while (hasNextPage) {
+    // eslint-disable-next-line no-await-in-loop
+    const page = await fetchWebhookListeners(token, hubId, {after, first: EXPORT_PAGE_SIZE})
+
+    webhookListeners.push(
+      ...page.webhookListeners.map((webhookListener) => ({
+        ...webhookListener,
+        security: toExportedSecurity(webhookListener.security, webhookListener.label),
+      })),
+    )
+
+    hasNextPage = page.pageInfo.hasNextPage
+    after = page.pageInfo.endCursor ?? undefined
+
+    if (after === undefined) {
+      break
+    }
+  }
+
+  return webhookListeners
 }
