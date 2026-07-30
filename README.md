@@ -1167,6 +1167,177 @@ workforce custom-templates import
 
 ---
 
+### `workforce tones`
+
+Manage tones of voice on the hub assigned to the default profile.
+
+These commands output a human-readable table by default and support `--json` for machine-readable output. The `create` and `update` commands return every top-level property of the tone (`id`, `label` and `description`). Because the `export` output uses the same shape `create`/`update` accept via `--file`, output from one command can be saved to a file (or piped) and fed back into another.
+
+The `create`, `update` and `delete` commands always ask you to confirm before making a change; pass `--force` to skip the confirmation and run non-interactively.
+
+### `workforce tones list`
+
+List tones of voice on the hub assigned to the default profile. When run interactively without pagination flags, you can page forward and backward through the results. Pass pagination flags or `--json` for non-interactive output.
+
+```sh
+# List tones
+workforce tones list
+
+# Fetch the first 10 tones
+workforce tones list --first 10
+
+# Page forward using a cursor
+workforce tones list --first 10 --after Y3Vyc29yOjEw
+
+# Page backward using a cursor
+workforce tones list --last 10 --before Y3Vyc29yOjEw
+```
+
+| Flag       | Description                             |
+| ---------- | --------------------------------------- |
+| `--first`  | Number of tones to fetch from the start |
+| `--last`   | Number of tones to fetch from the end   |
+| `--after`  | Fetch tones after this cursor           |
+| `--before` | Fetch tones before this cursor          |
+
+### `workforce tones create`
+
+Create a tone of voice on the hub assigned to the default profile. The hub is taken from the default profile, so make sure the profile has a hub set (see `workforce profiles set-hub`).
+
+There are two ways to provide the tone:
+
+- Pass `--file` with a path to an exported tone JSON file (or the raw contents) that contains the `label` and `description` properties.
+- Pass `--label` and `--description` individually.
+
+`--file` cannot be combined with `--label` or `--description`. When using the individual flags, omit any of them to be prompted interactively. You are asked to confirm before the tone is created; pass `--force` to skip the prompt.
+
+```sh
+# Create from an exported tone file containing every property
+workforce tones create --file ./exported-tone.json
+
+# Provide the properties individually
+workforce tones create --label "The Label" --description "The description"
+
+# Interactive (prompts for label and description)
+workforce tones create
+```
+
+| Flag            | Alias | Description                                                                  |
+| --------------- | ----- | ---------------------------------------------------------------------------- |
+| `--file`        | `-F`  | Path to an exported tone JSON file (or the raw contents) with every property |
+| `--label`       | `-l`  | Label of the tone of voice                                                   |
+| `--description` | `-d`  | Description of the tone of voice                                             |
+| `--force`       |       | Skip the confirmation prompt                                                 |
+
+### `workforce tones update`
+
+Update a tone of voice on the hub assigned to the default profile. All of `--id`, `--label` and `--description` are required, because the API rejects a partial update. Omit any of them to be prompted interactively.
+
+Alternatively, pass `--file` with the path to a JSON file (or the raw contents) containing `id`, `label` and `description` properties. `--file` cannot be combined with the other flags. You are asked to confirm before the tone is updated; pass `--force` to skip the prompt.
+
+```sh
+# Update a tone (both label and description are required)
+workforce tones update --id <tone-id> --label "New label" --description "New description"
+
+# Interactive (prompts for the id, label, and description)
+workforce tones update --id <tone-id>
+
+# Update a tone from a JSON file
+workforce tones update --file ./tone.json
+```
+
+| Flag            | Alias | Description                                                           |
+| --------------- | ----- | --------------------------------------------------------------------- |
+| `--id`          | `-i`  | ID of the tone of voice to update (required)                          |
+| `--label`       | `-l`  | New label of the tone of voice (required)                             |
+| `--description` | `-d`  | New description of the tone of voice (required)                       |
+| `--file`        | `-F`  | Path to a JSON file with the tone data to update (excludes the above) |
+| `--force`       |       | Skip the confirmation prompt                                          |
+
+### `workforce tones delete`
+
+Delete a tone of voice by its id. You are asked to confirm before the tone is deleted; pass `--force` to skip the prompt. Supports `--json` for machine-readable output of the result.
+
+```sh
+# Delete a tone (prompts for confirmation)
+workforce tones delete --id <tone-id>
+
+# Delete a tone without the confirmation prompt
+workforce tones delete --id <tone-id> --force
+```
+
+| Flag      | Alias | Description                       |
+| --------- | ----- | --------------------------------- |
+| `--id`    | `-i`  | ID of the tone of voice to delete |
+| `--force` |       | Skip the confirmation prompt      |
+
+### `workforce tones export`
+
+Export all tones of voice on the hub assigned to the default profile. Outputs newline-delimited JSON (one tone per line) by default, or a single JSON array with `--output json`. Redirect the output to save it to a file.
+
+```sh
+# Export all tones as newline-delimited JSON
+workforce tones export
+
+# Export all tones as a single JSON array
+workforce tones export --output json
+
+# Save the export to a file
+workforce tones export > export.jsonl
+
+# Save a JSON array export to a file
+workforce tones export --output json > export.json
+```
+
+| Flag       | Description                                 |
+| ---------- | ------------------------------------------- |
+| `--output` | Output format: `ndjson` (default) or `json` |
+
+### `workforce tones import`
+
+Import tones of voice into the hub assigned to the default profile from a file produced by `workforce tones export`. The file may be either a JSON array of tones (`--output json`) or newline-delimited JSON (`.jsonl`, the default export format). Each tone must be a JSON object containing `label` and `description` string properties. Any `id` property is ignored — tones are matched by `label` because ids are not stable across hubs.
+
+`--file` accepts either a path to a `.json`/`.jsonl` file or the raw file contents themselves. The value is treated as a path when it resolves to a file on disk; otherwise it is parsed directly as the file contents. This lets you pipe or paste an export inline without writing it to a file first.
+
+The command loops through each tone and either creates a new tone or, when a tone with the same `label` already exists on the hub, updates it. Existing tones are only updated when `--replace` is set; otherwise they are skipped.
+
+Because tones are matched by `label`, a label must be unambiguous to be imported. A tone is **skipped** (never created or updated) when its `label` appears more than once **in the import file** or more than once **among the hub's existing tones** — in either case there is no single tone to match against. Each skipped tone still counts towards the `skipped` total in the summary. Progress is reported per tone with a running percentage and the current action, followed by a summary of how many tones were created, updated, skipped and failed.
+
+Omit `--file` to be prompted for the path, and omit `--replace` / `--no-replace` to be prompted whether existing tones should be replaced. Before importing, you are asked to confirm how many tones will be created and updated; pass `--force` to skip this confirmation. Pass `--dry-run` to preview the outcome without making any changes. Supports `--json` for machine-readable output of the import summary.
+
+```sh
+# Import tones from an NDJSON export, skipping any that already exist
+workforce tones import --file ./export.jsonl
+
+# Import tones from a JSON array export
+workforce tones import --file ./export.json
+
+# Import tones by piping the file contents instead of passing a path
+cat ./export.jsonl | workforce tones import --file -
+
+# Import tones, replacing any that already exist
+workforce tones import --file ./export.jsonl --replace
+
+# Preview the import without making any changes
+workforce tones import --file ./export.jsonl --dry-run
+
+# Import tones without the confirmation prompt
+workforce tones import --file ./export.jsonl --replace --force
+
+# Interactive (prompts for the file path or contents and whether to replace existing tones)
+workforce tones import
+```
+
+| Flag         | Alias | Description                                                                   |
+| ------------ | ----- | ----------------------------------------------------------------------------- |
+| `--file`     | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents                     |
+| `--replace`  | `-r`  | Replace tones that already exist on the hub (use `--no-replace` to keep them) |
+| `--dry-run`  |       | Preview the changes without applying them                                     |
+| `--force`    | `-f`  | Skip the confirmation prompt                                                  |
+| `--log-file` |       | Append the action log to this file, in addition to stderr                     |
+
+---
+
 ### `workforce plugins`
 
 List installed plugins.
