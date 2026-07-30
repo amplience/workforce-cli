@@ -14,13 +14,6 @@ import type {
 
 import {graphqlRequest} from '../../lib/graphql.js'
 
-/**
- * GraphQL selection set for every top-level property of the `WebhookListener`
- * type. Shared by every operation (get, list, create, update) so their output
- * shape is consistent. The object-typed references are represented by their id.
- * `security` is a union — an inline fragment is used to select the HMAC-only
- * fields, and `__typename` distinguishes it from the "none" variant.
- */
 export const WEBHOOK_FIELDS = `id
       label
       schema
@@ -51,11 +44,6 @@ type RawSecurity =
 
 export type RawWebhookListener = Omit<WebhookListener, 'security'> & {security: RawSecurity}
 
-/**
- * Normalize the `WebhookListenerSecurity` union returned by the API (which is
- * discriminated by `__typename`) into the CLI's own discriminated union
- * (discriminated by `type`).
- */
 export function normalizeSecurity(raw: RawSecurity): WebhookListenerSecurity {
   if (raw.__typename === 'WebhookListenerSecurityHMAC') {
     return {
@@ -70,7 +58,6 @@ export function normalizeSecurity(raw: RawSecurity): WebhookListenerSecurity {
   return {type: 'none'}
 }
 
-/** Normalize a raw webhook listener from the API into the CLI's `WebhookListener` shape. */
 export function normalizeWebhookListener(raw: RawWebhookListener): WebhookListener {
   return {...raw, security: normalizeSecurity(raw.security)}
 }
@@ -101,11 +88,6 @@ type ListWebhookListenersResponse = {
   }
 }
 
-/**
- * Fetch a page of webhook listeners for the given hub from the Amplience
- * GraphQL API. The returned page exposes the webhooks along with the cursors
- * needed to navigate to the next or previous page.
- */
 export async function fetchWebhookListeners(
   token: string,
   hubId: string,
@@ -180,7 +162,6 @@ const CREATE_WEBHOOK_LISTENER_MUTATION = `mutation CreateWebhookListener(
   }
 }`
 
-/** Create a webhook listener via the Amplience GraphQL API. Returns the created webhook. */
 export async function createWebhookListener(
   token: string,
   input: CreateWebhookListenerInput,
@@ -206,13 +187,6 @@ type UpdateWebhookListenerResponse = {
 
 const UPDATE_SECURITY_FIELD_TYPE = 'UpdateWebhookListenerSecurityInput'
 
-/**
- * Build the GraphQL `UpdateWebhookListenerSecurityInput` value for the given
- * security configuration. The "none" variant requires explicitly setting
- * `dangerouslyAllowUnauthenticated`. For "hmac", only the properties present on
- * `security` are included, so the API leaves any omitted property (e.g. the
- * secret) unchanged.
- */
 function toUpdateSecurityInput(security: NonNullable<UpdateWebhookListenerInput['security']>) {
   if (security.type === 'none') {
     return {none: {dangerouslyAllowUnauthenticated: true}}
@@ -233,12 +207,6 @@ const UPDATE_OPTIONAL_FIELD_TYPES = {
   security: UPDATE_SECURITY_FIELD_TYPE,
 } as const
 
-/**
- * Update a webhook listener via the Amplience GraphQL API. Only the `id` is
- * required; the remaining fields are optional and only the properties present on
- * `input` are included in the mutation arguments and variables. Returns the
- * updated webhook.
- */
 export async function updateWebhookListener(
   token: string,
   input: UpdateWebhookListenerInput,
@@ -288,10 +256,6 @@ const DELETE_WEBHOOK_LISTENER_MUTATION = `mutation DeleteWebhookListener($id: ID
   })
 }`
 
-/**
- * Delete a webhook listener by its id via the Amplience GraphQL API. Returns
- * the boolean result of the `deleteWebhookListener` mutation.
- */
 export async function deleteWebhookListener(token: string, id: string): Promise<boolean> {
   const data = await graphqlRequest<DeleteWebhookListenerResponse>(
     token,
@@ -316,23 +280,17 @@ function toExportedSecurity(security: WebhookListenerSecurity, label: string): E
   return {...security, secret: `{{${WRITE_ONLY_PLACEHOLDER_PREFIX}:${label}}}`}
 }
 
-/** Whether an HMAC `secret` is still the write-only placeholder inserted by `export`. */
 export function isPlaceholderSecret(secret: string): boolean {
   return secret.startsWith(`{{${WRITE_ONLY_PLACEHOLDER_PREFIX}:`) && secret.endsWith('}}')
 }
 
 const EXPORT_PAGE_SIZE = 50
 
-/**
- * Fetch every webhook listener for the given hub by paginating through the
- * Amplience GraphQL API until there are no further pages.
- */
 export async function fetchAllWebhookListeners(token: string, hubId: string): Promise<WebhookListener[]> {
   const webhookListeners: WebhookListener[] = []
 
   let after: string | undefined
 
-  // Keep requesting pages until the API reports that no further pages remain.
   let hasNextPage = true
   while (hasNextPage) {
     // eslint-disable-next-line no-await-in-loop
@@ -351,10 +309,6 @@ export async function fetchAllWebhookListeners(token: string, hubId: string): Pr
   return webhookListeners
 }
 
-/**
- * Fetch every webhook listener for the given hub, with each HMAC webhook's
- * write-only `secret` replaced by a placeholder (see `isPlaceholderSecret`).
- */
 export async function fetchAllWebhookListenersForExport(
   token: string,
   hubId: string,

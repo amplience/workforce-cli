@@ -2,7 +2,6 @@ import type {WebhookListener} from '../../../types/webhooks.js'
 
 import {renderKeyValueTable} from '../../../lib/table.js'
 
-/** Render the security configuration as a short human-readable summary. */
 function renderSecurity(security: WebhookListener['security']): string {
   if (security.type === 'none') {
     return 'None'
@@ -11,7 +10,6 @@ function renderSecurity(security: WebhookListener['security']): string {
   return `HMAC (header: ${security.header}, algorithm: ${security.algorithm}, encoding: ${security.encoding})`
 }
 
-/** Render an updated webhook as a Name/Value table. */
 export function renderUpdatedWebhookListener(webhook: WebhookListener): string {
   return renderKeyValueTable('Webhook', [
     ['ID', webhook.id],

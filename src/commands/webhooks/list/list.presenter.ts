@@ -2,7 +2,6 @@ import type {WebhookListener} from '../../../types/webhooks.js'
 
 import {renderTable} from '../../../lib/table.js'
 
-/** Render the `security` union as a short label for the list table. */
 function securityLabel(security: WebhookListener['security']): string {
   return security.type === 'hmac' ? 'HMAC' : 'None'
 }

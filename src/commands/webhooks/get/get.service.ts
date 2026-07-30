@@ -15,10 +15,6 @@ type GetWebhookListenerResponse = {
   node?: null | Partial<RawWebhookListener>
 }
 
-/**
- * Fetch a single webhook listener by its id from the Amplience GraphQL API.
- * Returns `undefined` when no webhook matches the given id.
- */
 export async function fetchWebhookListener(token: string, id: string): Promise<undefined | WebhookListener> {
   const data = await graphqlRequest<GetWebhookListenerResponse>(token, GET_WEBHOOK_LISTENER_QUERY, 'fetch webhook', {
     id,

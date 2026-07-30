@@ -17,7 +17,6 @@ type ResolvedUpdateFields = {
   security?: UpdateWebhookListenerSecurity
 }
 
-/** Treat a blank (or whitespace-only) interactive answer as "leave unchanged". */
 const blankToUndefined = (value: string | undefined): string | undefined =>
   value === undefined || value.trim() === '' ? undefined : value
 
@@ -85,17 +84,10 @@ export default class WebhooksUpdate extends BaseCommandWithProfile<typeof Webhoo
     return updated
   }
 
-  /** Whether at least one updatable field (other than the id) is present. */
   private hasUpdate(fields: ResolvedUpdateFields): boolean {
     return fields.label !== undefined || fields.schema !== undefined || fields.security !== undefined
   }
 
-  /**
-   * Parse the `security` property of a `--file` payload into an
-   * `UpdateWebhookListenerSecurity`, erroring (and halting the command) when it
-   * is missing or malformed. Unlike creating a webhook, every HMAC property is
-   * optional here, so only the properties present are validated.
-   */
   private parseSecurityFromFile(raw: unknown, source: string): UpdateWebhookListenerSecurity {
     const security = raw as Partial<UpdateWebhookListenerSecurity> | undefined
 
@@ -129,12 +121,6 @@ export default class WebhooksUpdate extends BaseCommandWithProfile<typeof Webhoo
     }
   }
 
-  /**
-   * Interactively prompt for the text fields (label and schema) and, if the
-   * user opts in, the security configuration, treating a blank answer as
-   * "leave unchanged". Used when the command is run without any update flags so
-   * the user can fill in only the fields they want to change.
-   */
   private async promptForFields(id: string): Promise<ResolvedUpdateFields> {
     const label = blankToUndefined(await input({message: 'Label'}))
     const schema = blankToUndefined(await input({message: 'Schema (JSON)'}))
@@ -188,11 +174,6 @@ export default class WebhooksUpdate extends BaseCommandWithProfile<typeof Webhoo
     }
   }
 
-  /**
-   * Resolve the update fields from the `--file` flag. The value may point at a
-   * file or contain the raw JSON directly. Only `id` is mandatory; at least one
-   * updatable property must also be present.
-   */
   private async resolveFromFile(): Promise<ResolvedUpdateFields> {
     const {source, value} = await this.resolveFlagFile('file', {required: true})
 
@@ -225,12 +206,6 @@ export default class WebhooksUpdate extends BaseCommandWithProfile<typeof Webhoo
     return fields
   }
 
-  /**
-   * Resolve the update fields from the individual flags. Only `id` is mandatory
-   * (prompted for when omitted). When no updatable field is supplied and the
-   * command is interactive, the text fields (label and schema) are prompted for;
-   * in non-interactive mode at least one field must be supplied up front.
-   */
   private async resolveFromFlags(): Promise<ResolvedUpdateFields> {
     const {flags} = this
 
@@ -252,10 +227,6 @@ export default class WebhooksUpdate extends BaseCommandWithProfile<typeof Webhoo
 
     let fields: ResolvedUpdateFields = {id, label: flags.label, schema, security}
 
-    // No updatable field supplied as a flag. When running interactively, prompt
-    // for the text fields so the user can change only the ones they want. In
-    // non-interactive mode (--force) there is nothing to prompt, so
-    // require at least one field up front.
     if (!this.hasUpdate(fields) && !flags.force) {
       fields = await this.promptForFields(id)
     }
@@ -267,13 +238,6 @@ export default class WebhooksUpdate extends BaseCommandWithProfile<typeof Webhoo
     return fields
   }
 
-  /**
-   * Resolve the new security configuration from `--security-type` and the
-   * `--hmac-*` flags. Only the HMAC properties actually provided are included,
-   * so the API leaves any omitted property (e.g. the secret) unchanged. Prompts
-   * for a new secret unless `--force` is set, since there is no `--hmac-secret`
-   * flag; a blank answer keeps the existing secret.
-   */
   private async resolveSecurityFromFlags(): Promise<UpdateWebhookListenerSecurity> {
     if (this.flags['security-type'] === 'none') {
       return {type: 'none'}

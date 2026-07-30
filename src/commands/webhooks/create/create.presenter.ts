@@ -11,11 +11,6 @@ function renderSecurity(security: WebhookListener['security']): string {
   return `HMAC (header: ${security.header}, algorithm: ${security.algorithm}, encoding: ${security.encoding})`
 }
 
-/**
- * Render a created webhook listener as a Name/Value table. Object-typed
- * references are shown by their id; the full `schema` and `security`
- * configuration is available via `--json`.
- */
 export function renderCreatedWebhookListener(webhook: WebhookListener): string {
   return renderKeyValueTable('Webhook', [
     ['ID', webhook.id],

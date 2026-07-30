@@ -84,11 +84,6 @@ export default class WebhooksCreate extends BaseCommandWithProfile<typeof Webhoo
     return created
   }
 
-  /**
-   * Parse the `security` property of a `--file` payload into a
-   * `CreateWebhookListenerSecurity`, erroring (and halting the command) when it
-   * is missing or malformed.
-   */
   private parseSecurityFromFile(raw: unknown, source: string): CreateWebhookListenerSecurity {
     const security = raw as Partial<CreateWebhookListenerSecurity> | undefined
 
@@ -122,7 +117,6 @@ export default class WebhooksCreate extends BaseCommandWithProfile<typeof Webhoo
     }
   }
 
-  /** Resolve the create fields from `--file`. */
   private async resolveFromFile(): Promise<ResolvedCreateFields> {
     const {source, value} = await this.resolveFlagFile('file', {required: true})
 
@@ -146,7 +140,6 @@ export default class WebhooksCreate extends BaseCommandWithProfile<typeof Webhoo
     }
   }
 
-  /** Resolve the create fields from individual flags, prompting for any that are missing. */
   private async resolveFromFlags(): Promise<ResolvedCreateFields> {
     const {value: label} = await this.resolveFlagValue('label', {
       prompt: () => input({message: 'Label'}),
@@ -174,7 +167,6 @@ export default class WebhooksCreate extends BaseCommandWithProfile<typeof Webhoo
     return {label, schema, security}
   }
 
-  /** Prompt for (or read from flags) the HMAC security fields. */
   private async resolveHmacSecurity(): Promise<CreateWebhookListenerSecurity> {
     const {value: header} = await this.resolveFlagValue('hmac-header', {
       prompt: () => input({message: 'HMAC header name'}),

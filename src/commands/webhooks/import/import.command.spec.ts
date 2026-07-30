@@ -62,8 +62,6 @@ const noneSecurity = {__typename: 'WebhookListenerSecurityNone'}
 
 const defaultExistingWebhooks: WebhookNode[] = [makeRawWebhook(existingWebhookId, existingLabel, noneSecurity)]
 
-// Responds to the list query (used to discover existing webhooks by label) and to
-// the create/update mutations based on the GraphQL operation in the request body.
 function mockFetch(existingWebhooks: WebhookNode[] = defaultExistingWebhooks): void {
   const fetchMock = vi.fn(async (_url: string, init: {body: string}) => {
     const {query} = JSON.parse(init.body) as {query: string}

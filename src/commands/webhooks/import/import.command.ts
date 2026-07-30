@@ -78,11 +78,6 @@ export default class WebhooksImport extends BaseCommandWithProfile<typeof Webhoo
 
     const dryRun = this.flags['dry-run']
 
-    // Webhooks are matched by label rather than id, because ids are not
-    // stable across hubs. Load the existing webhooks up front so each imported
-    // webhook can be resolved to an existing one to update, or created when none
-    // matches. A label used by more than one webhook — in the import file or on
-    // the hub — is ambiguous, so those webhooks are ignored rather than updated.
     const {byLabel: existingByLabel, duplicateLabels: duplicateExistingLabels} = await this.withProgress(
       'Loading existing webhooks...',
       () => fetchExistingWebhookListeners(token, hubId),

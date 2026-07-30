@@ -37,23 +37,10 @@ export type ImportSummary = ImportActionCounts & {
   total: number
 }
 
-/**
- * Parse the contents of an import file into webhook objects. The file may be
- * either a JSON array of webhook objects or newline-delimited JSON (`.jsonl`)
- * with one webhook object per line. Each webhook must contain string `label`
- * and `schema` properties and a `security` object. Any `id` property is
- * ignored: webhooks are matched by `label` on import because ids are not
- * stable across hubs.
- */
 export function parseWebhooks(contents: string): ImportWebhook[] {
   return parseImportFile(contents, toWebhook, {arrayTypeError: 'File must contain a JSON array of webhooks'})
 }
 
-/**
- * Validate a parsed value as a webhook object and normalise it into an
- * `ImportWebhook`. `location` describes where the value came from (e.g. a line
- * or array index) and is used in error messages.
- */
 function toWebhook(parsed: unknown, location: string): ImportWebhook {
   const data = parsed as {label?: unknown; schema?: unknown; security?: unknown}
 
@@ -64,7 +51,6 @@ function toWebhook(parsed: unknown, location: string): ImportWebhook {
   return {label: data.label, schema: data.schema, security: toSecurity(data.security, location)}
 }
 
-/** Validate the `security` property of a parsed webhook object. */
 function toSecurity(raw: unknown, location: string): CreateWebhookListenerSecurity {
   const security = raw as Partial<CreateWebhookListenerSecurity> | undefined
 
@@ -102,11 +88,6 @@ function throwSecurityError(location: string): never {
   )
 }
 
-/**
- * Find the labels that appear more than once in a list of webhooks. Duplicated
- * labels are ambiguous — we cannot tell which webhook to match against — so
- * webhooks carrying them are ignored on import rather than created or updated.
- */
 export function findDuplicateLabels(webhooks: ImportWebhook[]): Set<string> {
   const seen = new Set<string>()
   const duplicates = new Set<string>()
@@ -123,19 +104,10 @@ export function findDuplicateLabels(webhooks: ImportWebhook[]): Set<string> {
 }
 
 export type ExistingWebhookListeners = {
-  /** Labels that map to exactly one existing webhook, keyed by label. */
   byLabel: Map<string, WebhookListener>
-  /** Labels shared by more than one existing webhook, which are ignored on import. */
   duplicateLabels: Set<string>
 }
 
-/**
- * Fetch the hub's existing webhooks, split into those with a unique label and
- * the set of labels shared by more than one webhook. Webhooks are matched by
- * label rather than id because ids are not stable across hubs. A label used by
- * more than one existing webhook is ambiguous, so imported webhooks with that
- * label are ignored rather than updating an arbitrary match.
- */
 export async function fetchExistingWebhookListeners(token: string, hubId: string): Promise<ExistingWebhookListeners> {
   const webhookListeners = await fetchAllWebhookListeners(token, hubId)
 
@@ -171,13 +143,6 @@ export function createImportContext(options: ImportContext): ImportContext {
   return options
 }
 
-/**
- * Build the security update input for an existing webhook. When the HMAC
- * `secret` is still the write-only placeholder inserted by `export` (rather
- * than a real secret provided by the user), it is omitted from the update so
- * the webhook's existing secret is left unchanged instead of being overwritten
- * with the literal placeholder string.
- */
 function toUpdateSecurity(security: CreateWebhookListenerSecurity): UpdateWebhookListenerSecurity {
   if (security.type === 'none') {
     return {type: 'none'}
@@ -195,12 +160,7 @@ function toUpdateSecurity(security: CreateWebhookListenerSecurity): UpdateWebhoo
 }
 
 /**
- * Import a single webhook, matching it against the existing webhooks by
- * label. A webhook is ignored when its label appears more than once in the
- * import data or in the hub's existing webhooks, because the match is
- * ambiguous. Otherwise, when a webhook with the same label exists it is
- * updated (only when `replace` is set, otherwise it is skipped); when none
- * exists it is created. Creating a webhook with a still-placeholder HMAC
+ * Creating a webhook with a still-placeholder HMAC
  * secret fails, since a real secret is required. When `dryRun` is set the
  * outcome is computed without calling the API.
  */
