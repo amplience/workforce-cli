@@ -49,6 +49,30 @@ export type WebhookListenersPage = {
   webhookListeners: WebhookListener[]
 }
 
+/**
+ * The security configuration provided when creating a webhook. Unlike
+ * `WebhookListenerSecurity`, the HMAC variant includes `secret` since it is
+ * write-only on the API (only ever sent, never returned by a query).
+ */
+export type CreateWebhookListenerSecurity =
+  | {
+      algorithm: WebhookListenerSecurityHMACAlgorithm
+      digestPrefix?: string
+      encoding: WebhookListenerSecurityHMACEncoding
+      header: string
+      secret: string
+      type: 'hmac'
+    }
+  | {type: 'none'}
+
+/** Input for creating a webhook listener. */
+export type CreateWebhookListenerInput = {
+  cmsHubId: string
+  label: string
+  schema: string
+  security: CreateWebhookListenerSecurity
+}
+
 /** Cursor-based pagination arguments for listing webhook listeners. */
 export type WebhookListenersPagination = {
   after?: string

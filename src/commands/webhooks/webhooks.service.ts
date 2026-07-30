@@ -1,4 +1,5 @@
 import type {
+  CreateWebhookListenerInput,
   PageInfo,
   WebhookListener,
   WebhookListenerSecurity,
@@ -12,8 +13,8 @@ import {graphqlRequest} from '../../lib/graphql.js'
 
 /**
  * GraphQL selection set for every top-level property of the `WebhookListener`
- * type. Shared by every operation (get, list for now; create/update will reuse
- * it as they're added) so their output shape is consistent. The object-typed
+ * type. Shared by every operation (get, list, create for now; update will reuse
+ * it as it's added) so their output shape is consistent. The object-typed
  * references are represented by their id. `security` is a union — an inline
  * fragment is used to select the HMAC-only fields, and `__typename`
  * distinguishes it from the "none" variant.
@@ -135,4 +136,65 @@ export async function fetchWebhookListeners(
   }
 
   return {pageInfo, webhookListeners}
+}
+
+type CreateWebhookListenerResponse = {
+  createWebhookListener?: RawWebhookListener
+}
+
+/**
+ * Build the GraphQL `CreateWebhookListenerSecurityInput` value for the given
+ * security configuration. The "none" variant requires explicitly setting
+ * `dangerouslyAllowUnauthenticated` to acknowledge the webhook has no security.
+ */
+function toCreateSecurityInput(security: CreateWebhookListenerInput['security']) {
+  if (security.type === 'hmac') {
+    return {
+      hmac: {
+        algorithm: security.algorithm,
+        digestPrefix: security.digestPrefix ?? null,
+        encoding: security.encoding,
+        header: security.header,
+        secret: security.secret,
+      },
+    }
+  }
+
+  return {none: {dangerouslyAllowUnauthenticated: true}}
+}
+
+const CREATE_WEBHOOK_LISTENER_MUTATION = `mutation CreateWebhookListener(
+  $label: String!
+  $schema: String!
+  $cmsHubId: ID!
+  $security: CreateWebhookListenerSecurityInput!
+) {
+  createWebhookListener(input: {
+    label: $label
+    schema: $schema
+    cmsHubId: $cmsHubId
+    security: $security
+  }) {
+    ${WEBHOOK_FIELDS}
+  }
+}`
+
+/** Create a webhook listener via the Amplience GraphQL API. Returns the created webhook. */
+export async function createWebhookListener(
+  token: string,
+  input: CreateWebhookListenerInput,
+): Promise<WebhookListener> {
+  const data = await graphqlRequest<CreateWebhookListenerResponse>(
+    token,
+    CREATE_WEBHOOK_LISTENER_MUTATION,
+    'create webhook',
+    {
+      cmsHubId: input.cmsHubId,
+      label: input.label,
+      schema: input.schema,
+      security: toCreateSecurityInput(input.security),
+    },
+  )
+
+  return normalizeWebhookListener(data.createWebhookListener as RawWebhookListener)
 }
