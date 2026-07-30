@@ -18,7 +18,10 @@ import {
 import {createExtensionInstance, updateExtensionInstance} from '../instances.service.js'
 
 export type ImportContext = {
+  ambiguousExtensionLabels: Set<string>
   dryRun: boolean
+  duplicateExistingInstanceLabels: Set<string>
+  duplicateImportInstanceLabels: Set<string>
   existingExtensionsByLabel: Map<string, Extension>
   existingInstancesByLabel: Map<string, ExtensionInstance>
   extensionCache: Map<string, DependencyImportOutcome>
@@ -30,7 +33,10 @@ export type ImportContext = {
 }
 
 export function createImportContext(options: {
+  ambiguousExtensionLabels: Set<string>
   dryRun: boolean
+  duplicateExistingInstanceLabels: Set<string>
+  duplicateImportInstanceLabels: Set<string>
   existingExtensionsByLabel: Map<string, Extension>
   existingInstancesByLabel: Map<string, ExtensionInstance>
   hubId: string
@@ -85,6 +91,44 @@ export function parseInstances(contents: string): ExportedExtensionInstance[] {
   })
 }
 
+/** Labels shared by more than one instance in the list. */
+export function findDuplicateInstanceLabels(instances: Array<{label: string}>): Set<string> {
+  const seen = new Set<string>()
+  const duplicates = new Set<string>()
+  for (const {label} of instances) {
+    if (seen.has(label)) {
+      duplicates.add(label)
+    } else {
+      seen.add(label)
+    }
+  }
+
+  return duplicates
+}
+
+/**
+ * Extension labels referenced by more than one distinct extension id across the
+ * instances. Instances legitimately share an extension (same label and id); a
+ * label that maps to several ids is ambiguous, so those instances are skipped.
+ */
+export function findAmbiguousExtensionLabels(instances: ExportedExtensionInstance[]): Set<string> {
+  const idsByLabel = new Map<string, Set<string>>()
+  for (const {extension} of instances) {
+    const ids = idsByLabel.get(extension.label) ?? new Set<string>()
+    ids.add(extension.id)
+    idsByLabel.set(extension.label, ids)
+  }
+
+  const ambiguous = new Set<string>()
+  for (const [label, ids] of idsByLabel) {
+    if (ids.size > 1) {
+      ambiguous.add(label)
+    }
+  }
+
+  return ambiguous
+}
+
 function toInstance(parsed: unknown, location: string): ExportedExtensionInstance {
   const data = parsed as Partial<ExportedExtensionInstance>
 
@@ -107,6 +151,32 @@ export async function importInstance(
   context: ImportContext,
   instance: ExportedExtensionInstance,
 ): Promise<InstanceImportResult> {
+  if (context.duplicateImportInstanceLabels.has(instance.label)) {
+    return {
+      action: 'skipped',
+      label: instance.label,
+      reason: `more than one instance with label "${instance.label}" in the import file`,
+    }
+  }
+
+  if (context.duplicateExistingInstanceLabels.has(instance.label)) {
+    return {
+      action: 'skipped',
+      label: instance.label,
+      reason: `more than one instance with label "${instance.label}" already exists on the hub`,
+    }
+  }
+
+  // Extension ids are stable within a hub, so instances sharing an extension
+  // carry the same label and id; a label with conflicting ids cannot be matched.
+  if (context.ambiguousExtensionLabels.has(instance.extension.label)) {
+    return {
+      action: 'skipped',
+      label: instance.label,
+      reason: `extension "${instance.extension.label}" is referenced with conflicting ids in the import file`,
+    }
+  }
+
   if (!context.withDependencies) {
     if (context.existingInstancesByLabel.has(instance.label)) {
       // Instance exists — update mutable fields only; don't change the extension/release.

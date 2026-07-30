@@ -14,7 +14,14 @@ import {input} from '../../../../lib/prompts.js'
 import {fetchHubName} from '../../../profiles/profiles.service.js'
 import {fetchExtensionInstances} from '../instances.service.js'
 import {buildImportSummary, formatResultLines, renderImportSummary} from './import.presenter.js'
-import {createImportContext, fetchExtensionsByLabel, importInstance, parseInstances} from './import.service.js'
+import {
+  createImportContext,
+  fetchExtensionsByLabel,
+  findAmbiguousExtensionLabels,
+  findDuplicateInstanceLabels,
+  importInstance,
+  parseInstances,
+} from './import.service.js'
 
 export default class ExtensionsInstancesImport extends BaseCommandWithProfile<typeof ExtensionsInstancesImport> {
   static description =
@@ -82,13 +89,23 @@ export default class ExtensionsInstancesImport extends BaseCommandWithProfile<ty
       fetchExtensionInstances(token, hubId),
     )
     const existingInstancesByLabel = new Map(existing.map((instance) => [instance.label, instance]))
+    const duplicateExistingInstanceLabels = findDuplicateInstanceLabels(existing)
 
     const existingExtensionsByLabel = await this.withProgress('Loading existing extensions...', () =>
       fetchExtensionsByLabel(token, hubId),
     )
 
+    // Instances are matched by label; a label shared by more than one instance
+    // (in the import file or on the hub), or an extension label referenced with
+    // conflicting ids, is ambiguous and those instances are skipped.
+    const duplicateImportInstanceLabels = findDuplicateInstanceLabels(instances)
+    const ambiguousExtensionLabels = findAmbiguousExtensionLabels(instances)
+
     const context = createImportContext({
+      ambiguousExtensionLabels,
       dryRun,
+      duplicateExistingInstanceLabels,
+      duplicateImportInstanceLabels,
       existingExtensionsByLabel,
       existingInstancesByLabel,
       hubId,
