@@ -72,6 +72,8 @@ function mockRoutedFetch(routes: Routes): void {
         data = {node: {contentGenerationTones: {edges: (routes.existingTones ?? []).map((node) => ({node}))}}}
       } else if (query.includes('createContentGenerationTone')) {
         data = {createContentGenerationTone: {description: 'd', id: 'tone-new', label: 'Friendly'}}
+      } else if (query.includes('updateContentGenerationTone')) {
+        data = {updateContentGenerationTone: {description: 'Warm', id: 'tone-1', label: 'Friendly'}}
       } else if (query.includes('createContentGenerationBrandVoice')) {
         data = {createContentGenerationBrandVoice: hubBrand({id: 'brand-new', label: 'Acme Voice'})}
       } else if (query.includes('updateContentGenerationBrandVoice')) {
@@ -196,6 +198,39 @@ describe('brands import', () => {
 
     expect(fetchCallsMatching('createContentGenerationTone')).to.have.length(0)
     expect(result?.tonesCreated).to.equal(0)
+  })
+
+  it('updates a changed tone only when --with-dependencies is set', async () => {
+    withProfile()
+    mockRoutedFetch({
+      existingBrands: [hubBrand({id: 'brand-1', label: 'Acme Voice'})],
+      existingTones: [{description: 'Cold', id: 'tone-1', label: 'Friendly'}],
+    })
+
+    const file = JSON.stringify([exportedBrand({tone: {description: 'Warm', label: 'Friendly'}})])
+
+    const {result} = await captureOutput<BrandImportSummary>(async () =>
+      BrandsImport.run(['--file', file, '--with-dependencies', '--force']),
+    )
+
+    expect(fetchCallsMatching('updateContentGenerationTone')).to.have.length(1)
+    expect(fetchCallsMatching('createContentGenerationTone')).to.have.length(0)
+    expect(result?.tonesUpdated).to.equal(1)
+  })
+
+  it('does not update a tone without --with-dependencies', async () => {
+    withProfile()
+    mockRoutedFetch({
+      existingBrands: [hubBrand({id: 'brand-1', label: 'Acme Voice'})],
+      existingTones: [{description: 'Cold', id: 'tone-1', label: 'Friendly'}],
+    })
+
+    const file = JSON.stringify([exportedBrand({tone: {description: 'Warm', label: 'Friendly'}})])
+
+    const {result} = await captureOutput<BrandImportSummary>(async () => BrandsImport.run(['--file', file, '--force']))
+
+    expect(fetchCallsMatching('updateContentGenerationTone')).to.have.length(0)
+    expect(result?.tonesUpdated).to.equal(0)
   })
 
   it('does not mutate anything on a dry run', async () => {

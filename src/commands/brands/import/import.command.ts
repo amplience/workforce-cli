@@ -130,7 +130,11 @@ export default class BrandsImport extends BaseCommandWithProfile<typeof BrandsIm
 
     await log?.close()
 
-    const summary = buildImportSummary(results, {dryRun, tonesCreated: context.createdToneLabels.size})
+    const summary = buildImportSummary(results, {
+      dryRun,
+      tonesCreated: context.createdToneLabels.size,
+      tonesUpdated: context.updatedToneLabels.size,
+    })
 
     this.log('')
     this.log(renderImportSummary(summary))

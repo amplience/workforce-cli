@@ -11,13 +11,14 @@ export type BrandImportSummary = {
   results: BrandImportResult[]
   skipped: number
   tonesCreated: number
+  tonesUpdated: number
   total: number
   updated: number
 }
 
 export function buildImportSummary(
   results: BrandImportResult[],
-  options: {dryRun: boolean; tonesCreated: number},
+  options: {dryRun: boolean; tonesCreated: number; tonesUpdated: number},
 ): BrandImportSummary {
   const counts = emptyCounts()
   for (const result of results) {
@@ -31,6 +32,7 @@ export function buildImportSummary(
     results,
     skipped: counts.skipped,
     tonesCreated: options.tonesCreated,
+    tonesUpdated: options.tonesUpdated,
     total: results.length,
     updated: counts.updated,
   }
@@ -97,6 +99,10 @@ export function renderImportSummary(summary: BrandImportSummary): string {
 
   if (summary.tonesCreated > 0) {
     rows.push(['Tones created', String(summary.tonesCreated)])
+  }
+
+  if (summary.tonesUpdated > 0) {
+    rows.push(['Tones updated', String(summary.tonesUpdated)])
   }
 
   const table = renderKeyValueTable('Import summary', rows)

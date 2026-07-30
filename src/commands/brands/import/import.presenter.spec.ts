@@ -13,13 +13,14 @@ describe('brands import presenter', () => {
         {action: 'failed', error: 'boom', label: 'D'},
       ]
 
-      expect(buildImportSummary(results, {dryRun: false, tonesCreated: 2})).to.deep.equal({
+      expect(buildImportSummary(results, {dryRun: false, tonesCreated: 2, tonesUpdated: 1})).to.deep.equal({
         created: 1,
         dryRun: false,
         failed: 1,
         results,
         skipped: 0,
         tonesCreated: 2,
+        tonesUpdated: 1,
         total: 3,
         updated: 1,
       })
@@ -77,6 +78,7 @@ describe('brands import presenter', () => {
         results: [],
         skipped: 1,
         tonesCreated: 0,
+        tonesUpdated: 0,
         total: 4,
         updated: 0,
       }
@@ -100,10 +102,26 @@ describe('brands import presenter', () => {
         results: [],
         skipped: 0,
         tonesCreated: 3,
+        tonesUpdated: 0,
         total: 2,
         updated: 0,
       }
       expect(renderImportSummary(summary)).to.contain('Tones created')
+    })
+
+    it('includes a tones-updated row when dependencies were updated', () => {
+      const summary = {
+        created: 0,
+        dryRun: false,
+        failed: 0,
+        results: [],
+        skipped: 0,
+        tonesCreated: 0,
+        tonesUpdated: 2,
+        total: 1,
+        updated: 1,
+      }
+      expect(renderImportSummary(summary)).to.contain('Tones updated')
     })
 
     it('appends a dry-run note when dryRun is set', () => {
@@ -114,6 +132,7 @@ describe('brands import presenter', () => {
         results: [],
         skipped: 0,
         tonesCreated: 0,
+        tonesUpdated: 0,
         total: 2,
         updated: 0,
       }

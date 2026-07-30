@@ -66,3 +66,28 @@ export async function createTone(token: string, input: CreateToneInput): Promise
 
   return data.createContentGenerationTone as Tone
 }
+
+export type UpdateToneInput = {
+  description: string
+  id: string
+  label: string
+}
+
+type UpdateToneResponse = {
+  updateContentGenerationTone?: Tone
+}
+
+const UPDATE_TONE_MUTATION = `mutation UpdateContentGenerationTone($input: UpdateContentGenerationToneInput!) {
+  updateContentGenerationTone(input: $input) {
+    ${TONE_FIELDS}
+  }
+}`
+
+/** Update a tone of voice via the Amplience GraphQL API. Returns the updated tone. */
+export async function updateTone(token: string, input: UpdateToneInput): Promise<Tone> {
+  const data = await graphqlRequest<UpdateToneResponse>(token, UPDATE_TONE_MUTATION, 'update tone', {
+    input: {description: input.description, id: input.id, label: input.label},
+  })
+
+  return data.updateContentGenerationTone as Tone
+}

@@ -50,7 +50,12 @@ function hubBrand(overrides: Partial<Brand> & {id: string; label: string}): Bran
 }
 
 /** Route fetch by the mutation/query it carries. */
-function mockRoutedFetch(routes: {createBrand?: Brand; createTone?: Tone; updateBrand?: Brand}): void {
+function mockRoutedFetch(routes: {
+  createBrand?: Brand
+  createTone?: Tone
+  updateBrand?: Brand
+  updateTone?: Tone
+}): void {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (_url: string, init: {body: string}) => {
@@ -59,6 +64,8 @@ function mockRoutedFetch(routes: {createBrand?: Brand; createTone?: Tone; update
       let data: unknown
       if (query.includes('createContentGenerationTone')) {
         data = {createContentGenerationTone: routes.createTone ?? {description: 'd', id: 'tone-new', label: 'Friendly'}}
+      } else if (query.includes('updateContentGenerationTone')) {
+        data = {updateContentGenerationTone: routes.updateTone ?? {description: 'd', id: 'tone-1', label: 'Friendly'}}
       } else if (query.includes('createContentGenerationBrandVoice')) {
         data = {
           createContentGenerationBrandVoice: routes.createBrand ?? hubBrand({id: 'brand-new', label: 'Acme Voice'}),
@@ -86,6 +93,11 @@ function brandInput(): Record<string, unknown> {
 function toneCreated(): boolean {
   const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
   return fetchMock.mock.calls.some(([, init]) => (init as {body: string}).body.includes('createContentGenerationTone'))
+}
+
+function toneUpdated(): boolean {
+  const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+  return fetchMock.mock.calls.some(([, init]) => (init as {body: string}).body.includes('updateContentGenerationTone'))
 }
 
 function makeContext(overrides: Partial<Parameters<typeof createImportContext>[0]> = {}) {
@@ -238,6 +250,63 @@ describe('brands import service', () => {
       expect(toneCreated()).to.equal(true)
       expect(brandInput()).to.include({tone: 'tone-new'})
       expect([...context.createdToneLabels]).to.deep.equal(['Friendly'])
+    })
+
+    it('updates an existing tone when --with-dependencies is set and its description changed', async () => {
+      mockRoutedFetch({updateTone: {description: 'Warm', id: 'tone-1', label: 'Friendly'}})
+      const tones = new Map<string, Tone>([['Friendly', {description: 'Cold', id: 'tone-1', label: 'Friendly'}]])
+
+      const context = makeContext({tonesByLabel: tones, withDependencies: true})
+      await importBrand(context, importBrandFixture({toneDescription: 'Warm', toneLabel: 'Friendly'}))
+
+      expect(toneUpdated()).to.equal(true)
+      expect(brandInput()).to.include({tone: 'tone-1'})
+      expect([...context.updatedToneLabels]).to.deep.equal(['Friendly'])
+    })
+
+    it('does not update an existing tone whose description is unchanged', async () => {
+      mockRoutedFetch({})
+      const tones = new Map<string, Tone>([['Friendly', {description: 'Warm', id: 'tone-1', label: 'Friendly'}]])
+
+      const context = makeContext({tonesByLabel: tones, withDependencies: true})
+      await importBrand(context, importBrandFixture({toneDescription: 'Warm', toneLabel: 'Friendly'}))
+
+      expect(toneUpdated()).to.equal(false)
+      expect([...context.updatedToneLabels]).to.deep.equal([])
+    })
+
+    it('does not update an existing tone when the import carries no tone description', async () => {
+      mockRoutedFetch({})
+      const tones = new Map<string, Tone>([['Friendly', {description: 'Warm', id: 'tone-1', label: 'Friendly'}]])
+
+      const context = makeContext({tonesByLabel: tones, withDependencies: true})
+      await importBrand(context, importBrandFixture({toneLabel: 'Friendly'}))
+
+      expect(toneUpdated()).to.equal(false)
+      expect([...context.updatedToneLabels]).to.deep.equal([])
+    })
+
+    it('does not update an existing tone without --with-dependencies', async () => {
+      mockRoutedFetch({})
+      const tones = new Map<string, Tone>([['Friendly', {description: 'Cold', id: 'tone-1', label: 'Friendly'}]])
+
+      await importBrand(
+        makeContext({tonesByLabel: tones}),
+        importBrandFixture({toneDescription: 'Warm', toneLabel: 'Friendly'}),
+      )
+
+      expect(toneUpdated()).to.equal(false)
+    })
+
+    it('notes a tone update on a dry run without calling the API', async () => {
+      mockRoutedFetch({})
+      const tones = new Map<string, Tone>([['Friendly', {description: 'Cold', id: 'tone-1', label: 'Friendly'}]])
+
+      const context = makeContext({dryRun: true, tonesByLabel: tones, withDependencies: true})
+      await importBrand(context, importBrandFixture({toneDescription: 'Warm', toneLabel: 'Friendly'}))
+
+      expect(toneUpdated()).to.equal(false)
+      expect([...context.updatedToneLabels]).to.deep.equal(['Friendly'])
     })
 
     it('omits the tone when it is missing and --with-dependencies is not set', async () => {

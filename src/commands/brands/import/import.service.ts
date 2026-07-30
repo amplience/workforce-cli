@@ -2,7 +2,7 @@ import type {Brand, BrandRuleSubstitution, BrandValue} from '../../../types/bran
 
 import {parseImportFile} from '../../../lib/import/parse-import-file.js'
 import {createBrand, fetchBrands, parseBrandFile, updateBrand} from '../brands.service.js'
-import {createTone, fetchTones, Tone} from '../tones.service.js'
+import {createTone, fetchTones, Tone, updateTone} from '../tones.service.js'
 
 export type ImportBrand = {
   brandName?: string
@@ -141,20 +141,24 @@ export type ImportContext = {
   hubId: string
   token: string
   tonesByLabel: Map<string, Tone>
+  updatedToneLabels: Set<string>
   withDependencies: boolean
 }
 
-export function createImportContext(options: Omit<ImportContext, 'createdToneLabels'>): ImportContext {
-  return {...options, createdToneLabels: new Set()}
+export function createImportContext(
+  options: Omit<ImportContext, 'createdToneLabels' | 'updatedToneLabels'>,
+): ImportContext {
+  return {...options, createdToneLabels: new Set(), updatedToneLabels: new Set()}
 }
 
 /**
  * Resolve the tone id to assign to a brand. When the brand references a tone by
- * label, an existing tone with that label is used. When it is missing and
- * `withDependencies` is set, the tone is created (recorded in
- * `createdToneLabels`) — except on a dry run, where the outcome is noted without
- * calling the API. Returns `undefined` when no tone can be resolved, in which
- * case the brand is imported without a tone.
+ * label, an existing tone with that label is used — and, when `withDependencies`
+ * is set and the imported description differs, updated in place (recorded in
+ * `updatedToneLabels`). When the tone is missing and `withDependencies` is set,
+ * it is created (recorded in `createdToneLabels`). Dry runs note the outcome
+ * without calling the API. Returns `undefined` when no tone can be resolved, in
+ * which case the brand is imported without a tone.
  */
 async function resolveToneId(context: ImportContext, brand: ImportBrand): Promise<string | undefined> {
   if (brand.toneLabel === undefined) {
@@ -163,6 +167,10 @@ async function resolveToneId(context: ImportContext, brand: ImportBrand): Promis
 
   const existing = context.tonesByLabel.get(brand.toneLabel)
   if (existing) {
+    if (context.withDependencies) {
+      await updateExistingTone(context, brand, existing)
+    }
+
     return existing.id
   }
 
@@ -185,6 +193,32 @@ async function resolveToneId(context: ImportContext, brand: ImportBrand): Promis
   context.createdToneLabels.add(created.label)
 
   return created.id
+}
+
+/**
+ * Update an existing tone when the imported brand carries a different
+ * description. The brand is skipped when it has no tone description (there is
+ * nothing to update towards) or when the description already matches, so tones
+ * are only touched when they have genuinely changed.
+ */
+async function updateExistingTone(context: ImportContext, brand: ImportBrand, existing: Tone): Promise<void> {
+  if (brand.toneDescription === undefined || brand.toneDescription === existing.description) {
+    return
+  }
+
+  if (context.dryRun) {
+    context.updatedToneLabels.add(existing.label)
+    return
+  }
+
+  const updated = await updateTone(context.token, {
+    description: brand.toneDescription,
+    id: existing.id,
+    label: existing.label,
+  })
+
+  context.tonesByLabel.set(updated.label, updated)
+  context.updatedToneLabels.add(updated.label)
 }
 
 /**
