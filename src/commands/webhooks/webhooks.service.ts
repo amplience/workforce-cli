@@ -316,17 +316,19 @@ function toExportedSecurity(security: WebhookListenerSecurity, label: string): E
   return {...security, secret: `{{${WRITE_ONLY_PLACEHOLDER_PREFIX}:${label}}}`}
 }
 
+/** Whether an HMAC `secret` is still the write-only placeholder inserted by `export`. */
+export function isPlaceholderSecret(secret: string): boolean {
+  return secret.startsWith(`{{${WRITE_ONLY_PLACEHOLDER_PREFIX}:`) && secret.endsWith('}}')
+}
+
 const EXPORT_PAGE_SIZE = 50
 
 /**
  * Fetch every webhook listener for the given hub by paginating through the
  * Amplience GraphQL API until there are no further pages.
  */
-export async function fetchAllWebhookListenersForExport(
-  token: string,
-  hubId: string,
-): Promise<ExportedWebhookListener[]> {
-  const webhookListeners: ExportedWebhookListener[] = []
+export async function fetchAllWebhookListeners(token: string, hubId: string): Promise<WebhookListener[]> {
+  const webhookListeners: WebhookListener[] = []
 
   let after: string | undefined
 
@@ -336,12 +338,7 @@ export async function fetchAllWebhookListenersForExport(
     // eslint-disable-next-line no-await-in-loop
     const page = await fetchWebhookListeners(token, hubId, {after, first: EXPORT_PAGE_SIZE})
 
-    webhookListeners.push(
-      ...page.webhookListeners.map((webhookListener) => ({
-        ...webhookListener,
-        security: toExportedSecurity(webhookListener.security, webhookListener.label),
-      })),
-    )
+    webhookListeners.push(...page.webhookListeners)
 
     hasNextPage = page.pageInfo.hasNextPage
     after = page.pageInfo.endCursor ?? undefined
@@ -352,4 +349,20 @@ export async function fetchAllWebhookListenersForExport(
   }
 
   return webhookListeners
+}
+
+/**
+ * Fetch every webhook listener for the given hub, with each HMAC webhook's
+ * write-only `secret` replaced by a placeholder (see `isPlaceholderSecret`).
+ */
+export async function fetchAllWebhookListenersForExport(
+  token: string,
+  hubId: string,
+): Promise<ExportedWebhookListener[]> {
+  const webhookListeners = await fetchAllWebhookListeners(token, hubId)
+
+  return webhookListeners.map((webhookListener) => ({
+    ...webhookListener,
+    security: toExportedSecurity(webhookListener.security, webhookListener.label),
+  }))
 }
