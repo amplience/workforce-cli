@@ -275,3 +275,28 @@ export async function updateWebhookListener(
 
   return normalizeWebhookListener(data.updateWebhookListener as RawWebhookListener)
 }
+
+type DeleteWebhookListenerResponse = {
+  deleteWebhookListener?: boolean
+}
+
+const DELETE_WEBHOOK_LISTENER_MUTATION = `mutation DeleteWebhookListener($id: ID!) {
+  deleteWebhookListener(input: {
+    id: $id
+  })
+}`
+
+/**
+ * Delete a webhook listener by its id via the Amplience GraphQL API. Returns
+ * the boolean result of the `deleteWebhookListener` mutation.
+ */
+export async function deleteWebhookListener(token: string, id: string): Promise<boolean> {
+  const data = await graphqlRequest<DeleteWebhookListenerResponse>(
+    token,
+    DELETE_WEBHOOK_LISTENER_MUTATION,
+    'delete webhook',
+    {id},
+  )
+
+  return data.deleteWebhookListener ?? false
+}
