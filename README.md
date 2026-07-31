@@ -1506,6 +1506,106 @@ workforce brands import --file ./export.jsonl --force
 
 ---
 
+### `workforce ai-models`
+
+Manage AI models available to content generation on the hub assigned to the default profile.
+
+AI models are **global** — they use the same id on every hub and cannot be created or removed. Each hub can only **enable** or **disable** a model, so these commands manage each model's configuration (its enabled state) rather than the model itself.
+
+### `workforce ai-models list`
+
+List the AI models available to the hub assigned to the default profile, along with whether each is enabled. The list is not paginated. Pass `--json` for machine-readable output.
+
+```sh
+# List AI models
+workforce ai-models list
+
+# Output as JSON
+workforce ai-models list --json
+```
+
+### `workforce ai-models enable`
+
+Enable an AI model on the hub assigned to the default profile. Prompts for confirmation unless `--force` is passed. When the `--id` flag is omitted you are prompted for it interactively.
+
+```sh
+# Enable a model
+workforce ai-models enable --id <model-id>
+
+# Skip the confirmation prompt
+workforce ai-models enable --id <model-id> --force
+```
+
+| Flag      | Description                      |
+| --------- | -------------------------------- |
+| `--id`    | The id of the AI model to enable |
+| `--force` | Skip the confirmation prompt     |
+
+### `workforce ai-models disable`
+
+Disable an AI model on the hub assigned to the default profile. Prompts for confirmation unless `--force` is passed. When the `--id` flag is omitted you are prompted for it interactively.
+
+```sh
+# Disable a model
+workforce ai-models disable --id <model-id>
+
+# Skip the confirmation prompt
+workforce ai-models disable --id <model-id> --force
+```
+
+| Flag      | Description                       |
+| --------- | --------------------------------- |
+| `--id`    | The id of the AI model to disable |
+| `--force` | Skip the confirmation prompt      |
+
+### `workforce ai-models export`
+
+Export the configuration (`id`, `label` and `enabled`) of every AI model on the hub assigned to the default profile. Outputs newline-delimited JSON (one model per line) by default, or a single JSON array with `--output json`. Redirect the output to save it to a file.
+
+```sh
+# Export all model configurations as newline-delimited JSON
+workforce ai-models export
+
+# Export as a single JSON array
+workforce ai-models export --output json
+
+# Save the export to a file
+workforce ai-models export > models.jsonl
+```
+
+| Flag       | Description                                 |
+| ---------- | ------------------------------------------- |
+| `--output` | Output format: `ndjson` (default) or `json` |
+
+### `workforce ai-models import`
+
+Import AI model configurations into the hub assigned to the default profile. Only the enabled state of each model is applied — models are never created or removed. Models are matched by `id` (stable across hubs); a configuration whose `id` is not present on the hub is reported as a failure. Prompts for confirmation unless `--force` is passed.
+
+The input may be a `.json` array or newline-delimited `.jsonl` file (each entry needs a string `id` and a boolean `enabled`), passed with `--file`, or piped via `--file -`.
+
+```sh
+# Import from a file
+workforce ai-models import --file ./models.jsonl
+
+# Preview the changes without applying them
+workforce ai-models import --file ./models.jsonl --dry-run
+
+# Skip the confirmation prompt
+workforce ai-models import --file ./models.jsonl --force
+
+# Round-trip: export from one hub and import into the default profile's hub
+workforce ai-models export | workforce ai-models import --file -
+```
+
+| Flag         | Description                                                             |
+| ------------ | ----------------------------------------------------------------------- |
+| `--file`     | Path to a `.json` or `.jsonl` file, the raw contents, or `-` for stdin  |
+| `--dry-run`  | Preview the changes without applying them                               |
+| `--force`    | Skip the confirmation prompt                                            |
+| `--log-file` | Append the action log to this file, in addition to writing it to stderr |
+
+---
+
 ### `workforce plugins`
 
 List installed plugins.
