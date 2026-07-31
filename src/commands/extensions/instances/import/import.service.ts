@@ -155,7 +155,7 @@ export async function importInstance(
     return {
       action: 'skipped',
       label: instance.label,
-      reason: `more than one instance with label "${instance.label}" in the import file`,
+      reason: `unable to import - more than one instance with label "${instance.label}" in the import file`,
     }
   }
 
@@ -163,7 +163,7 @@ export async function importInstance(
     return {
       action: 'skipped',
       label: instance.label,
-      reason: `more than one instance with label "${instance.label}" already exists on the hub`,
+      reason: `unable to import - more than one instance with label "${instance.label}" already exists on the hub`,
     }
   }
 
@@ -291,7 +291,7 @@ async function computeExtensionOutcome(
 
   if (!canManage) {
     // No READ permission — cannot match by label; fall back to the exported extension id.
-    return {action: 'skipped', id: extension.id, reason: 'missing READ permission on extension'}
+    return {action: 'skipped', id: extension.id, reason: 'no action required - externally managed extension'}
   }
 
   // Extension ids are not stable across hubs, so match on the label instead.
@@ -345,7 +345,7 @@ function resolveRelease(
   return getOrCompute(context.releaseCache, cacheKey, async () =>
     canManage
       ? computeReleaseOutcome(context, instance, extensionOutcome, targetExtensionId)
-      : {action: 'skipped', reason: 'missing READ permission on extension'},
+      : {action: 'skipped', reason: 'no action required - externally managed extension'},
   )
 }
 
