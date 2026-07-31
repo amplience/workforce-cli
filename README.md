@@ -67,6 +67,13 @@ pnpm build
     - [`workforce extensions instances list`](#workforce-extensions-instances-list)
     - [`workforce extensions instances export`](#workforce-extensions-instances-export)
       - [Secret env var placeholders](#secret-env-var-placeholders)
+    - [`workforce brands`](#workforce-brands)
+    - [`workforce brands list`](#workforce-brands-list)
+    - [`workforce brands create`](#workforce-brands-create)
+    - [`workforce brands update`](#workforce-brands-update)
+    - [`workforce brands delete`](#workforce-brands-delete)
+    - [`workforce brands export`](#workforce-brands-export)
+    - [`workforce brands import`](#workforce-brands-import)
     - [`workforce plugins`](#workforce-plugins)
   - [Troubleshooting](#troubleshooting)
     - [Friendly error messages](#friendly-error-messages)
@@ -1335,6 +1342,167 @@ workforce tones import
 | `--dry-run`  |       | Preview the changes without applying them                                     |
 | `--force`    | `-f`  | Skip the confirmation prompt                                                  |
 | `--log-file` |       | Append the action log to this file, in addition to stderr                     |
+
+---
+
+### `workforce brands`
+
+Manage brands (content generation brand voices) on the hub assigned to the default profile.
+
+### `workforce brands list`
+
+List brands on the hub assigned to the default profile. The list is not paginated (the API returns every brand).
+
+```sh
+# List brands
+workforce brands list
+
+# Machine-readable output
+workforce brands list --json
+```
+
+### `workforce brands create`
+
+Create a brand on the hub assigned to the default profile. The `cmsHubId` is taken from the hub assigned to the default profile, so make sure the profile has a hub set (see `workforce profiles set-hub`).
+
+There are two ways to provide the brand:
+
+- Pass `--file` with a brand JSON file (the shape produced by `brands list --json` or `brands export`).
+- Pass `--label` and `--locale`, plus optionally `--brand-name` and `--tone` (the id of an existing tone of voice). Brands created this way have no brand values, rule exclusions or rule substitutions — use `--file` to supply them.
+
+`--file` cannot be combined with the individual flags. When using the individual flags, omit `--label` or `--locale` to be prompted interactively. Before creating the brand you are asked to confirm; pass `--force` to skip the confirmation prompt. Supports `--json` for machine-readable output.
+
+```sh
+# Create from a brand file (e.g. produced by "list --json" or "export")
+workforce brands create --file ./brand.json
+
+# Provide the properties individually
+workforce brands create --label "Acme Voice" --locale en_GB --brand-name "Acme"
+
+# Interactive (prompts for label and locale)
+workforce brands create
+```
+
+| Flag           | Alias | Description                                                                                             |
+| -------------- | ----- | ------------------------------------------------------------------------------------------------------- |
+| `--file`       | `-F`  | Path to a brand JSON file (as produced by "brands list --json" or "brands export"), or the raw contents |
+| `--label`      | `-l`  | The label of the brand                                                                                  |
+| `--locale`     | `-o`  | The locale of the brand (`en_US`, `en_GB`, `fr_FR`, `de_DE`, `es_ES`, `it_IT`, `pt_PT`)                 |
+| `--brand-name` |       | The brand name of the brand                                                                             |
+| `--tone`       | `-t`  | The id of the tone of voice to assign                                                                   |
+| `--force`      |       | Skip the confirmation prompt                                                                            |
+
+### `workforce brands update`
+
+Update a brand on the hub assigned to the default profile. Since the API requires every field on update, the brand is first fetched (matched by `--id`) and any provided overrides are merged onto it before saving.
+
+Omit flags to be prompted interactively: when `--id` is omitted you are prompted for it, and when none of the scalar flags are provided you are prompted for each of them (leave a prompt blank to leave that property unchanged). Brand values, rule exclusions and rule substitutions can only be changed via `--file`.
+
+Alternatively, pass `--file` with a brand JSON file containing an `id` plus at least one updatable property. `--file` cannot be combined with the other flags. Before updating the brand you are asked to confirm; pass `--force` to skip the confirmation prompt.
+
+```sh
+# Update the label of a brand
+workforce brands update --id <brand-id> --label "New label"
+
+# Update the locale of a brand
+workforce brands update --id <brand-id> --locale en_US
+
+# Update a brand from a file (including its brand values, rule exclusions and substitutions)
+workforce brands update --file ./brand.json
+
+# Interactive (prompts for the new values)
+workforce brands update --id <brand-id>
+```
+
+| Flag           | Alias | Description                                                                                  |
+| -------------- | ----- | -------------------------------------------------------------------------------------------- |
+| `--id`         | `-i`  | The id of the brand to update                                                                |
+| `--label`      | `-l`  | The new label of the brand                                                                   |
+| `--locale`     | `-o`  | The new locale of the brand (`en_US`, `en_GB`, `fr_FR`, `de_DE`, `es_ES`, `it_IT`, `pt_PT`)  |
+| `--brand-name` |       | The new brand name of the brand                                                              |
+| `--tone`       | `-t`  | The new tone of voice id to assign                                                           |
+| `--file`       | `-F`  | Path to a brand JSON file (or the raw contents) with the data to update (excludes the above) |
+| `--force`      |       | Skip the confirmation prompt                                                                 |
+
+### `workforce brands delete`
+
+Delete a brand on the hub assigned to the default profile. Omit `--id` to be prompted for it. Before deleting the brand you are asked to confirm; pass `--force` to skip the confirmation prompt.
+
+```sh
+# Delete a brand
+workforce brands delete --id <brand-id>
+
+# Delete a brand without the confirmation prompt
+workforce brands delete --id <brand-id> --force
+
+# Interactive (prompts for the id)
+workforce brands delete
+```
+
+| Flag      | Alias | Description                   |
+| --------- | ----- | ----------------------------- |
+| `--id`    | `-i`  | The id of the brand to delete |
+| `--force` |       | Skip the confirmation prompt  |
+
+### `workforce brands export`
+
+Export all brands on the hub assigned to the default profile. Each brand's tone of voice (if assigned) is embedded in the export, so an import can recreate a missing tone with `--with-dependencies` without a separate export. Outputs newline-delimited JSON (one brand per line) by default, or a single JSON array with `--output json`. Redirect the output to save it to a file.
+
+```sh
+# Export all brands as newline-delimited JSON
+workforce brands export
+
+# Export as a single JSON array
+workforce brands export --output json
+
+# Save the export to a file
+workforce brands export > export.jsonl
+
+# Save a JSON array export to a file
+workforce brands export --output json > export.json
+```
+
+| Flag       | Description                                 |
+| ---------- | ------------------------------------------- |
+| `--output` | Output format: `ndjson` (default) or `json` |
+
+### `workforce brands import`
+
+Import brands into the hub assigned to the default profile from a file produced by `workforce brands export`. The file may be either a JSON array of brands (`--output json`) or newline-delimited JSON (`.jsonl`, the default export format).
+
+Brands are matched by **label** rather than by id, because brand ids are not stable across hubs. For each brand in the file, an existing brand with the same label is **updated in place**; otherwise a new brand is **created**.
+
+Because brands are matched by `label`, a label must be unambiguous to be imported. A brand is **skipped** (never created or updated) when its `label` appears more than once **in the import file** or more than once **among the hub's existing brands** — in either case there is no single brand to match against. Each skipped brand still counts towards the `skipped` total in the summary.
+
+Each brand's tone of voice, if any, is also matched by label. Pass `--with-dependencies` to bring the brands' tones across too: any referenced tone that does not already exist on the target hub is **created** (using the tone's embedded label and description), and any that does exist is **updated** to match. Without `--with-dependencies` the tone is ignored — the brand is imported without changing or linking a tone.
+
+When `--with-dependencies` is set, a tone must be unambiguous to be applied. A brand is **skipped** when its tone's `label` is ambiguous — either it appears in the import file against more than one tone **id** (the same id repeated is fine, since several brands can share one tone), or more than one existing tone on the hub shares that label. In either case there is no single tone to create or update, so the brand is skipped and counts towards the `skipped` total. Without `--with-dependencies` this check does not apply, because the tone is ignored.
+
+`--file` accepts either a path to a `.json`/`.jsonl` file or the raw file contents themselves. Progress is reported per brand with a running percentage, followed by a summary of how many brands were created, updated, skipped and failed (and how many tones were created and updated, when `--with-dependencies` is used). Pass `--dry-run` to preview the changes without applying them.
+
+Omit `--file` to be prompted for the path. Before importing you are asked to confirm how many brands will be created, updated and skipped; pass `--force` to skip this confirmation. Supports `--json` for machine-readable output of the import summary.
+
+```sh
+# Import brands from an NDJSON export
+workforce brands import --file ./export.jsonl
+
+# Import brands, creating any missing tones of voice they reference
+workforce brands import --file ./export.jsonl --with-dependencies
+
+# Preview the changes without applying them
+workforce brands import --file ./export.jsonl --dry-run
+
+# Import without the confirmation prompt (for CI / scripts)
+workforce brands import --file ./export.jsonl --force
+```
+
+| Flag                  | Alias | Description                                                                    |
+| --------------------- | ----- | ------------------------------------------------------------------------------ |
+| `--file`              | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import           |
+| `--with-dependencies` |       | Create or update the tones of voice referenced by the brands on the target hub |
+| `--dry-run`           |       | Preview the changes without applying them                                      |
+| `--force`             | `-f`  | Skip the confirmation prompt                                                   |
+| `--log-file`          |       | Append the action log to this file, in addition to writing it to stderr        |
 
 ---
 

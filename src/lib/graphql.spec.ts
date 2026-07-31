@@ -92,6 +92,47 @@ describe('graphqlRequest', () => {
     )
   })
 
+  it('appends GraphQL error messages to the HTTP error when the body contains errors', async () => {
+    mockFetch({
+      json: async () => ({
+        errors: [
+          {
+            message:
+              'Variable "$input" got invalid value "" at "input.locale"; Value "" does not exist in "ContentGenerationBrandVoiceLocale" enum.',
+          },
+        ],
+      }),
+      ok: false,
+      status: 500,
+      statusText: 'Internal Server Error',
+    })
+
+    await expect(graphqlRequest('token', 'query', 'create brand')).rejects.toThrow(
+      'Failed to create brand: 500 Internal Server Error: Variable "$input" got invalid value "" at "input.locale"; Value "" does not exist in "ContentGenerationBrandVoiceLocale" enum.',
+    )
+    await expect(graphqlRequest('token', 'query', 'create brand')).rejects.toMatchObject(
+      expect.objectContaining({statusCode: 500, type: 'http'}),
+    )
+  })
+
+  it('falls back to HTTP status when the response body is not JSON', async () => {
+    mockFetch({
+      json() {
+        throw new SyntaxError('Unexpected token')
+      },
+      ok: false,
+      status: 503,
+      statusText: 'Service Unavailable',
+    })
+
+    await expect(graphqlRequest('token', 'query', 'fetch hubs')).rejects.toThrow(
+      'Failed to fetch hubs: 503 Service Unavailable',
+    )
+    await expect(graphqlRequest('token', 'query', 'fetch hubs')).rejects.toMatchObject(
+      expect.objectContaining({statusCode: 503, type: 'http'}),
+    )
+  })
+
   it('throws with the GraphQL error messages', async () => {
     mockFetch({
       json: async () => ({errors: [{message: 'Invalid token'}]}),

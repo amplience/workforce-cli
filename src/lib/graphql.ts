@@ -17,7 +17,7 @@ const TOO_MANY_REQUESTS = 429
 
 type GraphQlResponse<T> = {
   data?: T
-  errors?: Array<{message: string}>
+  errors?: Array<{[key: string]: unknown; message: string}>
 }
 
 export type ApiErrorType = 'graphql' | 'graphql-invalid-id' | 'http' | 'network'
@@ -181,7 +181,17 @@ export async function graphqlRequest<T>(
   }
 
   if (!response.ok) {
-    throw new ApiError(`Failed to ${action}: ${response.status} ${response.statusText}`, 'http', response.status)
+    let detail = `${response.status} ${response.statusText}`
+    try {
+      const body = (await response.json()) as GraphQlResponse<unknown>
+      if (body.errors && body.errors.length > 0) {
+        detail = `${detail}: ${body.errors.map((e) => e.message).join(', ')}`
+      }
+    } catch {
+      // Body wasn't parseable JSON — keep the HTTP status detail
+    }
+
+    throw new ApiError(`Failed to ${action}: ${detail}`, 'http', response.status)
   }
 
   const payload = (await response.json()) as GraphQlResponse<T>
