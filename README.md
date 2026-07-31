@@ -74,6 +74,13 @@ pnpm build
     - [`workforce brands delete`](#workforce-brands-delete)
     - [`workforce brands export`](#workforce-brands-export)
     - [`workforce brands import`](#workforce-brands-import)
+    - [`workforce audiences`](#workforce-audiences)
+    - [`workforce audiences list`](#workforce-audiences-list)
+    - [`workforce audiences create`](#workforce-audiences-create)
+    - [`workforce audiences update`](#workforce-audiences-update)
+    - [`workforce audiences delete`](#workforce-audiences-delete)
+    - [`workforce audiences export`](#workforce-audiences-export)
+    - [`workforce audiences import`](#workforce-audiences-import)
     - [`workforce plugins`](#workforce-plugins)
   - [Troubleshooting](#troubleshooting)
     - [Friendly error messages](#friendly-error-messages)
@@ -1603,6 +1610,189 @@ workforce ai-models export | workforce ai-models import --file -
 | `--dry-run`  | Preview the changes without applying them                               |
 | `--force`    | Skip the confirmation prompt                                            |
 | `--log-file` | Append the action log to this file, in addition to writing it to stderr |
+
+### `workforce audiences`
+
+Manage content generation audiences on the hub assigned to the default profile.
+
+These commands output a human-readable table by default and support `--json` for machine-readable output. They all accept a `--profile` flag to run against a specific profile instead of the default one. An audience has a `label`, a `gender`, an age range (`ageRangeMin`/`ageRangeMax`) and an optional `description`.
+
+### `workforce audiences list`
+
+List audiences on the hub assigned to the default profile. When run interactively without pagination flags, you can page forward and backward through the results. Pass pagination flags or `--json` for non-interactive output.
+
+```sh
+# List audiences
+workforce audiences list
+
+# Fetch the first 10 audiences
+workforce audiences list --first 10
+
+# Page forward using a cursor
+workforce audiences list --first 10 --after Y3Vyc29yOjEw
+
+# Page backward using a cursor
+workforce audiences list --last 10 --before Y3Vyc29yOjEw
+```
+
+| Flag        | Description                                   |
+| ----------- | --------------------------------------------- |
+| `--first`   | Number of audiences to fetch from the start   |
+| `--last`    | Number of audiences to fetch from the end     |
+| `--after`   | Fetch audiences after this cursor             |
+| `--before`  | Fetch audiences before this cursor            |
+| `--profile` | Profile to use instead of the default profile |
+
+### `workforce audiences create`
+
+Create an audience on the hub assigned to the default profile. The `cmsHubId` is taken from the hub assigned to the default profile, so make sure the profile has a hub set (see `workforce profiles set-hub`).
+
+There are two ways to provide the audience:
+
+- Pass `--file` with an audience JSON file (the shape produced by `audiences list --json` or `audiences export`).
+- Pass the properties individually with `--label`, `--gender`, `--age-range-min` and `--age-range-max` (and optionally `--description`).
+
+`--file` cannot be combined with the individual flags. When using the individual flags, omit any of the required ones to be prompted interactively; the age flags must be whole numbers. Before creating the audience you are asked to confirm; pass `--force` to skip the confirmation prompt. Supports `--json` for machine-readable output.
+
+```sh
+# Create from an audience file (e.g. produced by "list --json" or "export")
+workforce audiences create --file ./audience.json
+
+# Provide the properties individually
+workforce audiences create --label "Young adults" --gender female --age-range-min 18 --age-range-max 30
+
+# Interactive (prompts for the required properties)
+workforce audiences create
+```
+
+| Flag              | Alias | Description                                                         |
+| ----------------- | ----- | ------------------------------------------------------------------- |
+| `--file`          | `-F`  | Path to an audience JSON file, or the raw contents (excludes below) |
+| `--label`         | `-l`  | Label of the audience                                               |
+| `--gender`        | `-g`  | Gender of the audience                                              |
+| `--age-range-min` |       | Minimum age of the audience (whole number)                          |
+| `--age-range-max` |       | Maximum age of the audience (whole number)                          |
+| `--description`   | `-d`  | Description of the audience                                         |
+| `--force`         |       | Skip the confirmation prompt                                        |
+| `--profile`       |       | Profile to use instead of the default profile                       |
+
+### `workforce audiences update`
+
+Update an audience on the hub assigned to the default profile. The Amplience API has no "get audience by id" query and its update mutation requires every field, so the command fetches all audiences, matches the one with your `--id`, and merges your changes onto the existing values before sending the complete audience. Any field you do not provide keeps its current value.
+
+Omit flags to be prompted interactively: when `--id` is omitted you are prompted for it, and when no updatable flags are provided you are prompted for each field (leave a prompt blank to leave that property unchanged). The age flags must be whole numbers.
+
+Alternatively, pass `--file` with an audience JSON file containing an `id` plus at least one updatable property to update from a single exported audience. `--file` cannot be combined with the other flags. Before updating the audience you are asked to confirm; pass `--force` to skip the confirmation prompt.
+
+```sh
+# Update the label of an audience
+workforce audiences update --id <audience-id> --label "New label"
+
+# Update the age range
+workforce audiences update --id <audience-id> --age-range-min 21 --age-range-max 35
+
+# Update an audience interactively (prompts for the new values)
+workforce audiences update --id <audience-id>
+
+# Update an audience from a file
+workforce audiences update --file ./audience.json
+```
+
+| Flag              | Alias | Description                                                                |
+| ----------------- | ----- | -------------------------------------------------------------------------- |
+| `--id`            | `-i`  | ID of the audience to update                                               |
+| `--label`         | `-l`  | New label of the audience                                                  |
+| `--gender`        | `-g`  | New gender of the audience                                                 |
+| `--age-range-min` |       | New minimum age of the audience (whole number)                             |
+| `--age-range-max` |       | New maximum age of the audience (whole number)                             |
+| `--description`   | `-d`  | New description of the audience                                            |
+| `--file`          | `-F`  | Path to an audience JSON file with the data to update (excludes the above) |
+| `--force`         |       | Skip the confirmation prompt                                               |
+| `--profile`       |       | Profile to use instead of the default profile                              |
+
+### `workforce audiences delete`
+
+Delete an audience on the hub assigned to the default profile. Omit `--id` to be prompted for it. Before deleting the audience you are asked to confirm; pass `--force` to skip the confirmation prompt.
+
+```sh
+# Delete an audience
+workforce audiences delete --id <audience-id>
+
+# Delete an audience without the confirmation prompt
+workforce audiences delete --id <audience-id> --force
+
+# Interactive (prompts for the id)
+workforce audiences delete
+```
+
+| Flag        | Alias | Description                                   |
+| ----------- | ----- | --------------------------------------------- |
+| `--id`      | `-i`  | ID of the audience to delete                  |
+| `--force`   |       | Skip the confirmation prompt                  |
+| `--profile` |       | Profile to use instead of the default profile |
+
+### `workforce audiences export`
+
+Export all audiences on the hub assigned to the default profile. Outputs newline-delimited JSON (one audience per line) by default, or a single JSON array with `--output json`. Redirect the output to save it to a file.
+
+```sh
+# Export all audiences as newline-delimited JSON
+workforce audiences export
+
+# Export as a single JSON array
+workforce audiences export --output json
+
+# Save the export to a file
+workforce audiences export > export.jsonl
+
+# Save a JSON array export to a file
+workforce audiences export --output json > export.json
+```
+
+| Flag        | Description                                   |
+| ----------- | --------------------------------------------- |
+| `--output`  | Output format: `ndjson` (default) or `json`   |
+| `--profile` | Profile to use instead of the default profile |
+
+### `workforce audiences import`
+
+Import audiences into the hub assigned to the default profile from a file produced by `workforce audiences export`. The file may be either a JSON array of audiences (`--output json`) or newline-delimited JSON (`.jsonl`, the default export format). Each audience must contain `label` and `gender` string properties plus whole-number `ageRangeMin` and `ageRangeMax` properties (`description` is optional).
+
+Audiences are matched by **label** rather than by id, because audience ids are not stable across hubs. For each audience in the file, an existing audience with the same label is **updated in place**; otherwise a new audience is **created**.
+
+Because audiences are matched by `label`, a label must be unambiguous to be imported. An audience is **skipped** (never created or updated) when its `label` appears more than once **in the import file** or more than once **among the hub's existing audiences** — in either case there is no single audience to match against. Each skipped audience still counts towards the `skipped` total in the summary.
+
+`--file` accepts either a path to a `.json`/`.jsonl` file or the raw file contents themselves. The value is treated as a path when it resolves to a file on disk; otherwise it is parsed directly as the file contents. Progress is reported per audience with a running percentage, followed by a summary of how many audiences were created, updated, skipped and failed. Pass `--dry-run` to preview the changes without applying them.
+
+Omit `--file` to be prompted for the path. Before importing you are asked to confirm how many audiences will be imported into which hub; pass `--force` to skip this confirmation. Supports `--json` for machine-readable output of the import summary.
+
+```sh
+# Import audiences from an NDJSON export
+workforce audiences import --file ./export.jsonl
+
+# Preview the changes without applying them
+workforce audiences import --file ./export.jsonl --dry-run
+
+# Import without the confirmation prompt (for CI / scripts)
+workforce audiences import --file ./export.jsonl --force
+
+# Append a detailed action log to a file
+workforce audiences import --file ./export.jsonl --log-file ./import.log
+
+# Machine-readable JSON summary
+workforce audiences import --file ./export.jsonl --force --json
+
+# Interactive (prompts for the file path or contents)
+workforce audiences import
+```
+
+| Flag         | Alias | Description                                                             |
+| ------------ | ----- | ----------------------------------------------------------------------- |
+| `--file`     | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import    |
+| `--dry-run`  |       | Preview the changes without applying them                               |
+| `--force`    | `-f`  | Skip the confirmation prompt                                            |
+| `--log-file` |       | Append the action log to this file, in addition to writing it to stderr |
+| `--profile`  |       | Profile to use instead of the default profile                           |
 
 ---
 
