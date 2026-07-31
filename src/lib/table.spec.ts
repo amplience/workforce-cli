@@ -7,8 +7,8 @@ const LONG_ID = 'Q29udGVudEdlbmVyYXRpb25CcmllZlRlbXBsYXRlOmdlbmVyYWwtcHVycG9zZQ=
 
 describe('table', () => {
   const columns = [
-    {keep: true, label: 'ID', pin: true},
-    {keep: true, label: 'Label', width: 20},
+    {autoWidth: true, label: 'ID', neverDrop: true},
+    {autoWidth: true, label: 'Label', width: 20},
     {label: 'Status', width: 14},
     {label: 'Created', width: 26},
     {label: 'Updated', width: 26},
@@ -37,13 +37,13 @@ describe('table', () => {
     it('shows all columns on a wide terminal', () => {
       process.env.COLUMNS = '200'
       expect(renderTable(columns, [row], rowMapper)).toMatchInlineSnapshot(`
-      "
-        ┌──────────────────────────────────────────────────────────────────┬────────────────────┬──────────────┬──────────────────────────┬──────────────────────────┐
-        │                                ID                                │       Label        │    Status    │         Created          │         Updated          │
-        ├──────────────────────────────────────────────────────────────────┼────────────────────┼──────────────┼──────────────────────────┼──────────────────────────┤
-        │ Q29udGVudEdlbmVyYXRpb25CcmllZlRlbXBsYXRlOmdlbmVyYWwtcHVycG9zZQ== │ My Item            │ ACTIVE       │ 2026-01-01T00:00:00.000Z │ 2026-01-02T00:00:00.000Z │
-        └──────────────────────────────────────────────────────────────────┴────────────────────┴──────────────┴──────────────────────────┴──────────────────────────┘"
-    `)
+        "
+          ┌──────────────────────────────────────────────────────────────────┬─────────┬──────────────┬──────────────────────────┬──────────────────────────┐
+          │                                ID                                │  Label  │    Status    │         Created          │         Updated          │
+          ├──────────────────────────────────────────────────────────────────┼─────────┼──────────────┼──────────────────────────┼──────────────────────────┤
+          │ Q29udGVudEdlbmVyYXRpb25CcmllZlRlbXBsYXRlOmdlbmVyYWwtcHVycG9zZQ== │ My Item │ ACTIVE       │ 2026-01-01T00:00:00.000Z │ 2026-01-02T00:00:00.000Z │
+          └──────────────────────────────────────────────────────────────────┴─────────┴──────────────┴──────────────────────────┴──────────────────────────┘"
+      `)
     })
 
     it('drops non-keep columns right-to-left on a medium terminal', () => {
@@ -52,13 +52,13 @@ describe('table', () => {
       expect(output).toContain('Label')
       expect(output).toContain(LONG_ID)
       expect(output).toMatchInlineSnapshot(`
-      "
-        ┌──────────────────────────────────────────────────────────────────┬────────────────────┬──────────────┐
-        │                                ID                                │       Label        │    Status    │
-        ├──────────────────────────────────────────────────────────────────┼────────────────────┼──────────────┤
-        │ Q29udGVudEdlbmVyYXRpb25CcmllZlRlbXBsYXRlOmdlbmVyYWwtcHVycG9zZQ== │ My Item            │ ACTIVE       │
-        └──────────────────────────────────────────────────────────────────┴────────────────────┴──────────────┘"
-    `)
+        "
+          ┌──────────────────────────────────────────────────────────────────┬─────────┬──────────────┐
+          │                                ID                                │  Label  │    Status    │
+          ├──────────────────────────────────────────────────────────────────┼─────────┼──────────────┤
+          │ Q29udGVudEdlbmVyYXRpb25CcmllZlRlbXBsYXRlOmdlbmVyYWwtcHVycG9zZQ== │ My Item │ ACTIVE       │
+          └──────────────────────────────────────────────────────────────────┴─────────┴──────────────┘"
+      `)
     })
 
     it('drops all droppable columns and shrinks Label on a narrow terminal', () => {
@@ -80,12 +80,12 @@ describe('table', () => {
     it('renders an empty table when there are no rows', () => {
       process.env.COLUMNS = '200'
       expect(renderTable(columns, [], rowMapper)).toMatchInlineSnapshot(`
-      "
-        ┌────┬────────────────────┬──────────────┬──────────────────────────┬──────────────────────────┐
-        │ ID │       Label        │    Status    │         Created          │         Updated          │
-        ├────┼────────────────────┼──────────────┼──────────────────────────┼──────────────────────────┤
-        └────┴────────────────────┴──────────────┴──────────────────────────┴──────────────────────────┘"
-    `)
+        "
+          ┌────┬───────┬──────────────┬──────────────────────────┬──────────────────────────┐
+          │ ID │ Label │    Status    │         Created          │         Updated          │
+          ├────┼───────┼──────────────┼──────────────────────────┼──────────────────────────┤
+          └────┴───────┴──────────────┴──────────────────────────┴──────────────────────────┘"
+      `)
     })
   })
 
