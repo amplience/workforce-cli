@@ -15,7 +15,14 @@ import {
   updateExtensionRelease,
 } from '../../releases/releases.service.js'
 import {createExtensionInstance, updateExtensionInstance} from '../instances.service.js'
-import {createImportContext, fetchExtensionsByLabel, importInstance, parseInstances} from './import.service.js'
+import {
+  createImportContext,
+  fetchExtensionsByLabel,
+  findAmbiguousExtensionLabels,
+  findDuplicateInstanceLabels,
+  importInstance,
+  parseInstances,
+} from './import.service.js'
 
 vi.mock('../../extensions.service.js', () => ({
   createExtension: vi.fn(),
@@ -86,7 +93,10 @@ function makeContext(
   overrides: Partial<Parameters<typeof createImportContext>[0]> = {},
 ): ReturnType<typeof createImportContext> {
   return createImportContext({
+    ambiguousExtensionLabels: new Set<string>(),
     dryRun: false,
+    duplicateExistingInstanceLabels: new Set<string>(),
+    duplicateImportInstanceLabels: new Set<string>(),
     existingExtensionsByLabel: new Map(),
     existingInstancesByLabel: new Map(),
     hubId: HUB_ID,
@@ -168,12 +178,79 @@ describe('import service', () => {
     })
   })
 
+  describe('findDuplicateInstanceLabels', () => {
+    it('returns labels shared by more than one instance', () => {
+      const result = findDuplicateInstanceLabels([
+        makeInstance({label: 'A'}),
+        makeInstance({label: 'A'}),
+        makeInstance({label: 'B'}),
+      ])
+
+      expect([...result]).toEqual(['A'])
+    })
+  })
+
+  describe('findAmbiguousExtensionLabels', () => {
+    it('flags extension labels that map to more than one id', () => {
+      const baseExtension = makeInstance().extension
+
+      const result = findAmbiguousExtensionLabels([
+        // Same extension used by two instances — fine.
+        makeInstance({extension: {...baseExtension, id: 'ext-1', label: 'Shared'}}),
+        makeInstance({extension: {...baseExtension, id: 'ext-1', label: 'Shared'}}),
+        // Same label but different ids — ambiguous.
+        makeInstance({extension: {...baseExtension, id: 'ext-2', label: 'Conflict'}}),
+        makeInstance({extension: {...baseExtension, id: 'ext-3', label: 'Conflict'}}),
+      ])
+
+      expect([...result]).toEqual(['Conflict'])
+    })
+  })
+
   describe('importInstance', () => {
     it('skips when extension is not found in target hub (without --with-dependencies)', async () => {
       const result = await importInstance(makeContext(), makeInstance())
 
       expect(result.action).toBe('skipped')
       expect(result.reason).toContain('--with-dependencies')
+      expect(createExtensionInstanceMock).not.toHaveBeenCalled()
+    })
+
+    it('skips an instance whose label is duplicated in the import file', async () => {
+      const result = await importInstance(
+        makeContext({duplicateImportInstanceLabels: new Set(['My Instance'])}),
+        makeInstance(),
+      )
+
+      expect(result.action).toBe('skipped')
+      expect(result.reason).toContain('import file')
+      expect(createExtensionInstanceMock).not.toHaveBeenCalled()
+      expect(updateExtensionInstanceMock).not.toHaveBeenCalled()
+    })
+
+    it('skips an instance whose label is duplicated in the existing hub data', async () => {
+      const result = await importInstance(
+        makeContext({duplicateExistingInstanceLabels: new Set(['My Instance'])}),
+        makeInstance(),
+      )
+
+      expect(result.action).toBe('skipped')
+      expect(result.reason).toContain('already exists on the hub')
+      expect(createExtensionInstanceMock).not.toHaveBeenCalled()
+      expect(updateExtensionInstanceMock).not.toHaveBeenCalled()
+    })
+
+    it('skips an instance whose extension label is referenced with conflicting ids', async () => {
+      const result = await importInstance(
+        makeContext({ambiguousExtensionLabels: new Set(['My Extension']), withDependencies: true}),
+        makeInstance(),
+      )
+
+      expect(result.action).toBe('skipped')
+      expect(result.reason).toContain('conflicting ids')
+      // The dependencies must not be touched when the instance is skipped.
+      expect(result.extension).toBeUndefined()
+      expect(createExtensionMock).not.toHaveBeenCalled()
       expect(createExtensionInstanceMock).not.toHaveBeenCalled()
     })
 

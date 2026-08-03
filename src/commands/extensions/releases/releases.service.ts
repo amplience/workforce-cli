@@ -23,7 +23,6 @@ export const EXTENSION_RELEASE_FIELDS = `id
       envSchema
       createdDate
       updatedDate
-      sourceFiles { path content }
       actions { name label description inputSchema outputSchema }`
 
 const LIST_EXTENSION_RELEASES_QUERY = `query ListExtensionReleases(

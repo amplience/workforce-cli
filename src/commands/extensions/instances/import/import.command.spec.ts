@@ -290,4 +290,84 @@ describe('extensions instances import', () => {
     expect(posA).toBeLessThan(posB)
     expect(posB).toBeLessThan(posC)
   })
+
+  it('skips all instances sharing a label duplicated in the import file', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    const fetchMock = mockFetch()
+
+    importFileContent = [makeInstance('Dup'), makeInstance('Dup')].map((i) => JSON.stringify(i)).join('\n')
+
+    const {stderr} = await captureOutput(async () =>
+      ExtensionsInstancesImport.run(['--file', './export.jsonl', '--with-dependencies', '--force']),
+    )
+
+    expect(stderr).to.contain('Skipped instance "Dup"')
+    expect(stderr).to.contain('import file')
+
+    const operations = fetchMock.mock.calls.map(([, init]) => JSON.parse((init as {body: string}).body).query as string)
+    expect(operations.some((query) => query.includes('CreateExtensionInstance'))).toBe(false)
+    expect(operations.some((query) => query.includes('UpdateExtensionInstance'))).toBe(false)
+  })
+
+  it('skips instances whose extension label is referenced with conflicting ids', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    const fetchMock = mockFetch()
+
+    const extension = (id: string, label: string) => ({...makeInstance('base').extension, id, label})
+    importFileContent = [
+      makeInstance('Inst One', {extension: extension('ext-1', 'Shared Ext')}),
+      makeInstance('Inst Two', {extension: extension('ext-2', 'Shared Ext')}),
+    ]
+      .map((i) => JSON.stringify(i))
+      .join('\n')
+
+    const {stderr} = await captureOutput(async () =>
+      ExtensionsInstancesImport.run(['--file', './export.jsonl', '--with-dependencies', '--force']),
+    )
+
+    expect(stderr).to.contain('Skipped instance "Inst One"')
+    expect(stderr).to.contain('Skipped instance "Inst Two"')
+    expect(stderr).to.contain('conflicting ids')
+
+    const operations = fetchMock.mock.calls.map(([, init]) => JSON.parse((init as {body: string}).body).query as string)
+    expect(operations.some((query) => query.includes('CreateExtensionInstance'))).toBe(false)
+  })
+
+  it('skips an instance whose label is duplicated in the existing hub data', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+
+    const fetchMock = vi.fn(async (_url: string, init: {body: string}) => {
+      const {query} = JSON.parse(init.body) as {query: string}
+
+      if (query.includes('ListExtensionInstances')) {
+        return okResponse({
+          node: {
+            extensionInstances: [
+              {extension: {id: 'ext-1'}, extensionRelease: {id: 'rel-1'}, id: 'inst-a', label: 'Existing Instance'},
+              {extension: {id: 'ext-1'}, extensionRelease: {id: 'rel-1'}, id: 'inst-b', label: 'Existing Instance'},
+            ],
+          },
+        })
+      }
+
+      if (query.includes('UpdateExtensionInstance')) {
+        return okResponse({updateExtensionInstance: {id: 'inst-a'}})
+      }
+
+      return okResponse({})
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    importFileContent = JSON.stringify([makeInstance('Existing Instance')])
+
+    const {stderr} = await captureOutput(async () =>
+      ExtensionsInstancesImport.run(['--file', './export.jsonl', '--force']),
+    )
+
+    expect(stderr).to.contain('Skipped instance "Existing Instance"')
+    expect(stderr).to.contain('already exists on the hub')
+
+    const operations = fetchMock.mock.calls.map(([, init]) => JSON.parse((init as {body: string}).body).query as string)
+    expect(operations.some((query) => query.includes('UpdateExtensionInstance'))).toBe(false)
+  })
 })

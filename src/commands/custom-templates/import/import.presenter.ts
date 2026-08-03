@@ -45,12 +45,32 @@ function describeTemplate(result: TemplateImportResult): string {
       return `Failed to import template ${target}${result.error ? `: ${result.error}` : ''}`
     }
 
+    case 'skipped': {
+      return `Skipped template ${target}${skipDetail(result)}`
+    }
+
     case 'updated': {
       return `Updated template ${target}${result.id === undefined ? '' : ` (${result.id})`}`
     }
 
     default: {
       return `Imported template ${target}`
+    }
+  }
+}
+
+function skipDetail(result: TemplateImportResult): string {
+  switch (result.reason) {
+    case 'duplicate-existing': {
+      return ' (more than one template with this label exists on the hub)'
+    }
+
+    case 'duplicate-import': {
+      return ' (appears more than once in the import file)'
+    }
+
+    default: {
+      return ''
     }
   }
 }

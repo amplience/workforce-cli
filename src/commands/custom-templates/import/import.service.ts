@@ -20,11 +20,14 @@ export type ImportTemplate = {
   label: string
 }
 
+export type SkipReason = 'duplicate-existing' | 'duplicate-import'
+
 export type TemplateImportResult = {
   action: ImportAction
   error?: string
   id?: string
   label: string
+  reason?: SkipReason
 }
 
 /**
@@ -77,30 +80,66 @@ function toImportTemplate(parsed: unknown, location: string): ImportTemplate {
 }
 
 /**
- * Fetch the hub's own custom templates indexed by label, used to detect whether
- * an imported template already exists. Globally installed templates are excluded
- * because they belong to no single hub and cannot be updated here; only
- * hub-specific templates are matched. When two templates share a label the first
- * one wins.
+ * Find the labels that appear more than once in a list of templates. Duplicated
+ * labels are ambiguous — we cannot tell which template to match against — so
+ * templates carrying them are ignored on import rather than created or updated.
  */
-export async function fetchExistingTemplatesByLabel(
-  token: string,
-  hubId: string,
-): Promise<Map<string, CustomTemplate>> {
+export function findDuplicateLabels(templates: ImportTemplate[]): Set<string> {
+  const seen = new Set<string>()
+  const duplicates = new Set<string>()
+
+  for (const {label} of templates) {
+    if (seen.has(label)) {
+      duplicates.add(label)
+    } else {
+      seen.add(label)
+    }
+  }
+
+  return duplicates
+}
+
+export type ExistingTemplates = {
+  /** Labels that map to exactly one existing hub-specific template, keyed by label. */
+  byLabel: Map<string, CustomTemplate>
+  /** Labels shared by more than one existing hub-specific template, which are ignored on import. */
+  duplicateLabels: Set<string>
+}
+
+/**
+ * Fetch the hub's own custom templates, split into those with a unique label and
+ * the set of labels shared by more than one template. Globally installed
+ * templates are excluded because they belong to no single hub and cannot be
+ * updated here; only hub-specific templates are matched. A label used by more
+ * than one hub-specific template is ambiguous, so imported templates with that
+ * label are ignored rather than updating an arbitrary match.
+ */
+export async function fetchExistingTemplates(token: string, hubId: string): Promise<ExistingTemplates> {
   const templates = await fetchCustomTemplates(token, hubId)
+  const hubTemplates = templates.filter((template) => isHubSpecificTemplate(template, hubId))
+
+  const counts = new Map<string, number>()
+  for (const template of hubTemplates) {
+    counts.set(template.label, (counts.get(template.label) ?? 0) + 1)
+  }
 
   const byLabel = new Map<string, CustomTemplate>()
-  for (const template of templates) {
-    if (isHubSpecificTemplate(template, hubId) && !byLabel.has(template.label)) {
+  const duplicateLabels = new Set<string>()
+  for (const template of hubTemplates) {
+    if ((counts.get(template.label) ?? 0) > 1) {
+      duplicateLabels.add(template.label)
+    } else {
       byLabel.set(template.label, template)
     }
   }
 
-  return byLabel
+  return {byLabel, duplicateLabels}
 }
 
 export type ImportContext = {
   dryRun: boolean
+  duplicateExistingLabels: Set<string>
+  duplicateImportLabels: Set<string>
   existingByLabel: Map<string, CustomTemplate>
   hubId: string
   token: string
@@ -111,14 +150,24 @@ export function createImportContext(options: ImportContext): ImportContext {
 }
 
 /**
- * Import a single custom template, matching by label. When a hub-specific
+ * Import a single custom template, matching by label. A template is ignored when
+ * its label appears more than once in the import data or in the hub's existing
+ * templates, because the match is ambiguous. Otherwise, when a hub-specific
  * template with the same label already exists it is updated in place; otherwise
  * it is created. The template's `defaultModel.id` is used directly because LLM
  * model ids are global (not hub-specific). When `dryRun` is set the outcome is
  * computed without calling the API.
  */
 export async function importTemplate(context: ImportContext, template: ImportTemplate): Promise<TemplateImportResult> {
-  const {dryRun, existingByLabel, hubId, token} = context
+  const {dryRun, duplicateExistingLabels, duplicateImportLabels, existingByLabel, hubId, token} = context
+
+  if (duplicateImportLabels.has(template.label)) {
+    return {action: 'skipped', label: template.label, reason: 'duplicate-import'}
+  }
+
+  if (duplicateExistingLabels.has(template.label)) {
+    return {action: 'skipped', label: template.label, reason: 'duplicate-existing'}
+  }
 
   const existing = existingByLabel.get(template.label)
 

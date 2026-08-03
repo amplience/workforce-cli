@@ -957,6 +957,11 @@ Import extension instances into the hub assigned to the default profile from a f
 
 **Label-based matching** — `label` is the key used to determine whether an entity already exists in the target hub. When an instance, extension, or release with the same label is found it is updated; when none is found a new one is created. IDs are not used for matching because they are not stable across hubs.
 
+**Ambiguous instances are skipped** — because instances are matched by label, a label must be unambiguous. An instance is **skipped** (with its dependencies) when:
+
+- its `label` appears more than once **in the import file**, or more than once **among the hub's existing instances** — in either case there is no single instance to match against; or
+- the extension it references appears with the **same label but a different id** elsewhere in the import file. Instances legitimately share an extension (same label _and_ id), so that case is fine; a label pointing at conflicting ids cannot be resolved, so those instances are skipped.
+
 Without `--with-dependencies` (the default), every extension and release referenced in the file must already exist in the target hub (matched by label). When an extension or release is not found, the corresponding instance is skipped with a message pointing you to `--with-dependencies`.
 
 With `--with-dependencies`, the command resolves each instance's extension and release from the target hub (again by label) and creates or updates them as needed before creating or updating the instance:
@@ -1148,9 +1153,11 @@ Import custom templates into the hub assigned to the default profile from a file
 
 Templates are matched by **label** rather than by id, because template ids are not stable across hubs. For each template in the file, an existing hub-specific template with the same label is **updated in place**; otherwise a new template is **created**.
 
-`--file` accepts either a path to a `.json`/`.jsonl` file or the raw file contents themselves. The value is treated as a path when it resolves to a file on disk; otherwise it is parsed directly as the file contents. Progress is reported per template with a running percentage, followed by a summary of how many templates were created, updated and failed. Pass `--dry-run` to preview the changes without applying them.
+Because templates are matched by `label`, a label must be unambiguous to be imported. A template is **skipped** (never created or updated) when its `label` appears more than once **in the import file** or more than once **among the hub's existing hub-specific templates** — in either case there is no single template to match against. Each skipped template still counts towards the `skipped` total in the summary.
 
-Omit `--file` to be prompted for the path. Before importing you are asked to confirm how many templates will be imported into which hub; pass `--force` to skip this confirmation. Supports `--json` for machine-readable output of the import summary.
+`--file` accepts either a path to a `.json`/`.jsonl` file or the raw file contents themselves. The value is treated as a path when it resolves to a file on disk; otherwise it is parsed directly as the file contents. Progress is reported per template with a running percentage, followed by a summary of how many templates were created, updated, skipped and failed. Pass `--dry-run` to preview the changes without applying them.
+
+Omit `--file` to be prompted for the path. Before importing you are asked to confirm how many templates will be created, updated and skipped; pass `--force` to skip this confirmation. Supports `--json` for machine-readable output of the import summary.
 
 ```sh
 # Import templates from an NDJSON export
