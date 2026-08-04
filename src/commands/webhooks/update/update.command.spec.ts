@@ -1,0 +1,321 @@
+import {captureOutput} from '@oclif/test'
+import {readFile, stat, writeFile} from 'node:fs/promises'
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+
+import type {WebhookListener} from '../../../types/webhooks.js'
+
+import {confirm, input, password, select} from '../../../lib/prompts.js'
+import WebhooksUpdate from './update.command.js'
+
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs/promises')>()
+  return {
+    ...actual,
+    mkdir: vi.fn(),
+    readFile: vi.fn(),
+    stat: vi.fn(),
+    writeFile: vi.fn(),
+  }
+})
+
+vi.mock('../../../lib/prompts.js', () => ({
+  confirm: vi.fn(),
+  input: vi.fn(),
+  password: vi.fn(),
+  select: vi.fn(),
+}))
+
+const readFileMock = vi.mocked(readFile)
+const statMock = vi.mocked(stat)
+const writeFileMock = vi.mocked(writeFile)
+const inputMock = vi.mocked(input)
+const passwordMock = vi.mocked(password)
+const confirmMock = vi.mocked(confirm)
+const selectMock = vi.mocked(select)
+
+const rawWebhook = {
+  cmsHub: {id: 'hub-123'},
+  createdDate: '2026-01-01T00:00:00.000Z',
+  id: 'wh-1',
+  label: 'Updated label',
+  organization: {id: 'org-1'},
+  schema: '{"type":"object"}',
+  security: {__typename: 'WebhookListenerSecurityNone'},
+  updatedDate: '2026-01-02T00:00:00.000Z',
+  url: 'https://hooks.example.com/wh-1',
+}
+
+const sampleWebhook: WebhookListener = {
+  cmsHub: {id: 'hub-123'},
+  createdDate: '2026-01-01T00:00:00.000Z',
+  id: 'wh-1',
+  label: 'Updated label',
+  organization: {id: 'org-1'},
+  schema: '{"type":"object"}',
+  security: {type: 'none'},
+  updatedDate: '2026-01-02T00:00:00.000Z',
+  url: 'https://hooks.example.com/wh-1',
+}
+
+function mockUpdatedWebhook(webhook: Record<string, unknown>): void {
+  const fetchMock = vi.fn(async () => ({
+    json: async () => ({
+      data: {updateWebhookListener: webhook},
+    }),
+    ok: true,
+    status: 200,
+    statusText: 'OK',
+  }))
+  vi.stubGlobal('fetch', fetchMock)
+}
+
+function getVariables(): Record<string, unknown> {
+  const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+  const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
+  return (JSON.parse(init.body) as {variables: Record<string, unknown>}).variables
+}
+
+describe('webhooks update', () => {
+  let originalColumns: string | undefined
+  let storedProfiles: string | undefined
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+
+    confirmMock.mockResolvedValue(true)
+    statMock.mockRejectedValue(new Error('ENOENT'))
+
+    originalColumns = process.env.COLUMNS
+    process.env.COLUMNS = '200'
+
+    readFileMock.mockImplementation(async () => {
+      if (storedProfiles === undefined) {
+        const error = new Error('ENOENT') as Error & {code: string}
+        error.code = 'ENOENT'
+        throw error
+      }
+
+      return storedProfiles
+    })
+
+    writeFileMock.mockImplementation(async (_path, data) => {
+      storedProfiles = data as string
+    })
+  })
+
+  afterEach(() => {
+    process.env.COLUMNS = originalColumns
+    vi.clearAllMocks()
+    vi.unstubAllGlobals()
+    storedProfiles = undefined
+  })
+
+  it('errors when no default profile is set', async () => {
+    const {error} = await captureOutput(async () => WebhooksUpdate.run(['--id', 'wh-1', '--label', 'New']))
+    expect(error?.message).to.contain('No default profile is set')
+  })
+
+  it('updates only the fields provided as flags', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockUpdatedWebhook(rawWebhook)
+
+    await captureOutput(async () => WebhooksUpdate.run(['--id', 'wh-1', '--label', 'Updated label']))
+
+    expect(inputMock).not.toHaveBeenCalled()
+    expect(getVariables()).to.deep.equal({id: 'wh-1', label: 'Updated label'})
+  })
+
+  it('updates the schema when provided', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockUpdatedWebhook(rawWebhook)
+
+    await captureOutput(async () => WebhooksUpdate.run(['--id', 'wh-1', '--schema', '{"type":"object","new":true}']))
+
+    expect(getVariables()).to.deep.equal({id: 'wh-1', schema: '{"type":"object","new":true}'})
+  })
+
+  it('switches security to none', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockUpdatedWebhook(rawWebhook)
+
+    await captureOutput(async () => WebhooksUpdate.run(['--id', 'wh-1', '--security-type', 'none']))
+
+    expect(passwordMock).not.toHaveBeenCalled()
+    expect(getVariables()).to.deep.equal({
+      id: 'wh-1',
+      security: {none: {dangerouslyAllowUnauthenticated: true}},
+    })
+  })
+
+  it('updates only the provided HMAC fields, prompting for an optional new secret', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockUpdatedWebhook(rawWebhook)
+    passwordMock.mockResolvedValue('new-secret')
+
+    await captureOutput(async () =>
+      WebhooksUpdate.run(['--id', 'wh-1', '--security-type', 'hmac', '--hmac-header', 'X-New-Header']),
+    )
+
+    expect(passwordMock).toHaveBeenCalled()
+    expect(getVariables()).to.deep.equal({
+      id: 'wh-1',
+      security: {hmac: {header: 'X-New-Header', secret: 'new-secret'}},
+    })
+  })
+
+  it('leaves the secret unchanged when the prompt is left blank', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockUpdatedWebhook(rawWebhook)
+    passwordMock.mockResolvedValue('')
+
+    await captureOutput(async () =>
+      WebhooksUpdate.run(['--id', 'wh-1', '--security-type', 'hmac', '--hmac-header', 'X-New-Header']),
+    )
+
+    expect(getVariables()).to.deep.equal({
+      id: 'wh-1',
+      security: {hmac: {header: 'X-New-Header'}},
+    })
+  })
+
+  it('skips the secret prompt under --force', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockUpdatedWebhook(rawWebhook)
+
+    await captureOutput(async () =>
+      WebhooksUpdate.run(['--id', 'wh-1', '--security-type', 'hmac', '--hmac-header', 'X-New-Header', '--force']),
+    )
+
+    expect(passwordMock).not.toHaveBeenCalled()
+    expect(getVariables()).to.deep.equal({
+      id: 'wh-1',
+      security: {hmac: {header: 'X-New-Header'}},
+    })
+  })
+
+  it('updates from --file', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockUpdatedWebhook(rawWebhook)
+
+    const fileContents = JSON.stringify({id: 'wh-1', label: 'Updated label', security: {header: 'X-New', type: 'hmac'}})
+
+    await captureOutput(async () => WebhooksUpdate.run(['--file', fileContents]))
+
+    expect(passwordMock).not.toHaveBeenCalled()
+    expect(getVariables()).to.deep.equal({
+      id: 'wh-1',
+      label: 'Updated label',
+      security: {hmac: {header: 'X-New'}},
+    })
+  })
+
+  it('errors when the file has no id', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+
+    const {error} = await captureOutput(async () =>
+      WebhooksUpdate.run(['--file', JSON.stringify({label: 'Updated label'})]),
+    )
+
+    expect(error?.message).to.contain('"id"')
+  })
+
+  it('errors when the file has no updatable field', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+
+    const {error} = await captureOutput(async () => WebhooksUpdate.run(['--file', JSON.stringify({id: 'wh-1'})]))
+
+    expect(error?.message).to.contain('at least one of')
+  })
+
+  it('errors when no update flags are provided and --force is set', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+
+    const {error} = await captureOutput(async () => WebhooksUpdate.run(['--id', 'wh-1', '--force']))
+
+    expect(error?.message).to.contain('Provide at least one field to update')
+  })
+
+  it('aborts when the confirmation is declined', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    confirmMock.mockResolvedValue(false)
+
+    const {error} = await captureOutput(async () => WebhooksUpdate.run(['--id', 'wh-1', '--label', 'Updated label']))
+
+    expect(error?.message).to.contain('Aborted')
+  })
+
+  it('returns the updated webhook as JSON', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockUpdatedWebhook(rawWebhook)
+
+    const {result} = await captureOutput<WebhookListener>(async () =>
+      WebhooksUpdate.run(['--id', 'wh-1', '--label', 'Updated label', '--json']),
+    )
+
+    expect(result).to.deep.equal(sampleWebhook)
+  })
+
+  it('prompts for the label and schema when no update flags are provided', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockUpdatedWebhook(rawWebhook)
+    inputMock.mockResolvedValueOnce('wh-1').mockResolvedValueOnce('Prompted label').mockResolvedValueOnce('')
+    confirmMock.mockResolvedValueOnce(false)
+
+    await captureOutput(async () => WebhooksUpdate.run([]))
+
+    expect(getVariables()).to.deep.equal({id: 'wh-1', label: 'Prompted label'})
+  })
+
+  it('prompts for the security configuration and switches to none interactively', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockUpdatedWebhook(rawWebhook)
+    inputMock.mockResolvedValueOnce('').mockResolvedValueOnce('')
+    confirmMock.mockResolvedValueOnce(true)
+    selectMock.mockResolvedValueOnce('none')
+
+    await captureOutput(async () => WebhooksUpdate.run(['--id', 'wh-1']))
+
+    expect(getVariables()).to.deep.equal({
+      id: 'wh-1',
+      security: {none: {dangerouslyAllowUnauthenticated: true}},
+    })
+  })
+
+  it('prompts for the HMAC security fields interactively', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockUpdatedWebhook(rawWebhook)
+    inputMock
+      .mockResolvedValueOnce('') // label
+      .mockResolvedValueOnce('') // schema
+      .mockResolvedValueOnce('X-New-Header') // hmac header
+    confirmMock.mockResolvedValueOnce(true)
+    selectMock.mockResolvedValueOnce('hmac').mockResolvedValueOnce('SHA256').mockResolvedValueOnce('HEX')
+    passwordMock.mockResolvedValueOnce('new-secret')
+
+    await captureOutput(async () => WebhooksUpdate.run(['--id', 'wh-1']))
+
+    expect(getVariables()).to.deep.equal({
+      id: 'wh-1',
+      security: {hmac: {algorithm: 'SHA256', encoding: 'HEX', header: 'X-New-Header', secret: 'new-secret'}},
+    })
+  })
+
+  it('leaves unentered HMAC sub-fields unchanged when prompted interactively', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockUpdatedWebhook(rawWebhook)
+    inputMock
+      .mockResolvedValueOnce('') // label
+      .mockResolvedValueOnce('') // schema
+      .mockResolvedValueOnce('X-New-Header') // hmac header
+    confirmMock.mockResolvedValueOnce(true)
+    selectMock.mockResolvedValueOnce('hmac').mockResolvedValueOnce('').mockResolvedValueOnce('')
+    passwordMock.mockResolvedValueOnce('')
+
+    await captureOutput(async () => WebhooksUpdate.run(['--id', 'wh-1']))
+
+    expect(getVariables()).to.deep.equal({
+      id: 'wh-1',
+      security: {hmac: {header: 'X-New-Header'}},
+    })
+  })
+})
