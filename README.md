@@ -81,6 +81,14 @@ pnpm build
     - [`workforce audiences delete`](#workforce-audiences-delete)
     - [`workforce audiences export`](#workforce-audiences-export)
     - [`workforce audiences import`](#workforce-audiences-import)
+    - [`workforce webhooks`](#workforce-webhooks)
+    - [`workforce webhooks list`](#workforce-webhooks-list)
+    - [`workforce webhooks get`](#workforce-webhooks-get)
+    - [`workforce webhooks create`](#workforce-webhooks-create)
+    - [`workforce webhooks update`](#workforce-webhooks-update)
+    - [`workforce webhooks delete`](#workforce-webhooks-delete)
+    - [`workforce webhooks export`](#workforce-webhooks-export)
+    - [`workforce webhooks import`](#workforce-webhooks-import)
     - [`workforce plugins`](#workforce-plugins)
   - [Troubleshooting](#troubleshooting)
     - [Friendly error messages](#friendly-error-messages)
@@ -1618,6 +1626,8 @@ workforce ai-models export | workforce ai-models import --file -
 | `--force`    | Skip the confirmation prompt                                            |
 | `--log-file` | Append the action log to this file, in addition to writing it to stderr |
 
+---
+
 ### `workforce audiences`
 
 Manage content generation audiences on the hub assigned to the default profile.
@@ -1800,6 +1810,233 @@ workforce audiences import
 | `--force`    | `-f`  | Skip the confirmation prompt                                            |
 | `--log-file` |       | Append the action log to this file, in addition to writing it to stderr |
 | `--profile`  |       | Profile to use instead of the default profile                           |
+
+---
+
+### `workforce webhooks`
+
+Manage webhooks on the hub assigned to the default profile.
+
+These commands output a human-readable table by default and support `--json` for machine-readable output. The `get`, `create` and `update` commands return every top-level property of the webhook (the hub and organization references are shown by their id in the table, with the full data available in `--json` output). The `create`, `update` and `delete` commands always ask you to confirm before making a change; pass `--force` to skip the confirmation and run non-interactively.
+
+A webhook's `security` configuration is either `{"type": "none"}` or an HMAC configuration (`{"type": "hmac", "header": ..., "algorithm": ..., "encoding": ...}`). The HMAC `secret` is write-only — the API never returns it, so `get`/`list`/`export` omit it from their output.
+
+### `workforce webhooks list`
+
+List webhooks on the hub assigned to the default profile. When run interactively without pagination flags, you can page forward and backward through the results. Pass pagination flags or `--json` for non-interactive output.
+
+```sh
+# List webhooks
+workforce webhooks list
+
+# Fetch the first 10 webhooks
+workforce webhooks list --first 10
+
+# Page forward using a cursor
+workforce webhooks list --first 10 --after Y3Vyc29yOjEw
+
+# Page backward using a cursor
+workforce webhooks list --last 10 --before Y3Vyc29yOjEw
+```
+
+| Flag        | Description                                   |
+| ----------- | --------------------------------------------- |
+| `--first`   | Number of webhooks to fetch from the start    |
+| `--last`    | Number of webhooks to fetch from the end      |
+| `--after`   | Fetch webhooks after this cursor              |
+| `--before`  | Fetch webhooks before this cursor             |
+| `--profile` | Profile to use instead of the default profile |
+
+### `workforce webhooks get`
+
+Get a single webhook by its id.
+
+```sh
+workforce webhooks get --id <webhook-id>
+
+# Save the full webhook to a file
+workforce webhooks get --id <webhook-id> --json > webhook.json
+
+# Interactive (prompts for the id)
+workforce webhooks get
+```
+
+| Flag        | Alias | Description                                   |
+| ----------- | ----- | --------------------------------------------- |
+| `--id`      | `-i`  | ID of the webhook to fetch                    |
+| `--profile` |       | Profile to use instead of the default profile |
+
+### `workforce webhooks create`
+
+Create a webhook on the hub assigned to the default profile. The `cmsHubId` is taken from the hub assigned to the default profile, so make sure the profile has a hub set (see `workforce profiles set-hub`).
+
+There are two ways to provide the webhook:
+
+- Pass `--file` with a path to a JSON file (or the raw contents) that contains the `label`, `schema` and `security` properties. The webhook secret must still be provided interactively unless it is included directly in the file.
+- Pass `--label`, `--schema`, `--security-type` and, for `hmac` security, `--hmac-header`, `--hmac-algorithm` and `--hmac-encoding` individually. There is no flag for the HMAC secret — it is entered via a hidden prompt (or included in `--file`), per the CLI's policy of never accepting secrets as flags.
+
+`--file` cannot be combined with the individual flags. When using the individual flags, omit any of them to be prompted interactively. You are asked to confirm before the webhook is created; pass `--force` to skip the prompt (note that an HMAC secret can then only be supplied via `--file`, since there is no non-interactive way to answer the secret prompt).
+
+```sh
+# Create from a file containing every property
+workforce webhooks create --file ./exported-webhook.json
+
+# Create a webhook with no security
+workforce webhooks create --label "Order created" --schema ./schema.json --security-type none
+
+# Create an HMAC-secured webhook (prompts for the secret)
+workforce webhooks create --label "Order created" --schema ./schema.json --security-type hmac --hmac-header X-Amplience-Signature --hmac-algorithm SHA256 --hmac-encoding HEX
+
+# Interactive (prompts for every property)
+workforce webhooks create
+```
+
+| Flag               | Alias | Description                                                                                                 |
+| ------------------ | ----- | ----------------------------------------------------------------------------------------------------------- |
+| `--file`           | `-F`  | Path to a JSON file (or the raw contents) containing `label`, `schema` and `security`, instead of the below |
+| `--label`          | `-l`  | Label of the webhook                                                                                        |
+| `--schema`         | `-s`  | Path to a JSON file (or the raw JSON) containing the webhook payload schema                                 |
+| `--security-type`  |       | Type of security for the webhook: `hmac` or `none`                                                          |
+| `--hmac-header`    |       | HTTP header used to send the HMAC signature                                                                 |
+| `--hmac-algorithm` |       | HMAC algorithm used to sign the payload: `SHA1`, `SHA256` or `SHA512`                                       |
+| `--hmac-encoding`  |       | Encoding of the HMAC digest: `BASE64` or `HEX`                                                              |
+| `--force`          |       | Skip the confirmation prompt                                                                                |
+| `--profile`        |       | Profile to use instead of the default profile                                                               |
+
+### `workforce webhooks update`
+
+Update a webhook on the hub assigned to the default profile. Only `--id` is mandatory (you are prompted for it when omitted); provide any of `--label`, `--schema`, or `--security-type` (with `--hmac-*` fields) to update just those fields.
+
+When run interactively with only `--id` (and no update flags), you are prompted for the new label and schema (leave blank to keep the current value), then asked whether you want to change the security configuration at all. If you provide `--security-type hmac`, only the `--hmac-*` fields you pass are changed — the rest of the HMAC configuration is left as-is — and you are prompted for a new secret (leave blank to keep the current one).
+
+Alternatively, pass `--file` with the path to a JSON file (or the raw contents) containing an `id` plus at least one updatable property. `--file` cannot be combined with the other flags. You are asked to confirm before the webhook is updated; pass `--force` to skip the prompt.
+
+```sh
+# Update just the label
+workforce webhooks update --id <webhook-id> --label "New label"
+
+# Update the schema
+workforce webhooks update --id <webhook-id> --schema ./schema.json
+
+# Change just the HMAC header, leaving the rest of the security config as-is
+workforce webhooks update --id <webhook-id> --security-type hmac --hmac-header X-New-Header
+
+# Switch to no security
+workforce webhooks update --id <webhook-id> --security-type none
+
+# Update a webhook from a JSON file
+workforce webhooks update --file ./webhook.json
+
+# Interactive (prompts for the new values)
+workforce webhooks update --id <webhook-id>
+
+# Interactive (prompts for the id and new values)
+workforce webhooks update
+```
+
+| Flag               | Alias | Description                                                                                                             |
+| ------------------ | ----- | ----------------------------------------------------------------------------------------------------------------------- |
+| `--id`             | `-i`  | ID of the webhook to update (the only mandatory field)                                                                  |
+| `--label`          | `-l`  | New label of the webhook                                                                                                |
+| `--schema`         | `-s`  | Path to a JSON file (or the raw JSON) containing the new webhook payload schema                                         |
+| `--security-type`  |       | New type of security for the webhook: `hmac` or `none`. For `hmac`, only the fields provided via `--hmac-*` are changed |
+| `--hmac-header`    |       | New HTTP header used to send the HMAC signature                                                                         |
+| `--hmac-algorithm` |       | New HMAC algorithm used to sign the payload: `SHA1`, `SHA256` or `SHA512`                                               |
+| `--hmac-encoding`  |       | New encoding of the HMAC digest: `BASE64` or `HEX`                                                                      |
+| `--file`           | `-F`  | Path to a JSON file with the webhook data to update (excludes the above)                                                |
+| `--force`          |       | Skip the confirmation prompt                                                                                            |
+| `--profile`        |       | Profile to use instead of the default profile                                                                           |
+
+### `workforce webhooks delete`
+
+Delete a webhook by its id. You are asked to confirm before the webhook is deleted; pass `--force` to skip the prompt. Supports `--json` for machine-readable output of the result.
+
+```sh
+# Delete a webhook (prompts for confirmation)
+workforce webhooks delete --id <webhook-id>
+
+# Delete a webhook without the confirmation prompt
+workforce webhooks delete --id <webhook-id> --force
+
+# Interactive (prompts for the id)
+workforce webhooks delete
+```
+
+| Flag        | Alias | Description                                   |
+| ----------- | ----- | --------------------------------------------- |
+| `--id`      | `-i`  | ID of the webhook to delete                   |
+| `--force`   |       | Skip the confirmation prompt                  |
+| `--profile` |       | Profile to use instead of the default profile |
+
+### `workforce webhooks export`
+
+Export all webhooks on the hub assigned to the default profile. Outputs newline-delimited JSON (one webhook per line) by default, or a single JSON array with `--output json`. Redirect the output to save it to a file.
+
+Since the HMAC `secret` is write-only and never returned by the API, exported HMAC webhooks have their `secret` replaced with a placeholder of the form `{{WORKFORCE_CLI_WEBHOOK_SECRET:<label>}}`. `workforce webhooks import` recognises this placeholder (see below), so re-importing an unmodified export is safe.
+
+```sh
+# Export all webhooks as newline-delimited JSON
+workforce webhooks export
+
+# Export all webhooks as a single JSON array
+workforce webhooks export --output json
+
+# Save the export to a file
+workforce webhooks export > export.jsonl
+
+# Save a JSON array export to a file
+workforce webhooks export --output json > export.json
+```
+
+| Flag        | Description                                   |
+| ----------- | --------------------------------------------- |
+| `--output`  | Output format: `ndjson` (default) or `json`   |
+| `--profile` | Profile to use instead of the default profile |
+
+### `workforce webhooks import`
+
+Import webhooks into the hub assigned to the default profile from a file produced by `workforce webhooks export`. The file may be either a JSON array of webhooks (`--output json`) or newline-delimited JSON (`.jsonl`, the default export format). Each webhook must be a JSON object containing `label` and `schema` string properties and a `security` object. Any `id` property is ignored — webhooks are matched by `label` because ids are not stable across hubs.
+
+`--file` accepts either a path to a `.json`/`.jsonl` file or the raw file contents themselves. The value is treated as a path when it resolves to a file on disk; otherwise it is parsed directly as the file contents.
+
+The command loops through each webhook and either creates a new webhook or, when a webhook with the same `label` already exists on the hub, updates it. Existing webhooks are only updated when `--replace` is set; otherwise they are skipped.
+
+Because webhooks are matched by `label`, a label must be unambiguous to be imported. A webhook is **skipped** (never created or updated) when its `label` appears more than once **in the import file** or more than once **among the hub's existing webhooks** — in either case there is no single webhook to match against.
+
+If an HMAC webhook's `secret` is still the `{{WORKFORCE_CLI_WEBHOOK_SECRET:...}}` placeholder inserted by `export` (i.e. it was not replaced with a real secret before importing): updating an existing webhook leaves its current secret untouched, but creating a new webhook fails, since a real secret must be supplied to create one.
+
+Progress is reported per webhook with a running percentage and the current action, followed by a summary of how many webhooks were created, updated, skipped and failed. Omit `--file` to be prompted for the path, and omit `--replace` / `--no-replace` to be prompted whether existing webhooks should be replaced. Before importing, you are asked to confirm how many webhooks will be created and updated; pass `--force` to skip this confirmation. Pass `--dry-run` to preview the outcome without making any changes. Supports `--json` for machine-readable output of the import summary.
+
+```sh
+# Import webhooks from an NDJSON export, skipping any that already exist
+workforce webhooks import --file ./export.jsonl
+
+# Import webhooks from a JSON array export
+workforce webhooks import --file ./export.json
+
+# Import webhooks, replacing any that already exist
+workforce webhooks import --file ./export.jsonl --replace
+
+# Preview the import without making any changes
+workforce webhooks import --file ./export.jsonl --dry-run
+
+# Import webhooks without the confirmation prompt
+workforce webhooks import --file ./export.jsonl --replace --force
+
+# Append a detailed action log to a file
+workforce webhooks import --file ./export.jsonl --log-file ./import.log
+
+# Interactive (prompts for the file path or contents and whether to replace existing webhooks)
+workforce webhooks import
+```
+
+| Flag         | Alias | Description                                                                      |
+| ------------ | ----- | -------------------------------------------------------------------------------- |
+| `--file`     | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import             |
+| `--replace`  | `-r`  | Replace webhooks that already exist on the hub (use `--no-replace` to keep them) |
+| `--dry-run`  |       | Preview the changes without applying them                                        |
+| `--force`    | `-f`  | Skip the confirmation prompt                                                     |
+| `--log-file` |       | Append the action log to this file, in addition to stderr                        |
 
 ---
 
