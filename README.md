@@ -393,6 +393,46 @@ workforce flows export --output json > export.json
 | `--output`  | Output format: `ndjson` (default) or `json`   |
 | `--profile` | Profile to use instead of the default profile |
 
+#### Exporting flow dependencies
+
+Flows reference other entities (extensions and their instances/releases, custom templates, brand voices, tones, audiences, AI models and webhooks) by id. Those ids are specific to a hub, so to move flows between hubs you also need the entities they depend on. Pass `--with-dependencies` to export the full dependency graph of the exported flows alongside them.
+
+The flows themselves are still written to stdout (honouring `--output`). The dependencies are written to the directory given by `--dependencies-outdir` (required when `--with-dependencies` is set), one file per entity type, using the same format as `--output`:
+
+```
+<dependencies-outdir>/
+  extensions.jsonl
+  extension-instances.jsonl
+  extension-releases.jsonl
+  custom-templates.jsonl
+  brands.jsonl
+  tones.jsonl
+  ai-models.jsonl
+  audiences.jsonl
+  webhooks.jsonl
+```
+
+Only the entity types actually referenced by the exported flows produce a file; unused types are omitted. Each referenced entity is written once, even when several flows use it. The output directory must be empty or not yet exist, so an export never overwrites unrelated files.
+
+Sensitive values are replaced with placeholders you can find and replace before importing: extension-instance write-only env vars become `{{WORKFORCE_CLI_ENV_SECRET:KEY}}` and webhook HMAC secrets become `{{WORKFORCE_CLI_WEBHOOK_SECRET:<label>}}`. AI models are exported as their per-hub configuration (`{id, label, enabled}`), since models cannot be created or removed on a hub — only enabled or disabled.
+
+If a referenced dependency cannot be found, it is skipped with a warning on stderr and the export continues with the dependencies that do resolve. (Genuine API or network errors still fail the command.)
+
+```sh
+# Export flows to a file and their dependencies to ./deps
+workforce flows export --with-dependencies --dependencies-outdir ./deps > export.jsonl
+
+# Same, as JSON arrays
+workforce flows export --with-dependencies --dependencies-outdir ./deps --output json > export.json
+```
+
+| Flag                    | Description                                                                   |
+| ----------------------- | ----------------------------------------------------------------------------- |
+| `--output`              | Output format: `ndjson` (default) or `json`                                   |
+| `--with-dependencies`   | Also export the entities each flow depends on, into `--dependencies-outdir`   |
+| `--dependencies-outdir` | Directory to write flow dependencies to (required with `--with-dependencies`) |
+| `--profile`             | Profile to use instead of the default profile                                 |
+
 ### `workforce flows import`
 
 Import content flows into the hub assigned to the default profile from a file produced by `workforce flows export`. The file may be either a JSON array of flows (`--output json`) or newline-delimited JSON (`.jsonl`, the default export format). Each flow must be a JSON object containing `label`, `description` and `flow` string properties, plus an optional `id` used to detect whether the flow already exists on the hub.
