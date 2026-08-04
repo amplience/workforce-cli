@@ -4,7 +4,7 @@ import type {CustomTemplate} from '../../../types/custom-templates.js'
 
 import {
   createImportContext,
-  fetchExistingTemplatesByLabel,
+  fetchExistingTemplates,
   ImportTemplate,
   importTemplate,
   parseTemplates,
@@ -75,6 +75,8 @@ function mockGraphql(body: unknown): void {
 function makeContext(overrides: Partial<Parameters<typeof createImportContext>[0]> = {}) {
   return createImportContext({
     dryRun: false,
+    duplicateExistingLabels: new Set<string>(),
+    duplicateImportLabels: new Set<string>(),
     existingByLabel: new Map(),
     hubId: 'hub-123',
     token: 'token',
@@ -145,7 +147,7 @@ describe('custom-templates import service', () => {
     })
   })
 
-  describe('fetchExistingTemplatesByLabel', () => {
+  describe('fetchExistingTemplates', () => {
     it('indexes only hub-specific templates by label', async () => {
       mockGraphql({
         data: {
@@ -159,9 +161,29 @@ describe('custom-templates import service', () => {
         },
       })
 
-      const result = await fetchExistingTemplatesByLabel('token', 'hub-123')
+      const {byLabel, duplicateLabels} = await fetchExistingTemplates('token', 'hub-123')
 
-      expect([...result.keys()]).to.deep.equal(['Hub One'])
+      expect([...byLabel.keys()]).to.deep.equal(['Hub One'])
+      expect([...duplicateLabels]).to.deep.equal([])
+    })
+
+    it('collects labels shared by more than one hub-specific template', async () => {
+      mockGraphql({
+        data: {
+          node: {
+            contentGenerationBriefTemplates: [
+              hubTemplate({id: 'tmpl-1', label: 'My Template'}),
+              hubTemplate({id: 'tmpl-2', label: 'My Template'}),
+              hubTemplate({id: 'tmpl-3', label: 'Unique'}),
+            ],
+          },
+        },
+      })
+
+      const {byLabel, duplicateLabels} = await fetchExistingTemplates('token', 'hub-123')
+
+      expect([...byLabel.keys()]).to.deep.equal(['Unique'])
+      expect([...duplicateLabels]).to.deep.equal(['My Template'])
     })
   })
 
@@ -234,6 +256,30 @@ describe('custom-templates import service', () => {
 
       expect(result.action).to.equal('failed')
       expect(result.error).to.contain('Boom')
+    })
+
+    it('skips a template whose label is duplicated in the import file', async () => {
+      mockGraphql({})
+
+      const result = await importTemplate(
+        makeContext({duplicateImportLabels: new Set(['My Template'])}),
+        importTemplateFixture(),
+      )
+
+      expect(result).to.deep.equal({action: 'skipped', label: 'My Template', reason: 'duplicate-import'})
+      expect(globalThis.fetch).not.toHaveBeenCalled()
+    })
+
+    it('skips a template whose label is duplicated in the existing data', async () => {
+      mockGraphql({})
+
+      const result = await importTemplate(
+        makeContext({duplicateExistingLabels: new Set(['My Template'])}),
+        importTemplateFixture(),
+      )
+
+      expect(result).to.deep.equal({action: 'skipped', label: 'My Template', reason: 'duplicate-existing'})
+      expect(globalThis.fetch).not.toHaveBeenCalled()
     })
   })
 })
