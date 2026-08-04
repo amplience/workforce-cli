@@ -1,4 +1,5 @@
 import {mkdir, readdir, writeFile} from 'node:fs/promises'
+import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import type {DependencyCollection} from './resolve-dependencies.js'
@@ -70,16 +71,16 @@ describe('dependency-writer', () => {
       const written = await writeDependencies('./deps', collection, 'ndjson')
 
       const files = writeFileMock.mock.calls.map(([path]) => String(path))
-      expect(files).toContain('deps/brands.jsonl')
-      expect(files).toContain('deps/ai-models.jsonl')
+      expect(files).toContain(join('./deps', 'brands.jsonl'))
+      expect(files).toContain(join('./deps', 'ai-models.jsonl'))
       expect(files.some((file) => file.includes('tones'))).toBe(false)
 
       const aiModels = writeFileMock.mock.calls.find(([path]) => String(path).endsWith('ai-models.jsonl'))
       expect(aiModels?.[1]).toBe('{"enabled":true,"id":"m1"}\n{"enabled":false,"id":"m2"}')
 
       expect(written).toEqual([
-        {count: 2, file: 'deps/ai-models.jsonl', kind: 'ai-model'},
-        {count: 1, file: 'deps/brands.jsonl', kind: 'brand'},
+        {count: 2, file: join('./deps', 'ai-models.jsonl'), kind: 'ai-model'},
+        {count: 1, file: join('./deps', 'brands.jsonl'), kind: 'brand'},
       ])
     })
 
