@@ -1,5 +1,5 @@
 import {captureOutput} from '@oclif/test'
-import {readFile, writeFile} from 'node:fs/promises'
+import {readdir, readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import type {Brand} from '../../../types/brands.js'
@@ -11,13 +11,21 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   return {
     ...actual,
     mkdir: vi.fn(),
+    readdir: vi.fn(),
     readFile: vi.fn(),
     writeFile: vi.fn(),
   }
 })
 
+const readdirMock = vi.mocked(readdir)
 const readFileMock = vi.mocked(readFile)
 const writeFileMock = vi.mocked(writeFile)
+
+function enoent(): NodeJS.ErrnoException {
+  const error = new Error('ENOENT') as NodeJS.ErrnoException
+  error.code = 'ENOENT'
+  return error
+}
 
 /** Mock fetch to return a single page of brands. */
 function mockBrands(brands: Brand[]): void {
@@ -115,5 +123,53 @@ describe('brands export', () => {
 
     expect(result).to.have.length(1)
     expect(result?.[0].id).to.equal('brand-1')
+  })
+
+  it('writes the referenced tones as a dependency file with --with-dependencies', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    readdirMock.mockRejectedValue(enoent())
+    const depWrites: Array<[string, string]> = []
+    writeFileMock.mockImplementation(async (path, data) => {
+      depWrites.push([String(path), data as string])
+    })
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: {body: string}) => {
+        const {query} = JSON.parse(init.body) as {query: string}
+        if (query.includes('GetContentGenerationTones')) {
+          return {
+            json: async () => ({
+              data: {
+                node: {
+                  contentGenerationTones: {
+                    edges: [{node: {description: 'Warm and welcoming', id: 'tone-1', label: 'Friendly'}}],
+                    pageInfo: {endCursor: null, hasNextPage: false, hasPreviousPage: false, startCursor: null},
+                  },
+                },
+              },
+            }),
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+          }
+        }
+
+        return {
+          json: async () => ({
+            data: {node: {contentGenerationBrandVoices: {edges: [{node: brand({id: 'brand-1'})}]}}},
+          }),
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+        }
+      }),
+    )
+
+    await captureOutput(async () => BrandsExport.run(['--with-dependencies', '--dependencies-outdir', './deps']))
+
+    const toneWrite = depWrites.find(([path]) => path.endsWith('tones.jsonl'))
+    expect(toneWrite).toBeDefined()
+    expect(toneWrite?.[1]).to.contain('tone-1')
   })
 })

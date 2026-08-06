@@ -1,154 +1,124 @@
 import {Flags} from '@oclif/core'
 
-import type {
-  ExportedExtensionInstance,
-  InstanceImportResult,
-  InstanceImportSummary,
-} from '../../../../types/extensions.js'
+import type {InstanceImportItem} from '../../../../lib/import/importers/extension-instance.js'
+import type {DependencyImportSummary} from '../../../shared/import-summary.presenter.js'
 
-import {BaseCommandWithProfile} from '../../../../base-commands/base-command-with-profile.js'
-import {FileLogger} from '../../../../lib/file-logger.js'
-import {emitActionLog} from '../../../../lib/import/action-log.js'
-import {forEachWithProgress} from '../../../../lib/import/progress-loop.js'
+import {ImportBaseCommand, importFlags} from '../../../../base-commands/import-base-command.js'
+import {rewriteReferences} from '../../../../lib/flow-import/rewrite-references.js'
+import {orchestrate} from '../../../../lib/import/orchestrate.js'
 import {input} from '../../../../lib/prompts.js'
-import {fetchHubName} from '../../../profiles/profiles.service.js'
-import {fetchExtensionInstances} from '../instances.service.js'
-import {buildImportSummary, formatResultLines, renderImportSummary} from './import.presenter.js'
+import {renderDependencyImportSummary} from '../../../shared/import-summary.presenter.js'
 import {
-  createImportContext,
-  fetchExtensionsByLabel,
-  findAmbiguousExtensionLabels,
-  findDuplicateInstanceLabels,
-  importInstance,
-  parseInstances,
-} from './import.service.js'
+  buildDependencyStages,
+  buildImporter,
+  globalExtensionIdsFromInstances,
+} from '../../../shared/import-transports.service.js'
 
-export default class ExtensionsInstancesImport extends BaseCommandWithProfile<typeof ExtensionsInstancesImport> {
+export default class ExtensionsInstancesImport extends ImportBaseCommand<typeof ExtensionsInstancesImport> {
   static description =
-    'Import extension instances from a .json or .jsonl file into the hub assigned to the default profile'
+    'Import extension instances from a .json or .jsonl file into the hub assigned to the default profile. Pass --with-dependencies to also import the extensions and releases each instance references.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl`,
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl --dry-run`,
-    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --with-dependencies`,
-    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --with-dependencies --force`,
+    `<%= config.bin %> <%= command.id %> --file ./instances.jsonl --with-dependencies --dependencies-dir ./deps`,
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl --log-file ./import.log 2> import.log`,
   ]
   static flags = {
-    'dry-run': Flags.boolean({
-      description: 'Preview the changes without applying them',
-      required: false,
-    }),
-    file: Flags.string({
-      description: 'Path to a .json or .jsonl file, or the raw file contents, to import',
-      required: false,
-    }),
-    force: Flags.boolean({
-      description: 'Skip the confirmation prompt',
-      required: false,
-    }),
-    'log-file': Flags.string({
-      description: 'Append the action log to this file, in addition to writing it to stderr',
-      required: false,
+    ...importFlags,
+    'dependencies-dir': Flags.string({
+      description: 'Directory to read instance dependencies from (required with --with-dependencies)',
     }),
     'with-dependencies': Flags.boolean({
-      description: "Create or update each instance's extension and release if they do not already exist",
-      required: false,
+      default: false,
+      description: 'Also import the extensions and releases each instance references, from --dependencies-dir',
     }),
   }
 
-  async run(): Promise<InstanceImportSummary> {
+  async run(): Promise<DependencyImportSummary> {
     const {hubId, token} = this.profile
+    const def = buildImporter('extension-instance', token, hubId, new Set())
+
+    if (!this.flags['with-dependencies']) {
+      const summary = await this.runImport({def, entityNoun: 'instance'})
+      return {
+        dependencies: {},
+        dryRun: summary.dryRun,
+        parent: summary.counts,
+        parentKind: 'extension-instances',
+        total: summary.total,
+      }
+    }
+
+    const dir = await this.resolveDependenciesDir()
+    const dryRun = this.flags['dry-run'] ?? false
 
     const {source, value: contents} = await this.resolveFlagFile('file', {
       prompt: () => input({message: 'Path to a .json or .jsonl file to import, or the file contents'}),
       required: true,
     })
-
-    const instances = this.parseInstancesContent(contents, source)
-    // maintain order of creation for releases, so that older releases are created first
-    instances.sort((a, b) => a.extensionRelease.createdDate.localeCompare(b.extensionRelease.createdDate))
-    const total = instances.length
-    const instanceWord = total === 1 ? 'instance' : 'instances'
-
-    const dryRun = this.flags['dry-run']
-    const withDependencies = this.flags['with-dependencies']
+    const instances = this.parseInstancesContent(def.parse, contents, source)
 
     if (!dryRun) {
-      const hubDisplay = this.flags.force ? hubId : await fetchHubName(token, hubId)
       const confirmed = await this.confirm(
-        `You are about to import ${total} ${instanceWord} into hub "${hubDisplay}" (${hubId}). Are you sure?`,
+        `You are about to import ${instances.length} instance(s) and their dependencies. Are you sure?`,
       )
-
       if (!confirmed) {
         return this.error('Aborted', {exit: 1})
       }
     }
 
-    const existing = await this.withProgress('Loading existing extension instances...', () =>
-      fetchExtensionInstances(token, hubId),
-    )
-    const existingInstancesByLabel = new Map(existing.map((instance) => [instance.label, instance]))
-    const duplicateExistingInstanceLabels = findDuplicateInstanceLabels(existing)
-
-    const existingExtensionsByLabel = await this.withProgress('Loading existing extensions...', () =>
-      fetchExtensionsByLabel(token, hubId),
+    this.logToStderr(
+      `${dryRun ? 'Previewing import of' : 'Importing'} ${instances.length} instance(s) and their dependencies from ${source}...`,
     )
 
-    // Instances are matched by label; a label shared by more than one instance
-    // (in the import file or on the hub), or an extension label referenced with
-    // conflicting ids, is ambiguous and those instances are skipped.
-    const duplicateImportInstanceLabels = findDuplicateInstanceLabels(instances)
-    const ambiguousExtensionLabels = findAmbiguousExtensionLabels(instances)
+    // The externally-managed extension ids are recorded on the instances' nested
+    // extension, so they are derived from the file being imported.
+    const globalExtensionIds = globalExtensionIdsFromInstances(instances)
+    const stages = await buildDependencyStages(token, hubId, dir, globalExtensionIds)
+    const {idMap, stages: stageResults} = await orchestrate(stages, {dryRun})
 
-    const context = createImportContext({
-      ambiguousExtensionLabels,
+    for (const stage of stageResults) {
+      for (const outcome of stage.outcomes) {
+        const label = outcome.label ?? outcome.sourceId ?? ''
+        if (outcome.action === 'skipped' && outcome.reason !== undefined) {
+          this.logToStderr(`Skipped ${stage.kind} "${label}" - ${outcome.reason}`)
+        } else if (outcome.action === 'failed' && outcome.error !== undefined) {
+          this.logToStderr(`Failed to import ${stage.kind} "${label}" - ${outcome.error}`)
+        }
+      }
+    }
+
+    const rewritten = instances.map((instance) => rewriteReferences(instance, idMap))
+    const instanceSummary = await this.importParsed(def, rewritten, {confirm: false, entityNoun: 'instance'})
+
+    const dependencies: DependencyImportSummary['dependencies'] = {}
+    for (const stage of stageResults) {
+      dependencies[stage.kind] = stage.counts
+    }
+
+    const summary: DependencyImportSummary = {
+      dependencies,
       dryRun,
-      duplicateExistingInstanceLabels,
-      duplicateImportInstanceLabels,
-      existingExtensionsByLabel,
-      existingInstancesByLabel,
-      hubId,
-      token,
-      withDependencies,
-    })
-
-    const log = FileLogger.open(
-      this.flags['log-file'],
-      `${dryRun ? 'dry run: ' : ''}import ${total} instance(s) from ${source}`,
-    )
-
-    this.log(`${dryRun ? 'Previewing import of' : 'Importing'} ${total} ${instanceWord} from ${source}...`)
-    this.log('')
-
-    const results = await forEachWithProgress<ExportedExtensionInstance, InstanceImportResult>(instances, {
-      label: (instance) => `Importing instance "${instance.label}"`,
-      onResult: (result, _item, _index, spinner) =>
-        emitActionLog({
-          failed: result.action === 'failed',
-          lines: formatResultLines(result, dryRun),
-          log,
-          spinner,
-        }),
-      process(instance) {
-        return importInstance(context, instance)
-      },
-    })
-
-    await log?.close()
-
-    const summary = buildImportSummary(results, {dryRun, withDependencies})
+      parent: instanceSummary.counts,
+      parentKind: 'extension-instances',
+      total: instanceSummary.total,
+    }
 
     this.log('')
-    this.log(renderImportSummary(summary))
+    this.log(renderDependencyImportSummary(summary))
 
     return summary
   }
 
-  private parseInstancesContent(contents: string, source: string): ExportedExtensionInstance[] {
+  private parseInstancesContent(
+    parse: (contents: string) => InstanceImportItem[],
+    contents: string,
+    source: string,
+  ): InstanceImportItem[] {
     let instances
     try {
-      instances = parseInstances(contents)
+      instances = parse(contents)
     } catch (error) {
       return this.error(error instanceof Error ? error.message : `Could not parse ${source}`)
     }
@@ -158,5 +128,18 @@ export default class ExtensionsInstancesImport extends BaseCommandWithProfile<ty
     }
 
     return instances
+  }
+
+  private async resolveDependenciesDir(): Promise<string> {
+    let dir = this.flags['dependencies-dir']
+    if (dir === undefined) {
+      if (!process.stderr.isTTY) {
+        return this.error('The --dependencies-dir flag is required when using --with-dependencies')
+      }
+
+      dir = await input({message: 'Directory to read dependencies from'})
+    }
+
+    return dir
   }
 }
