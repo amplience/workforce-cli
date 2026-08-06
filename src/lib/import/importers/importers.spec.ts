@@ -181,6 +181,28 @@ describe('entity importers', () => {
       expect(def.buildCreate({...base, latest: false})).not.toHaveProperty('latest')
       expect(def.buildCreate({...base, latest: true})).toMatchObject({latest: true})
     })
+
+    it('omits sourceFiles from the update when the existing release is latest (the API rejects updating them)', () => {
+      const def = createExtensionReleaseImporter(
+        noopTransport(),
+        async () => [],
+        () => [],
+      )
+      const sourceFiles = [{content: 'export default {}', path: 'index.js'}]
+      const base = {extension: {id: 'ext-1'}, id: 'rel-src', label: 'R1', sourceFiles}
+      const latestExisting = {extension: {id: 'ext-1'}, id: 'rel-target', label: 'R1', latest: true} as ExtensionRelease
+      const notLatestExisting = {
+        extension: {id: 'ext-1'},
+        id: 'rel-target',
+        label: 'R1',
+        latest: false,
+      } as ExtensionRelease
+
+      // The gate is on the target release being overwritten, not the import data.
+      expect(def.buildUpdate({...base, latest: false}, latestExisting)).not.toHaveProperty('sourceFiles')
+      // Promoting a non-latest release to latest still updates its source files.
+      expect(def.buildUpdate({...base, latest: true}, notLatestExisting)).toMatchObject({latest: true, sourceFiles})
+    })
   })
 
   describe('custom-template', () => {
