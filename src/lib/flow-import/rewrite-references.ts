@@ -1,0 +1,68 @@
+import type {EntityRef} from '../flow-export/entity-kinds.js'
+import type {IdMap} from '../import/id-map.js'
+
+import {extractReferences} from '../flow-export/extract-references.js'
+
+/**
+ * Recursively replace every mapped source id inside a parsed value with its
+ * target id, including ids embedded in composite strings (e.g. `template-<id>`
+ * or `<extensionId>-hello`). Ids that are not in the map are left unchanged.
+ * Returns a new value; the input is not mutated.
+ */
+export function rewriteReferences<T>(value: T, idMap: IdMap): T {
+  return rewrite(value, idMap) as T
+}
+
+function rewrite(value: unknown, idMap: IdMap): unknown {
+  if (typeof value === 'string') {
+    return rewriteString(value, idMap)
+  }
+
+  if (Array.isArray(value)) {
+    return value.map((entry) => rewrite(entry, idMap))
+  }
+
+  if (value !== null && typeof value === 'object') {
+    const result: Record<string, unknown> = {}
+    for (const [key, entry] of Object.entries(value)) {
+      result[key] = rewrite(entry, idMap)
+    }
+
+    return result
+  }
+
+  return value
+}
+
+function rewriteString(value: string, idMap: IdMap): string {
+  let result = value
+  for (const [source, target] of idMap) {
+    if (result.includes(source)) {
+      result = result.split(source).join(target)
+    }
+  }
+
+  return result
+}
+
+/**
+ * Rewrite the dependency ids inside a flow's `flow` JSON string. Returns the
+ * re-serialised definition and the dependency references that could not be
+ * mapped (missing from the id-map), so the caller can warn and continue. Throws
+ * when the flow definition is not valid JSON.
+ */
+export function rewriteFlowDefinition(flowJson: string, idMap: IdMap): {json: string; unmapped: EntityRef[]} {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(flowJson)
+  } catch {
+    throw new Error('The flow definition is not valid JSON')
+  }
+
+  // AI-model ids are global and stable across hubs, so they are deliberately
+  // never remapped (absent from the id-map) and must not be reported as unresolved.
+  const unmapped = extractReferences(flowJson).filter((ref) => ref.kind !== 'ai-model' && !idMap.has(ref.id))
+  const rewritten = rewrite(parsed, idMap)
+
+  return {json: JSON.stringify(rewritten), unmapped}
+}
