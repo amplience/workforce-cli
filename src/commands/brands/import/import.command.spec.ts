@@ -1,367 +1,160 @@
 import {captureOutput} from '@oclif/test'
-import {readFile, stat, writeFile} from 'node:fs/promises'
+import {readFile, stat} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import type {Brand} from '../../../types/brands.js'
-import type {Tone} from '../tones.service.js'
-import type {BrandImportSummary} from './import.presenter.js'
-
-import {confirm} from '../../../lib/prompts.js'
 import BrandsImport from './import.command.js'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
-  return {
-    ...actual,
-    mkdir: vi.fn(),
-    readFile: vi.fn(),
-    stat: vi.fn(),
-    writeFile: vi.fn(),
-  }
+  return {...actual, mkdir: vi.fn(), readFile: vi.fn(), stat: vi.fn(), writeFile: vi.fn()}
 })
 
-vi.mock('../../../lib/prompts.js', () => ({
-  confirm: vi.fn(),
-  input: vi.fn(),
-}))
+vi.mock('../../../lib/prompts.js', () => ({confirm: vi.fn(), input: vi.fn()}))
 
 const readFileMock = vi.mocked(readFile)
 const statMock = vi.mocked(stat)
-const writeFileMock = vi.mocked(writeFile)
-const confirmMock = vi.mocked(confirm)
 
-function hubBrand(overrides: Partial<Brand> & {id: string; label: string}): Brand {
-  return {
-    brandName: null,
-    brandRuleExclusions: [],
-    brandRuleSubstitutions: [],
-    brandValues: [],
-    locale: 'en_GB',
-    tone: null,
-    ...overrides,
-  }
+function jsonResponse(data: unknown): {json: () => Promise<unknown>; ok: boolean; status: number; statusText: string} {
+  return {json: async () => ({data}), ok: true, status: 200, statusText: 'OK'}
 }
 
-function exportedBrand(overrides: Record<string, unknown> = {}): Record<string, unknown> {
-  return {
-    brandName: 'Acme',
-    brandRuleExclusions: [],
-    brandRuleSubstitutions: [],
-    brandValues: [],
-    label: 'Acme Voice',
-    locale: 'en_GB',
-    ...overrides,
-  }
-}
+type BrandNode = {id: string; label: string; locale: string}
 
-type Routes = {
-  existingBrands?: Brand[]
-  existingTones?: Tone[]
-}
+/** Responds to the brand and tone list queries and their create/update mutations. */
+function mockFetch(existingBrands: BrandNode[] = []): ReturnType<typeof vi.fn> {
+  const fetchMock = vi.fn(async (_url: string, init: {body: string}) => {
+    const {query} = JSON.parse(init.body) as {query: string}
 
-function mockRoutedFetch(routes: Routes): void {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (_url: string, init: {body: string}) => {
-      const {query} = JSON.parse(init.body) as {query: string}
+    if (query.includes('ListContentGenerationBrandVoices')) {
+      return jsonResponse({node: {contentGenerationBrandVoices: {edges: existingBrands.map((node) => ({node}))}}})
+    }
 
-      let data: unknown
-      if (query.includes('ListContentGenerationBrandVoices')) {
-        data = {node: {contentGenerationBrandVoices: {edges: (routes.existingBrands ?? []).map((node) => ({node}))}}}
-      } else if (query.includes('ListContentGenerationTones')) {
-        data = {node: {contentGenerationTones: {edges: (routes.existingTones ?? []).map((node) => ({node}))}}}
-      } else if (query.includes('createContentGenerationTone')) {
-        data = {createContentGenerationTone: {description: 'd', id: 'tone-new', label: 'Friendly'}}
-      } else if (query.includes('updateContentGenerationTone')) {
-        data = {updateContentGenerationTone: {description: 'Warm', id: 'tone-1', label: 'Friendly'}}
-      } else if (query.includes('createContentGenerationBrandVoice')) {
-        data = {createContentGenerationBrandVoice: hubBrand({id: 'brand-new', label: 'Acme Voice'})}
-      } else if (query.includes('updateContentGenerationBrandVoice')) {
-        data = {updateContentGenerationBrandVoice: hubBrand({id: 'brand-1', label: 'Acme Voice'})}
-      } else if (query.includes('listOrgHubs')) {
-        data = {viewer: {organizations: {edges: []}}}
-      } else {
-        data = {}
-      }
+    if (query.includes('GetContentGenerationTones')) {
+      return jsonResponse({
+        node: {
+          contentGenerationTones: {
+            edges: [],
+            pageInfo: {endCursor: null, hasNextPage: false, hasPreviousPage: false, startCursor: null},
+          },
+        },
+      })
+    }
 
-      return {json: async () => ({data}), ok: true, status: 200, statusText: 'OK'}
-    }),
-  )
-}
+    if (query.includes('CreateContentGenerationTone')) {
+      return jsonResponse({createContentGenerationTone: {id: 'tone-tgt'}})
+    }
 
-function fetchCallsMatching(substring: string): unknown[] {
-  const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
-  return fetchMock.mock.calls.filter(([, init]) => (init as {body: string}).body.includes(substring))
+    if (query.includes('UpdateContentGenerationBrandVoice')) {
+      return jsonResponse({updateContentGenerationBrandVoice: {id: 'brand-existing'}})
+    }
+
+    return jsonResponse({createContentGenerationBrandVoice: {id: 'brand-new'}})
+  })
+
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
 }
 
 describe('brands import', () => {
-  let originalColumns: string | undefined
   let storedProfiles: string | undefined
+  let brandFileContent: string
 
   beforeEach(() => {
     vi.clearAllMocks()
+    brandFileContent = [
+      JSON.stringify({label: 'New brand', locale: 'en_US'}),
+      JSON.stringify({label: 'Existing brand', locale: 'en_US'}),
+    ].join('\n')
 
-    confirmMock.mockResolvedValue(true)
-    statMock.mockRejectedValue(new Error('ENOENT'))
+    readFileMock.mockImplementation(async (path) => {
+      const name = String(path)
+      if (name.endsWith('credentials.json')) {
+        if (storedProfiles === undefined) {
+          const error = new Error('ENOENT') as Error & {code: string}
+          error.code = 'ENOENT'
+          throw error
+        }
 
-    originalColumns = process.env.COLUMNS
-    process.env.COLUMNS = '200'
+        return storedProfiles
+      }
 
-    readFileMock.mockImplementation(async () => {
-      if (storedProfiles === undefined) {
+      if (name.includes('tones')) {
+        return JSON.stringify({description: 'A voice', id: 'tone-src', label: 'Tone A'})
+      }
+
+      if (name.includes('deps')) {
         const error = new Error('ENOENT') as Error & {code: string}
         error.code = 'ENOENT'
         throw error
       }
 
-      return storedProfiles
+      return brandFileContent
     })
 
-    writeFileMock.mockImplementation(async (_path, data) => {
-      storedProfiles = data as string
-    })
+    statMock.mockResolvedValue({isFile: () => true} as Awaited<ReturnType<typeof stat>>)
   })
 
   afterEach(() => {
-    process.env.COLUMNS = originalColumns
     vi.clearAllMocks()
     vi.unstubAllGlobals()
     storedProfiles = undefined
   })
 
-  const withProfile = (): void => {
+  const setProfile = (): void => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
   }
 
   it('errors when no default profile is set', async () => {
-    const {error} = await captureOutput(async () =>
-      BrandsImport.run(['--file', JSON.stringify([exportedBrand()]), '--force']),
-    )
+    const {error} = await captureOutput(async () => BrandsImport.run(['--file', './export.jsonl']))
     expect(error?.message).to.contain('No default profile is set')
   })
 
-  it('errors when the file contains no brands', async () => {
-    withProfile()
-    mockRoutedFetch({})
+  it('creates new brands and updates existing ones matched by label', async () => {
+    setProfile()
+    const fetchMock = mockFetch([{id: 'brand-existing', label: 'Existing brand', locale: 'en_US'}])
 
-    const {error} = await captureOutput(async () => BrandsImport.run(['--file', '[]', '--force']))
-    expect(error?.message).to.contain('No brands found')
+    const {stdout} = await captureOutput(async () => BrandsImport.run(['--file', './export.jsonl', '--force']))
+
+    expect(stdout).to.contain('1 created, 1 updated, 0 skipped, 0 failed')
+    const mutations = fetchMock.mock.calls.map(([, init]) => JSON.parse((init as {body: string}).body).query as string)
+    expect(mutations.some((q) => q.includes('CreateContentGenerationBrandVoice'))).toEqual(true)
+    expect(mutations.some((q) => q.includes('UpdateContentGenerationBrandVoice'))).toEqual(true)
   })
 
-  it('creates a new brand and returns a summary', async () => {
-    withProfile()
-    mockRoutedFetch({existingBrands: []})
+  it('errors when --with-dependencies is used without --dependencies-dir non-interactively', async () => {
+    setProfile()
+    mockFetch()
 
-    const {result} = await captureOutput<BrandImportSummary>(async () =>
-      BrandsImport.run(['--file', JSON.stringify([exportedBrand()]), '--force']),
+    const {error} = await captureOutput(async () =>
+      BrandsImport.run(['--file', './export.jsonl', '--with-dependencies']),
+    )
+    expect(error?.message).to.contain('--dependencies-dir flag is required')
+  })
+
+  it('imports referenced tones and remaps the brand tone id with --with-dependencies', async () => {
+    setProfile()
+    brandFileContent = JSON.stringify({label: 'Brand A', locale: 'en_US', tone: {id: 'tone-src'}})
+    const fetchMock = mockFetch()
+
+    const {stdout} = await captureOutput(async () =>
+      BrandsImport.run([
+        '--file',
+        './import-brands.jsonl',
+        '--with-dependencies',
+        '--dependencies-dir',
+        './deps',
+        '--force',
+      ]),
     )
 
-    expect(result?.total).to.equal(1)
-    expect(result?.created).to.equal(1)
-    expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(1)
-  })
+    expect(stdout).to.contain('Import summary')
 
-  it('updates an existing brand in place', async () => {
-    withProfile()
-    mockRoutedFetch({existingBrands: [hubBrand({id: 'brand-1', label: 'Acme Voice'})]})
-
-    const {result} = await captureOutput<BrandImportSummary>(async () =>
-      BrandsImport.run(['--file', JSON.stringify([exportedBrand()]), '--force']),
+    const calls = fetchMock.mock.calls.map(
+      ([, init]) => JSON.parse((init as {body: string}).body) as {query: string; variables: unknown},
     )
-
-    expect(result?.updated).to.equal(1)
-    expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
-    expect(fetchCallsMatching('updateContentGenerationBrandVoice')).to.have.length(1)
-  })
-
-  it('creates missing tones only when --with-dependencies is set', async () => {
-    withProfile()
-    mockRoutedFetch({existingBrands: [], existingTones: []})
-
-    const file = JSON.stringify([exportedBrand({tone: {description: 'Warm', label: 'Friendly'}})])
-
-    const {result} = await captureOutput<BrandImportSummary>(async () =>
-      BrandsImport.run(['--file', file, '--with-dependencies', '--force']),
-    )
-
-    expect(fetchCallsMatching('createContentGenerationTone')).to.have.length(1)
-    expect(result?.tonesCreated).to.equal(1)
-  })
-
-  it('does not create tones without --with-dependencies', async () => {
-    withProfile()
-    mockRoutedFetch({existingBrands: [], existingTones: []})
-
-    const file = JSON.stringify([exportedBrand({tone: {description: 'Warm', label: 'Friendly'}})])
-
-    const {result} = await captureOutput<BrandImportSummary>(async () => BrandsImport.run(['--file', file, '--force']))
-
-    expect(fetchCallsMatching('createContentGenerationTone')).to.have.length(0)
-    expect(result?.tonesCreated).to.equal(0)
-  })
-
-  it('updates a changed tone only when --with-dependencies is set', async () => {
-    withProfile()
-    mockRoutedFetch({
-      existingBrands: [hubBrand({id: 'brand-1', label: 'Acme Voice'})],
-      existingTones: [{description: 'Cold', id: 'tone-1', label: 'Friendly'}],
-    })
-
-    const file = JSON.stringify([exportedBrand({tone: {description: 'Warm', label: 'Friendly'}})])
-
-    const {result} = await captureOutput<BrandImportSummary>(async () =>
-      BrandsImport.run(['--file', file, '--with-dependencies', '--force']),
-    )
-
-    expect(fetchCallsMatching('updateContentGenerationTone')).to.have.length(1)
-    expect(fetchCallsMatching('createContentGenerationTone')).to.have.length(0)
-    expect(result?.tonesUpdated).to.equal(1)
-  })
-
-  it('does not update a tone without --with-dependencies', async () => {
-    withProfile()
-    mockRoutedFetch({
-      existingBrands: [hubBrand({id: 'brand-1', label: 'Acme Voice'})],
-      existingTones: [{description: 'Cold', id: 'tone-1', label: 'Friendly'}],
-    })
-
-    const file = JSON.stringify([exportedBrand({tone: {description: 'Warm', label: 'Friendly'}})])
-
-    const {result} = await captureOutput<BrandImportSummary>(async () => BrandsImport.run(['--file', file, '--force']))
-
-    expect(fetchCallsMatching('updateContentGenerationTone')).to.have.length(0)
-    expect(result?.tonesUpdated).to.equal(0)
-  })
-
-  it('skips a brand referencing a tone label duplicated on the hub', async () => {
-    withProfile()
-    mockRoutedFetch({
-      existingBrands: [],
-      existingTones: [
-        {description: 'Cold', id: 'tone-1', label: 'Friendly'},
-        {description: 'Warm', id: 'tone-2', label: 'Friendly'},
-      ],
-    })
-
-    const file = JSON.stringify([exportedBrand({tone: {description: 'Warm', id: 'tone-1', label: 'Friendly'}})])
-
-    const {result} = await captureOutput<BrandImportSummary>(async () =>
-      BrandsImport.run(['--file', file, '--with-dependencies', '--force']),
-    )
-
-    expect(result?.skipped).to.equal(1)
-    expect(result?.created).to.equal(0)
-    expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
-    expect(fetchCallsMatching('updateContentGenerationTone')).to.have.length(0)
-  })
-
-  it('imports a brand referencing a tone label duplicated on the hub without --with-dependencies', async () => {
-    withProfile()
-    mockRoutedFetch({
-      existingBrands: [],
-      existingTones: [
-        {description: 'Cold', id: 'tone-1', label: 'Friendly'},
-        {description: 'Warm', id: 'tone-2', label: 'Friendly'},
-      ],
-    })
-
-    const file = JSON.stringify([exportedBrand({tone: {description: 'Warm', id: 'tone-1', label: 'Friendly'}})])
-
-    const {result} = await captureOutput<BrandImportSummary>(async () => BrandsImport.run(['--file', file, '--force']))
-
-    expect(result?.created).to.equal(1)
-    expect(result?.skipped).to.equal(0)
-    expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(1)
-  })
-
-  it('skips brands referencing a tone label shared by different ids in the import file', async () => {
-    withProfile()
-    mockRoutedFetch({existingBrands: [], existingTones: []})
-
-    const file = JSON.stringify([
-      exportedBrand({label: 'One', tone: {description: 'Warm', id: 'tone-1', label: 'Friendly'}}),
-      exportedBrand({label: 'Two', tone: {description: 'Cold', id: 'tone-2', label: 'Friendly'}}),
-    ])
-
-    const {result} = await captureOutput<BrandImportSummary>(async () =>
-      BrandsImport.run(['--file', file, '--with-dependencies', '--force']),
-    )
-
-    expect(result?.skipped).to.equal(2)
-    expect(result?.created).to.equal(0)
-    expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
-  })
-
-  it('imports brands sharing a tone label backed by the same id in the import file', async () => {
-    withProfile()
-    mockRoutedFetch({existingBrands: [], existingTones: [{description: 'Warm', id: 'tone-1', label: 'Friendly'}]})
-
-    const file = JSON.stringify([
-      exportedBrand({label: 'One', tone: {description: 'Warm', id: 'tone-1', label: 'Friendly'}}),
-      exportedBrand({label: 'Two', tone: {description: 'Warm', id: 'tone-1', label: 'Friendly'}}),
-    ])
-
-    const {result} = await captureOutput<BrandImportSummary>(async () =>
-      BrandsImport.run(['--file', file, '--with-dependencies', '--force']),
-    )
-
-    expect(result?.created).to.equal(2)
-    expect(result?.skipped).to.equal(0)
-  })
-
-  it('does not mutate anything on a dry run', async () => {
-    withProfile()
-    mockRoutedFetch({existingBrands: []})
-
-    const {result} = await captureOutput<BrandImportSummary>(async () =>
-      BrandsImport.run(['--file', JSON.stringify([exportedBrand()]), '--dry-run', '--force']),
-    )
-
-    expect(result?.dryRun).to.equal(true)
-    expect(result?.created).to.equal(1)
-    expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
-  })
-
-  it('aborts when the user declines the confirmation', async () => {
-    withProfile()
-    mockRoutedFetch({existingBrands: []})
-    confirmMock.mockResolvedValue(false)
-
-    const {error} = await captureOutput(async () => BrandsImport.run(['--file', JSON.stringify([exportedBrand()])]))
-
-    expect(error?.message).to.contain('Aborted')
-    expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
-  })
-
-  it('skips all brands sharing a label duplicated in the import file', async () => {
-    withProfile()
-    mockRoutedFetch({existingBrands: []})
-
-    const file = JSON.stringify([exportedBrand({label: 'Acme Voice'}), exportedBrand({label: 'Acme Voice'})])
-
-    const {result} = await captureOutput<BrandImportSummary>(async () => BrandsImport.run(['--file', file, '--force']))
-
-    expect(result?.created).to.equal(0)
-    expect(result?.updated).to.equal(0)
-    expect(result?.skipped).to.equal(2)
-    expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
-    expect(fetchCallsMatching('updateContentGenerationBrandVoice')).to.have.length(0)
-  })
-
-  it('skips a brand whose label is duplicated in the existing hub data', async () => {
-    withProfile()
-    mockRoutedFetch({
-      existingBrands: [hubBrand({id: 'brand-1', label: 'Acme Voice'}), hubBrand({id: 'brand-2', label: 'Acme Voice'})],
-    })
-
-    const {result} = await captureOutput<BrandImportSummary>(async () =>
-      BrandsImport.run(['--file', JSON.stringify([exportedBrand({label: 'Acme Voice'})]), '--force']),
-    )
-
-    expect(result?.created).to.equal(0)
-    expect(result?.updated).to.equal(0)
-    expect(result?.skipped).to.equal(1)
-    expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
-    expect(fetchCallsMatching('updateContentGenerationBrandVoice')).to.have.length(0)
+    const brandCreate = calls.find((c) => c.query.includes('CreateContentGenerationBrandVoice'))
+    expect(brandCreate).toBeDefined()
+    expect(JSON.stringify(brandCreate?.variables)).to.contain('tone-tgt')
+    expect(calls.some((c) => c.query.includes('CreateContentGenerationTone'))).toEqual(true)
   })
 })

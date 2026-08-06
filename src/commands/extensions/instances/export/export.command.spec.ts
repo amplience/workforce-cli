@@ -185,4 +185,11 @@ describe('extensions instances export', () => {
     const {variables} = JSON.parse(firstInit.body) as {variables: Record<string, unknown>}
     expect(variables).to.include({hubId: 'hub-abc'})
   })
+
+  it('errors when --with-dependencies is set without --dependencies-outdir non-interactively', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+
+    const {error} = await captureOutput(async () => ExtensionsInstancesExport.run(['--with-dependencies']))
+    expect(error?.message).to.contain('--dependencies-outdir flag is required')
+  })
 })

@@ -1,166 +1,117 @@
 import {Flags} from '@oclif/core'
 
-import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
-import {FileLogger} from '../../../lib/file-logger.js'
-import {emitActionLog} from '../../../lib/import/action-log.js'
-import {forEachWithProgress} from '../../../lib/import/progress-loop.js'
-import {input} from '../../../lib/prompts.js'
-import {BrandImportSummary, buildImportSummary, formatResultLines, renderImportSummary} from './import.presenter.js'
-import {
-  BrandImportResult,
-  createImportContext,
-  fetchExistingBrands,
-  fetchExistingTones,
-  findAmbiguousToneLabels,
-  findDuplicateLabels,
-  ImportBrand,
-  importBrand,
-  parseBrands,
-} from './import.service.js'
+import type {BrandImportItem} from '../../../lib/import/importers/brand.js'
+import type {DependencyImportSummary} from '../../shared/import-summary.presenter.js'
 
-export default class BrandsImport extends BaseCommandWithProfile<typeof BrandsImport> {
-  static description = 'Import brands from a .json or .jsonl file into the hub assigned to the default profile'
+import {ImportBaseCommand, importFlags} from '../../../base-commands/import-base-command.js'
+import {rewriteReferences} from '../../../lib/flow-import/rewrite-references.js'
+import {orchestrate} from '../../../lib/import/orchestrate.js'
+import {input} from '../../../lib/prompts.js'
+import {renderDependencyImportSummary} from '../../shared/import-summary.presenter.js'
+import {buildDependencyStages, buildImporter} from '../../shared/import-transports.service.js'
+
+export default class BrandsImport extends ImportBaseCommand<typeof BrandsImport> {
+  static description =
+    'Import brands from a .json or .jsonl file into the hub assigned to the default profile. Pass --with-dependencies to also import the tones of voice each brand references.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl`,
-    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --with-dependencies`,
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl --dry-run`,
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl --force`,
+    `<%= config.bin %> <%= command.id %> --file ./brands.jsonl --with-dependencies --dependencies-dir ./deps`,
   ]
   static flags = {
-    'dry-run': Flags.boolean({
-      description: 'Preview the changes without applying them',
-      required: false,
-    }),
-    file: Flags.string({
-      char: 'F',
-      description: 'Path to a .json or .jsonl file, or the raw file contents, to import',
-      required: false,
-    }),
-    force: Flags.boolean({
-      char: 'f',
-      description: 'Skip the confirmation prompt',
-      required: false,
-    }),
-    'log-file': Flags.string({
-      description: 'Append the action log to this file, in addition to writing it to stderr',
-      required: false,
+    ...importFlags,
+    'dependencies-dir': Flags.string({
+      description: 'Directory to read brand dependencies from (required with --with-dependencies)',
     }),
     'with-dependencies': Flags.boolean({
-      description: 'Create or update the tones of voice referenced by the brands on the target hub',
-      required: false,
+      default: false,
+      description: 'Also import the tones of voice each brand references, from --dependencies-dir',
     }),
   }
 
-  async run(): Promise<BrandImportSummary> {
+  async run(): Promise<DependencyImportSummary> {
     const {hubId, token} = this.profile
+    const def = buildImporter('brand', token, hubId, new Set())
+
+    if (!this.flags['with-dependencies']) {
+      const summary = await this.runImport({def, entityNoun: 'brand'})
+      return {
+        dependencies: {},
+        dryRun: summary.dryRun,
+        parent: summary.counts,
+        parentKind: 'brands',
+        total: summary.total,
+      }
+    }
+
+    const dir = await this.resolveDependenciesDir()
+    const dryRun = this.flags['dry-run'] ?? false
 
     const {source, value: contents} = await this.resolveFlagFile('file', {
       prompt: () => input({message: 'Path to a .json or .jsonl file to import, or the file contents'}),
       required: true,
     })
-
-    const brands = this.parseBrandsContent(contents, source)
-    const total = brands.length
-    const brandWord = total === 1 ? 'brand' : 'brands'
-
-    const dryRun = this.flags['dry-run']
-    const withDependencies = this.flags['with-dependencies']
-
-    // Brands are matched by label rather than id, because ids are not stable
-    // across hubs. A label used by more than one brand — in the import file or on
-    // the hub — is ambiguous, so those brands are ignored rather than created or
-    // updated. The same applies to a brand's referenced tone, but only when
-    // --with-dependencies is set: a tone label shared by more than one tone id in
-    // the import data, or by more than one existing tone on the hub, is ambiguous,
-    // so brands referencing it are skipped. Without --with-dependencies the tone
-    // is ignored, so tone ambiguity does not block the brand.
-    const [
-      {byLabel: existingByLabel, duplicateLabels: duplicateExistingLabels},
-      {byLabel: tonesByLabel, duplicateLabels: duplicateExistingToneLabels},
-    ] = await this.withProgress('Loading existing brands and tones...', () =>
-      Promise.all([fetchExistingBrands(token, hubId), fetchExistingTones(token, hubId)]),
-    )
-
-    const duplicateImportLabels = findDuplicateLabels(brands)
-    const ambiguousImportToneLabels = findAmbiguousToneLabels(brands)
-
-    const hasAmbiguousTone = (brand: ImportBrand): boolean =>
-      withDependencies &&
-      brand.toneLabel !== undefined &&
-      (ambiguousImportToneLabels.has(brand.toneLabel) || duplicateExistingToneLabels.has(brand.toneLabel))
-
-    const isAmbiguous = (brand: ImportBrand): boolean =>
-      duplicateImportLabels.has(brand.label) || duplicateExistingLabels.has(brand.label) || hasAmbiguousTone(brand)
-
-    const importable = brands.filter((brand) => !isAmbiguous(brand))
-    const toUpdate = importable.filter((brand) => existingByLabel.has(brand.label)).length
-    const toCreate = importable.filter((brand) => !existingByLabel.has(brand.label)).length
-    const toSkip = total - toUpdate - toCreate
+    const brands = this.parseBrandsContent(def.parse, contents, source)
 
     if (!dryRun) {
       const confirmed = await this.confirm(
-        `You are about to create ${toCreate}, update ${toUpdate} and skip ${toSkip} brands. Are you sure?`,
+        `You are about to import ${brands.length} brand(s) and their dependencies. Are you sure?`,
       )
-
       if (!confirmed) {
         return this.error('Aborted', {exit: 1})
       }
     }
 
-    const context = createImportContext({
-      ambiguousImportToneLabels,
-      dryRun,
-      duplicateExistingLabels,
-      duplicateExistingToneLabels,
-      duplicateImportLabels,
-      existingByLabel,
-      hubId,
-      token,
-      tonesByLabel,
-      withDependencies,
-    })
-
-    const log = FileLogger.open(
-      this.flags['log-file'],
-      `${dryRun ? 'dry run: ' : ''}import ${total} brand(s) from ${source}`,
+    this.logToStderr(
+      `${dryRun ? 'Previewing import of' : 'Importing'} ${brands.length} brand(s) and their dependencies from ${source}...`,
     )
 
-    this.log(`${dryRun ? 'Previewing import of' : 'Importing'} ${total} ${brandWord} from ${source}...`)
-    this.log('')
+    const stages = await buildDependencyStages(token, hubId, dir, new Set())
+    const {idMap, stages: stageResults} = await orchestrate(stages, {dryRun})
 
-    const results = await forEachWithProgress<ImportBrand, BrandImportResult>(brands, {
-      label: (brand) => `Importing brand "${brand.label}"`,
-      onResult: (result, _item, _index, spinner) =>
-        emitActionLog({
-          failed: result.action === 'failed',
-          lines: formatResultLines(result, dryRun),
-          log,
-          spinner,
-        }),
-      process(brand) {
-        return importBrand(context, brand)
-      },
-    })
+    for (const stage of stageResults) {
+      for (const outcome of stage.outcomes) {
+        const label = outcome.label ?? outcome.sourceId ?? ''
+        if (outcome.action === 'skipped' && outcome.reason !== undefined) {
+          this.logToStderr(`Skipped ${stage.kind} "${label}" - ${outcome.reason}`)
+        } else if (outcome.action === 'failed' && outcome.error !== undefined) {
+          this.logToStderr(`Failed to import ${stage.kind} "${label}" - ${outcome.error}`)
+        }
+      }
+    }
 
-    await log?.close()
+    const rewritten = brands.map((brand) => rewriteReferences(brand, idMap))
+    const brandSummary = await this.importParsed(def, rewritten, {confirm: false, entityNoun: 'brand'})
 
-    const summary = buildImportSummary(results, {
+    const dependencies: DependencyImportSummary['dependencies'] = {}
+    for (const stage of stageResults) {
+      dependencies[stage.kind] = stage.counts
+    }
+
+    const summary: DependencyImportSummary = {
+      dependencies,
       dryRun,
-      tonesCreated: context.createdToneLabels.size,
-      tonesUpdated: context.updatedToneLabels.size,
-    })
+      parent: brandSummary.counts,
+      parentKind: 'brands',
+      total: brandSummary.total,
+    }
 
     this.log('')
-    this.log(renderImportSummary(summary))
+    this.log(renderDependencyImportSummary(summary))
 
     return summary
   }
 
-  private parseBrandsContent(contents: string, source: string): ImportBrand[] {
+  private parseBrandsContent(
+    parse: (contents: string) => BrandImportItem[],
+    contents: string,
+    source: string,
+  ): BrandImportItem[] {
     let brands
     try {
-      brands = parseBrands(contents)
+      brands = parse(contents)
     } catch (error) {
       return this.error(error instanceof Error ? error.message : `Could not parse ${source}`)
     }
@@ -170,5 +121,18 @@ export default class BrandsImport extends BaseCommandWithProfile<typeof BrandsIm
     }
 
     return brands
+  }
+
+  private async resolveDependenciesDir(): Promise<string> {
+    let dir = this.flags['dependencies-dir']
+    if (dir === undefined) {
+      if (!process.stderr.isTTY) {
+        return this.error('The --dependencies-dir flag is required when using --with-dependencies')
+      }
+
+      dir = await input({message: 'Directory to read dependencies from'})
+    }
+
+    return dir
   }
 }
