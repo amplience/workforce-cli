@@ -56,7 +56,8 @@ export function createResolvers(token: string, hubId: string): Resolvers {
     brand: lazyIndexResolver(() => fetchBrands(token, hubId)),
     'custom-template': (id) => fetchCustomTemplate(token, id),
     extension: (id) => fetchExtension(token, id),
-    'extension-instance': lazyIndexResolver(() => fetchExtensionInstancesForExport(token, hubId)),
+    // Source files are exported with the extension release, not the instance.
+    'extension-instance': lazyIndexResolver(() => fetchExtensionInstancesForExport(token, hubId, false)),
     'extension-release': (id) => fetchExtensionRelease(token, id),
     tone: lazyIndexResolver(() => fetchAllContentGenerationTones(token, hubId)),
     webhook: lazyIndexResolver(() => fetchAllWebhookListenersForExport(token, hubId)),
