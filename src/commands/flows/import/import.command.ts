@@ -1,147 +1,102 @@
 import {Flags} from '@oclif/core'
 
-import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
-import {Spinner} from '../../../lib/progress.js'
-import {confirm, input} from '../../../lib/prompts.js'
-import {createContentFlow, updateContentFlow} from '../flows.service.js'
-import {renderImportSummary} from './import.presenter.js'
-import {ImportFlow, ImportResult, ImportSummary, parseFlows} from './import.service.js'
+import type {ImportActionCounts} from '../../../types/import.js'
 
-export default class FlowsImport extends BaseCommandWithProfile<typeof FlowsImport> {
-  static description = 'Import content flows from a .json or .jsonl file into the hub assigned to the default profile'
+import {ImportBaseCommand, importFlags} from '../../../base-commands/import-base-command.js'
+import {rewriteFlowDefinition} from '../../../lib/flow-import/rewrite-references.js'
+import {orchestrate} from '../../../lib/import/orchestrate.js'
+import {input} from '../../../lib/prompts.js'
+import {FlowsImportSummary, renderFlowsImportSummary} from './import.presenter.js'
+import {ImportFlow, parseFlows} from './import.service.js'
+import {buildDependencyStages, buildFlowImporter} from './transports.service.js'
+
+export default class FlowsImport extends ImportBaseCommand<typeof FlowsImport> {
+  static description =
+    'Import content flows from a .json or .jsonl file into the hub assigned to the default profile. Pass --with-dependencies to also import the entities each flow depends on.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl`,
     `<%= config.bin %> <%= command.id %> --file ./export.json`,
-    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --replace`,
-    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --replace --force`,
+    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --dry-run`,
+    `<%= config.bin %> <%= command.id %> --file ./flows.jsonl --with-dependencies --dependencies-dir ./deps`,
   ]
   static flags = {
-    file: Flags.string({
-      char: 'F',
-      description: 'Path to a .json or .jsonl file, or the raw file contents, to import',
-      required: false,
+    ...importFlags,
+    'dependencies-dir': Flags.string({
+      description: 'Directory to read flow dependencies from (required with --with-dependencies)',
     }),
-    force: Flags.boolean({
-      char: 'f',
-      description: 'Skip the confirmation prompt',
-      required: false,
-    }),
-    replace: Flags.boolean({
-      allowNo: true,
-      char: 'r',
-      description: 'Replace flows that already exist on the hub',
-      required: false,
+    'with-dependencies': Flags.boolean({
+      default: false,
+      description: 'Also import the entities each flow depends on, from --dependencies-dir',
     }),
   }
 
-  async run(): Promise<ImportSummary> {
+  async run(): Promise<FlowsImportSummary> {
     const {hubId, token} = this.profile
+    const def = buildFlowImporter(token, hubId)
+    const dryRun = this.flags['dry-run'] ?? false
+
+    if (!this.flags['with-dependencies']) {
+      const summary = await this.runImport({def, entityNoun: 'flow'})
+      return {dependencies: {}, dryRun: summary.dryRun, flows: summary.counts, total: summary.total}
+    }
+
+    const dir = await this.resolveDependenciesDir()
 
     const {source, value: contents} = await this.resolveFlagFile('file', {
       prompt: () => input({message: 'Path to a .json or .jsonl file to import, or the file contents'}),
       required: true,
     })
-
     const flows = this.parseFlowsContent(contents, source)
 
-    const replace = await this.resolveFlagBoolean('replace', {
-      default: false,
-      prompt: () =>
-        confirm({
-          default: false,
-          message: 'Replace flows that already exist?',
-        }),
-    })
+    if (!dryRun) {
+      const confirmed = await this.confirm(
+        `You are about to import ${flows.length} flow(s) and their dependencies. Are you sure?`,
+      )
+      if (!confirmed) {
+        return this.error('Aborted', {exit: 1})
+      }
+    }
 
-    const total = flows.length
-    const toCreate = flows.filter((flow) => !flow.id).length
-    const toUpdate = replace ? total - toCreate : 0
-
-    const confirmed = await this.confirm(
-      `You are about to create ${toCreate} and update ${toUpdate} flows. Are you sure?`,
+    this.logToStderr(
+      `${dryRun ? 'Previewing import of' : 'Importing'} ${flows.length} flow(s) and their dependencies from ${source}...`,
     )
 
-    if (!confirmed) {
-      return this.error('Aborted', {exit: 1})
+    const stages = await buildDependencyStages(token, hubId, dir)
+    const {idMap, stages: stageResults} = await orchestrate(stages, {dryRun})
+
+    for (const stage of stageResults) {
+      for (const outcome of stage.outcomes) {
+        const label = outcome.label ?? outcome.sourceId ?? ''
+        if (outcome.action === 'skipped' && outcome.reason !== undefined) {
+          this.logToStderr(`Skipped ${stage.kind} "${label}" - ${outcome.reason}`)
+        } else if (outcome.action === 'failed' && outcome.error !== undefined) {
+          this.logToStderr(`Failed to import ${stage.kind} "${label}" - ${outcome.error}`)
+        }
+      }
     }
 
-    const results: ImportResult[] = []
+    for (const flow of flows) {
+      const {json, unmapped} = rewriteFlowDefinition(flow.flow, idMap)
+      flow.flow = json
+      for (const ref of unmapped) {
+        this.warn(`Unresolved ${ref.kind} dependency "${ref.id}" in flow "${flow.label}"`)
+      }
+    }
 
-    this.log(`Importing ${total} ${total === 1 ? 'flow' : 'flows'} from ${source}...`)
+    const flowSummary = await this.importParsed(def, flows, {confirm: false, entityNoun: 'flow'})
+
+    const dependencies: Record<string, ImportActionCounts> = {}
+    for (const stage of stageResults) {
+      dependencies[stage.kind] = stage.counts
+    }
+
+    const summary: FlowsImportSummary = {dependencies, dryRun, flows: flowSummary.counts, total: flowSummary.total}
+
     this.log('')
-
-    const spinner = new Spinner('').start()
-
-    for (let index = 0; index < total; index++) {
-      const percent = Math.round(((index + 1) / total) * 100)
-      const progress = `[${percent}%]`.padStart(6)
-      // eslint-disable-next-line no-await-in-loop
-      results.push(await this.importFlow({flow: flows[index], hubId, progress, replace, spinner, token}))
-    }
-
-    spinner.stop()
-
-    const summary: ImportSummary = {
-      created: results.filter((result) => result.action === 'created').length,
-      failed: results.filter((result) => result.action === 'failed').length,
-      results,
-      skipped: results.filter((result) => result.action === 'skipped').length,
-      total,
-      updated: results.filter((result) => result.action === 'updated').length,
-    }
-
-    this.log('')
-    this.log(renderImportSummary(summary))
+    this.log(renderFlowsImportSummary(summary))
 
     return summary
-  }
-
-  /**
-   * Import a single flow, creating it, updating it or skipping it based on
-   * whether it already exists and whether `replace` is set. Updates the spinner
-   * for transient progress and persists permanent lines for skips and errors.
-   */
-  private async importFlow(options: {
-    flow: ImportFlow
-    hubId: string
-    progress: string
-    replace: boolean
-    spinner: Spinner
-    token: string
-  }): Promise<ImportResult> {
-    const {flow, hubId, progress, replace, spinner, token} = options
-
-    if (flow.id && !replace) {
-      spinner.persist(`${progress} Skipping existing flow "${flow.id}" (use --replace to overwrite)`)
-      return {action: 'skipped', flow}
-    }
-
-    try {
-      if (flow.id) {
-        spinner.update(`${progress} Updating flow "${flow.id}"`)
-        await updateContentFlow(token, {
-          description: flow.description,
-          flow: flow.flow,
-          id: flow.id,
-          label: flow.label,
-        })
-        return {action: 'updated', flow}
-      }
-
-      spinner.update(`${progress} Creating flow "${flow.label}"`)
-      await createContentFlow(token, {
-        cmsHubId: hubId,
-        description: flow.description,
-        flow: flow.flow,
-        label: flow.label,
-      })
-      return {action: 'created', flow}
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      spinner.persist(`${progress} Failed to import flow "${flow.id ?? flow.label}": ${message}`)
-      return {action: 'failed', error: message, flow}
-    }
   }
 
   private parseFlowsContent(contents: string, source: string): ImportFlow[] {
@@ -157,5 +112,18 @@ export default class FlowsImport extends BaseCommandWithProfile<typeof FlowsImpo
     }
 
     return flows
+  }
+
+  private async resolveDependenciesDir(): Promise<string> {
+    let dir = this.flags['dependencies-dir']
+    if (dir === undefined) {
+      if (!process.stderr.isTTY) {
+        return this.error('The --dependencies-dir flag is required when using --with-dependencies')
+      }
+
+      dir = await input({message: 'Directory to read dependencies from'})
+    }
+
+    return dir
   }
 }
