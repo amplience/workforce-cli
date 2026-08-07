@@ -64,8 +64,16 @@ function transitiveRefs(kind: EntityKind, data: unknown): EntityRef[] {
  * found is skipped and reported in `missing` — resolution continues for the
  * remaining dependencies rather than aborting. (Errors thrown by a resolver,
  * e.g. network failures, still propagate.)
+ *
+ * `onProgress` is called after each id is processed with the running resolved
+ * count and the number still queued (the total isn't known upfront since
+ * transitive refs are discovered as resolution proceeds).
  */
-export async function resolveDependencies(seeds: EntityRef[], resolvers: Resolvers): Promise<ResolutionResult> {
+export async function resolveDependencies(
+  seeds: EntityRef[],
+  resolvers: Resolvers,
+  onProgress?: (resolved: number, queued: number) => void,
+): Promise<ResolutionResult> {
   const collection: DependencyCollection = new Map()
   const missing: EntityRef[] = []
   const processed = new Set<string>()
@@ -87,6 +95,7 @@ export async function resolveDependencies(seeds: EntityRef[], resolvers: Resolve
     // can still succeed with the dependencies that do resolve.
     if (data === undefined) {
       missing.push(ref)
+      onProgress?.(processed.size, queue.length)
       continue
     }
 
@@ -103,6 +112,8 @@ export async function resolveDependencies(seeds: EntityRef[], resolvers: Resolve
         queue.push(next)
       }
     }
+
+    onProgress?.(processed.size, queue.length)
   }
 
   return {collection, missing}
