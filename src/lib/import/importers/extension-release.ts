@@ -98,9 +98,9 @@ export function createExtensionReleaseImporter(
       label: item.label,
       ...(item.latest && {latest: true}),
       releaseNotes: item.releaseNotes ?? undefined,
-      // The API rejects updating source files on a release that is currently marked `latest`, so
-      // gate on the existing (target) release, not the import data.
-      ...(!existing.latest && {sourceFiles: item.sourceFiles}),
+      // The API only allows updating source files on a draft release, so gate on
+      // the existing (target) release's draft state, not the import data.
+      ...(existing.draft && item.sourceFiles !== undefined && {sourceFiles: item.sourceFiles}),
     }),
     decide,
     existingKey: (entity) => releaseKey(entity.extension.id, entity.label),
