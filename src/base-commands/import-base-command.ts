@@ -79,7 +79,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
   protected async importParsed<I, E extends {id: string}, C, U>(
     def: ImporterDefinition<I, E, C, U>,
     items: I[],
-    options: {confirm?: boolean; entityNoun: string},
+    options: {confirm?: boolean; entityNoun: string; log?: FileLogger},
   ): Promise<GenericImportSummary> {
     const {entityNoun} = options
     const flags = this.flags as ImportFlagValues
@@ -107,7 +107,10 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       }
     }
 
-    const log = FileLogger.open(flags['log-file'], `${dryRun ? 'dry run: ' : ''}import ${total} ${entityNoun}(s)`)
+    // A caller-supplied logger is shared across multiple phases (e.g. dependencies then flows) and is
+    // the caller's responsibility to close; otherwise this call owns its own header and lifecycle.
+    const log =
+      options.log ?? FileLogger.open(flags['log-file'], `${dryRun ? 'dry run: ' : ''}import ${total} ${entityNoun}(s)`)
     const counts = emptyCounts()
     const ctx = {
       cache: new Map<string, ImportOutcome>(),
@@ -129,7 +132,9 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       process: (item) => importItem(def, item, ctx, counts),
     })
 
-    await log?.close()
+    if (options.log === undefined) {
+      await log?.close()
+    }
 
     return {counts, dryRun, outcomes, total}
   }

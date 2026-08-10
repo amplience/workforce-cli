@@ -150,4 +150,36 @@ describe('orchestrate', () => {
     expect(childCreate).not.toHaveBeenCalled()
     expect(seenChildIds).toEqual(['__workforce-dry-run__:child-source'])
   })
+
+  it('calls onStageStart once per stage with its kind and item count', async () => {
+    const def = baseDefinition('thing', transport({create: vi.fn(async () => ({id: 't', label: 'a'}))}))
+    const stages: Stage[] = [
+      {
+        def: def as unknown as Stage['def'],
+        items: [
+          {id: 's1', label: 'a'},
+          {id: 's2', label: 'b'},
+        ],
+      },
+    ]
+
+    const onStageStart = vi.fn()
+    await orchestrate(stages, {dryRun: false, onStageStart})
+
+    expect(onStageStart).toHaveBeenCalledTimes(1)
+    expect(onStageStart).toHaveBeenCalledWith('thing', 2)
+  })
+
+  it('calls onResult once per item with its stage kind and outcome', async () => {
+    const def = baseDefinition('thing', transport({create: vi.fn(async () => ({id: 't', label: 'a'}))}))
+    const stages: Stage[] = [{def: def as unknown as Stage['def'], items: [{id: 's', label: 'a'}]}]
+
+    const onResult = vi.fn()
+    await orchestrate(stages, {dryRun: false, onResult})
+
+    expect(onResult).toHaveBeenCalledTimes(1)
+    const [kind, outcome] = onResult.mock.calls[0]
+    expect(kind).toEqual('thing')
+    expect(outcome).toMatchObject({action: 'created', label: 'a'})
+  })
 })

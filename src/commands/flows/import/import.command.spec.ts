@@ -1,5 +1,8 @@
 import {captureOutput} from '@oclif/test'
-import {readFile, stat} from 'node:fs/promises'
+import {readFileSync} from 'node:fs'
+import {mkdtemp, readFile, rm, stat} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import path from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {confirm, input} from '../../../lib/prompts.js'
@@ -65,6 +68,43 @@ function mockFetch(): ReturnType<typeof vi.fn> {
     if (query.includes('UpdateContentFlow')) {
       return {
         json: async () => ({data: {updateContentFlow: {id: existingFlowId}}}),
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+      }
+    }
+
+    if (query.includes('ListContentGenerationAudiences')) {
+      return {
+        json: async () => ({
+          data: {
+            node: {
+              contentGenerationAudiences: {
+                edges: [],
+                pageInfo: {endCursor: null, hasNextPage: false, hasPreviousPage: false, startCursor: null},
+              },
+            },
+          },
+        }),
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+      }
+    }
+
+    if (query.includes('CreateContentGenerationAudience')) {
+      return {
+        json: async () => ({
+          data: {
+            createContentGenerationAudience: {
+              ageRangeMax: 34,
+              ageRangeMin: 18,
+              gender: 'all',
+              id: 'audience-new',
+              label: 'New audience',
+            },
+          },
+        }),
         ok: true,
         status: 200,
         statusText: 'OK',
@@ -165,5 +205,65 @@ describe('flows import', () => {
 
     expect(error?.message).to.contain('--dependencies-dir flag is required')
     expect(input).not.toHaveBeenCalled()
+  })
+
+  it('logs dependency and flow outcomes to a single --log-file', async () => {
+    setProfile()
+    mockFetch()
+
+    const audienceJsonl = JSON.stringify({
+      ageRangeMax: 34,
+      ageRangeMin: 18,
+      gender: 'all',
+      id: 'src-audience',
+      label: 'New audience',
+    })
+
+    readFileMock.mockImplementation(async (filePath) => {
+      const requested = String(filePath)
+
+      if (requested.endsWith('credentials.json')) {
+        return storedProfiles as string
+      }
+
+      if (requested.endsWith('audiences.jsonl')) {
+        return audienceJsonl
+      }
+
+      if (requested.includes('deps')) {
+        const error = new Error('ENOENT') as Error & {code: string}
+        error.code = 'ENOENT'
+        throw error
+      }
+
+      return importFileContent
+    })
+
+    const logDir = await mkdtemp(path.join(tmpdir(), 'flows-import-'))
+    const logFile = path.join(logDir, 'run.log')
+
+    try {
+      await captureOutput(async () =>
+        FlowsImport.run([
+          '--file',
+          './export.jsonl',
+          '--with-dependencies',
+          '--dependencies-dir',
+          './deps',
+          '--log-file',
+          logFile,
+          '--force',
+        ]),
+      )
+
+      const contents = readFileSync(logFile, 'utf8')
+      expect(contents).toContain('import 2 flow(s) and dependencies from "./export.jsonl"')
+      expect(contents).toContain('Importing 1 audience(s)...')
+      expect(contents).toContain('Created audience "New audience"')
+      expect(contents).toContain('Updated flow "Existing label"')
+      expect(contents).toContain('Created flow "New label"')
+    } finally {
+      await rm(logDir, {force: true, recursive: true})
+    }
   })
 })
