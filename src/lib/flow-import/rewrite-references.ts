@@ -2,6 +2,7 @@ import type {EntityRef} from '../flow-export/entity-kinds.js'
 import type {IdMap} from '../import/id-map.js'
 
 import {extractReferences} from '../flow-export/extract-references.js'
+import {isUnresolvedId} from '../import/id-map.js'
 
 /**
  * Recursively replace every mapped source id inside a parsed value with its
@@ -61,7 +62,16 @@ export function rewriteFlowDefinition(flowJson: string, idMap: IdMap): {json: st
 
   // AI-model ids are global and stable across hubs, so they are deliberately
   // never remapped (absent from the id-map) and must not be reported as unresolved.
-  const unmapped = extractReferences(flowJson).filter((ref) => ref.kind !== 'ai-model' && !idMap.has(ref.id))
+  // A reference mapped to an `unresolved-` placeholder is still reported as
+  // unmapped so the caller can warn about the broken dependency.
+  const unmapped = extractReferences(flowJson).filter((ref) => {
+    if (ref.kind === 'ai-model') {
+      return false
+    }
+
+    const mapped = idMap.get(ref.id)
+    return mapped === undefined || isUnresolvedId(mapped)
+  })
   const rewritten = rewrite(parsed, idMap)
 
   return {json: JSON.stringify(rewritten), unmapped}

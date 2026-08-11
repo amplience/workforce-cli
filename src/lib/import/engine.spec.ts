@@ -124,6 +124,27 @@ describe('engine', () => {
       expect(outcome.reason).toContain('more than once in the import data')
     })
 
+    it('records an unresolved placeholder when a dependency is skipped', async () => {
+      const def = definition()
+      const ctx = makeContext({importAmbiguous: new Set(['a'])})
+
+      await importItem(def, {id: 'src', label: 'a'}, ctx, emptyCounts())
+
+      expect(ctx.idMap.get('src')).toEqual('__workforce-unresolved__:src')
+    })
+
+    it('records an unresolved placeholder when a dependency fails', async () => {
+      const create = vi.fn(async () => {
+        throw new Error('boom')
+      })
+      const def = definition({transport: transport({create})})
+      const ctx = makeContext()
+
+      await importItem(def, {id: 'src', label: 'a'}, ctx, emptyCounts())
+
+      expect(ctx.idMap.get('src')).toEqual('__workforce-unresolved__:src')
+    })
+
     it('returns the cached outcome for a repeated source id (import-once)', async () => {
       const create = vi.fn(async () => ({id: 'created-id', label: 'a'}))
       const def = definition({transport: transport({create})})

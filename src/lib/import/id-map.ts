@@ -20,6 +20,24 @@ export function isDryRunPlaceholderId(id: string): boolean {
 }
 
 /**
+ * Marks a target id that stands in for a dependency that could not be resolved
+ * (e.g. skipped or failed). Recording it in the id-map means dependants
+ * reference an obviously-broken id rather than the source hub's id, which —
+ * because node ids are global — would otherwise resolve to the wrong hub.
+ */
+const UNRESOLVED_ID_PREFIX = '__workforce-unresolved__:'
+
+/** A placeholder target id for a dependency that could not be resolved. */
+export function unresolvedId(sourceId: string): string {
+  return `${UNRESOLVED_ID_PREFIX}${sourceId}`
+}
+
+/** Whether an id is an unresolved placeholder produced by {@link unresolvedId}. */
+export function isUnresolvedId(id: string): boolean {
+  return id.startsWith(UNRESOLVED_ID_PREFIX)
+}
+
+/**
  * Record a source-id → target-id mapping. A no-op when either id is absent, so a
  * dry-run create (no target id yet) or a non-remappable entity is skipped safely.
  */

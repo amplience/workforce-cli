@@ -53,6 +53,17 @@ describe('rewrite-references', () => {
       expect(unmapped[0]).toMatchObject({id: toneSource, kind: 'tone'})
     })
 
+    it('reports references mapped to an unresolved placeholder and substitutes it', () => {
+      const idMap = new Map([[toneSource, `__workforce-unresolved__:${toneSource}`]])
+      const flowJson = JSON.stringify({steps: [{tone: toneSource}]})
+
+      const {json, unmapped} = rewriteFlowDefinition(flowJson, idMap)
+
+      expect(JSON.parse(json)).toEqual({steps: [{tone: `__workforce-unresolved__:${toneSource}`}]})
+      expect(unmapped).toHaveLength(1)
+      expect(unmapped[0]).toMatchObject({id: toneSource, kind: 'tone'})
+    })
+
     it('throws on malformed flow JSON', () => {
       expect(() => rewriteFlowDefinition('not json', new Map())).toThrow('not valid JSON')
     })

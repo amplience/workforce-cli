@@ -2,7 +2,7 @@ import type {ImportActionCounts} from '../../types/import.js'
 import type {Decision, ExistingIndex, ImportContext, ImporterDefinition, ImportOutcome} from './importer.js'
 
 import {tally} from './counts.js'
-import {dryRunPlaceholderId, recordId} from './id-map.js'
+import {dryRunPlaceholderId, recordId, unresolvedId} from './id-map.js'
 
 /**
  * Build a match index from the entities that already exist on the hub. A key
@@ -137,7 +137,16 @@ export async function importItem<I, E extends {id: string}, C, U>(
     result.targetId = dryRunPlaceholderId(sourceId)
   }
 
-  recordId(ctx.idMap, sourceId, result.targetId)
+  // A dependency that could not be resolved (skipped or failed, so no target id)
+  // is recorded under an `unresolved-` placeholder. Dependants then reference an
+  // obviously-broken id rather than the source hub's id, which — because node ids
+  // are global — would otherwise resolve to the wrong hub.
+  if (result.targetId === undefined && sourceId !== undefined) {
+    ctx.idMap.set(sourceId, unresolvedId(sourceId))
+  } else {
+    recordId(ctx.idMap, sourceId, result.targetId)
+  }
+
   tally(counts, result.action)
   if (sourceId !== undefined) {
     ctx.cache.set(sourceId, result)
