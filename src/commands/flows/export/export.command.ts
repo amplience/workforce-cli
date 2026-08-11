@@ -87,8 +87,10 @@ export default class FlowsExport extends BaseCommandWithProfile<typeof FlowsExpo
 
     const resolvers = createResolvers(this.profile.token, this.profile.hubId)
 
-    const {collection, missing} = await this.withProgress('Resolving dependencies...', () =>
-      resolveDependencies(seeds, resolvers),
+    const {collection, missing} = await this.withProgress('Resolving dependencies...', (update) =>
+      resolveDependencies(seeds, resolvers, (resolved, queued) =>
+        update(`Resolving dependencies... ${resolved} resolved, ${queued} queued`),
+      ),
     )
 
     for (const ref of missing) {
