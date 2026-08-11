@@ -1,5 +1,6 @@
 import {Flags} from '@oclif/core'
 
+import type {ImportOutcome} from '../../../lib/import/importer.js'
 import type {ImportActionCounts} from '../../../types/import.js'
 
 import {ImportBaseCommand, importFlags} from '../../../base-commands/import-base-command.js'
@@ -65,8 +66,13 @@ export default class FlowsImport extends ImportBaseCommand<typeof FlowsImport> {
     const stages = await buildDependencyStages(token, hubId, dir)
     const {idMap, stages: stageResults} = await orchestrate(stages, {dryRun})
 
+    const outcomeBySourceId = new Map<string, ImportOutcome>()
     for (const stage of stageResults) {
       for (const outcome of stage.outcomes) {
+        if (outcome.sourceId !== undefined) {
+          outcomeBySourceId.set(outcome.sourceId, outcome)
+        }
+
         const label = outcome.label ?? outcome.sourceId ?? ''
         if (outcome.action === 'skipped' && outcome.reason !== undefined) {
           this.logToStderr(`Skipped ${stage.kind} "${label}" - ${outcome.reason}`)
@@ -80,7 +86,8 @@ export default class FlowsImport extends ImportBaseCommand<typeof FlowsImport> {
       const {json, unmapped} = rewriteFlowDefinition(flow.flow, idMap)
       flow.flow = json
       for (const ref of unmapped) {
-        this.warn(`Unresolved ${ref.kind} dependency "${ref.id}" in flow "${flow.label}"`)
+        const reason = unresolvedReason(outcomeBySourceId.get(ref.id))
+        this.logToStderr(`Unresolved ${ref.kind} dependency "${ref.id}" in flow "${flow.label}" - ${reason}`)
       }
     }
 
@@ -126,4 +133,21 @@ export default class FlowsImport extends ImportBaseCommand<typeof FlowsImport> {
 
     return dir
   }
+}
+
+/** Explain why a flow reference could not be mapped to a target-hub id. */
+function unresolvedReason(outcome: ImportOutcome | undefined): string {
+  if (outcome === undefined) {
+    return 'not found in the dependency files'
+  }
+
+  if (outcome.action === 'skipped' && outcome.reason !== undefined) {
+    return outcome.reason
+  }
+
+  if (outcome.action === 'failed' && outcome.error !== undefined) {
+    return `import failed - ${outcome.error}`
+  }
+
+  return 'could not be mapped to the target hub'
 }
