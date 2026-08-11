@@ -37,6 +37,15 @@ function transitiveRefs(kind: EntityKind, data: unknown): EntityRef[] {
     return refs
   }
 
+  // A release belongs to an extension; follow it so the parent extension is
+  // exported too and the importer can remap the release's extension reference.
+  if (kind === 'extension-release') {
+    const release = data as {extension?: {id?: unknown}}
+    if (typeof release.extension?.id === 'string') {
+      return [{id: release.extension.id, kind: 'extension'}]
+    }
+  }
+
   if (kind === 'custom-template') {
     const template = data as {defaultModel?: null | {id?: unknown}}
     if (typeof template.defaultModel?.id === 'string') {
