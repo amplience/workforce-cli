@@ -3,8 +3,10 @@ import {Flags} from '@oclif/core'
 import type {ImportOutcome} from '../../../lib/import/importer.js'
 import type {ImportActionCounts} from '../../../types/import.js'
 
-import {ImportBaseCommand, importFlags} from '../../../base-commands/import-base-command.js'
+import {formatOutcomeLines, ImportBaseCommand, importFlags} from '../../../base-commands/import-base-command.js'
+import {FileLogger} from '../../../lib/file-logger.js'
 import {rewriteFlowDefinition} from '../../../lib/flow-import/rewrite-references.js'
+import {emitActionLog} from '../../../lib/import/action-log.js'
 import {orchestrate} from '../../../lib/import/orchestrate.js'
 import {input} from '../../../lib/prompts.js'
 import {FlowsImportSummary, renderFlowsImportSummary} from './import.presenter.js'
@@ -63,8 +65,27 @@ export default class FlowsImport extends ImportBaseCommand<typeof FlowsImport> {
       `${dryRun ? 'Previewing import of' : 'Importing'} ${flows.length} flow(s) and their dependencies from ${source}...`,
     )
 
+    const log = FileLogger.open(
+      this.flags['log-file'],
+      `${dryRun ? 'dry run: ' : ''}import ${flows.length} flow(s) and dependencies from ${source}`,
+    )
+
     const stages = await buildDependencyStages(token, hubId, dir)
-    const {idMap, stages: stageResults} = await orchestrate(stages, {dryRun})
+    const {idMap, stages: stageResults} = await orchestrate(stages, {
+      dryRun,
+      onResult: (kind, outcome, spinner) =>
+        emitActionLog({
+          failed: outcome.action === 'failed',
+          lines: formatOutcomeLines(outcome.label ?? '', kind, outcome, dryRun),
+          log,
+          spinner,
+        }),
+      onStageStart: (kind, total) => {
+        const message = `Importing ${total} ${kind}(s)...`
+        this.logToStderr(message)
+        log?.write([message])
+      },
+    })
 
     const outcomeBySourceId = new Map<string, ImportOutcome>()
     for (const stage of stageResults) {
@@ -91,7 +112,9 @@ export default class FlowsImport extends ImportBaseCommand<typeof FlowsImport> {
       }
     }
 
-    const flowSummary = await this.importParsed(def, flows, {confirm: false, entityNoun: 'flow'})
+    const flowSummary = await this.importParsed(def, flows, {confirm: false, entityNoun: 'flow', log})
+
+    await log?.close()
 
     const dependencies: Record<string, ImportActionCounts> = {}
     for (const stage of stageResults) {

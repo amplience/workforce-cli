@@ -3,8 +3,10 @@ import type {IdMap} from './id-map.js'
 import type {ExistingIndex, ImporterDefinition, ImportOutcome} from './importer.js'
 
 import {rewriteReferences} from '../flow-import/rewrite-references.js'
+import {Spinner} from '../progress.js'
 import {emptyCounts} from './counts.js'
 import {buildExistingIndex, findAmbiguousImportKeys, importItem} from './engine.js'
+import {forEachWithProgress} from './progress-loop.js'
 
 /** One dependency type's importer paired with its parsed items. */
 export type Stage = {
@@ -24,13 +26,21 @@ export type OrchestrationResult = {
   stages: StageResult[]
 }
 
+export type OrchestrateOptions = {
+  dryRun: boolean
+  /** Called after each item resolves, e.g. to log or persist a result line. */
+  onResult?: (kind: string, outcome: ImportOutcome, spinner: Spinner) => void
+  /** Called once per stage, before its items are processed. */
+  onStageStart?: (kind: string, total: number) => void
+}
+
 /**
  * Import an entity's dependency graph in order, sharing one id-map and one
  * import-once cache. Before each stage, every item's dependency references are
  * rewritten with the id-map accumulated so far, so an entity created/updated in
  * an earlier stage is referenced by its target id here.
  */
-export async function orchestrate(stages: Stage[], options: {dryRun: boolean}): Promise<OrchestrationResult> {
+export async function orchestrate(stages: Stage[], options: OrchestrateOptions): Promise<OrchestrationResult> {
   const idMap: IdMap = new Map()
   const cache = new Map<string, ImportOutcome>()
   const results: StageResult[] = []
@@ -48,18 +58,15 @@ export async function orchestrate(stages: Stage[], options: {dryRun: boolean}): 
     const index = await loadIndex(def, items)
     const importAmbiguous = findAmbiguousImportKeys(items, def.matchKey, def.sourceId)
     const counts = emptyCounts()
-    const outcomes: ImportOutcome[] = []
 
-    for (const item of items) {
-      // eslint-disable-next-line no-await-in-loop
-      const outcome = await importItem(
-        def,
-        item,
-        {cache, dryRun: options.dryRun, idMap, importAmbiguous, index},
-        counts,
-      )
-      outcomes.push(outcome)
-    }
+    options.onStageStart?.(def.kind, items.length)
+
+    // eslint-disable-next-line no-await-in-loop
+    const outcomes = await forEachWithProgress<unknown, ImportOutcome>(items, {
+      label: (item) => `Importing ${def.kind} "${def.label(item)}"`,
+      onResult: (outcome, _item, _index, spinner) => options.onResult?.(def.kind, outcome, spinner),
+      process: (item) => importItem(def, item, {cache, dryRun: options.dryRun, idMap, importAmbiguous, index}, counts),
+    })
 
     results.push({counts, kind: def.kind, outcomes})
   }
