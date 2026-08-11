@@ -111,4 +111,43 @@ describe('orchestrate', () => {
     // loadExisting must see the child's target id (remapped), not the source id.
     expect(seenChildIds).toEqual(['child-target'])
   })
+
+  it('remaps a dry-run created child to a placeholder so a later stage does not see the source id', async () => {
+    const childCreate = vi.fn(async () => ({id: 'child-target', label: 'child'}))
+    const childDef = baseDefinition('child', transport({create: childCreate}))
+
+    const seenChildIds: string[] = []
+    const parentDef: ImporterDefinition<Parent, Entity> = {
+      buildCreate: (item) => ({childId: item.childId, label: item.label}),
+      buildUpdate: (item, existing) => ({childId: item.childId, id: existing.id, label: item.label}),
+      existingKey: (entity) => entity.label,
+      kind: 'parent',
+      label: (item) => item.label,
+      async loadExisting(items) {
+        for (const item of items) seenChildIds.push(item.childId)
+        return {get() {}, isAmbiguous: () => false}
+      },
+      matchKey: (item) => item.label,
+      parse: () => [],
+      sourceId: (item) => item.id,
+      transport: transport() as unknown as ImporterTransport<Entity>,
+    }
+
+    const stages: Stage[] = [
+      {def: childDef as unknown as Stage['def'], items: [{id: 'child-source', label: 'child'}]},
+      {
+        def: parentDef as unknown as Stage['def'],
+        items: [{childId: 'child-source', id: 'parent-source', label: 'parent'}],
+      },
+    ]
+
+    await orchestrate(stages, {dryRun: true})
+
+    // Nothing is created in a dry run, so the child has no real target id. It must
+    // still be remapped (to a placeholder) so the parent's loadExisting does not
+    // fall back to the source id — which, with global node ids, would resolve to
+    // the source entity and misreport a new child as an update.
+    expect(childCreate).not.toHaveBeenCalled()
+    expect(seenChildIds).toEqual(['__workforce-dry-run__:child-source'])
+  })
 })

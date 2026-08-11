@@ -144,7 +144,9 @@ describe('engine', () => {
       const outcome = await importItem(def, {id: 'src', label: 'a'}, makeContext({dryRun: true}), counts)
 
       expect(outcome.action).toEqual('created')
-      expect(outcome.targetId).toBeUndefined()
+      // A dry-run create has no real target id, so a placeholder stands in for it
+      // to keep dependant references from falling back to the source id.
+      expect(outcome.targetId).toEqual('__workforce-dry-run__:src')
       expect(counts.created).toEqual(1)
       expect(create).not.toHaveBeenCalled()
     })

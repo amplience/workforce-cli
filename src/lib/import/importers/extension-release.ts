@@ -2,6 +2,7 @@ import type {ExtensionRelease, ExtensionReleaseSourceFile} from '../../../types/
 import type {Decision, ExistingIndex, ImporterDefinition, ImporterTransport} from '../importer.js'
 
 import {buildExistingIndex} from '../engine.js'
+import {isDryRunPlaceholderId} from '../id-map.js'
 
 /** An extension release as read from an exported dependency file. */
 export type ReleaseImportItem = {
@@ -59,12 +60,22 @@ export function createExtensionReleaseImporter(
 ): ImporterDefinition<ReleaseImportItem, ExtensionRelease, ReleaseCreateInput, ReleaseUpdateInput> {
   async function loadExisting(items: ReleaseImportItem[]): Promise<ExistingIndex<ExtensionRelease>> {
     const extensionIds = [...new Set(items.map((item) => item.extension.id))].filter(
-      (id) => !globalExtensionIds.has(id),
+      // A placeholder id belongs to an extension "created" earlier in this dry
+      // run; it exists on neither hub, so it can have no existing releases.
+      (id) => !globalExtensionIds.has(id) && !isDryRunPlaceholderId(id),
     )
     const releases: ExtensionRelease[] = []
     for (const extensionId of extensionIds) {
-      // eslint-disable-next-line no-await-in-loop
-      releases.push(...(await listReleases(extensionId)))
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        releases.push(...(await listReleases(extensionId)))
+      } catch (error) {
+        // Best-effort: an extension whose releases cannot be listed is treated as
+        // having none (its releases are created rather than matched), so warn and
+        // carry on rather than failing the whole import.
+        const detail = error instanceof Error ? error.message : String(error)
+        process.stderr.write(`Warning: Could not load existing releases for extension "${extensionId}" - ${detail}\n`)
+      }
     }
 
     return buildExistingIndex(releases, (release) => releaseKey(release.extension.id, release.label))

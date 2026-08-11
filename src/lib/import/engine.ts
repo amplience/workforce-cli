@@ -2,7 +2,7 @@ import type {ImportActionCounts} from '../../types/import.js'
 import type {Decision, ExistingIndex, ImportContext, ImporterDefinition, ImportOutcome} from './importer.js'
 
 import {tally} from './counts.js'
-import {recordId} from './id-map.js'
+import {dryRunPlaceholderId, recordId} from './id-map.js'
 
 /**
  * Build a match index from the entities that already exist on the hub. A key
@@ -127,6 +127,15 @@ export async function importItem<I, E extends {id: string}, C, U>(
   const key = def.matchKey(item)
   const outcome = await resolveOutcome(def, item, key, ctx)
   const result: ImportOutcome = {...outcome, label: def.label(item), sourceId}
+
+  // In a dry run nothing is created, so a created entity has no real target id.
+  // Record a synthetic placeholder so dependants treat it as brand new; without
+  // one the reference falls back to the unmapped source id, which — because node
+  // ids are global — resolves to the source entity and is misreported (e.g. a
+  // new release matched against the source hub and reported as an update).
+  if (ctx.dryRun && result.action === 'created' && result.targetId === undefined && sourceId !== undefined) {
+    result.targetId = dryRunPlaceholderId(sourceId)
+  }
 
   recordId(ctx.idMap, sourceId, result.targetId)
   tally(counts, result.action)
