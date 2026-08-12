@@ -55,20 +55,30 @@ export async function orchestrate(stages: Stage[], options: OrchestrateOptions):
     // that are valid on the target hub. Safe because stages are ordered so an item
     // never references another item in the same stage.
     const items = stage.items.map((item) => rewriteReferences(item, idMap))
-
-    // eslint-disable-next-line no-await-in-loop
-    const index = await loadIndex(def, items)
     const importAmbiguous = findAmbiguousImportKeys(items, def.matchKey, def.sourceId)
     const counts = emptyCounts()
 
     options.onStageStart?.(def.kind, items.length)
 
-    // eslint-disable-next-line no-await-in-loop
-    const outcomes = await forEachWithProgress<unknown, ImportOutcome>(items, {
-      label: (item) => `Importing ${def.kind} "${def.label(item)}"`,
-      onResult: (outcome, _item, _index, spinner) => options.onResult?.(def.kind, outcome, spinner),
-      process: (item) => importItem(def, item, {cache, dryRun: options.dryRun, idMap, importAmbiguous, index}, counts),
-    })
+    // One spinner spans loadIndex and item processing so a rate-limit wait during
+    // either phase is still shown, instead of the terminal going silent.
+    const spinner = new Spinner('').start()
+    let outcomes: ImportOutcome[]
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      const index = await loadIndex(def, items)
+
+      // eslint-disable-next-line no-await-in-loop
+      outcomes = await forEachWithProgress<unknown, ImportOutcome>(items, {
+        label: (item) => `Importing ${def.kind} "${def.label(item)}"`,
+        onResult: (outcome, _item, _index, itemSpinner) => options.onResult?.(def.kind, outcome, itemSpinner),
+        process: (item) =>
+          importItem(def, item, {cache, dryRun: options.dryRun, idMap, importAmbiguous, index}, counts),
+        spinner,
+      })
+    } finally {
+      spinner.stop()
+    }
 
     options.onStageEnd?.(def.kind, items.length)
 
