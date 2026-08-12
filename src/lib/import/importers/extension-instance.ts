@@ -28,6 +28,14 @@ export type InstanceUpdateInput = {
 }
 export type InstanceTransport = ImporterTransport<ExtensionInstance, InstanceCreateInput, InstanceUpdateInput>
 
+/**
+ * Instance labels are only unique within a single extension — two instances of
+ * different extensions can share a label (e.g. "v1.0.0"). The match key is
+ * therefore scoped by the (remapped) `extension.id` so those are not treated as
+ * duplicates of one another.
+ */
+const instanceKey = (extensionId: string, label: string): string => `${extensionId}:${label}`
+
 function toItem(parsed: unknown, location: string): InstanceImportItem {
   const data = parsed as InstanceImportItem
   if (
@@ -42,8 +50,9 @@ function toItem(parsed: unknown, location: string): InstanceImportItem {
 }
 
 /**
- * Importer for extension instances — matched by label. The `extension.id` and
- * `extensionRelease.id` references are remapped by the orchestrator before the
+ * Importer for extension instances — matched by `extension.id` and label
+ * together, since a label is only unique within its extension. The `extension.id`
+ * and `extensionRelease.id` references are remapped by the orchestrator before the
  * payload is built; `env` (which may contain secret placeholders) is sent as-is.
  */
 export function createExtensionInstanceImporter(
@@ -67,10 +76,10 @@ export function createExtensionInstanceImporter(
       id: existing.id,
       label: item.label,
     }),
-    existingKey: (entity) => entity.label,
+    existingKey: (entity) => instanceKey(entity.extension.id, entity.label),
     kind: 'extension-instance',
     label: (item) => item.label,
-    matchKey: (item) => item.label,
+    matchKey: (item) => instanceKey(item.extension.id, item.label),
     parse,
     sourceId: (item) => item.id,
     transport,
