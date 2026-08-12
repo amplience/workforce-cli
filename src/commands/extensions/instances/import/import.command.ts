@@ -87,6 +87,10 @@ export default class ExtensionsInstancesImport extends ImportBaseCommand<typeof 
           this.logToStderr(`Failed to import ${stage.kind} "${label}" - ${outcome.error}`)
         }
       }
+
+      for (const ref of stage.unresolved) {
+        this.logToStderr(`Unresolved ${ref.kind} dependency "${ref.id}" in ${stage.kind} "${ref.from}" - ${ref.reason}`)
+      }
     }
 
     const rewritten = instances.map((instance) => rewriteReferences(instance, idMap))

@@ -5,6 +5,7 @@ import type {EntityKind} from '../../lib/flow-export/entity-kinds.js'
 import type {Stage} from '../../lib/import/orchestrate.js'
 import type {AIModel} from '../../types/ai-models.js'
 import type {Extension, ExtensionRelease} from '../../types/extensions.js'
+import type {Flow} from '../../types/flows.js'
 
 import {ENTITY_FILE_BASENAME} from '../../lib/flow-export/entity-kinds.js'
 import {createAiModelImporter, toAiModelItem} from '../../lib/import/importers/ai-model.js'
@@ -14,6 +15,7 @@ import {createCustomTemplateImporter, toTemplateItem} from '../../lib/import/imp
 import {createExtensionInstanceImporter, toInstanceItem} from '../../lib/import/importers/extension-instance.js'
 import {createExtensionReleaseImporter, toReleaseItem} from '../../lib/import/importers/extension-release.js'
 import {createExtensionImporter, toExtensionItem} from '../../lib/import/importers/extension.js'
+import {createFlowImporter, FlowImportItem} from '../../lib/import/importers/flow.js'
 import {createToneImporter, toToneItem} from '../../lib/import/importers/tone.js'
 import {createWebhookImporter, toWebhookItem} from '../../lib/import/importers/webhook.js'
 import {parseImportFile} from '../../lib/import/parse-import-file.js'
@@ -40,6 +42,8 @@ import {
   fetchExtensionReleases,
   updateExtensionRelease,
 } from '../extensions/releases/releases.service.js'
+import {createContentFlow, fetchAllContentFlows, updateContentFlow} from '../flows/flows.service.js'
+import {parseFlows} from '../flows/import/import.service.js'
 import {
   createContentGenerationTone,
   fetchAllContentGenerationTones,
@@ -389,4 +393,27 @@ export async function buildDependencyStages(
   }
 
   return stages
+}
+
+/** Build the flow importer wired to the flow service for the given hub. */
+export function buildFlowImporter(token: string, hubId: string) {
+  return createFlowImporter(
+    {
+      create: (input) => createContentFlow(token, input) as Promise<Flow>,
+      list: () => fetchAllContentFlows(token, hubId),
+      update: (input) => updateContentFlow(token, input) as Promise<Flow>,
+    },
+    hubId,
+    parseFlows as (contents: string) => FlowImportItem[],
+  )
+}
+
+/**
+ * Build the ordered dependency stages from the folder produced by
+ * `flows export --with-dependencies`. The externally-managed extension ids are
+ * derived from the folder's extension-instance file.
+ */
+export async function buildDependencyStagesFromDir(token: string, hubId: string, dir: string): Promise<Stage[]> {
+  const globalExtensionIds = await computeGlobalExtensionIds(dir)
+  return buildDependencyStages(token, hubId, dir, globalExtensionIds)
 }

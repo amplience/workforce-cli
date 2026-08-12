@@ -2,10 +2,12 @@ import type {ImportActionCounts} from '../../types/import.js'
 import type {IdMap} from './id-map.js'
 import type {ExistingIndex, ImporterDefinition, ImportOutcome} from './importer.js'
 
+import {collectReferences} from '../flow-export/extract-references.js'
 import {rewriteReferences} from '../flow-import/rewrite-references.js'
 import {Spinner} from '../progress.js'
 import {emptyCounts} from './counts.js'
 import {buildExistingIndex, findAmbiguousImportKeys, importItem} from './engine.js'
+import {isUnresolvedId} from './id-map.js'
 import {forEachWithProgress} from './progress-loop.js'
 
 /** One dependency type's importer paired with its parsed items. */
@@ -15,14 +17,29 @@ export type Stage = {
   items: unknown[]
 }
 
+/** A dependency reference an item makes that could not be mapped to a target-hub id. */
+export type UnresolvedReference = {
+  /** The label of the item that references the unresolved dependency. */
+  from: string
+  /** The (source) id of the unresolved dependency. */
+  id: string
+  /** The kind of the unresolved dependency. */
+  kind: string
+  /** A human-readable explanation of why it could not be resolved. */
+  reason: string
+}
+
 export type StageResult = {
   counts: ImportActionCounts
   kind: string
   outcomes: ImportOutcome[]
+  unresolved: UnresolvedReference[]
 }
 
 export type OrchestrationResult = {
   idMap: IdMap
+  /** Every processed item's outcome, indexed by its source id, for reason lookups. */
+  outcomeBySourceId: Map<string, ImportOutcome>
   stages: StageResult[]
 }
 
@@ -43,6 +60,7 @@ export type OrchestrateOptions = {
 export async function orchestrate(stages: Stage[], options: OrchestrateOptions): Promise<OrchestrationResult> {
   const idMap: IdMap = new Map()
   const cache = new Map<string, ImportOutcome>()
+  const outcomeBySourceId = new Map<string, ImportOutcome>()
   const results: StageResult[] = []
 
   for (const stage of stages) {
@@ -68,10 +86,76 @@ export async function orchestrate(stages: Stage[], options: OrchestrateOptions):
       process: (item) => importItem(def, item, {cache, dryRun: options.dryRun, idMap, importAmbiguous, index}, counts),
     })
 
-    results.push({counts, kind: def.kind, outcomes})
+    for (const outcome of outcomes) {
+      if (outcome.sourceId !== undefined) {
+        outcomeBySourceId.set(outcome.sourceId, outcome)
+      }
+    }
+
+    const unresolved = collectUnresolvedReferences(stage.items, def, idMap, outcomeBySourceId)
+
+    results.push({counts, kind: def.kind, outcomes, unresolved})
   }
 
-  return {idMap, stages: results}
+  return {idMap, outcomeBySourceId, stages: results}
+}
+
+/**
+ * The dependency references an item makes that could not be mapped to a
+ * target-hub id: those absent from the id-map (their type was never imported) or
+ * mapped to an `unresolved-` placeholder (the dependency was skipped or failed).
+ * `ai-model` ids are global and stable across hubs, so they are never remapped
+ * and must not be reported. An item's own id is excluded so an item that was
+ * itself skipped or failed is not reported as referencing itself.
+ */
+function collectUnresolvedReferences(
+  items: unknown[],
+  def: ImporterDefinition<unknown, {id: string}, unknown, unknown>,
+  idMap: IdMap,
+  outcomeBySourceId: Map<string, ImportOutcome>,
+): UnresolvedReference[] {
+  const unresolved: UnresolvedReference[] = []
+
+  for (const item of items) {
+    const ownId = def.sourceId(item)
+
+    for (const ref of collectReferences(item)) {
+      if (ref.kind === 'ai-model' || ref.id === ownId) {
+        continue
+      }
+
+      const mapped = idMap.get(ref.id)
+      if (mapped !== undefined && !isUnresolvedId(mapped)) {
+        continue
+      }
+
+      unresolved.push({
+        from: def.label(item),
+        id: ref.id,
+        kind: ref.kind,
+        reason: unresolvedReason(outcomeBySourceId.get(ref.id)),
+      })
+    }
+  }
+
+  return unresolved
+}
+
+/** Explain why a dependency reference could not be mapped to a target-hub id. */
+export function unresolvedReason(outcome: ImportOutcome | undefined): string {
+  if (outcome === undefined) {
+    return 'not found in the dependency files'
+  }
+
+  if (outcome.action === 'skipped' && outcome.reason !== undefined) {
+    return outcome.reason
+  }
+
+  if (outcome.action === 'failed' && outcome.error !== undefined) {
+    return `import failed - ${outcome.error}`
+  }
+
+  return 'could not be mapped to the target hub'
 }
 
 function loadIndex(

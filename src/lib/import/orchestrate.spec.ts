@@ -9,6 +9,8 @@ type Entity = {id: string; label: string}
 /** A parent entity referencing a child by the child's (source) id. */
 type Parent = {childId: string; id: string; label: string}
 
+const encode = (value: string): string => Buffer.from(value).toString('base64')
+
 function transport(overrides: Partial<ImporterTransport<Entity>> = {}): ImporterTransport<Entity> {
   return {
     create: vi.fn(async () => ({id: 'unused', label: 'x'})),
@@ -181,5 +183,70 @@ describe('orchestrate', () => {
     const [kind, outcome] = onResult.mock.calls[0]
     expect(kind).toEqual('thing')
     expect(outcome).toMatchObject({action: 'created', label: 'a'})
+  })
+
+  it('reports a stage item that references a dependency that failed to import', async () => {
+    const extensionId = encode('Extension:e1')
+    const childDef = baseDefinition(
+      'extension',
+      transport({
+        create: vi.fn(async () => {
+          throw new Error('boom')
+        }),
+      }),
+    )
+    const instanceDef = baseDefinition('extension-instance', transport())
+
+    const stages: Stage[] = [
+      {def: childDef as unknown as Stage['def'], items: [{id: extensionId, label: 'ext'}]},
+      {
+        def: instanceDef as unknown as Stage['def'],
+        items: [{childId: extensionId, id: encode('ExtensionInstance:i1'), label: 'instance'}],
+      },
+    ]
+
+    const {stages: results} = await orchestrate(stages, {dryRun: false})
+
+    expect(results[0].unresolved).toEqual([])
+    expect(results[1].unresolved).toEqual([
+      {from: 'instance', id: extensionId, kind: 'extension', reason: 'import failed - boom'},
+    ])
+  })
+
+  it('reports a reference whose dependency type was never imported', async () => {
+    const toneId = encode('ContentGenerationTone:t1')
+    const brandDef = baseDefinition('brand', transport({create: vi.fn(async () => ({id: 'brand-target', label: 'b'}))}))
+
+    const stages: Stage[] = [
+      {
+        def: brandDef as unknown as Stage['def'],
+        items: [{childId: toneId, id: encode('ContentGenerationBrandVoice:b1'), label: 'brand'}],
+      },
+    ]
+
+    const {stages: results} = await orchestrate(stages, {dryRun: false})
+
+    expect(results[0].unresolved).toEqual([
+      {from: 'brand', id: toneId, kind: 'tone', reason: 'not found in the dependency files'},
+    ])
+  })
+
+  it('does not report ai-model references, which are global and never remapped', async () => {
+    const modelId = encode('ContentGenerationModel:m1')
+    const templateDef = baseDefinition(
+      'custom-template',
+      transport({create: vi.fn(async () => ({id: 'ct-target', label: 'a'}))}),
+    )
+
+    const stages: Stage[] = [
+      {
+        def: templateDef as unknown as Stage['def'],
+        items: [{childId: modelId, id: encode('ContentGenerationBriefTemplate:t1'), label: 'a'}],
+      },
+    ]
+
+    const {stages: results} = await orchestrate(stages, {dryRun: false})
+
+    expect(results[0].unresolved).toEqual([])
   })
 })

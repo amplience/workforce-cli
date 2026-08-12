@@ -80,6 +80,10 @@ export default class BrandsImport extends ImportBaseCommand<typeof BrandsImport>
           this.logToStderr(`Failed to import ${stage.kind} "${label}" - ${outcome.error}`)
         }
       }
+
+      for (const ref of stage.unresolved) {
+        this.logToStderr(`Unresolved ${ref.kind} dependency "${ref.id}" in ${stage.kind} "${ref.from}" - ${ref.reason}`)
+      }
     }
 
     const rewritten = brands.map((brand) => rewriteReferences(brand, idMap))

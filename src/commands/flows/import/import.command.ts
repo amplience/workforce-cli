@@ -1,17 +1,16 @@
 import {Flags} from '@oclif/core'
 
-import type {ImportOutcome} from '../../../lib/import/importer.js'
 import type {ImportActionCounts} from '../../../types/import.js'
 
 import {formatOutcomeLines, ImportBaseCommand, importFlags} from '../../../base-commands/import-base-command.js'
 import {FileLogger} from '../../../lib/file-logger.js'
 import {rewriteFlowDefinition} from '../../../lib/flow-import/rewrite-references.js'
 import {emitActionLog} from '../../../lib/import/action-log.js'
-import {orchestrate} from '../../../lib/import/orchestrate.js'
+import {orchestrate, unresolvedReason} from '../../../lib/import/orchestrate.js'
 import {input} from '../../../lib/prompts.js'
+import {buildDependencyStagesFromDir, buildFlowImporter} from '../../shared/import-transports.service.js'
 import {FlowsImportSummary, renderFlowsImportSummary} from './import.presenter.js'
 import {ImportFlow, parseFlows} from './import.service.js'
-import {buildDependencyStages, buildFlowImporter} from './transports.service.js'
 
 export default class FlowsImport extends ImportBaseCommand<typeof FlowsImport> {
   static description =
@@ -70,8 +69,12 @@ export default class FlowsImport extends ImportBaseCommand<typeof FlowsImport> {
       `${dryRun ? 'dry run: ' : ''}import ${flows.length} flow(s) and dependencies from ${source}`,
     )
 
-    const stages = await buildDependencyStages(token, hubId, dir)
-    const {idMap, stages: stageResults} = await orchestrate(stages, {
+    const stages = await buildDependencyStagesFromDir(token, hubId, dir)
+    const {
+      idMap,
+      outcomeBySourceId,
+      stages: stageResults,
+    } = await orchestrate(stages, {
       dryRun,
       onResult: (kind, outcome, spinner) =>
         emitActionLog({
@@ -87,19 +90,18 @@ export default class FlowsImport extends ImportBaseCommand<typeof FlowsImport> {
       },
     })
 
-    const outcomeBySourceId = new Map<string, ImportOutcome>()
     for (const stage of stageResults) {
       for (const outcome of stage.outcomes) {
-        if (outcome.sourceId !== undefined) {
-          outcomeBySourceId.set(outcome.sourceId, outcome)
-        }
-
         const label = outcome.label ?? outcome.sourceId ?? ''
         if (outcome.action === 'skipped' && outcome.reason !== undefined) {
           this.logToStderr(`Skipped ${stage.kind} "${label}" - ${outcome.reason}`)
         } else if (outcome.action === 'failed' && outcome.error !== undefined) {
           this.logToStderr(`Failed to import ${stage.kind} "${label}" - ${outcome.error}`)
         }
+      }
+
+      for (const ref of stage.unresolved) {
+        this.logToStderr(`Unresolved ${ref.kind} dependency "${ref.id}" in ${stage.kind} "${ref.from}" - ${ref.reason}`)
       }
     }
 
@@ -156,21 +158,4 @@ export default class FlowsImport extends ImportBaseCommand<typeof FlowsImport> {
 
     return dir
   }
-}
-
-/** Explain why a flow reference could not be mapped to a target-hub id. */
-function unresolvedReason(outcome: ImportOutcome | undefined): string {
-  if (outcome === undefined) {
-    return 'not found in the dependency files'
-  }
-
-  if (outcome.action === 'skipped' && outcome.reason !== undefined) {
-    return outcome.reason
-  }
-
-  if (outcome.action === 'failed' && outcome.error !== undefined) {
-    return `import failed - ${outcome.error}`
-  }
-
-  return 'could not be mapped to the target hub'
 }
