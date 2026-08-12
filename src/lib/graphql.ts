@@ -1,3 +1,5 @@
+import {Spinner} from './progress.js'
+
 const GRAPHQL_ENDPOINT = process.env.GRAPHQL_ENDPOINT ?? 'https://api.amplience.net/graphql'
 
 /** Maximum number of GraphQL requests the CLI may issue within `RATE_WINDOW_MS`. */
@@ -43,14 +45,16 @@ export type RateLimiter = {
   /**
    * React to a 429 response. Waits using exponential backoff (capped at one
    * window) and returns `true` if the caller should retry, or `false` once the
-   * retry budget for the given zero-based `attempt` is exhausted.
+   * retry budget for the given zero-based `attempt` is exhausted. `onWait`, if
+   * given, is called with the wait duration in milliseconds just before waiting.
    */
-  handleRateLimited: (attempt: number) => Promise<boolean>
+  handleRateLimited: (attempt: number, onWait?: (waitMs: number) => void) => Promise<boolean>
   /**
    * Block until issuing a request would not exceed the configured limit within
-   * the sliding window, then record the request's timestamp.
+   * the sliding window, then record the request's timestamp. `onWait`, if
+   * given, is called with the wait duration in milliseconds just before waiting.
    */
-  throttle: () => Promise<void>
+  throttle: (onWait?: (waitMs: number) => void) => Promise<void>
 }
 
 export type RateLimiterOptions = {
@@ -94,7 +98,7 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
   }
 
   return {
-    async handleRateLimited(attempt: number): Promise<boolean> {
+    async handleRateLimited(attempt: number, onWait?: (waitMs: number) => void): Promise<boolean> {
       if (attempt >= maxRetries) {
         return false
       }
@@ -102,6 +106,7 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
       // The API does not tell us when capacity frees up, so estimate it with
       // exponential backoff, never waiting longer than a single window.
       const delay = Math.min(windowMs, baseBackoffMs * 2 ** attempt)
+      onWait?.(delay)
       await sleep(delay)
 
       // The wait may have aged earlier requests out of the window.
@@ -109,13 +114,14 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
       return true
     },
 
-    async throttle(): Promise<void> {
+    async throttle(onWait?: (waitMs: number) => void): Promise<void> {
       prune()
 
       if (requestTimes.length >= maxRequests) {
         const waitMs = windowMs - (now() - requestTimes[0])
 
         if (waitMs > 0) {
+          onWait?.(waitMs)
           await sleep(waitMs)
         }
 
@@ -138,6 +144,10 @@ const GRAPHQL_INVALID_ID_PREFIX = 'Invalid node ID'
  */
 const limiter = createRateLimiter({maxRequests: MAX_REQUESTS_PER_WINDOW, windowMs: RATE_WINDOW_MS})
 
+/** Show a live countdown on whichever spinner is on screen while a rate-limit wait plays out. */
+const reportRateLimitWait = (waitMs: number, describe: (secondsLeft: number) => string): void =>
+  Spinner.getCurrent()?.rateLimitCountdown(waitMs, describe)
+
 /**
  * Send a GraphQL query to the Amplience API on behalf of the holder of the given
  * personal access token. `action` is used to build human-readable error messages
@@ -153,7 +163,9 @@ export async function graphqlRequest<T>(
   // Issue the request, proactively throttling beforehand so we stay within the
   // rate limit. If the API still responds with 429, back off and retry.
   const performRequest = async (): Promise<Response> => {
-    await limiter.throttle()
+    await limiter.throttle((waitMs) =>
+      reportRateLimitWait(waitMs, (secondsLeft) => `Rate limit reached — resuming in ${secondsLeft}s...`),
+    )
 
     try {
       return await fetch(GRAPHQL_ENDPOINT, {
@@ -182,8 +194,15 @@ export async function graphqlRequest<T>(
       break
     }
 
+    const onWait = (waitMs: number): void =>
+      reportRateLimitWait(
+        waitMs,
+        (secondsLeft) =>
+          `Rate limited by the API — retrying in ${secondsLeft}s (attempt ${attempt + 1}/${MAX_RETRIES})...`,
+      )
+
     // eslint-disable-next-line no-await-in-loop
-    if (!(await limiter.handleRateLimited(attempt))) {
+    if (!(await limiter.handleRateLimited(attempt, onWait))) {
       break
     }
   }
