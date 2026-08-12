@@ -30,6 +30,8 @@ export type OrchestrateOptions = {
   dryRun: boolean
   /** Called after each item resolves, e.g. to log or persist a result line. */
   onResult?: (kind: string, outcome: ImportOutcome, spinner: Spinner) => void
+  /** Called once per stage, after all its items have been processed. */
+  onStageEnd?: (kind: string, total: number) => void
   /** Called once per stage, before its items are processed. */
   onStageStart?: (kind: string, total: number) => void
 }
@@ -67,6 +69,8 @@ export async function orchestrate(stages: Stage[], options: OrchestrateOptions):
       onResult: (outcome, _item, _index, spinner) => options.onResult?.(def.kind, outcome, spinner),
       process: (item) => importItem(def, item, {cache, dryRun: options.dryRun, idMap, importAmbiguous, index}, counts),
     })
+
+    options.onStageEnd?.(def.kind, items.length)
 
     results.push({counts, kind: def.kind, outcomes})
   }

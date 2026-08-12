@@ -82,6 +82,11 @@ export default class FlowsImport extends ImportBaseCommand<typeof FlowsImport> {
           log,
           spinner,
         }),
+      onStageEnd: (kind, total) => {
+        const message = `Imported ${total} ${kind}(s)`
+        this.logToStderr(message)
+        log?.write([message])
+      },
       onStageStart: (kind, total) => {
         const message = `Importing ${total} ${kind}(s)...`
         this.logToStderr(message)
