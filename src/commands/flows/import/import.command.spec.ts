@@ -211,11 +211,22 @@ describe('flows import', () => {
     setProfile()
     mockFetch()
 
+    // A real audience global id, referenced by one of the imported flows so it
+    // survives dependency pruning and is imported.
+    const audienceId = Buffer.from('ContentGenerationAudience:src').toString('base64')
+
+    importFileContent = [
+      {description: 'Existing description', flow: '{"nodes":[]}', id: 'src-existing', label: 'Existing label'},
+      {description: 'New description', flow: JSON.stringify({audience: audienceId}), id: 'src-new', label: 'New label'},
+    ]
+      .map((flow) => JSON.stringify(flow))
+      .join('\n')
+
     const audienceJsonl = JSON.stringify({
       ageRangeMax: 34,
       ageRangeMin: 18,
       gender: 'all',
-      id: 'src-audience',
+      id: audienceId,
       label: 'New audience',
     })
 

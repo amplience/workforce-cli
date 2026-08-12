@@ -1,13 +1,14 @@
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 
-import type {EntityKind} from '../../../lib/flow-export/entity-kinds.js'
+import type {EntityKind, EntityRef} from '../../../lib/flow-export/entity-kinds.js'
 import type {Stage} from '../../../lib/import/orchestrate.js'
 import type {AIModel} from '../../../types/ai-models.js'
 import type {Extension, ExtensionRelease} from '../../../types/extensions.js'
 import type {Flow} from '../../../types/flows.js'
 
 import {ENTITY_FILE_BASENAME} from '../../../lib/flow-export/entity-kinds.js'
+import {pruneDependencyStages} from '../../../lib/flow-import/prune-dependencies.js'
 import {createAiModelImporter, toAiModelItem} from '../../../lib/import/importers/ai-model.js'
 import {createAudienceImporter, toAudienceItem} from '../../../lib/import/importers/audience.js'
 import {createBrandImporter, toBrandItem} from '../../../lib/import/importers/brand.js'
@@ -298,9 +299,17 @@ const STAGE_ORDER: EntityKind[] = [
 
 /**
  * Load each present dependency file from `dir` and pair it with its importer, in
- * dependency order. A type whose file is absent contributes no stage.
+ * dependency order, keeping only the entities transitively referenced by
+ * `seeds`. A type whose file is absent, or whose entities are all unreferenced,
+ * contributes no stage. Pruning always applies: dependencies in the directory
+ * that the imported flows do not use are never imported.
  */
-export async function buildDependencyStages(token: string, hubId: string, dir: string): Promise<Stage[]> {
+export async function buildDependencyStages(
+  token: string,
+  hubId: string,
+  dir: string,
+  seeds: EntityRef[],
+): Promise<Stage[]> {
   const globalExtensionIds = await computeGlobalExtensionIds(dir)
   const stages: Stage[] = []
 
@@ -316,5 +325,5 @@ export async function buildDependencyStages(token: string, hubId: string, dir: s
     stages.push({def: importer as unknown as Stage['def'], items: items as unknown[]})
   }
 
-  return stages
+  return pruneDependencyStages(stages, seeds)
 }

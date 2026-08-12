@@ -5,6 +5,7 @@ import type {ImportActionCounts} from '../../../types/import.js'
 
 import {formatOutcomeLines, ImportBaseCommand, importFlags} from '../../../base-commands/import-base-command.js'
 import {FileLogger} from '../../../lib/file-logger.js'
+import {extractReferences} from '../../../lib/flow-export/extract-references.js'
 import {rewriteFlowDefinition} from '../../../lib/flow-import/rewrite-references.js'
 import {emitActionLog} from '../../../lib/import/action-log.js'
 import {orchestrate} from '../../../lib/import/orchestrate.js'
@@ -70,7 +71,8 @@ export default class FlowsImport extends ImportBaseCommand<typeof FlowsImport> {
       `${dryRun ? 'dry run: ' : ''}import ${flows.length} flow(s) and dependencies from ${source}`,
     )
 
-    const stages = await buildDependencyStages(token, hubId, dir)
+    const seeds = flows.flatMap((flow) => extractReferences(flow.flow))
+    const stages = await buildDependencyStages(token, hubId, dir, seeds)
     const {idMap, stages: stageResults} = await orchestrate(stages, {
       dryRun,
       onResult: (kind, outcome, spinner) =>
