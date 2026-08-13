@@ -199,6 +199,20 @@ describe('graphqlRequest', () => {
     )
   })
 
+  it('attaches query and variables to a thrown ApiError', async () => {
+    mockFetch({
+      json: async () => ({errors: [{message: 'Missing permission read on Hub abc123'}]}),
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+    })
+    const gqlQuery = 'query FetchFlows($hubId: ID!) { flows(hubId: $hubId) { id } }'
+    const vars = {hubId: 'hub-abc'}
+    const error = (await graphqlRequest('token', gqlQuery, 'fetch flows', vars).catch((error_) => error_)) as ApiError
+    expect(error.query).toBe(gqlQuery)
+    expect(error.variables).toEqual(vars)
+  })
+
   it('returns data when the errors array is present but empty', async () => {
     mockFetch({
       json: async () => ({data: {ok: true}, errors: []}),

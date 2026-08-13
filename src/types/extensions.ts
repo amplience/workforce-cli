@@ -130,7 +130,6 @@ export type ExportedExtensionRelease = {
 
 export type ExportedExtensionInstance = {
   cmsHub: {id: string; label: string; name: string}
-  createdBy: {email: string; id: string; name: string}
   createdDate: string
   description: null | string
   env: Record<string, unknown>

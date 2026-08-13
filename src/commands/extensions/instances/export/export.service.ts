@@ -61,11 +61,6 @@ const EXPORTED_INSTANCE_BODY = `id
     createdDate
     updatedDate
     env
-    createdBy {
-      id
-      email
-      name
-    }
     cmsHub {
       id
       label
