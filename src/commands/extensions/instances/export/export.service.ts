@@ -186,6 +186,7 @@ async function fetchFullInstance(
 export async function fetchExtensionInstancesForExport(
   token: string,
   hubId: string,
+  includeSourceFiles = true,
 ): Promise<ExportedExtensionInstance[]> {
   const data = await graphqlRequest<ListInstancesForExportResponse>(
     token,
@@ -198,8 +199,8 @@ export async function fetchExtensionInstancesForExport(
 
   return Promise.all(
     shallowInstances.map((instance) => {
-      const includeSourceFiles = instance.extension.cmsHub.userPermissions.includes('READ')
-      return fetchFullInstance(token, instance.id, includeSourceFiles)
+      const withSourceFiles = includeSourceFiles && instance.extension.cmsHub.userPermissions.includes('READ')
+      return fetchFullInstance(token, instance.id, withSourceFiles)
     }),
   )
 }
