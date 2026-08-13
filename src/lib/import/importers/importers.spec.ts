@@ -29,6 +29,8 @@ function noopTransport<E extends {id: string}, C, U>(): ImporterTransport<E, C, 
 }
 
 const aiModel = (id: string, enabled: boolean): AIModel => ({enabled, id}) as AIModel
+const retiredAiModel = (id: string, enabled: boolean): AIModel =>
+  ({enabled, id, lifecycle: {retirementDate: null, stage: 'RETIRED'}}) as AIModel
 const extensionEntity = (id: string, label: string, hubId: string): Extension =>
   ({cmsHub: {id: hubId}, id, label}) as Extension
 
@@ -65,6 +67,18 @@ describe('entity importers', () => {
 
       expect(outcome.action).toEqual('skipped')
       expect(outcome.reason).toContain('not available')
+    })
+
+    it('skips a RETIRED model even when its enabled state already matches', async () => {
+      const update = vi.fn()
+      const def = createAiModelImporter({...noopTransport(), update}, 'hub-1', () => [])
+      const index = buildExistingIndex([retiredAiModel('m1', true)], (m) => m.id)
+
+      const outcome = await importItem(def, {enabled: true, id: 'm1'}, ctx(index), emptyCounts())
+
+      expect(outcome.action).toEqual('skipped')
+      expect(outcome.reason).toContain('deprecated')
+      expect(update).not.toHaveBeenCalled()
     })
   })
 
