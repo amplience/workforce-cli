@@ -1,5 +1,5 @@
 import {captureOutput} from '@oclif/test'
-import {readFile, writeFile} from 'node:fs/promises'
+import {readdir, readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import type {Flow} from '../../../types/flows.js'
@@ -11,11 +11,13 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   return {
     ...actual,
     mkdir: vi.fn(),
+    readdir: vi.fn(),
     readFile: vi.fn(),
     writeFile: vi.fn(),
   }
 })
 
+const readdirMock = vi.mocked(readdir)
 const readFileMock = vi.mocked(readFile)
 const writeFileMock = vi.mocked(writeFile)
 
@@ -66,6 +68,49 @@ function makeFlow(id: string): Flow {
   }
 }
 
+function jsonResponse(body: unknown) {
+  return {json: async () => body, ok: true, status: 200, statusText: 'OK'}
+}
+
+function enoent(): NodeJS.ErrnoException {
+  const error = new Error('ENOENT') as NodeJS.ErrnoException
+  error.code = 'ENOENT'
+  return error
+}
+
+/**
+ * Stub `fetch` so the flows query returns `flows` and the brand-voices query
+ * returns `brands`, letting the command resolve a brand dependency end to end.
+ */
+function mockFlowsAndBrands(flows: Flow[], brands: Array<{id: string; label: string}>): void {
+  const fetchMock = vi.fn(async (_url: string, init: {body: string}) => {
+    const {query} = JSON.parse(init.body) as {query: string}
+
+    if (query.includes('ListContentFlows')) {
+      return jsonResponse({
+        data: {
+          node: {
+            contentFlows: {
+              edges: flows.map((flow) => ({node: flow})),
+              pageInfo: {endCursor: null, hasNextPage: false, hasPreviousPage: false, startCursor: null},
+            },
+          },
+        },
+      })
+    }
+
+    if (query.includes('ListContentGenerationBrandVoices')) {
+      return jsonResponse({
+        data: {node: {contentGenerationBrandVoices: {edges: brands.map((brand) => ({node: brand}))}}},
+      })
+    }
+
+    return jsonResponse({data: {}})
+  })
+
+  vi.stubGlobal('fetch', fetchMock)
+}
+
 describe('flows export', () => {
   let storedProfiles: string | undefined
 
@@ -105,10 +150,7 @@ describe('flows export', () => {
 
   it('paginates through all flows', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
-    mockPages([
-      {endCursor: 'cursor-1', flows: [makeFlow('flow-1')], hasNextPage: true},
-      {flows: [makeFlow('flow-2')]},
-    ])
+    mockPages([{endCursor: 'cursor-1', flows: [makeFlow('flow-1')], hasNextPage: true}, {flows: [makeFlow('flow-2')]}])
 
     const {result} = await captureOutput<Flow[]>(async () => FlowsExport.run([]))
 
@@ -141,5 +183,67 @@ describe('flows export', () => {
 
     const parsed = JSON.parse(stdout) as Flow[]
     expect(parsed.map((flow) => flow.id)).to.deep.equal(['flow-1', 'flow-2'])
+  })
+
+  it('errors when --with-dependencies is set without --dependencies-outdir non-interactively', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    const original = process.stderr.isTTY
+    Object.defineProperty(process.stderr, 'isTTY', {configurable: true, value: false})
+
+    try {
+      const {error} = await captureOutput(async () => FlowsExport.run(['--with-dependencies']))
+      expect(error?.message).to.contain('--dependencies-outdir flag is required')
+    } finally {
+      Object.defineProperty(process.stderr, 'isTTY', {configurable: true, value: original})
+    }
+  })
+
+  it('errors when the dependencies output directory is not empty', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    readdirMock.mockResolvedValue(['existing.json'] as unknown as Awaited<ReturnType<typeof readdir>>)
+
+    const {error} = await captureOutput(async () =>
+      FlowsExport.run(['--with-dependencies', '--dependencies-outdir', './deps']),
+    )
+
+    expect(error?.message).to.contain('is not empty')
+  })
+
+  it('writes dependency files for referenced entities with --with-dependencies', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    readdirMock.mockRejectedValue(enoent())
+
+    const brandId = Buffer.from('ContentGenerationBrandVoice:b1').toString('base64')
+    const flow: Flow = {...makeFlow('flow-1'), flow: JSON.stringify({edges: [{inputs: {'amp:brandVoice': brandId}}]})}
+    mockFlowsAndBrands([flow], [{id: brandId, label: 'Brand 1'}])
+
+    const {stdout} = await captureOutput(async () =>
+      FlowsExport.run(['--with-dependencies', '--dependencies-outdir', './deps']),
+    )
+
+    expect((JSON.parse(stdout.trimEnd().split('\n')[0]) as Flow).id).to.equal('flow-1')
+
+    const brandWrite = writeFileMock.mock.calls.find(([path]) => String(path).endsWith('brands.jsonl'))
+    expect(brandWrite).toBeDefined()
+    expect(String(brandWrite?.[1])).to.contain(brandId)
+  })
+
+  it('warns and continues when a referenced dependency cannot be found', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    readdirMock.mockRejectedValue(enoent())
+
+    const brandId = Buffer.from('ContentGenerationBrandVoice:missing').toString('base64')
+    const flow: Flow = {...makeFlow('flow-1'), flow: JSON.stringify({edges: [{inputs: {'amp:brandVoice': brandId}}]})}
+    // The brand is not returned by the hub, so it cannot be resolved.
+    mockFlowsAndBrands([flow], [])
+
+    const {error, stderr, stdout} = await captureOutput(async () =>
+      FlowsExport.run(['--with-dependencies', '--dependencies-outdir', './deps']),
+    )
+
+    expect(error).toBeUndefined()
+    expect((JSON.parse(stdout.trimEnd().split('\n')[0]) as Flow).id).to.equal('flow-1')
+    expect(stderr).to.contain('Skipped brand dependency')
+    expect(writeFileMock.mock.calls.some(([path]) => String(path).endsWith('brands.jsonl'))).toBe(false)
   })
 })

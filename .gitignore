@@ -12,3 +12,6 @@ yarn.lock
 package-lock.json
 
 /coverage
+
+/.wfcli-exports
+/.wfcli-scripts

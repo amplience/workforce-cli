@@ -393,18 +393,62 @@ workforce flows export --output json > export.json
 | `--output`  | Output format: `ndjson` (default) or `json`   |
 | `--profile` | Profile to use instead of the default profile |
 
+#### Exporting flow dependencies
+
+Flows reference other entities (extensions and their instances/releases, custom templates, brand voices, tones, audiences, AI models and webhooks) by id. Those ids are specific to a hub, so to move flows between hubs you also need the entities they depend on. Pass `--with-dependencies` to export the full dependency graph of the exported flows alongside them.
+
+The flows themselves are still written to stdout (honouring `--output`). The dependencies are written to the directory given by `--dependencies-outdir` (required when `--with-dependencies` is set), one file per entity type, using the same format as `--output`:
+
+```
+<dependencies-outdir>/
+  extensions.jsonl
+  extension-instances.jsonl
+  extension-releases.jsonl
+  custom-templates.jsonl
+  brands.jsonl
+  tones.jsonl
+  ai-models.jsonl
+  audiences.jsonl
+  webhooks.jsonl
+```
+
+Only the entity types actually referenced by the exported flows produce a file; unused types are omitted. Each referenced entity is written once, even when several flows use it. The output directory must be empty or not yet exist, so an export never overwrites unrelated files.
+
+Sensitive values are replaced with placeholders you can find and replace before importing: extension-instance write-only env vars become `{{WORKFORCE_CLI_ENV_SECRET:KEY}}` and webhook HMAC secrets become `{{WORKFORCE_CLI_WEBHOOK_SECRET:<label>}}`. AI models are exported as their per-hub configuration (`{id, label, enabled}`), since models cannot be created or removed on a hub — only enabled or disabled.
+
+If a referenced dependency cannot be found, it is skipped with a warning on stderr and the export continues with the dependencies that do resolve. (Genuine API or network errors still fail the command.)
+
+```sh
+# Export flows to a file and their dependencies to ./deps
+workforce flows export --with-dependencies --dependencies-outdir ./deps > export.jsonl
+
+# Same, as JSON arrays
+workforce flows export --with-dependencies --dependencies-outdir ./deps --output json > export.json
+```
+
+| Flag                    | Description                                                                   |
+| ----------------------- | ----------------------------------------------------------------------------- |
+| `--output`              | Output format: `ndjson` (default) or `json`                                   |
+| `--with-dependencies`   | Also export the entities each flow depends on, into `--dependencies-outdir`   |
+| `--dependencies-outdir` | Directory to write flow dependencies to (required with `--with-dependencies`) |
+| `--profile`             | Profile to use instead of the default profile                                 |
+
 ### `workforce flows import`
 
-Import content flows into the hub assigned to the default profile from a file produced by `workforce flows export`. The file may be either a JSON array of flows (`--output json`) or newline-delimited JSON (`.jsonl`, the default export format). Each flow must be a JSON object containing `label`, `description` and `flow` string properties, plus an optional `id` used to detect whether the flow already exists on the hub.
+Import content flows into the hub assigned to the default profile from a file produced by `workforce flows export`. The file may be either a JSON array of flows (`--output json`) or newline-delimited JSON (`.jsonl`, the default export format). Each flow must be a JSON object containing `label`, `description` and `flow` string properties, plus an optional `id`.
 
 `--file` accepts either a path to a `.json`/`.jsonl` file or the raw file contents themselves. The value is treated as a path when it resolves to a file on disk; otherwise it is parsed directly as the file contents. This lets you pipe or paste an export inline without writing it to a file first.
 
-The command loops through each flow and either creates a new flow or, when a flow with the same `id` already exists, updates it. Existing flows are only updated when `--replace` is set; otherwise they are skipped. Progress is reported per flow with a running percentage and the current action (for example `Creating flow` or `Updating flow <flow-id>`), followed by a summary of how many flows were created, updated, skipped and failed.
+Flows are matched by **label**: when a flow with the same label already exists on the hub it is updated, otherwise it is created. (Ids are not stable across hubs, so labels are used to support moving flows between hubs.) Flows whose label appears more than once in the import file are skipped. Progress is reported per flow, followed by a summary of how many flows were created, updated, skipped and failed.
 
-Omit `--file` to be prompted for the path, and omit `--replace` / `--no-replace` to be prompted whether existing flows should be replaced. Before importing, you are asked to confirm how many flows will be created and updated; pass `--force` to skip this confirmation. Supports `--json` for machine-readable output of the import summary.
+Pass `--with-dependencies` together with `--dependencies-dir <dir>` to also import the entities each flow depends on — the folder produced by `workforce flows export --with-dependencies`. Each dependency type (extensions, extension instances, extension releases, custom templates, brands, tones, AI models, audiences, webhooks) is imported first, matched by label (AI models by their global id), then every hub-specific id inside each flow is rewritten from the source hub's id to the target hub's id before the flow is imported. Dependencies are de-duplicated so each unique entity is imported once, even when referenced by several flows. A referenced dependency that is missing from the folder is left unresolved with a warning, and the flow is still imported.
+
+Secret placeholders written by the exporter (`{{WORKFORCE_CLI_ENV_SECRET:…}}`, `{{WORKFORCE_CLI_WEBHOOK_SECRET:…}}`) are imported exactly as they appear — resolve them (manually or with a script) before importing.
+
+Omit `--file` to be prompted for the path. Pass `--dry-run` to preview every planned action (per dependency and per flow) without making any changes. Before importing, you are asked to confirm; pass `--force` to skip this confirmation. Supports `--json` for machine-readable output of the import summary.
 
 ```sh
-# Import flows from an NDJSON export, skipping any that already exist
+# Import flows from an NDJSON export (matched by label)
 workforce flows import --file ./export.jsonl
 
 # Import flows from a JSON array export
@@ -413,22 +457,28 @@ workforce flows import --file ./export.json
 # Import flows by passing the raw contents instead of a path
 workforce flows import --file "$(cat ./export.jsonl)"
 
-# Import flows, replacing any that already exist
-workforce flows import --file ./export.jsonl --replace
+# Preview the outcome without applying any changes
+workforce flows import --file ./export.jsonl --dry-run
+
+# Import flows together with their dependencies from an export folder
+workforce flows import --file ./flows.jsonl --with-dependencies --dependencies-dir ./deps
 
 # Import flows without the confirmation prompt
-workforce flows import --file ./export.jsonl --replace --force
+workforce flows import --file ./export.jsonl --force
 
-# Interactive (prompts for the file path or contents and whether to replace existing flows)
+# Interactive (prompts for the file path or contents)
 workforce flows import
 ```
 
-| Flag        | Alias | Description                                                          |
-| ----------- | ----- | -------------------------------------------------------------------- |
-| `--file`    | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import |
-| `--replace` | `-r`  | Replace flows that already exist on the hub                          |
-| `--force`   | `-f`  | Skip the confirmation prompt                                         |
-| `--profile` |       | Profile to use instead of the default profile                        |
+| Flag                  | Alias | Description                                                                    |
+| --------------------- | ----- | ------------------------------------------------------------------------------ |
+| `--file`              | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import           |
+| `--with-dependencies` |       | Also import the entities each flow depends on, from `--dependencies-dir`       |
+| `--dependencies-dir`  |       | Directory to read flow dependencies from (required with `--with-dependencies`) |
+| `--dry-run`           |       | Preview the changes without applying them                                      |
+| `--log-file`          |       | Append the action log to this file, in addition to stderr                      |
+| `--force`             | `-f`  | Skip the confirmation prompt                                                   |
+| `--profile`           |       | Profile to use instead of the default profile                                  |
 
 ### `workforce flows runs list`
 

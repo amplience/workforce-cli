@@ -233,6 +233,20 @@ describe('export service', () => {
       expect(result.map((r) => r.id)).toEqual(shallowInstances.map((s) => s.id))
     })
 
+    it('uses the without-sourceFiles query when includeSourceFiles is false despite READ permission', async () => {
+      const shallow = makeShallowInstance('inst-1', ['READ'])
+      const full = makeFullInstance('inst-1')
+
+      const fetchMock = stubFetch(mockListResponse([shallow]), mockDetailResponse(full))
+
+      await fetchExtensionInstancesForExport('token', 'hub-123', false)
+
+      const [, secondInit] = fetchMock.mock.calls[1] as [string, {body: string}]
+      const {query} = JSON.parse(secondInit.body) as {query: string}
+      expect(query).toContain('WithoutSourceFiles')
+      expect(query).not.toContain('sourceFiles')
+    })
+
     it('passes the hub id to the list query', async () => {
       const fetchMock = stubFetch(mockListResponse([]))
 

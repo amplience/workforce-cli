@@ -54,14 +54,19 @@ export abstract class BaseCommand extends Command {
     return Boolean(process.env.DEBUG) || this.argv.includes('--verbose')
   }
 
-  protected async withProgress<T>(message: string, fn: () => Promise<T>): Promise<T> {
+  /**
+   * Run `fn` behind a spinner showing `message`, suppressed under `--json`.
+   * `fn` receives an `update` callback so it can report incremental progress
+   * (e.g. a running count) while it runs.
+   */
+  protected async withProgress<T>(message: string, fn: (update: (text: string) => void) => Promise<T>): Promise<T> {
     if (this.jsonEnabled()) {
-      return fn()
+      return fn(() => {})
     }
 
     const spinner = new Spinner(message).start()
     try {
-      const result = await fn()
+      const result = await fn((text) => spinner.update(text))
       spinner.stop()
       return result
     } catch (error) {
