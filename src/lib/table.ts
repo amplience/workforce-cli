@@ -43,35 +43,44 @@ function fitColumns(
   }))
 
   const renderedWidth = (): number => {
-    const columnWidths = active.reduce((sum, c) => sum + c.w, 0)
-    const columnBorders = active.length
-    const trailingBorder = 1
-    const leftMargin = 2
-    return columnWidths + columnBorders + trailingBorder + leftMargin
+    let total = active.length + 3 // one border per column + trailing border + left margin
+    for (const c of active) total += c.w
+    return total
   }
 
-  const dropRightmostDroppableColumn = (): boolean => {
-    const indexFromRight = [...active].reverse().findIndex((c) => !c.col.neverDrop && !c.col.autoWidth)
-    if (indexFromRight === -1) return false
-    const dropIndex = active.length - 1 - indexFromRight
-    active = [...active.slice(0, dropIndex), ...active.slice(dropIndex + 1)]
-    return true
-  }
-
-  const shrinkLabelColumn = (excess: number): void => {
-    const labelIndex = active.findIndex((c) => c.col.label === 'Label' && !c.col.autoWidth)
-    if (labelIndex !== -1) {
-      active = active.map((c, i) => (i === labelIndex ? {...c, w: Math.max(10, c.w - excess)} : c))
+  const dropRightmost = (): boolean => {
+    for (let i = active.length - 1; i >= 0; i--) {
+      if (!active[i].col.neverDrop && !active[i].col.autoWidth) {
+        active = [...active.slice(0, i), ...active.slice(i + 1)]
+        return true
+      }
     }
+
+    return false
+  }
+
+  // Prefer shrinking fixed-width columns before autoWidth ones
+  const findShrinkTarget = (): ActiveColumn | undefined => {
+    const shrinkable = active.filter((c) => c.w > 10)
+    const fixedShrinkable = shrinkable.filter((c) => !c.col.autoWidth)
+    const candidates = fixedShrinkable.length > 0 ? fixedShrinkable : shrinkable
+    let best: ActiveColumn | undefined
+    for (const c of candidates) {
+      if (!best || c.w > best.w) best = c
+    }
+
+    return best
   }
 
   while (renderedWidth() > termWidth) {
-    if (!dropRightmostDroppableColumn()) break
+    if (!dropRightmost()) break
   }
 
-  const overflow = renderedWidth() - termWidth
-  if (overflow > 0) {
-    shrinkLabelColumn(overflow)
+  while (renderedWidth() > termWidth) {
+    const target = findShrinkTarget()
+    if (!target) break
+    const excess = renderedWidth() - termWidth
+    active = active.map((c) => (c === target ? {...c, w: Math.max(10, c.w - excess)} : c))
   }
 
   return {
@@ -92,12 +101,7 @@ export function renderTable<T>(columns: ColumnDef[], rows: T[], rowMapper: (item
   )
 }
 
-export function renderKeyValueTable(
-  title: string,
-  rows: Array<[string, string]>,
-  options?: {noWrapLabels?: string[]},
-): string {
-  const noWrapLabels = options?.noWrapLabels ?? ['ID']
+export function renderKeyValueTable(title: string, rows: Array<[string, string]>): string {
   // tty-table fits the whole table to the terminal width, scaling every column
   // down proportionally when the content is too wide — which squashes the key
   // names when a value is long. To prevent that, pin the label (first) column to
@@ -109,14 +113,7 @@ export function renderKeyValueTable(
   const labelWidth = Math.max(title.length, ...rows.map(([label]) => label.length)) + 2
   const longestValue = Math.max(1, ...rows.map(([, value]) => value.length))
   const cappedValueWidth = Math.max(20, terminalWidth - labelWidth - overhead)
-
-  // Ensure rows whose labels are in noWrapLabels (e.g. 'ID') are never wrapped
-  const longestNoWrapValue = Math.max(
-    0,
-    ...rows.filter(([label]) => noWrapLabels.includes(label)).map(([, value]) => value.length + 2),
-  )
-
-  const valueWidth = Math.max(longestNoWrapValue, Math.min(longestValue + 2, cappedValueWidth))
+  const valueWidth = Math.min(longestValue + 2, cappedValueWidth)
 
   const tableWidth = labelWidth + valueWidth + overhead
   return renderAtWidth(tableWidth, () =>

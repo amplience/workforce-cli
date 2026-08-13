@@ -70,11 +70,19 @@ describe('table', () => {
       expect(output).toContain(LONG_ID)
     })
 
-    it('keeps ID on one line even when table overflows the terminal', () => {
+    it('shrinks ID column to fit on an extremely narrow terminal', () => {
       process.env.COLUMNS = '40'
       const output = renderTable(columns, [row], rowMapper)
-      // ID must appear as a contiguous string — not split across cell-wrapped lines
-      expect(output).toContain(LONG_ID)
+      expect(output).toMatchInlineSnapshot(`
+        "
+          ┌──────────────────────────┬─────────┐
+          │            ID            │  Label  │
+          ├──────────────────────────┼─────────┤
+          │ Q29udGVudEdlbmVyYXRpb25C │ My Item │
+          │ cmllZlRlbXBsYXRlOmdlbmVy │         │
+          │ YWwtcHVycG9zZQ==         │         │
+          └──────────────────────────┴─────────┘"
+      `)
     })
 
     it('renders an empty table when there are no rows', () => {
@@ -100,7 +108,7 @@ describe('table', () => {
       process.env.COLUMNS = savedColumns
     })
 
-    it('does not wrap the ID row even when the terminal is narrow', () => {
+    it('wraps ID to fit table within narrow terminal', () => {
       process.env.COLUMNS = '80'
       const rows: Array<[string, string]> = [
         ['ID', LONG_ID],
@@ -108,10 +116,22 @@ describe('table', () => {
         ['Description', 'A short description'],
       ]
       const output = renderKeyValueTable('Resource', rows)
-      expect(output).toContain(LONG_ID)
+      expect(output).toMatchInlineSnapshot(`
+        "
+          ┌─────────────┬─────────────────────────────────────────────────────────────┐
+          │  Resource   │                                                             │
+          ├─────────────┼─────────────────────────────────────────────────────────────┤
+          │ ID          │ Q29udGVudEdlbmVyYXRpb25CcmllZlRlbXBsYXRlOmdlbmVyYWwtcHVycG9 │
+          │             │ zZQ==                                                       │
+          ├─────────────┼─────────────────────────────────────────────────────────────┤
+          │ Label       │ My Item                                                     │
+          ├─────────────┼─────────────────────────────────────────────────────────────┤
+          │ Description │ A short description                                         │
+          └─────────────┴─────────────────────────────────────────────────────────────┘"
+      `)
     })
 
-    it('wraps other long values while keeping ID intact', () => {
+    it('wraps both ID and long values to fit within narrow terminal', () => {
       process.env.COLUMNS = '80'
       const longDescription = 'A'.repeat(120)
       const rows: Array<[string, string]> = [
@@ -119,17 +139,39 @@ describe('table', () => {
         ['Description', longDescription],
       ]
       const output = renderKeyValueTable('Resource', rows)
-      expect(output).toContain(LONG_ID)
+      expect(output).toMatchInlineSnapshot(`
+        "
+          ┌─────────────┬─────────────────────────────────────────────────────────────┐
+          │  Resource   │                                                             │
+          ├─────────────┼─────────────────────────────────────────────────────────────┤
+          │ ID          │ Q29udGVudEdlbmVyYXRpb25CcmllZlRlbXBsYXRlOmdlbmVyYWwtcHVycG9 │
+          │             │ zZQ==                                                       │
+          ├─────────────┼─────────────────────────────────────────────────────────────┤
+          │ Description │ AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA │
+          │             │ AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA │
+          │             │ AA                                                          │
+          └─────────────┴─────────────────────────────────────────────────────────────┘"
+      `)
     })
 
-    it('respects custom noWrapLabels', () => {
+    it('wraps long values to fit within narrow terminal', () => {
       process.env.COLUMNS = '80'
       const rows: Array<[string, string]> = [
         ['ID', 'short-id'],
         ['Token', LONG_ID],
       ]
-      const output = renderKeyValueTable('Resource', rows, {noWrapLabels: ['Token']})
-      expect(output).toContain(LONG_ID)
+      const output = renderKeyValueTable('Resource', rows)
+      expect(output).toMatchInlineSnapshot(`
+        "
+          ┌──────────┬────────────────────────────────────────────────────────────────┐
+          │ Resource │                                                                │
+          ├──────────┼────────────────────────────────────────────────────────────────┤
+          │ ID       │ short-id                                                       │
+          ├──────────┼────────────────────────────────────────────────────────────────┤
+          │ Token    │ Q29udGVudEdlbmVyYXRpb25CcmllZlRlbXBsYXRlOmdlbmVyYWwtcHVycG9zZQ │
+          │          │ ==                                                             │
+          └──────────┴────────────────────────────────────────────────────────────────┘"
+      `)
     })
   })
 })
