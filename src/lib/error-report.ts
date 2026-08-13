@@ -88,12 +88,6 @@ function redactVariables(variables: Record<string, unknown>): Record<string, unk
   )
 }
 
-/** Extract the GraphQL operation name from a query string, or return '(anonymous)'. */
-function extractOperationName(query: string): string {
-  const match = /^\s*(query|mutation|subscription)\s+(\w+)/m.exec(query)
-  return match ? match[2] : '(anonymous)'
-}
-
 /**
  * Build the full, human-readable report body for an error.
  */
@@ -121,7 +115,7 @@ export function formatErrorReport(context: ErrorReportContext): string {
     }
 
     if (error.query) {
-      lines.push(`GQL operation:  ${extractOperationName(error.query)}`)
+      lines.push(`GQL operation:  \n${error.query}`)
     }
 
     if (error.variables !== undefined) {
