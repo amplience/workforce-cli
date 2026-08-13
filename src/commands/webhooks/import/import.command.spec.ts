@@ -2,9 +2,10 @@ import {captureOutput} from '@oclif/test'
 import {readFile, stat, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import type {GenericImportSummary} from '../../../base-commands/import-base-command.js'
+
 import {confirm} from '../../../lib/prompts.js'
 import WebhooksImport from './import.command.js'
-import {ImportSummary} from './import.service.js'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
@@ -154,30 +155,29 @@ describe('webhooks import', () => {
     expect(error?.message).to.contain('No default profile is set')
   })
 
-  it('creates new webhooks and skips existing ones without --replace', async () => {
+  it('creates new webhooks and updates existing ones matched by label', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockFetch()
 
-    const {result} = await captureOutput<ImportSummary>(async () =>
+    const {result} = await captureOutput<GenericImportSummary>(async () =>
       WebhooksImport.run(['--file', './export.jsonl', '--force']),
     )
 
-    expect(result?.created).to.equal(1)
-    expect(result?.skipped).to.equal(1)
-    expect(result?.updated).to.equal(0)
+    expect(result?.counts.created).to.equal(1)
+    expect(result?.counts.updated).to.equal(1)
+    expect(result?.counts.skipped).to.equal(0)
 
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
     const bodies = (fetchMock.mock.calls as FetchCall[]).map(([, init]) => init.body)
-    // The existing webhook must not be updated when --replace is not set.
-    expect(bodies.some((body) => body.includes('UpdateWebhookListener'))).toBe(false)
+    expect(bodies.some((body) => body.includes('UpdateWebhookListener'))).toBe(true)
     expect(bodies.some((body) => body.includes('CreateWebhookListener'))).toBe(true)
   })
 
-  it('updates existing webhooks matched by label with --replace', async () => {
+  it('updates existing webhooks matched by label', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockFetch()
 
-    await captureOutput(async () => WebhooksImport.run(['--file', './export.jsonl', '--replace', '--force']))
+    await captureOutput(async () => WebhooksImport.run(['--file', './export.jsonl', '--force']))
 
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
     const calls = fetchMock.mock.calls as FetchCall[]
@@ -194,13 +194,13 @@ describe('webhooks import', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockFetch()
 
-    const {result} = await captureOutput<ImportSummary>(async () =>
-      WebhooksImport.run(['--file', './export.jsonl', '--replace', '--dry-run']),
+    const {result} = await captureOutput<GenericImportSummary>(async () =>
+      WebhooksImport.run(['--file', './export.jsonl', '--dry-run']),
     )
 
     expect(result?.dryRun).to.equal(true)
-    expect(result?.created).to.equal(1)
-    expect(result?.updated).to.equal(1)
+    expect(result?.counts.created).to.equal(1)
+    expect(result?.counts.updated).to.equal(1)
     expect(confirmMock).not.toHaveBeenCalled()
 
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
@@ -214,8 +214,8 @@ describe('webhooks import', () => {
     mockFetch([])
 
     const duplicateFile = [
-      JSON.stringify({label: 'Duplicate webhook', schema: '{"type":"object"}', security: {type: 'none'}}),
-      JSON.stringify({label: 'Duplicate webhook', schema: '{"type":"object"}', security: {type: 'none'}}),
+      JSON.stringify({id: 'wh-a', label: 'Duplicate webhook', schema: '{"type":"object"}', security: {type: 'none'}}),
+      JSON.stringify({id: 'wh-b', label: 'Duplicate webhook', schema: '{"type":"object"}', security: {type: 'none'}}),
     ].join('\n')
 
     readFileMock.mockImplementation(async (filePath) => {
@@ -226,13 +226,13 @@ describe('webhooks import', () => {
       return storedProfiles as string
     })
 
-    const {result} = await captureOutput<ImportSummary>(async () =>
-      WebhooksImport.run(['--file', './export.jsonl', '--replace', '--force']),
+    const {result} = await captureOutput<GenericImportSummary>(async () =>
+      WebhooksImport.run(['--file', './export.jsonl', '--force']),
     )
 
-    expect(result?.created).to.equal(0)
-    expect(result?.updated).to.equal(0)
-    expect(result?.skipped).to.equal(2)
+    expect(result?.counts.created).to.equal(0)
+    expect(result?.counts.updated).to.equal(0)
+    expect(result?.counts.skipped).to.equal(2)
 
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
     const bodies = (fetchMock.mock.calls as FetchCall[]).map(([, init]) => init.body)
@@ -255,13 +255,13 @@ describe('webhooks import', () => {
       return storedProfiles as string
     })
 
-    const {result} = await captureOutput<ImportSummary>(async () =>
-      WebhooksImport.run(['--file', './export.jsonl', '--replace', '--force']),
+    const {result} = await captureOutput<GenericImportSummary>(async () =>
+      WebhooksImport.run(['--file', './export.jsonl', '--force']),
     )
 
-    expect(result?.created).to.equal(0)
-    expect(result?.updated).to.equal(0)
-    expect(result?.skipped).to.equal(1)
+    expect(result?.counts.created).to.equal(0)
+    expect(result?.counts.updated).to.equal(0)
+    expect(result?.counts.skipped).to.equal(1)
 
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
     const bodies = (fetchMock.mock.calls as FetchCall[]).map(([, init]) => init.body)
@@ -306,13 +306,13 @@ describe('webhooks import', () => {
       return storedProfiles as string
     })
 
-    const {result} = await captureOutput<ImportSummary>(async () =>
+    const {result} = await captureOutput<GenericImportSummary>(async () =>
       WebhooksImport.run(['--file', './export.jsonl', '--force']),
     )
 
-    expect(result?.created).to.equal(0)
-    expect(result?.failed).to.equal(1)
-    expect(result?.results[0]?.error).to.contain('export placeholder')
+    expect(result?.counts.created).to.equal(0)
+    expect(result?.counts.failed).to.equal(1)
+    expect(result?.outcomes[0]?.error).to.contain('export placeholder')
 
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
     const bodies = (fetchMock.mock.calls as FetchCall[]).map(([, init]) => init.body)
@@ -348,12 +348,12 @@ describe('webhooks import', () => {
       return storedProfiles as string
     })
 
-    const {result} = await captureOutput<ImportSummary>(async () =>
-      WebhooksImport.run(['--file', './export.jsonl', '--replace', '--force']),
+    const {result} = await captureOutput<GenericImportSummary>(async () =>
+      WebhooksImport.run(['--file', './export.jsonl', '--force']),
     )
 
-    expect(result?.updated).to.equal(1)
-    expect(result?.failed).to.equal(0)
+    expect(result?.counts.updated).to.equal(1)
+    expect(result?.counts.failed).to.equal(0)
 
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
     const calls = fetchMock.mock.calls as FetchCall[]

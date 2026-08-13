@@ -4,7 +4,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import type {Brand} from '../../../types/brands.js'
 import type {Tone} from '../tones.service.js'
-import type {BrandImportSummary} from './import.presenter.js'
+import type {BrandsImportSummary as BrandImportSummary} from './import.command.js'
 
 import {confirm} from '../../../lib/prompts.js'
 import BrandsImport from './import.command.js'
@@ -68,7 +68,7 @@ function mockRoutedFetch(routes: Routes): void {
       let data: unknown
       if (query.includes('ListContentGenerationBrandVoices')) {
         data = {node: {contentGenerationBrandVoices: {edges: (routes.existingBrands ?? []).map((node) => ({node}))}}}
-      } else if (query.includes('ListContentGenerationTones')) {
+      } else if (query.includes('GetContentGenerationTones')) {
         data = {node: {contentGenerationTones: {edges: (routes.existingTones ?? []).map((node) => ({node}))}}}
       } else if (query.includes('createContentGenerationTone')) {
         data = {createContentGenerationTone: {description: 'd', id: 'tone-new', label: 'Friendly'}}
@@ -337,7 +337,10 @@ describe('brands import', () => {
     withProfile()
     mockRoutedFetch({existingBrands: []})
 
-    const file = JSON.stringify([exportedBrand({label: 'Acme Voice'}), exportedBrand({label: 'Acme Voice'})])
+    const file = JSON.stringify([
+      exportedBrand({id: 'brand-a', label: 'Acme Voice'}),
+      exportedBrand({id: 'brand-b', label: 'Acme Voice'}),
+    ])
 
     const {result} = await captureOutput<BrandImportSummary>(async () => BrandsImport.run(['--file', file, '--force']))
 

@@ -2,8 +2,8 @@ import {captureOutput} from '@oclif/test'
 import {readFile, stat, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import type {GenericImportSummary} from '../../../base-commands/import-base-command.js'
 import type {CustomTemplate} from '../../../types/custom-templates.js'
-import type {TemplateImportSummary} from './import.presenter.js'
 
 import {confirm} from '../../../lib/prompts.js'
 import CustomTemplatesImport from './import.command.js'
@@ -154,12 +154,12 @@ describe('custom-templates import', () => {
     withProfile()
     mockRoutedFetch({existing: []})
 
-    const {result} = await captureOutput<TemplateImportSummary>(async () =>
+    const {result} = await captureOutput<GenericImportSummary>(async () =>
       CustomTemplatesImport.run(['--file', JSON.stringify([exportedTemplate()]), '--force']),
     )
 
     expect(result?.total).to.equal(1)
-    expect(result?.created).to.equal(1)
+    expect(result?.counts.created).to.equal(1)
     expect(fetchCallsMatching('createContentGenerationBriefTemplate')).to.have.length(1)
   })
 
@@ -167,12 +167,12 @@ describe('custom-templates import', () => {
     withProfile()
     mockRoutedFetch({existing: [hubTemplate({id: 'tmpl-1', label: 'My Template'})]})
 
-    const {result} = await captureOutput<TemplateImportSummary>(async () =>
+    const {result} = await captureOutput<GenericImportSummary>(async () =>
       CustomTemplatesImport.run(['--file', JSON.stringify([exportedTemplate()]), '--force']),
     )
 
-    expect(result?.updated).to.equal(1)
-    expect(result?.created).to.equal(0)
+    expect(result?.counts.updated).to.equal(1)
+    expect(result?.counts.created).to.equal(0)
     expect(fetchCallsMatching('createContentGenerationBriefTemplate')).to.have.length(0)
     expect(fetchCallsMatching('updateContentGenerationBriefTemplate')).to.have.length(1)
   })
@@ -181,12 +181,12 @@ describe('custom-templates import', () => {
     withProfile()
     mockRoutedFetch({existing: []})
 
-    const {result} = await captureOutput<TemplateImportSummary>(async () =>
+    const {result} = await captureOutput<GenericImportSummary>(async () =>
       CustomTemplatesImport.run(['--file', JSON.stringify([exportedTemplate()]), '--dry-run', '--force']),
     )
 
     expect(result?.dryRun).to.equal(true)
-    expect(result?.created).to.equal(1)
+    expect(result?.counts.created).to.equal(1)
     expect(fetchCallsMatching('createContentGenerationBriefTemplate')).to.have.length(0)
   })
 
@@ -207,15 +207,18 @@ describe('custom-templates import', () => {
     withProfile()
     mockRoutedFetch({existing: []})
 
-    const file = JSON.stringify([exportedTemplate({label: 'My Template'}), exportedTemplate({label: 'My Template'})])
+    const file = JSON.stringify([
+      exportedTemplate({id: 'tmpl-a', label: 'My Template'}),
+      exportedTemplate({id: 'tmpl-b', label: 'My Template'}),
+    ])
 
-    const {result} = await captureOutput<TemplateImportSummary>(async () =>
+    const {result} = await captureOutput<GenericImportSummary>(async () =>
       CustomTemplatesImport.run(['--file', file, '--force']),
     )
 
-    expect(result?.created).to.equal(0)
-    expect(result?.updated).to.equal(0)
-    expect(result?.skipped).to.equal(2)
+    expect(result?.counts.created).to.equal(0)
+    expect(result?.counts.updated).to.equal(0)
+    expect(result?.counts.skipped).to.equal(2)
     expect(fetchCallsMatching('createContentGenerationBriefTemplate')).to.have.length(0)
     expect(fetchCallsMatching('updateContentGenerationBriefTemplate')).to.have.length(0)
   })
@@ -226,13 +229,13 @@ describe('custom-templates import', () => {
       existing: [hubTemplate({id: 'tmpl-1', label: 'My Template'}), hubTemplate({id: 'tmpl-2', label: 'My Template'})],
     })
 
-    const {result} = await captureOutput<TemplateImportSummary>(async () =>
+    const {result} = await captureOutput<GenericImportSummary>(async () =>
       CustomTemplatesImport.run(['--file', JSON.stringify([exportedTemplate({label: 'My Template'})]), '--force']),
     )
 
-    expect(result?.created).to.equal(0)
-    expect(result?.updated).to.equal(0)
-    expect(result?.skipped).to.equal(1)
+    expect(result?.counts.created).to.equal(0)
+    expect(result?.counts.updated).to.equal(0)
+    expect(result?.counts.skipped).to.equal(1)
     expect(fetchCallsMatching('createContentGenerationBriefTemplate')).to.have.length(0)
     expect(fetchCallsMatching('updateContentGenerationBriefTemplate')).to.have.length(0)
   })

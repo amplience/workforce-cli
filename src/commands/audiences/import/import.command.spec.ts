@@ -2,8 +2,8 @@ import {captureOutput} from '@oclif/test'
 import {readFile, stat, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import type {GenericImportSummary} from '../../../base-commands/import-base-command.js'
 import type {Audience} from '../../../types/audiences.js'
-import type {AudienceImportSummary} from './import.presenter.js'
 
 import {confirm} from '../../../lib/prompts.js'
 import AudiencesImport from './import.command.js'
@@ -150,12 +150,12 @@ describe('audiences import', () => {
     withProfile()
     mockRoutedFetch({existing: []})
 
-    const {result} = await captureOutput<AudienceImportSummary>(async () =>
+    const {result} = await captureOutput<GenericImportSummary>(async () =>
       AudiencesImport.run(['--file', JSON.stringify([exportedAudience()]), '--force']),
     )
 
     expect(result?.total).to.equal(1)
-    expect(result?.created).to.equal(1)
+    expect(result?.counts.created).to.equal(1)
     expect(fetchCallsMatching('createContentGenerationAudience')).to.have.length(1)
   })
 
@@ -163,12 +163,12 @@ describe('audiences import', () => {
     withProfile()
     mockRoutedFetch({existing: [hubAudience({id: 'aud-1', label: 'Young adults'})]})
 
-    const {result} = await captureOutput<AudienceImportSummary>(async () =>
+    const {result} = await captureOutput<GenericImportSummary>(async () =>
       AudiencesImport.run(['--file', JSON.stringify([exportedAudience()]), '--force']),
     )
 
-    expect(result?.updated).to.equal(1)
-    expect(result?.created).to.equal(0)
+    expect(result?.counts.updated).to.equal(1)
+    expect(result?.counts.created).to.equal(0)
     expect(fetchCallsMatching('createContentGenerationAudience')).to.have.length(0)
     expect(fetchCallsMatching('updateContentGenerationAudience')).to.have.length(1)
   })
@@ -177,12 +177,12 @@ describe('audiences import', () => {
     withProfile()
     mockRoutedFetch({existing: []})
 
-    const {result} = await captureOutput<AudienceImportSummary>(async () =>
+    const {result} = await captureOutput<GenericImportSummary>(async () =>
       AudiencesImport.run(['--file', JSON.stringify([exportedAudience()]), '--dry-run', '--force']),
     )
 
     expect(result?.dryRun).to.equal(true)
-    expect(result?.created).to.equal(1)
+    expect(result?.counts.created).to.equal(1)
     expect(fetchCallsMatching('createContentGenerationAudience')).to.have.length(0)
   })
 
@@ -203,15 +203,18 @@ describe('audiences import', () => {
     withProfile()
     mockRoutedFetch({existing: []})
 
-    const importFile = [exportedAudience({label: 'Young adults'}), exportedAudience({label: 'Young adults'})]
+    const importFile = [
+      exportedAudience({id: 'aud-a', label: 'Young adults'}),
+      exportedAudience({id: 'aud-b', label: 'Young adults'}),
+    ]
 
-    const {result} = await captureOutput<AudienceImportSummary>(async () =>
+    const {result} = await captureOutput<GenericImportSummary>(async () =>
       AudiencesImport.run(['--file', JSON.stringify(importFile), '--force']),
     )
 
-    expect(result?.created).to.equal(0)
-    expect(result?.updated).to.equal(0)
-    expect(result?.skipped).to.equal(2)
+    expect(result?.counts.created).to.equal(0)
+    expect(result?.counts.updated).to.equal(0)
+    expect(result?.counts.skipped).to.equal(2)
     expect(fetchCallsMatching('createContentGenerationAudience')).to.have.length(0)
     expect(fetchCallsMatching('updateContentGenerationAudience')).to.have.length(0)
   })
@@ -222,13 +225,13 @@ describe('audiences import', () => {
       existing: [hubAudience({id: 'aud-1', label: 'Young adults'}), hubAudience({id: 'aud-2', label: 'Young adults'})],
     })
 
-    const {result} = await captureOutput<AudienceImportSummary>(async () =>
+    const {result} = await captureOutput<GenericImportSummary>(async () =>
       AudiencesImport.run(['--file', JSON.stringify([exportedAudience({label: 'Young adults'})]), '--force']),
     )
 
-    expect(result?.created).to.equal(0)
-    expect(result?.updated).to.equal(0)
-    expect(result?.skipped).to.equal(1)
+    expect(result?.counts.created).to.equal(0)
+    expect(result?.counts.updated).to.equal(0)
+    expect(result?.counts.skipped).to.equal(1)
     expect(fetchCallsMatching('createContentGenerationAudience')).to.have.length(0)
     expect(fetchCallsMatching('updateContentGenerationAudience')).to.have.length(0)
   })

@@ -10,9 +10,9 @@ import {rewriteFlowDefinition} from '../../../lib/flow-import/rewrite-references
 import {emitActionLog} from '../../../lib/import/action-log.js'
 import {orchestrate} from '../../../lib/import/orchestrate.js'
 import {input} from '../../../lib/prompts.js'
+import {buildDependencyStages, buildFlowImporter} from '../../shared/import-transports.service.js'
 import {FlowsImportSummary, renderFlowsImportSummary} from './import.presenter.js'
 import {ImportFlow, parseFlows} from './import.service.js'
-import {buildDependencyStages, buildFlowImporter} from './transports.service.js'
 
 export default class FlowsImport extends ImportBaseCommand<typeof FlowsImport> {
   static description =

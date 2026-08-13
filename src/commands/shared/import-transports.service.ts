@@ -1,60 +1,56 @@
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 
-import type {EntityKind, EntityRef} from '../../../lib/flow-export/entity-kinds.js'
-import type {Stage} from '../../../lib/import/orchestrate.js'
-import type {AIModel} from '../../../types/ai-models.js'
-import type {Extension, ExtensionRelease} from '../../../types/extensions.js'
-import type {Flow} from '../../../types/flows.js'
+import type {EntityKind, EntityRef} from '../../lib/flow-export/entity-kinds.js'
+import type {Stage} from '../../lib/import/orchestrate.js'
+import type {AIModel} from '../../types/ai-models.js'
+import type {Extension, ExtensionRelease} from '../../types/extensions.js'
+import type {Flow} from '../../types/flows.js'
 
-import {ENTITY_FILE_BASENAME} from '../../../lib/flow-export/entity-kinds.js'
-import {pruneDependencyStages} from '../../../lib/flow-import/prune-dependencies.js'
-import {createAiModelImporter, toAiModelItem} from '../../../lib/import/importers/ai-model.js'
-import {createAudienceImporter, toAudienceItem} from '../../../lib/import/importers/audience.js'
-import {createBrandImporter, toBrandItem} from '../../../lib/import/importers/brand.js'
-import {createCustomTemplateImporter, toTemplateItem} from '../../../lib/import/importers/custom-template.js'
-import {createExtensionInstanceImporter, toInstanceItem} from '../../../lib/import/importers/extension-instance.js'
-import {createExtensionReleaseImporter, toReleaseItem} from '../../../lib/import/importers/extension-release.js'
-import {createExtensionImporter, toExtensionItem} from '../../../lib/import/importers/extension.js'
-import {createFlowImporter, FlowImportItem} from '../../../lib/import/importers/flow.js'
-import {createToneImporter, toToneItem} from '../../../lib/import/importers/tone.js'
-import {createWebhookImporter, toWebhookItem} from '../../../lib/import/importers/webhook.js'
-import {parseImportFile} from '../../../lib/import/parse-import-file.js'
+import {ENTITY_FILE_BASENAME} from '../../lib/flow-export/entity-kinds.js'
+import {pruneDependencyStages} from '../../lib/flow-import/prune-dependencies.js'
+import {createAiModelImporter, toAiModelItem} from '../../lib/import/importers/ai-model.js'
+import {createAudienceImporter, toAudienceItem} from '../../lib/import/importers/audience.js'
+import {createBrandImporter, toBrandItem} from '../../lib/import/importers/brand.js'
+import {createCustomTemplateImporter, toTemplateItem} from '../../lib/import/importers/custom-template.js'
+import {createExtensionInstanceImporter, toInstanceItem} from '../../lib/import/importers/extension-instance.js'
+import {createExtensionReleaseImporter, toReleaseItem} from '../../lib/import/importers/extension-release.js'
+import {createExtensionImporter, toExtensionItem} from '../../lib/import/importers/extension.js'
+import {createFlowImporter, FlowImportItem} from '../../lib/import/importers/flow.js'
+import {createToneImporter, toToneItem} from '../../lib/import/importers/tone.js'
+import {createWebhookImporter, toWebhookItem} from '../../lib/import/importers/webhook.js'
+import {parseImportFile} from '../../lib/import/parse-import-file.js'
 import {
   disableContentGenerationModel,
   enableContentGenerationModel,
   fetchContentGenerationModels,
-} from '../../ai-models/ai-models.service.js'
-import {createAudience, fetchAllAudiences, updateAudience} from '../../audiences/audiences.service.js'
-import {createBrand, fetchBrands, updateBrand} from '../../brands/brands.service.js'
+} from '../ai-models/ai-models.service.js'
+import {createAudience, fetchAllAudiences, updateAudience} from '../audiences/audiences.service.js'
+import {createBrand, fetchBrands, updateBrand} from '../brands/brands.service.js'
 import {
   createCustomTemplate,
   fetchCustomTemplates,
   updateCustomTemplate,
-} from '../../custom-templates/custom-templates.service.js'
-import {createExtension, fetchExtensions, updateExtension} from '../../extensions/extensions.service.js'
+} from '../custom-templates/custom-templates.service.js'
+import {createExtension, fetchExtensions, updateExtension} from '../extensions/extensions.service.js'
 import {
   createExtensionInstance,
   fetchExtensionInstances,
   updateExtensionInstance,
-} from '../../extensions/instances/instances.service.js'
+} from '../extensions/instances/instances.service.js'
 import {
   createExtensionRelease,
   fetchExtensionReleases,
   updateExtensionRelease,
-} from '../../extensions/releases/releases.service.js'
+} from '../extensions/releases/releases.service.js'
+import {createContentFlow, fetchAllContentFlows, updateContentFlow} from '../flows/flows.service.js'
+import {parseFlows} from '../flows/import/import.service.js'
 import {
   createContentGenerationTone,
   fetchAllContentGenerationTones,
   updateContentGenerationTone,
-} from '../../tones/tones.service.js'
-import {
-  createWebhookListener,
-  fetchAllWebhookListeners,
-  updateWebhookListener,
-} from '../../webhooks/webhooks.service.js'
-import {createContentFlow, fetchAllContentFlows, updateContentFlow} from '../flows.service.js'
-import {parseFlows} from './import.service.js'
+} from '../tones/tones.service.js'
+import {createWebhookListener, fetchAllWebhookListeners, updateWebhookListener} from '../webhooks/webhooks.service.js'
 
 /** Read a dependency file for a type, trying the ndjson then json extension. */
 async function readTypeFile(dir: string, basename: string): Promise<string | undefined> {
@@ -147,8 +143,96 @@ export function buildFlowImporter(token: string, hubId: string) {
   )
 }
 
-/** Build a per-kind importer with its transport and parser wired to existing services. */
-function buildImporter(kind: EntityKind, token: string, hubId: string, globalExtensionIds: Set<string>) {
+/**
+ * The union of every importer definition `buildImporter` can return, used as the
+ * return type of its `EntityKind` overload (the dependency-stage loop) where the
+ * kind is not a literal.
+ */
+type BuiltImporter =
+  | ReturnType<typeof createAiModelImporter>
+  | ReturnType<typeof createAudienceImporter>
+  | ReturnType<typeof createBrandImporter>
+  | ReturnType<typeof createCustomTemplateImporter>
+  | ReturnType<typeof createExtensionImporter>
+  | ReturnType<typeof createExtensionInstanceImporter>
+  | ReturnType<typeof createExtensionReleaseImporter>
+  | ReturnType<typeof createToneImporter>
+  | ReturnType<typeof createWebhookImporter>
+
+/**
+ * Build a per-kind importer with its transport and parser wired to existing
+ * services. `globalExtensionIds` only affects the extension and
+ * extension-release importers; a single-entity port that never touches externally
+ * managed extensions can omit it. Overloaded so a literal `kind` yields that
+ * entity's concrete importer type (for single-entity command ports), while an
+ * `EntityKind` variable yields the union (for the dependency-stage loop).
+ */
+export function buildImporter(
+  kind: 'ai-model',
+  token: string,
+  hubId: string,
+  globalExtensionIds?: Set<string>,
+): ReturnType<typeof createAiModelImporter>
+export function buildImporter(
+  kind: 'audience',
+  token: string,
+  hubId: string,
+  globalExtensionIds?: Set<string>,
+): ReturnType<typeof createAudienceImporter>
+export function buildImporter(
+  kind: 'brand',
+  token: string,
+  hubId: string,
+  globalExtensionIds?: Set<string>,
+): ReturnType<typeof createBrandImporter>
+export function buildImporter(
+  kind: 'custom-template',
+  token: string,
+  hubId: string,
+  globalExtensionIds?: Set<string>,
+): ReturnType<typeof createCustomTemplateImporter>
+export function buildImporter(
+  kind: 'extension',
+  token: string,
+  hubId: string,
+  globalExtensionIds?: Set<string>,
+): ReturnType<typeof createExtensionImporter>
+export function buildImporter(
+  kind: 'extension-instance',
+  token: string,
+  hubId: string,
+  globalExtensionIds?: Set<string>,
+): ReturnType<typeof createExtensionInstanceImporter>
+export function buildImporter(
+  kind: 'extension-release',
+  token: string,
+  hubId: string,
+  globalExtensionIds?: Set<string>,
+): ReturnType<typeof createExtensionReleaseImporter>
+export function buildImporter(
+  kind: 'tone',
+  token: string,
+  hubId: string,
+  globalExtensionIds?: Set<string>,
+): ReturnType<typeof createToneImporter>
+export function buildImporter(
+  kind: 'webhook',
+  token: string,
+  hubId: string,
+  globalExtensionIds?: Set<string>,
+): ReturnType<typeof createWebhookImporter>
+export function buildImporter(
+  kind: EntityKind,
+  token: string,
+  hubId: string,
+  globalExtensionIds?: Set<string>,
+): BuiltImporter
+export function buildImporter(
+  kind: EntityKind,
+  token: string,
+  hubId: string,
+  globalExtensionIds: Set<string> = new Set(),
+): BuiltImporter {
   switch (kind) {
     case 'ai-model': {
       return createAiModelImporter(
@@ -270,18 +354,29 @@ function buildImporter(kind: EntityKind, token: string, hubId: string, globalExt
     }
 
     case 'webhook': {
-      return createWebhookImporter(
-        {
-          create: (input) => createWebhookListener(token, input),
-          list: () => fetchAllWebhookListeners(token, hubId),
-          update: (input) => updateWebhookListener(token, input),
-        },
-        hubId,
-        (contents) =>
-          parseImportFile(contents, toWebhookItem, {arrayTypeError: 'File must contain a JSON array of webhooks'}),
-      )
+      return buildWebhookImporter(token, hubId)
     }
   }
+}
+
+/**
+ * Build the webhook importer wired to the webhook service. `rejectPlaceholderSecrets`
+ * makes the standalone `webhooks import` command fail a create whose HMAC secret is
+ * still the export placeholder and omit a still-placeholder secret on update; it is
+ * left off for flow dependency import, which sends placeholders literally.
+ */
+export function buildWebhookImporter(token: string, hubId: string, rejectPlaceholderSecrets = false) {
+  return createWebhookImporter(
+    {
+      create: (input) => createWebhookListener(token, input),
+      list: () => fetchAllWebhookListeners(token, hubId),
+      update: (input) => updateWebhookListener(token, input),
+    },
+    hubId,
+    (contents) =>
+      parseImportFile(contents, toWebhookItem, {arrayTypeError: 'File must contain a JSON array of webhooks'}),
+    rejectPlaceholderSecrets,
+  )
 }
 
 /** The order dependencies must be imported so every reference resolves before its dependant. */
