@@ -1,0 +1,86 @@
+import type {ImportActionCounts} from '../../types/import.js'
+import type {IdMap} from './id-map.js'
+import type {ExistingIndex, ImporterDefinition, ImportOutcome} from './importer.js'
+
+import {rewriteReferences} from '../flow-import/rewrite-references.js'
+import {Spinner} from '../progress.js'
+import {emptyCounts} from './counts.js'
+import {buildExistingIndex, findAmbiguousImportKeys, importItem} from './engine.js'
+import {forEachWithProgress} from './progress-loop.js'
+
+/** One dependency type's importer paired with its parsed items. */
+export type Stage = {
+  // The importer/items are heterogeneous across stages; the definition keeps them aligned internally.
+  def: ImporterDefinition<never, {id: string}, unknown, unknown>
+  items: unknown[]
+}
+
+export type StageResult = {
+  counts: ImportActionCounts
+  kind: string
+  outcomes: ImportOutcome[]
+}
+
+export type OrchestrationResult = {
+  idMap: IdMap
+  stages: StageResult[]
+}
+
+export type OrchestrateOptions = {
+  dryRun: boolean
+  /** Called after each item resolves, e.g. to log or persist a result line. */
+  onResult?: (kind: string, outcome: ImportOutcome, spinner: Spinner) => void
+  /** Called once per stage, before its items are processed. */
+  onStageStart?: (kind: string, total: number) => void
+}
+
+/**
+ * Import an entity's dependency graph in order, sharing one id-map and one
+ * import-once cache. Before each stage, every item's dependency references are
+ * rewritten with the id-map accumulated so far, so an entity created/updated in
+ * an earlier stage is referenced by its target id here.
+ */
+export async function orchestrate(stages: Stage[], options: OrchestrateOptions): Promise<OrchestrationResult> {
+  const idMap: IdMap = new Map()
+  const cache = new Map<string, ImportOutcome>()
+  const results: StageResult[] = []
+
+  for (const stage of stages) {
+    const def = stage.def as ImporterDefinition<unknown, {id: string}, unknown, unknown>
+
+    // Remap each item's dependency references up front (using the id-map built by
+    // earlier stages) so the existing-entity lookup and the import both see ids
+    // that are valid on the target hub. Safe because stages are ordered so an item
+    // never references another item in the same stage.
+    const items = stage.items.map((item) => rewriteReferences(item, idMap))
+
+    // eslint-disable-next-line no-await-in-loop
+    const index = await loadIndex(def, items)
+    const importAmbiguous = findAmbiguousImportKeys(items, def.matchKey, def.sourceId)
+    const counts = emptyCounts()
+
+    options.onStageStart?.(def.kind, items.length)
+
+    // eslint-disable-next-line no-await-in-loop
+    const outcomes = await forEachWithProgress<unknown, ImportOutcome>(items, {
+      label: (item) => `Importing ${def.kind} "${def.label(item)}"`,
+      onResult: (outcome, _item, _index, spinner) => options.onResult?.(def.kind, outcome, spinner),
+      process: (item) => importItem(def, item, {cache, dryRun: options.dryRun, idMap, importAmbiguous, index}, counts),
+    })
+
+    results.push({counts, kind: def.kind, outcomes})
+  }
+
+  return {idMap, stages: results}
+}
+
+function loadIndex(
+  def: ImporterDefinition<unknown, {id: string}, unknown, unknown>,
+  items: unknown[],
+): Promise<ExistingIndex<{id: string}>> {
+  if (def.loadExisting) {
+    return def.loadExisting(items, def.transport)
+  }
+
+  return def.transport.list().then((entities) => buildExistingIndex(entities, def.existingKey))
+}

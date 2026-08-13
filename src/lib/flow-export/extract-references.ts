@@ -28,24 +28,16 @@ function collectStrings(value: unknown, out: string[]): void {
 }
 
 /**
- * Extract the de-duplicated dependency references from a flow's `flow` property
- * (an escaped JSON string). Every string value anywhere in the flow is
- * inspected: those that base64-decode to a `<Kind>:<key>` global id are
- * classified by their decoded `<Kind>` prefix, and ids whose kind is not a
- * migratable dependency (e.g. `User`, agents, unknown) are dropped. Walking the
- * whole structure keeps discovery robust to schema and action-type changes.
- * Throws when the flow definition is not valid JSON.
+ * Extract the de-duplicated dependency references reachable from a parsed value.
+ * Every string value anywhere in the structure is inspected: those that
+ * base64-decode to a `<Kind>:<key>` global id are classified by their decoded
+ * `<Kind>` prefix, and ids whose kind is not a migratable dependency (e.g.
+ * `User`, agents, unknown) are dropped. Walking the whole structure keeps
+ * discovery robust to schema and action-type changes.
  */
-export function extractReferences(flowJson: string): EntityRef[] {
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(flowJson)
-  } catch {
-    throw new Error('The flow definition is not valid JSON')
-  }
-
+export function collectReferences(value: unknown): EntityRef[] {
   const candidates: string[] = []
-  collectStrings(parsed, candidates)
+  collectStrings(value, candidates)
 
   const seen = new Set<string>()
   const refs: EntityRef[] = []
@@ -64,4 +56,19 @@ export function extractReferences(flowJson: string): EntityRef[] {
   }
 
   return refs
+}
+
+/**
+ * Extract the de-duplicated dependency references from a flow's `flow` property
+ * (an escaped JSON string). Throws when the flow definition is not valid JSON.
+ */
+export function extractReferences(flowJson: string): EntityRef[] {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(flowJson)
+  } catch {
+    throw new Error('The flow definition is not valid JSON')
+  }
+
+  return collectReferences(parsed)
 }

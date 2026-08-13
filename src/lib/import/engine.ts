@@ -1,0 +1,180 @@
+import type {ImportActionCounts} from '../../types/import.js'
+import type {Decision, ExistingIndex, ImportContext, ImporterDefinition, ImportOutcome} from './importer.js'
+
+import {tally} from './counts.js'
+import {dryRunPlaceholderId, recordId, unresolvedId} from './id-map.js'
+
+/**
+ * Build a match index from the entities that already exist on the hub. A key
+ * that maps to more than one entity is recorded as ambiguous and excluded from
+ * `get`, so callers skip it rather than matching an arbitrary entity.
+ */
+export function buildExistingIndex<E>(entities: E[], keyOf: (entity: E) => string): ExistingIndex<E> {
+  const counts = new Map<string, number>()
+  for (const entity of entities) {
+    const key = keyOf(entity)
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+
+  const byKey = new Map<string, E>()
+  const ambiguous = new Set<string>()
+  for (const entity of entities) {
+    const key = keyOf(entity)
+    if ((counts.get(key) ?? 0) > 1) {
+      ambiguous.add(key)
+    } else {
+      byKey.set(key, entity)
+    }
+  }
+
+  return {
+    get: (key) => byKey.get(key),
+    isAmbiguous: (key) => ambiguous.has(key),
+  }
+}
+
+/**
+ * Keys that map to more than one distinct source id across the import data. The
+ * same key with the same id is one entity (de-duplicated on import); a key with
+ * conflicting ids is ambiguous and its items are skipped.
+ */
+export function findAmbiguousImportKeys<I>(
+  items: I[],
+  keyOf: (item: I) => string,
+  idOf: (item: I) => string | undefined,
+): Set<string> {
+  const idsByKey = new Map<string, Set<string>>()
+  for (const item of items) {
+    const key = keyOf(item)
+    const ids = idsByKey.get(key) ?? new Set<string>()
+    ids.add(idOf(item) ?? '')
+    idsByKey.set(key, ids)
+  }
+
+  const ambiguous = new Set<string>()
+  for (const [key, ids] of idsByKey) {
+    if (ids.size > 1) {
+      ambiguous.add(key)
+    }
+  }
+
+  return ambiguous
+}
+
+/** The default decision: update when an entity already matches, otherwise create. */
+function defaultDecide<E>(existing: E | undefined): Decision<E> {
+  return existing === undefined ? {kind: 'create'} : {existing, kind: 'update'}
+}
+
+async function apply<I, E extends {id: string}, C, U>(
+  def: ImporterDefinition<I, E, C, U>,
+  item: I,
+  decision: Decision<E>,
+  dryRun: boolean,
+): Promise<ImportOutcome> {
+  switch (decision.kind) {
+    case 'create': {
+      if (dryRun) {
+        return {action: 'created'}
+      }
+
+      const created = await def.transport.create(def.buildCreate(item))
+      return {action: 'created', targetId: created.id}
+    }
+
+    // Existing entity kept as-is (not created or updated): reported as skipped
+    // with a reason, but its id is still recorded so references to it resolve.
+    case 'reuse': {
+      return {action: 'skipped', reason: decision.reason, targetId: decision.existing.id}
+    }
+
+    case 'skip': {
+      return {action: 'skipped', reason: decision.reason}
+    }
+
+    case 'update': {
+      if (dryRun) {
+        return {action: 'updated', targetId: decision.existing.id}
+      }
+
+      const updated = await def.transport.update(def.buildUpdate(item, decision.existing))
+      return {action: 'updated', targetId: updated.id}
+    }
+  }
+}
+
+/**
+ * Import a single item. Returns the cached outcome for a repeated source id
+ * (import-once); otherwise checks ambiguity, decides create/update/reuse/skip,
+ * applies it (mutations are no-ops in a dry run), records the source → target id
+ * mapping, tallies the action and caches the result. Never throws — a failing
+ * transport yields a `failed` outcome so the run can continue.
+ */
+export async function importItem<I, E extends {id: string}, C, U>(
+  def: ImporterDefinition<I, E, C, U>,
+  item: I,
+  ctx: ImportContext<E>,
+  counts: ImportActionCounts,
+): Promise<ImportOutcome> {
+  const sourceId = def.sourceId(item)
+  if (sourceId !== undefined) {
+    const cached = ctx.cache.get(sourceId)
+    if (cached !== undefined) {
+      return cached
+    }
+  }
+
+  const key = def.matchKey(item)
+  const outcome = await resolveOutcome(def, item, key, ctx)
+  const result: ImportOutcome = {...outcome, label: def.label(item), sourceId}
+
+  // In a dry run nothing is created, so a created entity has no real target id.
+  // Record a synthetic placeholder so dependants treat it as brand new; without
+  // one the reference falls back to the unmapped source id, which — because node
+  // ids are global — resolves to the source entity and is misreported (e.g. a
+  // new release matched against the source hub and reported as an update).
+  if (ctx.dryRun && result.action === 'created' && result.targetId === undefined && sourceId !== undefined) {
+    result.targetId = dryRunPlaceholderId(sourceId)
+  }
+
+  // A dependency that could not be resolved (skipped or failed, so no target id)
+  // is recorded under an `unresolved-` placeholder. Dependants then reference an
+  // obviously-broken id rather than the source hub's id, which — because node ids
+  // are global — would otherwise resolve to the wrong hub.
+  if (result.targetId === undefined && sourceId !== undefined) {
+    ctx.idMap.set(sourceId, unresolvedId(sourceId))
+  } else {
+    recordId(ctx.idMap, sourceId, result.targetId)
+  }
+
+  tally(counts, result.action)
+  if (sourceId !== undefined) {
+    ctx.cache.set(sourceId, result)
+  }
+
+  return result
+}
+
+async function resolveOutcome<I, E extends {id: string}, C, U>(
+  def: ImporterDefinition<I, E, C, U>,
+  item: I,
+  key: string,
+  ctx: ImportContext<E>,
+): Promise<ImportOutcome> {
+  if (ctx.importAmbiguous.has(key)) {
+    return {action: 'skipped', reason: `"${def.label(item)}" appears more than once in the import data`}
+  }
+
+  if (ctx.index.isAmbiguous(key)) {
+    return {action: 'skipped', reason: `"${def.label(item)}" matches more than one existing ${def.kind} on the hub`}
+  }
+
+  const existing = ctx.index.get(key)
+  const decision = def.decide ? def.decide(item, existing, ctx.index) : defaultDecide(existing)
+
+  try {
+    return await apply(def, item, decision, ctx.dryRun)
+  } catch (error) {
+    return {action: 'failed', error: error instanceof Error ? error.message : String(error)}
+  }
+}
