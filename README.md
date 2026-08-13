@@ -449,25 +449,25 @@ Omit `--file` to be prompted for the path. Pass `--dry-run` to preview every pla
 
 ```sh
 # Import flows from an NDJSON export (matched by label)
-workforce flows import --file ./export.jsonl
+workforce flows import --file ./export.jsonl --log-file ./import.log
 
 # Import flows from a JSON array export
-workforce flows import --file ./export.json
+workforce flows import --file ./export.json --log-file ./import.log
 
 # Import flows by passing the raw contents instead of a path
-workforce flows import --file "$(cat ./export.jsonl)"
+workforce flows import --file "$(cat ./export.jsonl)" --log-file ./import.log
 
 # Preview the outcome without applying any changes
-workforce flows import --file ./export.jsonl --dry-run
+workforce flows import --file ./export.jsonl --dry-run --log-file ./import.log
 
 # Import flows together with their dependencies from an export folder
-workforce flows import --file ./flows.jsonl --with-dependencies --dependencies-dir ./deps
+workforce flows import --file ./flows.jsonl --with-dependencies --dependencies-dir ./deps --log-file ./import.log
 
 # Import flows without the confirmation prompt
-workforce flows import --file ./export.jsonl --force
+workforce flows import --file ./export.jsonl --force --log-file ./import.log
 
 # Interactive (prompts for the file path or contents)
-workforce flows import
+workforce flows import --log-file ./import.log
 ```
 
 | Flag                  | Alias | Description                                                                    |
@@ -476,7 +476,7 @@ workforce flows import
 | `--with-dependencies` |       | Also import the entities each flow depends on, from `--dependencies-dir`       |
 | `--dependencies-dir`  |       | Directory to read flow dependencies from (required with `--with-dependencies`) |
 | `--dry-run`           |       | Preview the changes without applying them                                      |
-| `--log-file`          |       | Append the action log to this file, in addition to stderr                      |
+| `--log-file`          |       | Append the action log to this file, in addition to stderr (required)           |
 | `--force`             | `-f`  | Skip the confirmation prompt                                                   |
 | `--profile`           |       | Profile to use instead of the default profile                                  |
 
