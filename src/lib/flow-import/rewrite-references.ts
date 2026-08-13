@@ -1,7 +1,7 @@
 import type {EntityRef} from '../flow-export/entity-kinds.js'
 import type {IdMap} from '../import/id-map.js'
 
-import {extractReferences} from '../flow-export/extract-references.js'
+import {collectReferences, extractReferences} from '../flow-export/extract-references.js'
 import {isUnresolvedId} from '../import/id-map.js'
 
 /**
@@ -75,4 +75,24 @@ export function rewriteFlowDefinition(flowJson: string, idMap: IdMap): {json: st
   const rewritten = rewrite(parsed, idMap)
 
   return {json: JSON.stringify(rewritten), unmapped}
+}
+
+/**
+ * Rewrite the dependency ids inside a parsed entity (e.g. a brand or custom
+ * template) with the id-map, and report the references that could not be mapped
+ * to a target-hub id, so the caller can warn and continue. AI-model ids are
+ * global and stable across hubs, so they are never remapped and are excluded
+ * from the unmapped list. Returns a new value; the input is not mutated.
+ */
+export function rewriteItemReferences<T>(item: T, idMap: IdMap): {unmapped: EntityRef[]; value: T} {
+  const unmapped = collectReferences(item).filter((ref) => {
+    if (ref.kind === 'ai-model') {
+      return false
+    }
+
+    const mapped = idMap.get(ref.id)
+    return mapped === undefined || isUnresolvedId(mapped)
+  })
+
+  return {unmapped, value: rewrite(item, idMap) as T}
 }

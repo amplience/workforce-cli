@@ -1,154 +1,166 @@
 import {Flags} from '@oclif/core'
 
+import type {ImporterDefinition} from '../../../../lib/import/importer.js'
 import type {
-  ExportedExtensionInstance,
-  InstanceImportResult,
-  InstanceImportSummary,
-} from '../../../../types/extensions.js'
+  InstanceCreateInput,
+  InstanceImportItem,
+  InstanceUpdateInput,
+} from '../../../../lib/import/importers/extension-instance.js'
+import type {Stage} from '../../../../lib/import/orchestrate.js'
+import type {ExtensionInstance} from '../../../../types/extensions.js'
+import type {ImportActionCounts} from '../../../../types/import.js'
 
-import {BaseCommandWithProfile} from '../../../../base-commands/base-command-with-profile.js'
+import {formatOutcomeLines, ImportBaseCommand, importFlags} from '../../../../base-commands/import-base-command.js'
 import {FileLogger} from '../../../../lib/file-logger.js'
+import {extractReferences} from '../../../../lib/flow-export/extract-references.js'
 import {emitActionLog} from '../../../../lib/import/action-log.js'
-import {forEachWithProgress} from '../../../../lib/import/progress-loop.js'
+import {countsLine, emptyCounts} from '../../../../lib/import/counts.js'
+import {orchestrate} from '../../../../lib/import/orchestrate.js'
 import {input} from '../../../../lib/prompts.js'
-import {fetchHubName} from '../../../profiles/profiles.service.js'
-import {fetchExtensionInstances} from '../instances.service.js'
-import {buildImportSummary, formatResultLines, renderImportSummary} from './import.presenter.js'
-import {
-  createImportContext,
-  fetchExtensionsByLabel,
-  findAmbiguousExtensionLabels,
-  findDuplicateInstanceLabels,
-  importInstance,
-  parseInstances,
-} from './import.service.js'
+import {buildDependencyStages, buildImporter} from '../../../shared/import-transports.service.js'
 
-export default class ExtensionsInstancesImport extends BaseCommandWithProfile<typeof ExtensionsInstancesImport> {
+type InstanceImporter = ImporterDefinition<
+  InstanceImportItem,
+  ExtensionInstance,
+  InstanceCreateInput,
+  InstanceUpdateInput
+>
+
+/** An instance carrying its release's createdDate, used to order the import. */
+type OrderedInstance = InstanceImportItem & {extensionRelease: {createdDate?: string}}
+
+export type InstancesImportSummary = {
+  dependencies: Record<string, ImportActionCounts>
+  dryRun: boolean
+  instances: ImportActionCounts
+  total: number
+}
+
+export default class ExtensionsInstancesImport extends ImportBaseCommand<typeof ExtensionsInstancesImport> {
   static description =
     'Import extension instances from a .json or .jsonl file into the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl`,
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl --dry-run`,
-    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --with-dependencies`,
-    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --with-dependencies --force`,
+    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --with-dependencies --dependencies-dir ./deps`,
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl --log-file ./import.log 2> import.log`,
   ]
   static flags = {
-    'dry-run': Flags.boolean({
-      description: 'Preview the changes without applying them',
-      required: false,
-    }),
-    file: Flags.string({
-      description: 'Path to a .json or .jsonl file, or the raw file contents, to import',
-      required: false,
-    }),
-    force: Flags.boolean({
-      description: 'Skip the confirmation prompt',
-      required: false,
-    }),
-    'log-file': Flags.string({
-      description: 'Append the action log to this file, in addition to writing it to stderr',
-      required: false,
+    ...importFlags,
+    'dependencies-dir': Flags.string({
+      description:
+        'Directory to read the instances\u2019 extension and release dependencies from (required with --with-dependencies)',
     }),
     'with-dependencies': Flags.boolean({
-      description: "Create or update each instance's extension and release if they do not already exist",
-      required: false,
+      default: false,
+      description: 'Also create or update each instance\u2019s extension and release, from --dependencies-dir',
     }),
   }
 
-  async run(): Promise<InstanceImportSummary> {
+  async run(): Promise<InstancesImportSummary> {
     const {hubId, token} = this.profile
+    const dryRun = this.flags['dry-run'] ?? false
+    const instanceDef = buildImporter('extension-instance', token, hubId)
 
     const {source, value: contents} = await this.resolveFlagFile('file', {
       prompt: () => input({message: 'Path to a .json or .jsonl file to import, or the file contents'}),
       required: true,
     })
+    const instances = this.parseInstances(instanceDef, contents, source)
+    // Import older releases first so a later "latest" release wins.
+    instances.sort((a, b) =>
+      ((a as OrderedInstance).extensionRelease.createdDate ?? '').localeCompare(
+        (b as OrderedInstance).extensionRelease.createdDate ?? '',
+      ),
+    )
 
-    const instances = this.parseInstancesContent(contents, source)
-    // maintain order of creation for releases, so that older releases are created first
-    instances.sort((a, b) => a.extensionRelease.createdDate.localeCompare(b.extensionRelease.createdDate))
-    const total = instances.length
-    const instanceWord = total === 1 ? 'instance' : 'instances'
+    if (!this.flags['with-dependencies']) {
+      this.log(`${dryRun ? 'Previewing import of' : 'Importing'} ${instances.length} instance(s) from ${source}...`)
+      this.log('')
+      const summary = await this.importParsed(instanceDef, instances, {entityNoun: 'instance'})
+      this.log('')
+      this.log(`${dryRun ? 'Dry run — ' : ''}${countsLine(summary.counts)}`)
+      return {dependencies: {}, dryRun, instances: summary.counts, total: summary.total}
+    }
 
-    const dryRun = this.flags['dry-run']
-    const withDependencies = this.flags['with-dependencies']
+    return this.importInstancesWithDependencies({dryRun, instanceDef, instances, source, token})
+  }
+
+  private async importInstancesWithDependencies(options: {
+    dryRun: boolean
+    instanceDef: InstanceImporter
+    instances: InstanceImportItem[]
+    source: string
+    token: string
+  }): Promise<InstancesImportSummary> {
+    const {dryRun, instanceDef, instances, source} = options
+    const {hubId, token} = this.profile
+    const dir = await this.resolveInstanceDependenciesDir()
 
     if (!dryRun) {
-      const hubDisplay = this.flags.force ? hubId : await fetchHubName(token, hubId)
       const confirmed = await this.confirm(
-        `You are about to import ${total} ${instanceWord} into hub "${hubDisplay}" (${hubId}). Are you sure?`,
+        `You are about to import ${instances.length} instance(s) and their dependencies. Are you sure?`,
       )
-
       if (!confirmed) {
         return this.error('Aborted', {exit: 1})
       }
     }
 
-    const existing = await this.withProgress('Loading existing extension instances...', () =>
-      fetchExtensionInstances(token, hubId),
+    // Load only the extension and release dependency stages the instances
+    // reference; the instances themselves come from --file, not the directory.
+    const seeds = instances.flatMap((instance) => extractReferences(JSON.stringify(instance)))
+    const depStages = (await buildDependencyStages(token, hubId, dir, seeds)).filter(
+      (stage) => (stage.def as {kind: string}).kind !== 'extension-instance',
     )
-    const existingInstancesByLabel = new Map(existing.map((instance) => [instance.label, instance]))
-    const duplicateExistingInstanceLabels = findDuplicateInstanceLabels(existing)
-
-    const existingExtensionsByLabel = await this.withProgress('Loading existing extensions...', () =>
-      fetchExtensionsByLabel(token, hubId),
-    )
-
-    // Instances are matched by label; a label shared by more than one instance
-    // (in the import file or on the hub), or an extension label referenced with
-    // conflicting ids, is ambiguous and those instances are skipped.
-    const duplicateImportInstanceLabels = findDuplicateInstanceLabels(instances)
-    const ambiguousExtensionLabels = findAmbiguousExtensionLabels(instances)
-
-    const context = createImportContext({
-      ambiguousExtensionLabels,
-      dryRun,
-      duplicateExistingInstanceLabels,
-      duplicateImportInstanceLabels,
-      existingExtensionsByLabel,
-      existingInstancesByLabel,
-      hubId,
-      token,
-      withDependencies,
-    })
+    const stages: Stage[] = [...depStages, {def: instanceDef as unknown as Stage['def'], items: instances as unknown[]}]
 
     const log = FileLogger.open(
       this.flags['log-file'],
-      `${dryRun ? 'dry run: ' : ''}import ${total} instance(s) from ${source}`,
+      `${dryRun ? 'dry run: ' : ''}import ${instances.length} instance(s) and dependencies from ${source}`,
     )
 
-    this.log(`${dryRun ? 'Previewing import of' : 'Importing'} ${total} ${instanceWord} from ${source}...`)
-    this.log('')
+    this.log(
+      `${dryRun ? 'Previewing import of' : 'Importing'} ${instances.length} instance(s) and their dependencies from ${source}...`,
+    )
 
-    const results = await forEachWithProgress<ExportedExtensionInstance, InstanceImportResult>(instances, {
-      label: (instance) => `Importing instance "${instance.label}"`,
-      onResult: (result, _item, _index, spinner) =>
+    const {stages: results} = await orchestrate(stages, {
+      dryRun,
+      onResult: (kind, outcome, spinner) =>
         emitActionLog({
-          failed: result.action === 'failed',
-          lines: formatResultLines(result, dryRun),
+          failed: outcome.action === 'failed',
+          lines: formatOutcomeLines(outcome.label ?? '', kind, outcome, dryRun),
           log,
           spinner,
         }),
-      process(instance) {
-        return importInstance(context, instance)
+      onStageStart: (kind, total) => {
+        const message = `Importing ${total} ${kind}(s)...`
+        this.logToStderr(message)
+        log?.write([message])
       },
     })
 
     await log?.close()
 
-    const summary = buildImportSummary(results, {dryRun, withDependencies})
+    const dependencies: Record<string, ImportActionCounts> = {}
+    for (const stage of results) {
+      if (stage.kind !== 'extension-instance') {
+        dependencies[stage.kind] = stage.counts
+      }
+    }
+
+    const instanceCounts = results.find((stage) => stage.kind === 'extension-instance')?.counts ?? emptyCounts()
 
     this.log('')
-    this.log(renderImportSummary(summary))
+    this.log(`${dryRun ? 'Dry run — ' : ''}Instances: ${countsLine(instanceCounts)}`)
 
-    return summary
+    return {dependencies, dryRun, instances: instanceCounts, total: instances.length}
   }
 
-  private parseInstancesContent(contents: string, source: string): ExportedExtensionInstance[] {
-    let instances
+  private parseInstances(def: InstanceImporter, contents: string, source: string): InstanceImportItem[] {
+    let instances: InstanceImportItem[]
     try {
-      instances = parseInstances(contents)
+      instances = def.parse(contents)
     } catch (error) {
       return this.error(error instanceof Error ? error.message : `Could not parse ${source}`)
     }
@@ -158,5 +170,18 @@ export default class ExtensionsInstancesImport extends BaseCommandWithProfile<ty
     }
 
     return instances
+  }
+
+  private async resolveInstanceDependenciesDir(): Promise<string> {
+    let dir = this.flags['dependencies-dir']
+    if (dir === undefined) {
+      if (!process.stderr.isTTY) {
+        return this.error('The --dependencies-dir flag is required when using --with-dependencies')
+      }
+
+      dir = await input({message: 'Directory to read dependencies from'})
+    }
+
+    return dir
   }
 }

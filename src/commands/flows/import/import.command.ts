@@ -145,19 +145,6 @@ export default class FlowsImport extends ImportBaseCommand<typeof FlowsImport> {
 
     return flows
   }
-
-  private async resolveDependenciesDir(): Promise<string> {
-    let dir = this.flags['dependencies-dir']
-    if (dir === undefined) {
-      if (!process.stderr.isTTY) {
-        return this.error('The --dependencies-dir flag is required when using --with-dependencies')
-      }
-
-      dir = await input({message: 'Directory to read dependencies from'})
-    }
-
-    return dir
-  }
 }
 
 /** Explain why a flow reference could not be mapped to a target-hub id. */

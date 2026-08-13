@@ -1,5 +1,5 @@
 import {captureOutput} from '@oclif/test'
-import {readFile, writeFile} from 'node:fs/promises'
+import {readdir, readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import type {Brand} from '../../../types/brands.js'
@@ -11,11 +11,13 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   return {
     ...actual,
     mkdir: vi.fn(),
+    readdir: vi.fn(),
     readFile: vi.fn(),
     writeFile: vi.fn(),
   }
 })
 
+const readdirMock = vi.mocked(readdir)
 const readFileMock = vi.mocked(readFile)
 const writeFileMock = vi.mocked(writeFile)
 
@@ -51,6 +53,8 @@ describe('brands export', () => {
   let storedProfiles: string | undefined
 
   beforeEach(() => {
+    readdirMock.mockRejectedValue(Object.assign(new Error('ENOENT'), {code: 'ENOENT'}))
+
     readFileMock.mockImplementation(async () => {
       if (storedProfiles === undefined) {
         const error = new Error('ENOENT') as Error & {code: string}
@@ -115,5 +119,43 @@ describe('brands export', () => {
 
     expect(result).to.have.length(1)
     expect(result?.[0].id).to.equal('brand-1')
+  })
+
+  it('writes referenced tones to the dependencies dir with --with-dependencies', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    const toneId = Buffer.from('ContentGenerationTone:tone-src').toString('base64')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: {body: string}) => {
+        const {query} = JSON.parse(init.body) as {query: string}
+        let data: unknown
+        if (query.includes('ListContentGenerationBrandVoices')) {
+          data = {
+            node: {
+              contentGenerationBrandVoices: {
+                edges: [{node: brand({id: 'b1', tone: {description: 'Warm', id: toneId, label: 'Friendly'}})}],
+              },
+            },
+          }
+        } else if (query.includes('GetContentGenerationTones')) {
+          data = {
+            node: {contentGenerationTones: {edges: [{node: {description: 'Warm', id: toneId, label: 'Friendly'}}]}},
+          }
+        } else {
+          data = {}
+        }
+
+        return {json: async () => ({data}), ok: true, status: 200, statusText: 'OK'}
+      }),
+    )
+
+    const {stderr} = await captureOutput(async () =>
+      BrandsExport.run(['--with-dependencies', '--dependencies-outdir', './deps']),
+    )
+
+    const toneWrite = writeFileMock.mock.calls.find(([path]) => String(path).endsWith('tones.jsonl'))
+    expect(toneWrite, 'a tones.jsonl file should be written').to.not.equal(undefined)
+    expect(String(toneWrite?.[1])).to.contain(toneId)
+    expect(stderr).to.contain('Wrote 1 dependency')
   })
 })

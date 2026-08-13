@@ -3,12 +3,17 @@ import {Command, Flags} from '@oclif/core'
 import type {ImporterDefinition, ImportOutcome} from '../lib/import/importer.js'
 import type {ImportActionCounts} from '../types/import.js'
 
+import {buildDependencyStages} from '../commands/shared/import-transports.service.js'
 import {FileLogger} from '../lib/file-logger.js'
+import {collectReferences} from '../lib/flow-export/extract-references.js'
+import {rewriteItemReferences} from '../lib/flow-import/rewrite-references.js'
 import {emitActionLog} from '../lib/import/action-log.js'
 import {countsLine, emptyCounts} from '../lib/import/counts.js'
 import {buildExistingIndex, findAmbiguousImportKeys, importItem} from '../lib/import/engine.js'
+import {orchestrate} from '../lib/import/orchestrate.js'
 import {forEachWithProgress} from '../lib/import/progress-loop.js'
 import {input} from '../lib/prompts.js'
+import {renderKeyValueTable} from '../lib/table.js'
 import {BaseCommandWithProfile} from './base-command-with-profile.js'
 
 /** The flags shared by every import command. Spread into a subclass's `static flags`. */
@@ -43,6 +48,14 @@ export type GenericImportSummary = {
   total: number
 }
 
+/** A combined import summary: the entities plus any dependencies imported alongside them. */
+export type DependencyImportSummary = {
+  counts: ImportActionCounts
+  dependencies: Record<string, ImportActionCounts>
+  dryRun: boolean
+  total: number
+}
+
 /** Human-readable result lines for a single processed item. */
 export function formatOutcomeLines(label: string, kind: string, outcome: ImportOutcome, dryRun: boolean): string[] {
   const prefix = dryRun ? 'Would ' : ''
@@ -67,6 +80,41 @@ export function formatOutcomeLines(label: string, kind: string, outcome: ImportO
       return [`${prefix}${dryRun ? 'update' : 'Updated'} ${kind} "${label}"`]
     }
   }
+}
+
+/** A one-line counts summary cell for the dependency import table. */
+function countsCell(counts: ImportActionCounts): string {
+  return `${counts.created} created, ${counts.updated} updated, ${counts.skipped} skipped, ${counts.failed} failed`
+}
+
+/** Render a combined summary of imported entities and their dependencies as a table. */
+export function renderDependencyImportSummary(entityNoun: string, summary: DependencyImportSummary): string {
+  const rows: Array<[string, string]> = []
+  for (const [kind, counts] of Object.entries(summary.dependencies)) {
+    rows.push([kind, countsCell(counts)])
+  }
+
+  rows.push([`${entityNoun}s`, countsCell(summary.counts)])
+
+  const title = summary.dryRun ? 'Import summary (dry run)' : 'Import summary'
+  return renderKeyValueTable(title, rows)
+}
+
+/** Explain why a reference could not be mapped to a target-hub id. */
+function unresolvedReason(outcome: ImportOutcome | undefined): string {
+  if (outcome === undefined) {
+    return 'not found in the dependency files'
+  }
+
+  if (outcome.action === 'skipped' && outcome.reason !== undefined) {
+    return outcome.reason
+  }
+
+  if (outcome.action === 'failed' && outcome.error !== undefined) {
+    return `import failed - ${outcome.error}`
+  }
+
+  return 'could not be mapped to the target hub'
 }
 
 /**
@@ -137,6 +185,125 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     }
 
     return {counts, dryRun, outcomes, total}
+  }
+
+  /**
+   * Import entities together with the dependencies they reference, read from a
+   * `--dependencies-dir` in the same per-type layout a flow export writes: the
+   * seed references are extracted from each item, the matching dependency files
+   * are imported first (in dependency order, pruned to what is referenced), then
+   * each item's references are remapped to their target-hub ids before the items
+   * themselves are imported.
+   */
+  protected async importWithDependencies<I, E extends {id: string}, C, U>(options: {
+    def: ImporterDefinition<I, E, C, U>
+    dir: string
+    entityNoun: string
+  }): Promise<DependencyImportSummary> {
+    const {def, dir, entityNoun} = options
+    const {hubId, token} = this.profile
+    const flags = this.flags as ImportFlagValues
+    const dryRun = flags['dry-run'] ?? false
+
+    const {source, value: contents} = await this.resolveFlagFile('file', {
+      prompt: () => input({message: 'Path to a .json or .jsonl file to import, or the file contents'}),
+      required: true,
+    })
+    const items = this.parseItems(def, contents, source, entityNoun)
+
+    if (!dryRun) {
+      const confirmed = await this.confirm(
+        `You are about to import ${items.length} ${entityNoun}(s) and their dependencies. Are you sure?`,
+      )
+      if (!confirmed) {
+        return this.error('Aborted', {exit: 1})
+      }
+    }
+
+    this.logToStderr(
+      `${dryRun ? 'Previewing import of' : 'Importing'} ${items.length} ${entityNoun}(s) and their dependencies from ${source}...`,
+    )
+
+    const log = FileLogger.open(
+      flags['log-file'],
+      `${dryRun ? 'dry run: ' : ''}import ${items.length} ${entityNoun}(s) and dependencies from ${source}`,
+    )
+
+    const seeds = items.flatMap((item) => collectReferences(item))
+    const stages = await buildDependencyStages(token, hubId, dir, seeds)
+    const {idMap, stages: stageResults} = await orchestrate(stages, {
+      dryRun,
+      onResult: (kind, outcome, spinner) =>
+        emitActionLog({
+          failed: outcome.action === 'failed',
+          lines: formatOutcomeLines(outcome.label ?? '', kind, outcome, dryRun),
+          log,
+          spinner,
+        }),
+      onStageStart: (kind, total) => {
+        const message = `Importing ${total} ${kind}(s)...`
+        this.logToStderr(message)
+        log?.write([message])
+      },
+    })
+
+    const outcomeBySourceId = new Map<string, ImportOutcome>()
+    for (const stage of stageResults) {
+      for (const outcome of stage.outcomes) {
+        if (outcome.sourceId !== undefined) {
+          outcomeBySourceId.set(outcome.sourceId, outcome)
+        }
+
+        const label = outcome.label ?? outcome.sourceId ?? ''
+        if (outcome.action === 'skipped' && outcome.reason !== undefined) {
+          this.logToStderr(`Skipped ${stage.kind} "${label}" - ${outcome.reason}`)
+        } else if (outcome.action === 'failed' && outcome.error !== undefined) {
+          this.logToStderr(`Failed to import ${stage.kind} "${label}" - ${outcome.error}`)
+        }
+      }
+    }
+
+    const rewritten = items.map((item) => {
+      const {unmapped, value} = rewriteItemReferences(item, idMap)
+      for (const ref of unmapped) {
+        const reason = unresolvedReason(outcomeBySourceId.get(ref.id))
+        this.logToStderr(
+          `Unresolved ${ref.kind} dependency "${ref.id}" in ${entityNoun} "${def.label(value)}" - ${reason}`,
+        )
+      }
+
+      return value
+    })
+
+    const summary = await this.importParsed(def, rewritten, {confirm: false, entityNoun, log})
+
+    await log?.close()
+
+    const dependencies: Record<string, ImportActionCounts> = {}
+    for (const stage of stageResults) {
+      dependencies[stage.kind] = stage.counts
+    }
+
+    const result: DependencyImportSummary = {counts: summary.counts, dependencies, dryRun, total: summary.total}
+
+    this.log('')
+    this.log(renderDependencyImportSummary(entityNoun, result))
+
+    return result
+  }
+
+  /** Resolve the dependencies directory, prompting in a TTY and erroring otherwise when omitted. */
+  protected async resolveDependenciesDir(): Promise<string> {
+    let dir = (this.flags as {'dependencies-dir'?: string})['dependencies-dir']
+    if (dir === undefined) {
+      if (!process.stderr.isTTY) {
+        return this.error('The --dependencies-dir flag is required when using --with-dependencies')
+      }
+
+      dir = await input({message: 'Directory to read dependencies from'})
+    }
+
+    return dir
   }
 
   protected async runImport<I, E extends {id: string}, C, U>(options: {

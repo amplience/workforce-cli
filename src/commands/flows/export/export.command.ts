@@ -4,15 +4,11 @@ import type {ExportFormat} from '../../../lib/export.js'
 import type {EntityRef} from '../../../lib/flow-export/entity-kinds.js'
 import type {Flow} from '../../../types/flows.js'
 
-import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
-import {prepareOutputDir, writeDependencies} from '../../../lib/flow-export/dependency-writer.js'
+import {dependencyExportFlags, ExportBaseCommand} from '../../../base-commands/export-base-command.js'
 import {extractReferences} from '../../../lib/flow-export/extract-references.js'
-import {resolveDependencies} from '../../../lib/flow-export/resolve-dependencies.js'
-import {input} from '../../../lib/prompts.js'
 import {fetchAllContentFlows} from '../flows.service.js'
-import {createResolvers} from './dependencies.service.js'
 
-export default class FlowsExport extends BaseCommandWithProfile<typeof FlowsExport> {
+export default class FlowsExport extends ExportBaseCommand<typeof FlowsExport> {
   static description =
     'Export all content flows on the hub assigned to the default profile. Pass --with-dependencies to also export the entities each flow depends on.'
   static examples = [
@@ -23,17 +19,11 @@ export default class FlowsExport extends BaseCommandWithProfile<typeof FlowsExpo
     `<%= config.bin %> <%= command.id %> --with-dependencies --dependencies-outdir ./deps > export.jsonl`,
   ]
   static flags = {
-    'dependencies-outdir': Flags.string({
-      description: 'Directory to write flow dependencies to (required with --with-dependencies)',
-    }),
+    ...dependencyExportFlags,
     output: Flags.string({
       default: 'ndjson',
       description: 'Output format',
       options: ['ndjson', 'json'],
-    }),
-    'with-dependencies': Flags.boolean({
-      default: false,
-      description: 'Also export the entities each flow depends on, into --dependencies-outdir',
     }),
   }
 
@@ -54,21 +44,16 @@ export default class FlowsExport extends BaseCommandWithProfile<typeof FlowsExpo
     this.log(output)
 
     if (outdir !== undefined) {
-      await this.exportDependencies(flows, outdir, format as ExportFormat)
+      await this.exportDependencies(this.flowSeeds(flows), outdir, format as ExportFormat)
     }
 
     return flows
   }
 
-  /**
-   * Extract, resolve and write the dependency-tree closure for the exported
-   * flows. Dependencies that cannot be found are skipped with a warning so the
-   * export still succeeds with the dependencies that do resolve.
-   */
-  private async exportDependencies(flows: Flow[], outdir: string, format: ExportFormat): Promise<void> {
+  /** The de-duplicated dependency references from each flow's `flow` definition. */
+  private flowSeeds(flows: Flow[]): EntityRef[] {
     const seen = new Set<string>()
     const seeds: EntityRef[] = []
-
     for (const flow of flows) {
       let refs: EntityRef[]
       try {
@@ -85,46 +70,6 @@ export default class FlowsExport extends BaseCommandWithProfile<typeof FlowsExpo
       }
     }
 
-    const resolvers = createResolvers(this.profile.token, this.profile.hubId)
-
-    const {collection, missing} = await this.withProgress('Resolving dependencies...', (update) =>
-      resolveDependencies(seeds, resolvers, (resolved, queued) =>
-        update(`Resolving dependencies... ${resolved} resolved, ${queued} queued`),
-      ),
-    )
-
-    for (const ref of missing) {
-      this.warn(`Skipped ${ref.kind} dependency "${ref.id}" because it could not be found.`)
-    }
-
-    const written = await writeDependencies(outdir, collection, format)
-    const total = written.reduce((sum, file) => sum + file.count, 0)
-
-    this.logToStderr(`Wrote ${total} ${total === 1 ? 'dependency' : 'dependencies'} to ${outdir}`)
-  }
-
-  /**
-   * Resolve the required `--dependencies-outdir` value: prompt for it in an
-   * interactive terminal, or error when running non-interactively. The chosen
-   * directory is prepared (created if missing, required empty otherwise).
-   */
-  private async resolveDependenciesOutdir(): Promise<string> {
-    let outdir = this.flags['dependencies-outdir']
-
-    if (outdir === undefined) {
-      if (!process.stderr.isTTY) {
-        return this.error('The --dependencies-outdir flag is required when using --with-dependencies')
-      }
-
-      outdir = await input({message: 'Directory to write dependencies to'})
-    }
-
-    try {
-      await prepareOutputDir(outdir)
-    } catch (error) {
-      return this.error(error instanceof Error ? error.message : 'Could not prepare the dependencies output directory')
-    }
-
-    return outdir
+    return seeds
   }
 }

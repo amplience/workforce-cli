@@ -2,7 +2,7 @@ import {captureOutput} from '@oclif/test'
 import {readFile, stat, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import type {GenericImportSummary} from '../../../base-commands/import-base-command.js'
+import type {DependencyImportSummary} from '../../../base-commands/import-base-command.js'
 import type {CustomTemplate} from '../../../types/custom-templates.js'
 
 import {confirm} from '../../../lib/prompts.js'
@@ -154,7 +154,7 @@ describe('custom-templates import', () => {
     withProfile()
     mockRoutedFetch({existing: []})
 
-    const {result} = await captureOutput<GenericImportSummary>(async () =>
+    const {result} = await captureOutput<DependencyImportSummary>(async () =>
       CustomTemplatesImport.run(['--file', JSON.stringify([exportedTemplate()]), '--force']),
     )
 
@@ -167,7 +167,7 @@ describe('custom-templates import', () => {
     withProfile()
     mockRoutedFetch({existing: [hubTemplate({id: 'tmpl-1', label: 'My Template'})]})
 
-    const {result} = await captureOutput<GenericImportSummary>(async () =>
+    const {result} = await captureOutput<DependencyImportSummary>(async () =>
       CustomTemplatesImport.run(['--file', JSON.stringify([exportedTemplate()]), '--force']),
     )
 
@@ -181,7 +181,7 @@ describe('custom-templates import', () => {
     withProfile()
     mockRoutedFetch({existing: []})
 
-    const {result} = await captureOutput<GenericImportSummary>(async () =>
+    const {result} = await captureOutput<DependencyImportSummary>(async () =>
       CustomTemplatesImport.run(['--file', JSON.stringify([exportedTemplate()]), '--dry-run', '--force']),
     )
 
@@ -212,7 +212,7 @@ describe('custom-templates import', () => {
       exportedTemplate({id: 'tmpl-b', label: 'My Template'}),
     ])
 
-    const {result} = await captureOutput<GenericImportSummary>(async () =>
+    const {result} = await captureOutput<DependencyImportSummary>(async () =>
       CustomTemplatesImport.run(['--file', file, '--force']),
     )
 
@@ -229,7 +229,7 @@ describe('custom-templates import', () => {
       existing: [hubTemplate({id: 'tmpl-1', label: 'My Template'}), hubTemplate({id: 'tmpl-2', label: 'My Template'})],
     })
 
-    const {result} = await captureOutput<GenericImportSummary>(async () =>
+    const {result} = await captureOutput<DependencyImportSummary>(async () =>
       CustomTemplatesImport.run(['--file', JSON.stringify([exportedTemplate({label: 'My Template'})]), '--force']),
     )
 

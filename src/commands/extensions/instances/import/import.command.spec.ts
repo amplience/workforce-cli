@@ -2,6 +2,8 @@ import {captureOutput} from '@oclif/test'
 import {readFile, stat, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import type {InstancesImportSummary} from './import.command.js'
+
 import {confirm} from '../../../../lib/prompts.js'
 import ExtensionsInstancesImport from './import.command.js'
 
@@ -34,12 +36,7 @@ function okResponse(data: unknown): {
   status: number
   statusText: string
 } {
-  return {
-    json: async () => ({data}),
-    ok: true,
-    status: 200,
-    statusText: 'OK',
-  }
+  return {json: async () => ({data}), ok: true, status: 200, statusText: 'OK'}
 }
 
 function makeInstance(label: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
@@ -86,8 +83,25 @@ function makeJsonl(): string {
     .join('\n')
 }
 
-// Responds to the list query (used to discover existing instances) and to the
-// create/update mutations based on the GraphQL operation in the request body.
+/** A single instance whose release has the given id and createdDate (for ordering tests). */
+function withRelease(label: string, id: string, createdDate: string): Record<string, unknown> {
+  return makeInstance(label, {
+    extensionRelease: {
+      createdDate,
+      deprecated: false,
+      draft: true,
+      envSchema: {},
+      id,
+      label: `v-${id}`,
+      latest: false,
+      releaseNotes: null,
+      sourceFiles: [],
+      updatedDate: createdDate,
+    },
+  })
+}
+
+/** Responds to the instances list query and the create/update mutations. */
 function mockFetch(): ReturnType<typeof vi.fn> {
   const fetchMock = vi.fn(async (_url: string, init: {body: string}) => {
     const {query} = JSON.parse(init.body) as {query: string}
@@ -129,6 +143,7 @@ describe('extensions instances import', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    confirmMock.mockResolvedValue(true)
 
     originalColumns = process.env.COLUMNS
     process.env.COLUMNS = '200'
@@ -161,51 +176,44 @@ describe('extensions instances import', () => {
     storedProfiles = undefined
   })
 
+  const withProfile = (): void => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+  }
+
   it('errors when no default profile is set', async () => {
     const {error} = await captureOutput(async () => ExtensionsInstancesImport.run(['--file', './export.jsonl']))
     expect(error?.message).to.contain('No default profile is set')
   })
 
-  it('creates new instances and updates existing ones matched by label', async () => {
-    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+  it('creates new instances (using the import ids) and updates existing ones matched by extension id + label', async () => {
+    withProfile()
     const fetchMock = mockFetch()
 
-    const {stderr, stdout} = await captureOutput(async () =>
+    const {result, stderr} = await captureOutput<InstancesImportSummary>(async () =>
       ExtensionsInstancesImport.run(['--file', './export.jsonl', '--force']),
     )
 
-    expect(stdout).toMatchInlineSnapshot(`
-      "Importing 2 instances from "./export.jsonl"...
-
-
-
-        ┌────────────────┬───────────────────────────────────────────┐
-        │ Import summary │                                           │
-        ├────────────────┼───────────────────────────────────────────┤
-        │ Total          │ 2                                         │
-        ├────────────────┼───────────────────────────────────────────┤
-        │ Instances      │ 0 created, 1 updated, 1 skipped, 0 failed │
-        └────────────────┴───────────────────────────────────────────┘
-      "
-    `)
+    expect(result?.instances.created).to.equal(1)
+    expect(result?.instances.updated).to.equal(1)
+    expect(result?.instances.skipped).to.equal(0)
     expect(stderr).to.contain('Updated instance "Existing Instance"')
-    expect(stderr).to.contain('Skipped instance "New Instance"')
+    expect(stderr).to.contain('Created instance "New Instance"')
     expect(confirmMock).not.toHaveBeenCalled()
 
     const operations = fetchMock.mock.calls.map(([, init]) => JSON.parse((init as {body: string}).body).query as string)
     expect(operations.some((query) => query.includes('UpdateExtensionInstance'))).toBe(true)
-    expect(operations.some((query) => query.includes('CreateExtensionInstance'))).toBe(false)
+    expect(operations.some((query) => query.includes('CreateExtensionInstance'))).toBe(true)
   })
 
   it('makes no mutations in dry-run mode', async () => {
-    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    withProfile()
     const fetchMock = mockFetch()
 
-    const {stdout} = await captureOutput(async () =>
+    const {result} = await captureOutput<InstancesImportSummary>(async () =>
       ExtensionsInstancesImport.run(['--file', './export.jsonl', '--dry-run']),
     )
 
-    expect(stdout).to.contain('Dry run — no changes were made')
+    expect(result?.dryRun).to.equal(true)
     expect(confirmMock).not.toHaveBeenCalled()
 
     const operations = fetchMock.mock.calls.map(([, init]) => JSON.parse((init as {body: string}).body).query as string)
@@ -214,7 +222,7 @@ describe('extensions instances import', () => {
   })
 
   it('errors when the file contains no instances', async () => {
-    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    withProfile()
     importFileContent = '[]'
     mockFetch()
 
@@ -226,54 +234,14 @@ describe('extensions instances import', () => {
   })
 
   it('processes instances ordered by release createdDate ascending', async () => {
-    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    withProfile()
 
-    // File has instances in reverse release-date order; expect them processed oldest-first.
     importFileContent = [
-      makeInstance('Instance C', {
-        extensionRelease: {
-          createdDate: '2025-09-01T00:00:00.000Z',
-          deprecated: false,
-          draft: true,
-          envSchema: {},
-          id: 'rel-3',
-          label: 'v3.0.0',
-          latest: true,
-          releaseNotes: null,
-          sourceFiles: [],
-          updatedDate: '2025-09-01T00:00:00.000Z',
-        },
-      }),
-      makeInstance('Instance A', {
-        extensionRelease: {
-          createdDate: '2025-01-01T00:00:00.000Z',
-          deprecated: false,
-          draft: true,
-          envSchema: {},
-          id: 'rel-1',
-          label: 'v1.0.0',
-          latest: false,
-          releaseNotes: null,
-          sourceFiles: [],
-          updatedDate: '2025-01-01T00:00:00.000Z',
-        },
-      }),
-      makeInstance('Instance B', {
-        extensionRelease: {
-          createdDate: '2025-06-01T00:00:00.000Z',
-          deprecated: false,
-          draft: true,
-          envSchema: {},
-          id: 'rel-2',
-          label: 'v2.0.0',
-          latest: false,
-          releaseNotes: null,
-          sourceFiles: [],
-          updatedDate: '2025-06-01T00:00:00.000Z',
-        },
-      }),
+      withRelease('Instance C', 'rel-3', '2025-09-01T00:00:00.000Z'),
+      withRelease('Instance A', 'rel-1', '2025-01-01T00:00:00.000Z'),
+      withRelease('Instance B', 'rel-2', '2025-06-01T00:00:00.000Z'),
     ]
-      .map((i) => JSON.stringify(i))
+      .map((instance) => JSON.stringify(instance))
       .join('\n')
 
     mockFetch()
@@ -282,8 +250,6 @@ describe('extensions instances import', () => {
       ExtensionsInstancesImport.run(['--file', './export.jsonl', '--force']),
     )
 
-    // All three are skipped (no matching extension in target hub), but their log
-    // lines appear in release-date order: A (Jan) → B (Jun) → C (Sep).
     const posA = stderr.indexOf('Instance A')
     const posB = stderr.indexOf('Instance B')
     const posC = stderr.indexOf('Instance C')
@@ -291,50 +257,29 @@ describe('extensions instances import', () => {
     expect(posB).toBeLessThan(posC)
   })
 
-  it('skips all instances sharing a label duplicated in the import file', async () => {
-    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+  it('skips all instances sharing an extension id + label duplicated in the import file', async () => {
+    withProfile()
     const fetchMock = mockFetch()
 
-    importFileContent = [makeInstance('Dup'), makeInstance('Dup')].map((i) => JSON.stringify(i)).join('\n')
+    importFileContent = [makeInstance('Dup', {id: 'inst-a'}), makeInstance('Dup', {id: 'inst-b'})]
+      .map((instance) => JSON.stringify(instance))
+      .join('\n')
 
-    const {stderr} = await captureOutput(async () =>
-      ExtensionsInstancesImport.run(['--file', './export.jsonl', '--with-dependencies', '--force']),
+    const {result, stderr} = await captureOutput<InstancesImportSummary>(async () =>
+      ExtensionsInstancesImport.run(['--file', './export.jsonl', '--force']),
     )
 
+    expect(result?.instances.skipped).to.equal(2)
     expect(stderr).to.contain('Skipped instance "Dup"')
-    expect(stderr).to.contain('import file')
+    expect(stderr).to.contain('appears more than once in the import')
 
     const operations = fetchMock.mock.calls.map(([, init]) => JSON.parse((init as {body: string}).body).query as string)
     expect(operations.some((query) => query.includes('CreateExtensionInstance'))).toBe(false)
     expect(operations.some((query) => query.includes('UpdateExtensionInstance'))).toBe(false)
   })
 
-  it('skips instances whose extension label is referenced with conflicting ids', async () => {
-    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
-    const fetchMock = mockFetch()
-
-    const extension = (id: string, label: string) => ({...makeInstance('base').extension, id, label})
-    importFileContent = [
-      makeInstance('Inst One', {extension: extension('ext-1', 'Shared Ext')}),
-      makeInstance('Inst Two', {extension: extension('ext-2', 'Shared Ext')}),
-    ]
-      .map((i) => JSON.stringify(i))
-      .join('\n')
-
-    const {stderr} = await captureOutput(async () =>
-      ExtensionsInstancesImport.run(['--file', './export.jsonl', '--with-dependencies', '--force']),
-    )
-
-    expect(stderr).to.contain('Skipped instance "Inst One"')
-    expect(stderr).to.contain('Skipped instance "Inst Two"')
-    expect(stderr).to.contain('conflicting ids')
-
-    const operations = fetchMock.mock.calls.map(([, init]) => JSON.parse((init as {body: string}).body).query as string)
-    expect(operations.some((query) => query.includes('CreateExtensionInstance'))).toBe(false)
-  })
-
-  it('skips an instance whose label is duplicated in the existing hub data', async () => {
-    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+  it('skips an instance whose extension id + label is duplicated in the existing hub data', async () => {
+    withProfile()
 
     const fetchMock = vi.fn(async (_url: string, init: {body: string}) => {
       const {query} = JSON.parse(init.body) as {query: string}
@@ -350,24 +295,32 @@ describe('extensions instances import', () => {
         })
       }
 
-      if (query.includes('UpdateExtensionInstance')) {
-        return okResponse({updateExtensionInstance: {id: 'inst-a'}})
-      }
-
       return okResponse({})
     })
     vi.stubGlobal('fetch', fetchMock)
 
     importFileContent = JSON.stringify([makeInstance('Existing Instance')])
 
-    const {stderr} = await captureOutput(async () =>
+    const {result, stderr} = await captureOutput<InstancesImportSummary>(async () =>
       ExtensionsInstancesImport.run(['--file', './export.jsonl', '--force']),
     )
 
+    expect(result?.instances.skipped).to.equal(1)
     expect(stderr).to.contain('Skipped instance "Existing Instance"')
-    expect(stderr).to.contain('already exists on the hub')
+    expect(stderr).to.contain('matches more than one existing')
 
     const operations = fetchMock.mock.calls.map(([, init]) => JSON.parse((init as {body: string}).body).query as string)
     expect(operations.some((query) => query.includes('UpdateExtensionInstance'))).toBe(false)
+  })
+
+  it('requires --dependencies-dir when --with-dependencies is used non-interactively', async () => {
+    withProfile()
+    mockFetch()
+
+    const {error} = await captureOutput(async () =>
+      ExtensionsInstancesImport.run(['--file', './export.jsonl', '--with-dependencies', '--force']),
+    )
+
+    expect(error?.message).to.contain('--dependencies-dir')
   })
 })
