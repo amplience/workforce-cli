@@ -65,6 +65,39 @@ describe('error-report', () => {
       expect(report).toContain('API status:     500')
     })
 
+    it('includes GQL operation name and variables', () => {
+      const error = new ApiError('Failed to fetch flows: Missing permission', 'graphql', 403)
+      error.query = 'query FetchFlows($hubId: ID!) { flows(hubId: $hubId) { id } }'
+      error.variables = {hubId: 'hub-123'}
+
+      const report = formatErrorReport({error})
+
+      expect(report).toContain('GQL operation:  FetchFlows')
+      expect(report).toContain('GQL variables:  {"hubId":"hub-123"}')
+    })
+
+    it('redacts secret variable values', () => {
+      const error = new ApiError('Failed to authenticate', 'graphql', 403)
+      error.query = 'mutation Login($token: String!) { login(token: $token) }'
+      error.variables = {hubId: 'hub-123', token: 'super-secret'}
+
+      const report = formatErrorReport({error})
+
+      expect(report).not.toContain('super-secret')
+      expect(report).toContain('"token":"[REDACTED]"')
+      expect(report).toContain('"hubId":"hub-123"')
+    })
+
+    it('labels anonymous operations without an operation name', () => {
+      const error = new ApiError('Failed to fetch', 'graphql', 403)
+      error.query = '{ flows { id } }'
+      error.variables = {}
+
+      const report = formatErrorReport({error})
+
+      expect(report).toContain('GQL operation:  (anonymous)')
+    })
+
     it('scrubs Bearer tokens from the message and stack', () => {
       const error = new Error('request failed with Authorization: Bearer abc.def.ghi')
       error.stack = 'Error: Bearer abc.def.ghi\n    at x'

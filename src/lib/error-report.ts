@@ -17,6 +17,9 @@ const SECRET_FLAG_PATTERN = /^(-t|--token|--password|--authorization|--secret)$/
 /** Matches "Bearer <token>" so any leaked access token can be scrubbed. */
 const BEARER_PATTERN = /Bearer\s+[\w.\-~+/]+=*/gi
 
+/** Variable keys whose values are secrets and must never be written to the log. */
+const SECRET_VARIABLE_PATTERN = /^(token|password|secret|authorization|apiKey|api_key)$/i
+
 const REDACTED = '[REDACTED]'
 
 export interface ErrorReportContext {
@@ -78,6 +81,19 @@ function scrubSecrets(text: string): string {
   return text.replaceAll(BEARER_PATTERN, `Bearer ${REDACTED}`)
 }
 
+/** Redact top-level variable values whose keys look like secrets. */
+function redactVariables(variables: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(variables).map(([key, value]) => [key, SECRET_VARIABLE_PATTERN.test(key) ? REDACTED : value]),
+  )
+}
+
+/** Extract the GraphQL operation name from a query string, or return '(anonymous)'. */
+function extractOperationName(query: string): string {
+  const match = /^\s*(query|mutation|subscription)\s+(\w+)/m.exec(query)
+  return match ? match[2] : '(anonymous)'
+}
+
 /**
  * Build the full, human-readable report body for an error.
  */
@@ -99,8 +115,17 @@ export function formatErrorReport(context: ErrorReportContext): string {
 
   if (error instanceof ApiError) {
     lines.push(`API error type: ${error.type}`)
+
     if (error.statusCode !== undefined) {
       lines.push(`API status:     ${error.statusCode}`)
+    }
+
+    if (error.query) {
+      lines.push(`GQL operation:  ${extractOperationName(error.query)}`)
+    }
+
+    if (error.variables !== undefined) {
+      lines.push(`GQL variables:  ${scrubSecrets(JSON.stringify(redactVariables(error.variables)))}`)
     }
   }
 

@@ -24,6 +24,11 @@ export type ApiErrorType = 'graphql' | 'graphql-invalid-id' | 'http' | 'network'
 
 /** Structured error thrown by graphqlRequest — carries the HTTP status code when applicable. */
 export class ApiError extends Error {
+  /** The GraphQL query string that triggered the error. */
+  query?: string
+  /** The variables passed with the query (secrets are redacted before logging). */
+  variables?: Record<string, unknown>
+
   constructor(
     message: string,
     public readonly type: ApiErrorType,
@@ -161,7 +166,10 @@ export async function graphqlRequest<T>(
       })
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error)
-      throw new ApiError(`Failed to reach the Amplience API: ${reason}`, 'network')
+      const err = new ApiError(`Failed to reach the Amplience API: ${reason}`, 'network')
+      err.query = query
+      err.variables = variables
+      throw err
     }
   }
 
@@ -191,7 +199,10 @@ export async function graphqlRequest<T>(
       // Body wasn't parseable JSON — keep the HTTP status detail
     }
 
-    throw new ApiError(`Failed to ${action}: ${detail}`, 'http', response.status)
+    const httpErr = new ApiError(`Failed to ${action}: ${detail}`, 'http', response.status)
+    httpErr.query = query
+    httpErr.variables = variables
+    throw httpErr
   }
 
   const payload = (await response.json()) as GraphQlResponse<T>
@@ -201,11 +212,14 @@ export async function graphqlRequest<T>(
       (e) => GRAPHQL_AUTH_ERRORS.has(e.message) || e.message.startsWith(GRAPHQL_MISSING_PERMISSION_PREFIX),
     )
     const isInvalidId = payload.errors.some((e) => e.message.startsWith(GRAPHQL_INVALID_ID_PREFIX))
-    throw new ApiError(
+    const gqlErr = new ApiError(
       `Failed to ${action}: ${payload.errors.map((graphQlError) => graphQlError.message).join(', ')}`,
       isAuthError ? 'graphql' : isInvalidId ? 'graphql-invalid-id' : 'graphql',
       isAuthError ? 403 : undefined,
     )
+    gqlErr.query = query
+    gqlErr.variables = variables
+    throw gqlErr
   }
 
   return payload.data as T
