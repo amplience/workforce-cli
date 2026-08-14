@@ -229,7 +229,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       `${dryRun ? 'dry run: ' : ''}import ${items.length} ${entityNoun}(s) and dependencies from ${source}`,
     )
 
-    const seeds = items.flatMap((item) => collectReferences(item))
+    const seeds = items.flatMap((item) => collectReferences(item, def.sourceId(item)))
     const stages = await buildDependencyStages(token, hubId, dir, seeds)
     const {idMap, stages: stageResults} = await orchestrate(stages, {
       dryRun,
@@ -264,7 +264,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     }
 
     const rewritten = items.map((item) => {
-      const {unmapped, value} = rewriteItemReferences(item, idMap)
+      const {unmapped, value} = rewriteItemReferences(item, idMap, def.sourceId(item))
       for (const ref of unmapped) {
         const reason = unresolvedReason(outcomeBySourceId.get(ref.id))
         this.logToStderr(

@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest'
 
 import type {EntityRef} from './entity-kinds.js'
 
-import {extractReferences} from './extract-references.js'
+import {collectReferences, extractReferences} from './extract-references.js'
 
 const encode = (value: string): string => Buffer.from(value).toString('base64')
 
@@ -41,45 +41,70 @@ const sampleFlow = {
 const sortRefs = (refs: EntityRef[]): EntityRef[] =>
   [...refs].sort((a, b) => (a.kind + a.id).localeCompare(b.kind + b.id))
 
-describe('extractReferences', () => {
-  it('extracts and de-duplicates references from anywhere in the flow', () => {
-    const refs = sortRefs(extractReferences(JSON.stringify(sampleFlow)))
+describe('extract-references', () => {
+  describe('extractReferences', () => {
+    it('extracts and de-duplicates references from anywhere in the flow', () => {
+      const refs = sortRefs(extractReferences(JSON.stringify(sampleFlow)))
 
-    expect(refs).toEqual(
-      sortRefs([
-        {id: ids.instance, kind: 'extension-instance'},
-        {id: ids.template, kind: 'custom-template'},
-        {id: ids.model1, kind: 'ai-model'},
-        {id: ids.model2, kind: 'ai-model'},
-        {id: ids.webhook, kind: 'webhook'},
-        {id: ids.brand, kind: 'brand'},
-        {id: ids.tone, kind: 'tone'},
-        {id: ids.audience, kind: 'audience'},
-      ]),
-    )
+      expect(refs).toEqual(
+        sortRefs([
+          {id: ids.instance, kind: 'extension-instance'},
+          {id: ids.template, kind: 'custom-template'},
+          {id: ids.model1, kind: 'ai-model'},
+          {id: ids.model2, kind: 'ai-model'},
+          {id: ids.webhook, kind: 'webhook'},
+          {id: ids.brand, kind: 'brand'},
+          {id: ids.tone, kind: 'tone'},
+          {id: ids.audience, kind: 'audience'},
+        ]),
+      )
+    })
+
+    it('finds ids in arbitrary nested locations, not just known keys', () => {
+      const nestedId = encode('ContentGenerationModel:deep')
+      const flow = {
+        actions: [{config: {schema: {oneOf: [{const: nestedId}]}}}],
+        somethingUnexpected: {list: [{whatever: nestedId}]},
+      }
+
+      const refs = extractReferences(JSON.stringify(flow))
+      expect(refs).toEqual([{id: nestedId, kind: 'ai-model'}])
+    })
+
+    it('ignores User ids', () => {
+      const refs = extractReferences(JSON.stringify(sampleFlow))
+      expect(refs.some((ref) => ref.id === ids.user)).toBe(false)
+    })
+
+    it('returns an empty array for a flow with no references', () => {
+      expect(extractReferences(JSON.stringify({actions: [], edges: [], virtualActions: []}))).toEqual([])
+    })
+
+    it('throws when the flow definition is not valid JSON', () => {
+      expect(() => extractReferences('not json')).toThrow('not valid JSON')
+    })
   })
 
-  it('finds ids in arbitrary nested locations, not just known keys', () => {
-    const nestedId = encode('ContentGenerationModel:deep')
-    const flow = {
-      actions: [{config: {schema: {oneOf: [{const: nestedId}]}}}],
-      somethingUnexpected: {list: [{whatever: nestedId}]},
-    }
+  describe('collectReferences', () => {
+    it('excludes the entity own id passed as selfId', () => {
+      const brand = {id: ids.brand, label: 'Anya Finn', tone: {id: ids.tone}}
 
-    const refs = extractReferences(JSON.stringify(flow))
-    expect(refs).toEqual([{id: nestedId, kind: 'ai-model'}])
-  })
+      const refs = collectReferences(brand, ids.brand)
 
-  it('ignores User ids', () => {
-    const refs = extractReferences(JSON.stringify(sampleFlow))
-    expect(refs.some((ref) => ref.id === ids.user)).toBe(false)
-  })
+      expect(refs).toEqual([{id: ids.tone, kind: 'tone'}])
+    })
 
-  it('returns an empty array for a flow with no references', () => {
-    expect(extractReferences(JSON.stringify({actions: [], edges: [], virtualActions: []}))).toEqual([])
-  })
+    it('includes the entity own id when no selfId is given', () => {
+      const brand = {id: ids.brand, label: 'Anya Finn', tone: {id: ids.tone}}
 
-  it('throws when the flow definition is not valid JSON', () => {
-    expect(() => extractReferences('not json')).toThrow('not valid JSON')
+      const refs = sortRefs(collectReferences(brand))
+
+      expect(refs).toEqual(
+        sortRefs([
+          {id: ids.brand, kind: 'brand'},
+          {id: ids.tone, kind: 'tone'},
+        ]),
+      )
+    })
   })
 })

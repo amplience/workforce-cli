@@ -82,10 +82,12 @@ export function rewriteFlowDefinition(flowJson: string, idMap: IdMap): {json: st
  * template) with the id-map, and report the references that could not be mapped
  * to a target-hub id, so the caller can warn and continue. AI-model ids are
  * global and stable across hubs, so they are never remapped and are excluded
- * from the unmapped list. Returns a new value; the input is not mutated.
+ * from the unmapped list. `selfId` is the entity's own id, excluded so an entity
+ * is never reported as an unresolved dependency of itself. Returns a new value;
+ * the input is not mutated.
  */
-export function rewriteItemReferences<T>(item: T, idMap: IdMap): {unmapped: EntityRef[]; value: T} {
-  const unmapped = collectReferences(item).filter((ref) => {
+export function rewriteItemReferences<T>(item: T, idMap: IdMap, selfId?: string): {unmapped: EntityRef[]; value: T} {
+  const unmapped = collectReferences(item, selfId).filter((ref) => {
     if (ref.kind === 'ai-model') {
       return false
     }

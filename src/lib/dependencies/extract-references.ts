@@ -33,9 +33,10 @@ function collectStrings(value: unknown, out: string[]): void {
  * base64-decode to a `<Kind>:<key>` global id are classified by their decoded
  * `<Kind>` prefix, and ids whose kind is not a migratable dependency (e.g.
  * `User`, agents, unknown) are dropped. Walking the whole structure keeps
- * discovery robust to schema and action-type changes.
+ * discovery robust to schema and action-type changes. `selfId` is the entity's
+ * own id, excluded so an entity is never treated as a dependency of itself.
  */
-export function collectReferences(value: unknown): EntityRef[] {
+export function collectReferences(value: unknown, selfId?: string): EntityRef[] {
   const candidates: string[] = []
   collectStrings(value, candidates)
 
@@ -43,7 +44,7 @@ export function collectReferences(value: unknown): EntityRef[] {
   const refs: EntityRef[] = []
 
   for (const candidate of candidates) {
-    if (seen.has(candidate)) {
+    if (seen.has(candidate) || candidate === selfId) {
       continue
     }
 
