@@ -1,21 +1,26 @@
 import {Flags} from '@oclif/core'
 
-import type {ImporterDefinition} from '../../../../lib/import/importer.js'
+import type {ImporterDefinition, ImportOutcome} from '../../../../lib/import/importer.js'
 import type {
   InstanceCreateInput,
   InstanceImportItem,
   InstanceUpdateInput,
 } from '../../../../lib/import/importers/extension-instance.js'
-import type {Stage} from '../../../../lib/import/orchestrate.js'
 import type {ExtensionInstance} from '../../../../types/extensions.js'
 import type {ImportActionCounts} from '../../../../types/import.js'
 
-import {formatOutcomeLines, ImportBaseCommand, importFlags} from '../../../../base-commands/import-base-command.js'
-import {extractReferences} from '../../../../lib/dependencies/extract-references.js'
+import {
+  formatOutcomeLines,
+  ImportBaseCommand,
+  importFlags,
+  renderDependencyImportSummary,
+} from '../../../../base-commands/import-base-command.js'
+import {collectReferences} from '../../../../lib/dependencies/extract-references.js'
 import {FileLogger} from '../../../../lib/file-logger.js'
 import {emitActionLog} from '../../../../lib/import/action-log.js'
-import {countsLine, emptyCounts} from '../../../../lib/import/counts.js'
+import {countsLine} from '../../../../lib/import/counts.js'
 import {orchestrate} from '../../../../lib/import/orchestrate.js'
+import {rewriteItemReferences} from '../../../../lib/import/rewrite-references.js'
 import {input} from '../../../../lib/prompts.js'
 import {buildDependencyStages, buildImporter} from '../../../shared/import-transports.service.js'
 
@@ -84,18 +89,17 @@ export default class ExtensionsInstancesImport extends ImportBaseCommand<typeof 
       return {dependencies: {}, dryRun, instances: summary.counts, total: summary.total}
     }
 
-    return this.importInstancesWithDependencies({dryRun, instanceDef, instances, source, token})
+    return this.importInstancesWithDependencies({instanceDef, instances, source})
   }
 
   private async importInstancesWithDependencies(options: {
-    dryRun: boolean
     instanceDef: InstanceImporter
     instances: InstanceImportItem[]
     source: string
-    token: string
   }): Promise<InstancesImportSummary> {
-    const {dryRun, instanceDef, instances, source} = options
+    const {instanceDef, instances, source} = options
     const {hubId, token} = this.profile
+    const dryRun = this.flags['dry-run'] ?? false
     const dir = await this.resolveInstanceDependenciesDir()
 
     if (!dryRun) {
@@ -107,24 +111,23 @@ export default class ExtensionsInstancesImport extends ImportBaseCommand<typeof 
       }
     }
 
-    // Load only the extension and release dependency stages the instances
-    // reference; the instances themselves come from --file, not the directory.
-    const seeds = instances.flatMap((instance) => extractReferences(JSON.stringify(instance)))
-    const depStages = (await buildDependencyStages(token, hubId, dir, seeds)).filter(
-      (stage) => (stage.def as {kind: string}).kind !== 'extension-instance',
+    this.logToStderr(
+      `${dryRun ? 'Previewing import of' : 'Importing'} ${instances.length} instance(s) and their dependencies from ${source}...`,
     )
-    const stages: Stage[] = [...depStages, {def: instanceDef as unknown as Stage['def'], items: instances as unknown[]}]
 
     const log = FileLogger.open(
       this.flags['log-file'],
       `${dryRun ? 'dry run: ' : ''}import ${instances.length} instance(s) and dependencies from ${source}`,
     )
 
-    this.log(
-      `${dryRun ? 'Previewing import of' : 'Importing'} ${instances.length} instance(s) and their dependencies from ${source}...`,
+    // Load only the extension and release dependency stages the instances
+    // reference; the instances themselves come from --file, not the directory.
+    const seeds = instances.flatMap((instance) => collectReferences(instance, instanceDef.sourceId(instance)))
+    const depStages = (await buildDependencyStages(token, hubId, dir, seeds)).filter(
+      (stage) => (stage.def as {kind: string}).kind !== 'extension-instance',
     )
 
-    const {stages: results} = await orchestrate(stages, {
+    const {idMap, stages: stageResults} = await orchestrate(depStages, {
       dryRun,
       onResult: (kind, outcome, spinner) =>
         emitActionLog({
@@ -140,21 +143,67 @@ export default class ExtensionsInstancesImport extends ImportBaseCommand<typeof 
       },
     })
 
-    await log?.close()
+    const outcomeBySourceId = new Map<string, ImportOutcome>()
+    for (const stage of stageResults) {
+      for (const outcome of stage.outcomes) {
+        if (outcome.sourceId !== undefined) {
+          outcomeBySourceId.set(outcome.sourceId, outcome)
+        }
 
-    const dependencies: Record<string, ImportActionCounts> = {}
-    for (const stage of results) {
-      if (stage.kind !== 'extension-instance') {
-        dependencies[stage.kind] = stage.counts
+        const label = outcome.label ?? outcome.sourceId ?? ''
+        if (outcome.action === 'skipped' && outcome.reason !== undefined) {
+          this.logToStderr(`Skipped ${stage.kind} "${label}" - ${outcome.reason}`)
+        } else if (outcome.action === 'failed' && outcome.error !== undefined) {
+          this.logToStderr(`Failed to import ${stage.kind} "${label}" - ${outcome.error}`)
+        }
       }
     }
 
-    const instanceCounts = results.find((stage) => stage.kind === 'extension-instance')?.counts ?? emptyCounts()
+    // Remap each instance's extension and release references to their target-hub
+    // ids, warning about any that could not be resolved from the dependency files.
+    const rewritten = instances.map((instance) => {
+      const {unmapped, value} = rewriteItemReferences(instance, idMap, instanceDef.sourceId(instance))
+      for (const ref of unmapped) {
+        const reason = unresolvedReason(outcomeBySourceId.get(ref.id))
+        this.logToStderr(
+          `Unresolved ${ref.kind} dependency "${ref.id}" in instance "${instanceDef.label(value)}" - ${reason}`,
+        )
+      }
+
+      return value
+    })
+
+    const instanceSummary = await this.importParsed(instanceDef, rewritten, {
+      confirm: false,
+      entityNoun: 'instance',
+      log,
+    })
+
+    await log?.close()
+
+    const dependencies: Record<string, ImportActionCounts> = {}
+    for (const stage of stageResults) {
+      dependencies[stage.kind] = stage.counts
+    }
+
+    const summary: InstancesImportSummary = {
+      dependencies,
+      dryRun,
+      instances: instanceSummary.counts,
+      total: instanceSummary.total,
+    }
 
     this.log('')
-    this.log(`${dryRun ? 'Dry run — ' : ''}Instances: ${countsLine(instanceCounts)}`)
+    this.log(
+      renderDependencyImportSummary('instance', {
+        counts: instanceSummary.counts,
+        dependencies,
+        dryRun,
+        total: instanceSummary.total,
+      }),
+    )
 
-    return {dependencies, dryRun, instances: instanceCounts, total: instances.length}
+    return summary
   }
 
   private parseInstances(def: InstanceImporter, contents: string, source: string): InstanceImportItem[] {
@@ -184,4 +233,21 @@ export default class ExtensionsInstancesImport extends ImportBaseCommand<typeof 
 
     return dir
   }
+}
+
+/** Explain why an instance reference could not be mapped to a target-hub id. */
+function unresolvedReason(outcome: ImportOutcome | undefined): string {
+  if (outcome === undefined) {
+    return 'not found in the dependency files'
+  }
+
+  if (outcome.action === 'skipped' && outcome.reason !== undefined) {
+    return outcome.reason
+  }
+
+  if (outcome.action === 'failed' && outcome.error !== undefined) {
+    return `import failed - ${outcome.error}`
+  }
+
+  return 'could not be mapped to the target hub'
 }

@@ -323,4 +323,49 @@ describe('extensions instances import', () => {
 
     expect(error?.message).to.contain('--dependencies-dir')
   })
+
+  it('reports unresolved dependencies and renders a summary table (dry run)', async () => {
+    withProfile()
+    mockFetch()
+
+    const extRefId = Buffer.from('Extension:src-ext').toString('base64')
+    const relRefId = Buffer.from('ExtensionRelease:src-rel').toString('base64')
+
+    importFileContent = JSON.stringify([
+      makeInstance('New Instance', {extension: {id: extRefId}, extensionRelease: {id: relRefId}}),
+    ])
+
+    readFileMock.mockImplementation(async (path) => {
+      const requested = String(path)
+      if (requested.endsWith('credentials.json')) {
+        return storedProfiles as string
+      }
+
+      // The dependency directory is empty, so every referenced dependency is unresolved.
+      if (requested.includes('deps')) {
+        const error = new Error('ENOENT') as Error & {code: string}
+        error.code = 'ENOENT'
+        throw error
+      }
+
+      return importFileContent
+    })
+
+    const {result, stderr, stdout} = await captureOutput<InstancesImportSummary>(async () =>
+      ExtensionsInstancesImport.run([
+        '--file',
+        './export.jsonl',
+        '--with-dependencies',
+        '--dependencies-dir',
+        './deps',
+        '--dry-run',
+      ]),
+    )
+
+    expect(stderr).to.contain(`Unresolved extension dependency "${extRefId}"`)
+    expect(stderr).to.contain(`Unresolved extension-release dependency "${relRefId}"`)
+    expect(stderr).to.contain('not found in the dependency files')
+    expect(stdout).to.contain('Import summary (dry run)')
+    expect(result?.dryRun).to.equal(true)
+  })
 })
