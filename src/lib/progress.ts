@@ -15,8 +15,6 @@ const MIN_COUNTDOWN_MS = 1000
  * and `--json` output.
  */
 export class Spinner {
-  /** The spinner currently on screen, if any — lets low-level code (e.g. the rate limiter) reach it. */
-  private static current: Spinner | undefined
   private countdownBaseMessage?: string
   private countdownTimer?: NodeJS.Timeout
   private frameIndex = 0
@@ -27,48 +25,13 @@ export class Spinner {
     this.message = message
   }
 
-  /** The spinner most recently started that hasn't stopped yet, if any. */
-  static getCurrent(): Spinner | undefined {
-    return Spinner.current
-  }
-
   /**
-   * Stop the spinner and optionally print a failure line prefixed with `✗`.
-   */
-  fail(finalMessage?: string): void {
-    this.pause()
-    if (Spinner.current === this) {
-      Spinner.current = undefined
-    }
-
-    if (finalMessage) {
-      process.stderr.write(`✗ ${finalMessage}\n`)
-    }
-  }
-
-  /**
-   * Write a permanent log line without stopping the spinner.
-   * On a TTY: clears the spinner line, prints the message, then redraws the
-   * spinner. On a non-TTY: just prints the message.
-   */
-  persist(message: string): void {
-    if (this.isLive()) {
-      this.pause()
-      process.stderr.write(`${message}\n`)
-      this.render()
-      this.timer = setInterval(() => this.render(), INTERVAL_MS)
-    } else {
-      process.stderr.write(`${message}\n`)
-    }
-  }
-
-  /**
-   * Show a live countdown (ticking every second) while the caller waits out a
-   * rate-limit pause, then restore the text that was showing before. This is
+   * Show a live countdown (ticking every second) while the caller waits out
+   * something, then restore the text that was showing before. This is
    * fire-and-forget — the actual wait is driven by the caller; this method
    * only drives the display.
    */
-  rateLimitCountdown(totalMs: number, describe: (secondsLeft: number) => string): void {
+  countdown(totalMs: number, describe: (secondsLeft: number) => string): void {
     if (totalMs < MIN_COUNTDOWN_MS) {
       return
     }
@@ -101,12 +64,37 @@ export class Spinner {
   }
 
   /**
+   * Stop the spinner and optionally print a failure line prefixed with `✗`.
+   */
+  fail(finalMessage?: string): void {
+    this.pause()
+
+    if (finalMessage) {
+      process.stderr.write(`✗ ${finalMessage}\n`)
+    }
+  }
+
+  /**
+   * Write a permanent log line without stopping the spinner.
+   * On a TTY: clears the spinner line, prints the message, then redraws the
+   * spinner. On a non-TTY: just prints the message.
+   */
+  persist(message: string): void {
+    if (this.isLive()) {
+      this.pause()
+      process.stderr.write(`${message}\n`)
+      this.render()
+      this.timer = setInterval(() => this.render(), INTERVAL_MS)
+    } else {
+      process.stderr.write(`${message}\n`)
+    }
+  }
+
+  /**
    * Start the spinner. Returns `this` for chaining.
    * On a TTY the spinner animates; on a non-TTY the initial message is printed.
    */
   start(): this {
-    Spinner.current = this
-
     if (this.isLive()) {
       this.render()
       this.timer = setInterval(() => this.render(), INTERVAL_MS)
@@ -122,9 +110,6 @@ export class Spinner {
    */
   stop(finalMessage?: string): void {
     this.pause()
-    if (Spinner.current === this) {
-      Spinner.current = undefined
-    }
 
     if (finalMessage) {
       process.stderr.write(`${finalMessage}\n`)

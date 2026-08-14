@@ -3,6 +3,7 @@ import type {IdMap} from './id-map.js'
 import type {ExistingIndex, ImporterDefinition, ImportOutcome} from './importer.js'
 
 import {rewriteReferences} from '../flow-import/rewrite-references.js'
+import {describeRateLimitWait, setRateLimitListener} from '../graphql.js'
 import {Spinner} from '../progress.js'
 import {emptyCounts} from './counts.js'
 import {buildExistingIndex, findAmbiguousImportKeys, importItem} from './engine.js'
@@ -63,6 +64,7 @@ export async function orchestrate(stages: Stage[], options: OrchestrateOptions):
     // One spinner spans loadIndex and item processing so a rate-limit wait during
     // either phase is still shown, instead of the terminal going silent.
     const spinner = new Spinner('').start()
+    const previousListener = setRateLimitListener((wait) => spinner.countdown(wait.waitMs, describeRateLimitWait(wait)))
     let outcomes: ImportOutcome[]
     try {
       // eslint-disable-next-line no-await-in-loop
@@ -78,6 +80,7 @@ export async function orchestrate(stages: Stage[], options: OrchestrateOptions):
       })
     } finally {
       spinner.stop()
+      setRateLimitListener(previousListener)
     }
 
     options.onStageEnd?.(def.kind, items.length)

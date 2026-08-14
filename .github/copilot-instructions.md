@@ -261,6 +261,13 @@ async run(): Promise<void> {
 
 The spinner is only displayed when stdout is a TTY (interactive terminal), making it safe for piped output and CI environments. Use `spinner.update()` to show progress without restarting, and always call `spinner.stop()` to clean up.
 
+The shared GraphQL rate limiter (`src/lib/graphql.ts`) fires a `RateLimitWait` event through `setRateLimitListener()`
+whenever a request is paused — either proactively throttling to stay under the API's requests-per-minute limit, or
+backing off after a 429 response. `graphql.ts` knows nothing about `Spinner`; whichever code currently owns a spinner
+(`withProgress()`, `forEachWithProgress()`, `orchestrate()`) registers a listener that calls `spinner.countdown(waitMs,
+describeRateLimitWait(wait))` and restores the previous listener once it stops owning the spinner. No per-command code
+is needed to get this for free.
+
 ## Service layer patterns
 
 Extract complex data-fetching and business logic into `*.service.ts` files to keep commands thin and testable. Services should:

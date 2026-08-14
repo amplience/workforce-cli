@@ -1,7 +1,6 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
 
-import {ApiError, createRateLimiter, graphqlRequest} from './graphql.js'
-import {Spinner} from './progress.js'
+import {ApiError, createRateLimiter, describeRateLimitWait, graphqlRequest, setRateLimitListener} from './graphql.js'
 
 const ENDPOINT = 'https://api.amplience.net/graphql'
 
@@ -18,6 +17,7 @@ describe('graphqlRequest', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     vi.useRealTimers()
+    setRateLimitListener(() => {})
   })
 
   it('posts the query, variables, auth header to the endpoint and returns data on success', async () => {
@@ -241,7 +241,7 @@ describe('graphqlRequest', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
-  it('shows a countdown on the active spinner while backing off from a 429', async () => {
+  it('notifies the rate-limit listener while backing off from a 429', async () => {
     vi.useFakeTimers()
     const fetchMock = vi
       .fn()
@@ -249,18 +249,29 @@ describe('graphqlRequest', () => {
       .mockResolvedValueOnce({json: async () => ({data: {ok: true}}), ok: true, status: 200, statusText: 'OK'})
     vi.stubGlobal('fetch', fetchMock)
 
-    const spinner = new Spinner('working...').start()
-    const countdownSpy = vi.spyOn(spinner, 'rateLimitCountdown')
+    const listener = vi.fn()
+    setRateLimitListener(listener)
 
     const promise = graphqlRequest('token', 'query', 'fetch hubs')
     await vi.advanceTimersByTimeAsync(1000)
     await promise
-    spinner.stop()
 
-    expect(countdownSpy).toHaveBeenCalledTimes(1)
-    const [waitMs, formatMessage] = countdownSpy.mock.calls[0]
-    expect(waitMs).toBe(1000)
-    expect(formatMessage(3)).toBe('Rate limited by the API — retrying in 3s (attempt 1/5)...')
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(listener).toHaveBeenCalledWith({attempt: 0, waitMs: 1000})
+  })
+
+  describe('describeRateLimitWait', () => {
+    it('describes a proactive throttle wait', () => {
+      const message = describeRateLimitWait({waitMs: 5000})
+
+      expect(message(5)).toBe('Rate limit reached — resuming in 5s...')
+    })
+
+    it('describes a 429 retry wait with the attempt number', () => {
+      const message = describeRateLimitWait({attempt: 1, waitMs: 2000})
+
+      expect(message(2)).toBe('Rate limited by the API — retrying in 2s (attempt 2/5)...')
+    })
   })
 
   describe('createRateLimiter', () => {

@@ -2,6 +2,7 @@ import {Command, Flags} from '@oclif/core'
 
 import {getApiErrorMessage} from '../lib/api-error.js'
 import {writeErrorReport} from '../lib/error-report.js'
+import {describeRateLimitWait, setRateLimitListener} from '../lib/graphql.js'
 import {Spinner} from '../lib/progress.js'
 
 const ISSUES_URL = 'https://github.com/amplience/workforce-cli/issues'
@@ -65,6 +66,8 @@ export abstract class BaseCommand extends Command {
     }
 
     const spinner = new Spinner(message).start()
+    const previousListener = setRateLimitListener((wait) => spinner.countdown(wait.waitMs, describeRateLimitWait(wait)))
+
     try {
       const result = await fn((text) => spinner.update(text))
       spinner.stop()
@@ -72,6 +75,8 @@ export abstract class BaseCommand extends Command {
     } catch (error) {
       spinner.fail()
       throw error
+    } finally {
+      setRateLimitListener(previousListener)
     }
   }
 

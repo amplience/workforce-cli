@@ -1,5 +1,3 @@
-import {Spinner} from './progress.js'
-
 const GRAPHQL_ENDPOINT = process.env.GRAPHQL_ENDPOINT ?? 'https://api.amplience.net/graphql'
 
 /** Maximum number of GraphQL requests the CLI may issue within `RATE_WINDOW_MS`. */
@@ -144,9 +142,39 @@ const GRAPHQL_INVALID_ID_PREFIX = 'Invalid node ID'
  */
 const limiter = createRateLimiter({maxRequests: MAX_REQUESTS_PER_WINDOW, windowMs: RATE_WINDOW_MS})
 
-/** Show a live countdown on whichever spinner is on screen while a rate-limit wait plays out. */
-const reportRateLimitWait = (waitMs: number, describe: (secondsLeft: number) => string): void =>
-  Spinner.getCurrent()?.rateLimitCountdown(waitMs, describe)
+/** A pause `graphqlRequest` is about to take, either proactively or reacting to a 429. */
+export type RateLimitWait = {
+  /** Zero-based retry attempt, present only when reacting to a 429 (absent for proactive throttling). */
+  attempt?: number
+  waitMs: number
+}
+
+export type RateLimitListener = (wait: RateLimitWait) => void
+
+let rateLimitListener: RateLimitListener = () => {}
+
+/**
+ * Subscribe to rate-limit waits fired by every `graphqlRequest` call, e.g. to
+ * surface a countdown while one is in progress. Returns the previous listener
+ * so a caller can restore it once it's done observing (supports nesting).
+ * `graphqlRequest` has no notion of how — or whether — this is displayed.
+ */
+export function setRateLimitListener(listener: RateLimitListener): RateLimitListener {
+  const previous = rateLimitListener
+  rateLimitListener = listener
+  return previous
+}
+
+/** Build a human-readable countdown message for a rate-limit wait, given the seconds remaining. */
+export function describeRateLimitWait(wait: RateLimitWait): (secondsLeft: number) => string {
+  if (wait.attempt === undefined) {
+    return (secondsLeft) => `Rate limit reached — resuming in ${secondsLeft}s...`
+  }
+
+  const {attempt} = wait
+  return (secondsLeft) =>
+    `Rate limited by the API — retrying in ${secondsLeft}s (attempt ${attempt + 1}/${MAX_RETRIES})...`
+}
 
 /**
  * Send a GraphQL query to the Amplience API on behalf of the holder of the given
@@ -163,9 +191,7 @@ export async function graphqlRequest<T>(
   // Issue the request, proactively throttling beforehand so we stay within the
   // rate limit. If the API still responds with 429, back off and retry.
   const performRequest = async (): Promise<Response> => {
-    await limiter.throttle((waitMs) =>
-      reportRateLimitWait(waitMs, (secondsLeft) => `Rate limit reached — resuming in ${secondsLeft}s...`),
-    )
+    await limiter.throttle((waitMs) => rateLimitListener({waitMs}))
 
     try {
       return await fetch(GRAPHQL_ENDPOINT, {
@@ -194,15 +220,8 @@ export async function graphqlRequest<T>(
       break
     }
 
-    const onWait = (waitMs: number): void =>
-      reportRateLimitWait(
-        waitMs,
-        (secondsLeft) =>
-          `Rate limited by the API — retrying in ${secondsLeft}s (attempt ${attempt + 1}/${MAX_RETRIES})...`,
-      )
-
     // eslint-disable-next-line no-await-in-loop
-    if (!(await limiter.handleRateLimited(attempt, onWait))) {
+    if (!(await limiter.handleRateLimited(attempt, (waitMs) => rateLimitListener({attempt, waitMs})))) {
       break
     }
   }
