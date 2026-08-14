@@ -7,8 +7,8 @@ export function renderExtensionReleases(releases: ExtensionRelease[]): string {
 
   return renderTable(
     [
-      {label: 'ID', width: 28},
-      {label: 'Label', width: 20},
+      {autoWidth: true, label: 'ID', neverDrop: true},
+      {label: 'Label', neverDrop: true, width: 20},
       {label: 'Draft', width: 8},
       {label: 'Deprecated', width: 12},
       {label: 'Latest', width: 8},

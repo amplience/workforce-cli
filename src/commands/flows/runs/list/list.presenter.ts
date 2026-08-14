@@ -7,8 +7,8 @@ export function renderRuns(runs: FlowRun[]): string {
 
   return renderTable(
     [
-      {label: 'ID', width: 28},
-      {label: 'Label', width: 24},
+      {autoWidth: true, label: 'ID', neverDrop: true},
+      {label: 'Label', neverDrop: true, width: 24},
       {label: 'Status', width: 16},
       {label: 'Created', width: 26},
       {label: 'Updated', width: 26},

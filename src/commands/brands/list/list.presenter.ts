@@ -7,8 +7,8 @@ export function renderBrands(brands: Brand[]): string {
 
   return renderTable(
     [
-      {label: 'ID', width: 28},
-      {label: 'Label', width: 24},
+      {autoWidth: true, label: 'ID', neverDrop: true},
+      {label: 'Label', neverDrop: true, width: 24},
       {label: 'Brand name', width: 20},
       {label: 'Locale', width: 10},
       {label: 'Tone', width: 20},
