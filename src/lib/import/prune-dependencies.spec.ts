@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 
-import type {EntityRef} from '../flow-export/entity-kinds.js'
-import type {Stage} from '../import/orchestrate.js'
+import type {EntityRef} from '../dependencies/entity-kinds.js'
+import type {Stage} from './orchestrate.js'
 
 import {pruneDependencyStages} from './prune-dependencies.js'
 

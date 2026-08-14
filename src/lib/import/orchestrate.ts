@@ -2,11 +2,11 @@ import type {ImportActionCounts} from '../../types/import.js'
 import type {IdMap} from './id-map.js'
 import type {ExistingIndex, ImporterDefinition, ImportOutcome} from './importer.js'
 
-import {rewriteReferences} from '../flow-import/rewrite-references.js'
 import {Spinner} from '../progress.js'
 import {emptyCounts} from './counts.js'
 import {buildExistingIndex, findAmbiguousImportKeys, importItem} from './engine.js'
 import {forEachWithProgress} from './progress-loop.js'
+import {rewriteReferences} from './rewrite-references.js'
 
 /** One dependency type's importer paired with its parsed items. */
 export type Stage = {

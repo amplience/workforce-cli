@@ -1,4 +1,4 @@
-import type {EntityResolver, Resolvers} from '../../../lib/flow-export/resolve-dependencies.js'
+import type {EntityResolver, Resolvers} from '../../../lib/dependencies/resolve-dependencies.js'
 import type {AIModel} from '../../../types/ai-models.js'
 
 import {fetchContentGenerationModels} from '../../ai-models/ai-models.service.js'
@@ -57,7 +57,7 @@ export function createResolvers(token: string, hubId: string): Resolvers {
     'custom-template': (id) => fetchCustomTemplate(token, id),
     extension: (id) => fetchExtension(token, id),
     // Source files are exported with the extension release, not the instance.
-    'extension-instance': lazyIndexResolver(() => fetchExtensionInstancesForExport(token, hubId, false)),
+    'extension-instance': lazyIndexResolver(() => fetchExtensionInstancesForExport(token, hubId)),
     'extension-release': (id) => fetchExtensionRelease(token, id),
     tone: lazyIndexResolver(() => fetchAllContentGenerationTones(token, hubId)),
     webhook: lazyIndexResolver(() => fetchAllWebhookListenersForExport(token, hubId)),

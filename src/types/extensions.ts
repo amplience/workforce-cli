@@ -115,37 +115,16 @@ export type ExtensionReleasesPagination = {
   last?: number
 }
 
-export type ExportedExtensionRelease = {
-  createdDate: string
-  deprecated: boolean
-  draft: boolean
-  envSchema: unknown
-  id: string
-  label: string
-  latest: boolean
-  releaseNotes: null | string
-  sourceFiles?: ExtensionReleaseSourceFile[]
-  updatedDate: string
-}
-
 export type ExportedExtensionInstance = {
   cmsHub: {id: string; label: string; name: string}
-  createdBy: {email: string; id: string; name: string}
   createdDate: string
   description: null | string
   env: Record<string, unknown>
   extension: {
     cmsHub: {id: string; userPermissions: string[]}
-    createdDate: string
-    description: string
-    icon: null | string
     id: string
-    label: string
-    updatedDate: string
-    url: null | string
-    visibility: ExtensionVisibility
   }
-  extensionRelease: ExportedExtensionRelease
+  extensionRelease: {envSchema: unknown; id: string}
   id: string
   label: string
   organization: {id: string; label: string; name: string}

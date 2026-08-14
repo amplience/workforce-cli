@@ -1,12 +1,12 @@
 import {Command, Flags} from '@oclif/core'
 
+import type {EntityRef} from '../lib/dependencies/entity-kinds.js'
 import type {ExportFormat} from '../lib/export.js'
-import type {EntityRef} from '../lib/flow-export/entity-kinds.js'
 
 import {createResolvers} from '../commands/flows/export/dependencies.service.js'
-import {prepareOutputDir, writeDependencies} from '../lib/flow-export/dependency-writer.js'
-import {collectReferences} from '../lib/flow-export/extract-references.js'
-import {resolveDependencies} from '../lib/flow-export/resolve-dependencies.js'
+import {prepareOutputDir, writeDependencies} from '../lib/dependencies/dependency-writer.js'
+import {collectReferences} from '../lib/dependencies/extract-references.js'
+import {resolveDependencies} from '../lib/dependencies/resolve-dependencies.js'
 import {input} from '../lib/prompts.js'
 import {BaseCommandWithProfile} from './base-command-with-profile.js'
 

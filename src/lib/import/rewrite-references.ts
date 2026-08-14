@@ -1,8 +1,8 @@
-import type {EntityRef} from '../flow-export/entity-kinds.js'
-import type {IdMap} from '../import/id-map.js'
+import type {EntityRef} from '../dependencies/entity-kinds.js'
+import type {IdMap} from './id-map.js'
 
-import {collectReferences, extractReferences} from '../flow-export/extract-references.js'
-import {isUnresolvedId} from '../import/id-map.js'
+import {collectReferences, extractReferences} from '../dependencies/extract-references.js'
+import {isUnresolvedId} from './id-map.js'
 
 /**
  * Recursively replace every mapped source id inside a parsed value with its

@@ -1,7 +1,7 @@
-import type {EntityRef} from '../flow-export/entity-kinds.js'
-import type {Stage} from '../import/orchestrate.js'
+import type {EntityRef} from '../dependencies/entity-kinds.js'
+import type {Stage} from './orchestrate.js'
 
-import {collectReferences} from '../flow-export/extract-references.js'
+import {collectReferences} from '../dependencies/extract-references.js'
 
 /** Read an item's opaque source id, or `undefined` when it has none. */
 function itemId(item: unknown): string | undefined {

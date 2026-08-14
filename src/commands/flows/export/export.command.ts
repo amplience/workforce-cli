@@ -1,11 +1,11 @@
 import {Flags} from '@oclif/core'
 
+import type {EntityRef} from '../../../lib/dependencies/entity-kinds.js'
 import type {ExportFormat} from '../../../lib/export.js'
-import type {EntityRef} from '../../../lib/flow-export/entity-kinds.js'
 import type {Flow} from '../../../types/flows.js'
 
 import {dependencyExportFlags, ExportBaseCommand} from '../../../base-commands/export-base-command.js'
-import {extractReferences} from '../../../lib/flow-export/extract-references.js'
+import {extractReferences} from '../../../lib/dependencies/extract-references.js'
 import {fetchAllContentFlows} from '../flows.service.js'
 
 export default class FlowsExport extends ExportBaseCommand<typeof FlowsExport> {

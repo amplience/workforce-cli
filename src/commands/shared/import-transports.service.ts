@@ -1,14 +1,13 @@
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 
-import type {EntityKind, EntityRef} from '../../lib/flow-export/entity-kinds.js'
+import type {EntityKind, EntityRef} from '../../lib/dependencies/entity-kinds.js'
 import type {Stage} from '../../lib/import/orchestrate.js'
 import type {AIModel} from '../../types/ai-models.js'
 import type {Extension, ExtensionRelease} from '../../types/extensions.js'
 import type {Flow} from '../../types/flows.js'
 
-import {ENTITY_FILE_BASENAME} from '../../lib/flow-export/entity-kinds.js'
-import {pruneDependencyStages} from '../../lib/flow-import/prune-dependencies.js'
+import {ENTITY_FILE_BASENAME} from '../../lib/dependencies/entity-kinds.js'
 import {createAiModelImporter, toAiModelItem} from '../../lib/import/importers/ai-model.js'
 import {createAudienceImporter, toAudienceItem} from '../../lib/import/importers/audience.js'
 import {createBrandImporter, toBrandItem} from '../../lib/import/importers/brand.js'
@@ -20,6 +19,7 @@ import {createFlowImporter, FlowImportItem} from '../../lib/import/importers/flo
 import {createToneImporter, toToneItem} from '../../lib/import/importers/tone.js'
 import {createWebhookImporter, toWebhookItem} from '../../lib/import/importers/webhook.js'
 import {parseImportFile} from '../../lib/import/parse-import-file.js'
+import {pruneDependencyStages} from '../../lib/import/prune-dependencies.js'
 import {
   disableContentGenerationModel,
   enableContentGenerationModel,
