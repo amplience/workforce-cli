@@ -3,7 +3,7 @@ import {Command, Flags} from '@oclif/core'
 import type {EntityRef} from '../lib/dependencies/entity-kinds.js'
 import type {ExportFormat} from '../lib/export.js'
 
-import {createResolvers} from '../commands/flows/export/dependencies.service.js'
+import {createResolvers} from '../commands/shared/dependencies.service.js'
 import {prepareOutputDir, writeDependencies} from '../lib/dependencies/dependency-writer.js'
 import {collectReferences} from '../lib/dependencies/extract-references.js'
 import {resolveDependencies} from '../lib/dependencies/resolve-dependencies.js'

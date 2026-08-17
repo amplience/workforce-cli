@@ -1,16 +1,16 @@
-import type {EntityResolver, Resolvers} from '../../../lib/dependencies/resolve-dependencies.js'
-import type {AIModel} from '../../../types/ai-models.js'
+import type {EntityResolver, Resolvers} from '../../lib/dependencies/resolve-dependencies.js'
+import type {AIModel} from '../../types/ai-models.js'
 
-import {fetchContentGenerationModels} from '../../ai-models/ai-models.service.js'
-import {fetchAllAudiences} from '../../audiences/audiences.service.js'
-import {fetchBrands} from '../../brands/brands.service.js'
-import {fetchCustomTemplate} from '../../custom-templates/get/get.service.js'
-import {fetchExtension} from '../../extensions/get/get.service.js'
-import {fetchExtensionInstancesForExport} from '../../extensions/instances/export/export.service.js'
-import {fetchExtensionRelease} from '../../extensions/releases/get/get.service.js'
-import {fetchAllContentGenerationTones} from '../../tones/tones.service.js'
-import {fetchAllWebhookListenersForExport} from '../../webhooks/webhooks.service.js'
-import {fetchContentFlow} from '../get/get.service.js'
+import {fetchContentGenerationModels} from '../ai-models/ai-models.service.js'
+import {fetchAllAudiences} from '../audiences/audiences.service.js'
+import {fetchBrands} from '../brands/brands.service.js'
+import {fetchCustomTemplate} from '../custom-templates/get/get.service.js'
+import {fetchExtension} from '../extensions/get/get.service.js'
+import {fetchExtensionInstancesForExport} from '../extensions/instances/export/export.service.js'
+import {fetchExtensionRelease} from '../extensions/releases/get/get.service.js'
+import {fetchContentFlow} from '../flows/get/get.service.js'
+import {fetchAllContentGenerationTones} from '../tones/tones.service.js'
+import {fetchAllWebhookListenersForExport} from '../webhooks/webhooks.service.js'
 
 /**
  * Build a resolver that fetches a whole hub-level list once (lazily), indexes it
