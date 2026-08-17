@@ -82,6 +82,22 @@ export async function fetchExtensions(
   return {extensions, pageInfo}
 }
 
+export async function listAllExtensions(token: string, hubId: string): Promise<Extension[]> {
+  const all: Extension[] = []
+  let after: string | undefined
+  let hasNextPage = true
+  while (hasNextPage) {
+    // eslint-disable-next-line no-await-in-loop
+    const page = await fetchExtensions(token, hubId, {after, first: 50})
+    all.push(...page.extensions)
+    hasNextPage = page.pageInfo.hasNextPage
+    after = page.pageInfo.endCursor ?? undefined
+    if (after === undefined) break
+  }
+
+  return all
+}
+
 export type CreateExtensionInput = {
   cmsHubId: string
   description: string

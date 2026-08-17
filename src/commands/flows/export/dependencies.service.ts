@@ -10,6 +10,7 @@ import {fetchExtensionInstancesForExport} from '../../extensions/instances/expor
 import {fetchExtensionRelease} from '../../extensions/releases/get/get.service.js'
 import {fetchAllContentGenerationTones} from '../../tones/tones.service.js'
 import {fetchAllWebhookListenersForExport} from '../../webhooks/webhooks.service.js'
+import {fetchContentFlow} from '../get/get.service.js'
 
 /**
  * Build a resolver that fetches a whole hub-level list once (lazily), indexes it
@@ -59,6 +60,7 @@ export function createResolvers(token: string, hubId: string): Resolvers {
     // Source files are exported with the extension release, not the instance.
     'extension-instance': lazyIndexResolver(() => fetchExtensionInstancesForExport(token, hubId)),
     'extension-release': (id) => fetchExtensionRelease(token, id),
+    flow: (id) => fetchContentFlow(token, id),
     tone: lazyIndexResolver(() => fetchAllContentGenerationTones(token, hubId)),
     webhook: lazyIndexResolver(() => fetchAllWebhookListenersForExport(token, hubId)),
   }

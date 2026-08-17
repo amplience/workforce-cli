@@ -4,7 +4,6 @@ import {join} from 'node:path'
 import type {EntityKind, EntityRef} from '../../lib/dependencies/entity-kinds.js'
 import type {Stage} from '../../lib/import/orchestrate.js'
 import type {AIModel} from '../../types/ai-models.js'
-import type {Extension, ExtensionRelease} from '../../types/extensions.js'
 import type {Flow} from '../../types/flows.js'
 
 import {ENTITY_FILE_BASENAME} from '../../lib/dependencies/entity-kinds.js'
@@ -15,7 +14,7 @@ import {createCustomTemplateImporter, toTemplateItem} from '../../lib/import/imp
 import {createExtensionInstanceImporter, toInstanceItem} from '../../lib/import/importers/extension-instance.js'
 import {createExtensionReleaseImporter, toReleaseItem} from '../../lib/import/importers/extension-release.js'
 import {createExtensionImporter, toExtensionItem} from '../../lib/import/importers/extension.js'
-import {createFlowImporter, FlowImportItem} from '../../lib/import/importers/flow.js'
+import {createFlowImporter, toFlow} from '../../lib/import/importers/flow.js'
 import {createToneImporter, toToneItem} from '../../lib/import/importers/tone.js'
 import {createWebhookImporter, toWebhookItem} from '../../lib/import/importers/webhook.js'
 import {parseImportFile} from '../../lib/import/parse-import-file.js'
@@ -32,19 +31,14 @@ import {
   fetchCustomTemplates,
   updateCustomTemplate,
 } from '../custom-templates/custom-templates.service.js'
-import {createExtension, fetchExtensions, updateExtension} from '../extensions/extensions.service.js'
+import {createExtension, listAllExtensions, updateExtension} from '../extensions/extensions.service.js'
 import {
   createExtensionInstance,
   fetchExtensionInstances,
   updateExtensionInstance,
 } from '../extensions/instances/instances.service.js'
-import {
-  createExtensionRelease,
-  fetchExtensionReleases,
-  updateExtensionRelease,
-} from '../extensions/releases/releases.service.js'
+import {createExtensionRelease, listReleases, updateExtensionRelease} from '../extensions/releases/releases.service.js'
 import {createContentFlow, fetchAllContentFlows, updateContentFlow} from '../flows/flows.service.js'
-import {parseFlows} from '../flows/import/import.service.js'
 import {
   createContentGenerationTone,
   fetchAllContentGenerationTones,
@@ -98,51 +92,6 @@ async function computeGlobalExtensionIds(dir: string): Promise<Set<string>> {
   return global
 }
 
-async function listAllExtensions(token: string, hubId: string): Promise<Extension[]> {
-  const all: Extension[] = []
-  let after: string | undefined
-  let hasNextPage = true
-  while (hasNextPage) {
-    // eslint-disable-next-line no-await-in-loop
-    const page = await fetchExtensions(token, hubId, {after, first: 50})
-    all.push(...page.extensions)
-    hasNextPage = page.pageInfo.hasNextPage
-    after = page.pageInfo.endCursor ?? undefined
-    if (after === undefined) break
-  }
-
-  return all
-}
-
-async function listReleases(token: string, extensionId: string): Promise<ExtensionRelease[]> {
-  const all: ExtensionRelease[] = []
-  let after: string | undefined
-  let hasNextPage = true
-  while (hasNextPage) {
-    // eslint-disable-next-line no-await-in-loop
-    const page = await fetchExtensionReleases(token, extensionId, {after, first: 50})
-    all.push(...page.releases)
-    hasNextPage = page.pageInfo.hasNextPage
-    after = page.pageInfo.endCursor ?? undefined
-    if (after === undefined) break
-  }
-
-  return all
-}
-
-/** Build the flow importer wired to the flow service for the given hub. */
-export function buildFlowImporter(token: string, hubId: string) {
-  return createFlowImporter(
-    {
-      create: (input) => createContentFlow(token, input) as Promise<Flow>,
-      list: () => fetchAllContentFlows(token, hubId),
-      update: (input) => updateContentFlow(token, input) as Promise<Flow>,
-    },
-    hubId,
-    parseFlows as (contents: string) => FlowImportItem[],
-  )
-}
-
 /**
  * The union of every importer definition `buildImporter` can return, used as the
  * return type of its `EntityKind` overload (the dependency-stage loop) where the
@@ -156,6 +105,7 @@ type BuiltImporter =
   | ReturnType<typeof createExtensionImporter>
   | ReturnType<typeof createExtensionInstanceImporter>
   | ReturnType<typeof createExtensionReleaseImporter>
+  | ReturnType<typeof createFlowImporter>
   | ReturnType<typeof createToneImporter>
   | ReturnType<typeof createWebhookImporter>
 
@@ -209,6 +159,12 @@ export function buildImporter(
   hubId: string,
   globalExtensionIds?: Set<string>,
 ): ReturnType<typeof createExtensionReleaseImporter>
+export function buildImporter(
+  kind: 'flow',
+  token: string,
+  hubId: string,
+  globalExtensionIds?: Set<string>,
+): ReturnType<typeof createFlowImporter>
 export function buildImporter(
   kind: 'tone',
   token: string,
@@ -337,6 +293,18 @@ export function buildImporter(
             arrayTypeError: 'File must contain a JSON array of extension releases',
           }),
         globalExtensionIds,
+      )
+    }
+
+    case 'flow': {
+      return createFlowImporter(
+        {
+          create: (input) => createContentFlow(token, input) as Promise<Flow>,
+          list: () => fetchAllContentFlows(token, hubId),
+          update: (input) => updateContentFlow(token, input) as Promise<Flow>,
+        },
+        hubId,
+        (contents) => parseImportFile(contents, toFlow, {arrayTypeError: 'File must contain a JSON array of flows'}),
       )
     }
 

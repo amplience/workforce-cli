@@ -7,6 +7,7 @@ export type EntityKind =
   | 'extension'
   | 'extension-instance'
   | 'extension-release'
+  | 'flow'
   | 'tone'
   | 'webhook'
 
@@ -22,6 +23,7 @@ export type EntityRef = {
  * absent so they resolve to `undefined` and are ignored.
  */
 const KIND_MAP: Record<string, EntityKind> = {
+  ContentFlow: 'flow',
   ContentGenerationAudience: 'audience',
   ContentGenerationBrandVoice: 'brand',
   ContentGenerationBriefTemplate: 'custom-template',
@@ -42,6 +44,7 @@ export const ENTITY_FILE_BASENAME: Record<EntityKind, string> = {
   extension: 'extensions',
   'extension-instance': 'extension-instances',
   'extension-release': 'extension-releases',
+  flow: 'flows',
   tone: 'tones',
   webhook: 'webhooks',
 }

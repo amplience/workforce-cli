@@ -1,11 +1,11 @@
 import {Flags} from '@oclif/core'
 
 import type {EntityRef} from '../../../lib/dependencies/entity-kinds.js'
-import type {ExportFormat} from '../../../lib/export.js'
 import type {Flow} from '../../../types/flows.js'
 
 import {dependencyExportFlags, ExportBaseCommand} from '../../../base-commands/export-base-command.js'
 import {extractReferences} from '../../../lib/dependencies/extract-references.js'
+import {type ExportFormat, formatExport} from '../../../lib/export.js'
 import {fetchAllContentFlows} from '../flows.service.js'
 
 export default class FlowsExport extends ExportBaseCommand<typeof FlowsExport> {
@@ -38,10 +38,7 @@ export default class FlowsExport extends ExportBaseCommand<typeof FlowsExport> {
 
     const flows = await this.withProgress('Fetching flows...', () => fetchAllContentFlows(profile.token, profile.hubId))
 
-    const output =
-      format === 'json' ? JSON.stringify(flows, null, 2) : flows.map((flow) => JSON.stringify(flow)).join('\n')
-
-    this.log(output)
+    this.log(formatExport(flows, format as ExportFormat))
 
     if (outdir !== undefined) {
       await this.exportDependencies(this.flowSeeds(flows), outdir, format as ExportFormat)
@@ -50,7 +47,7 @@ export default class FlowsExport extends ExportBaseCommand<typeof FlowsExport> {
     return flows
   }
 
-  /** The de-duplicated dependency references from each flow's `flow` definition. */
+  /** We need a custom seeds function because the flow property is a JSON string */
   private flowSeeds(flows: Flow[]): EntityRef[] {
     const seen = new Set<string>()
     const seeds: EntityRef[] = []
