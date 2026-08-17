@@ -1,5 +1,8 @@
 const FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏']
 const INTERVAL_MS = 80
+const COUNTDOWN_TICK_MS = 1000
+/** Waits shorter than this aren't worth showing a countdown for. */
+const MIN_COUNTDOWN_MS = 1000
 
 /**
  * Animated terminal spinner that writes to stderr.
@@ -12,6 +15,8 @@ const INTERVAL_MS = 80
  * and `--json` output.
  */
 export class Spinner {
+  private countdownBaseMessage?: string
+  private countdownTimer?: NodeJS.Timeout
   private frameIndex = 0
   private message: string
   private timer?: NodeJS.Timeout
@@ -21,10 +26,49 @@ export class Spinner {
   }
 
   /**
+   * Show a live countdown (ticking every second) while the caller waits out
+   * something, then restore the text that was showing before. This is
+   * fire-and-forget — the actual wait is driven by the caller; this method
+   * only drives the display.
+   */
+  countdown(totalMs: number, describe: (secondsLeft: number) => string): void {
+    if (totalMs < MIN_COUNTDOWN_MS) {
+      return
+    }
+
+    if (!this.isLive()) {
+      this.update(describe(Math.ceil(totalMs / 1000)))
+      return
+    }
+
+    if (this.countdownTimer === undefined) {
+      this.countdownBaseMessage = this.message
+    } else {
+      clearInterval(this.countdownTimer)
+    }
+
+    let remainingMs = totalMs
+    this.message = describe(Math.ceil(remainingMs / 1000))
+    this.countdownTimer = setInterval(() => {
+      remainingMs -= COUNTDOWN_TICK_MS
+      if (remainingMs <= 0) {
+        clearInterval(this.countdownTimer)
+        this.countdownTimer = undefined
+        this.message = this.countdownBaseMessage ?? this.message
+        this.countdownBaseMessage = undefined
+        return
+      }
+
+      this.message = describe(Math.ceil(remainingMs / 1000))
+    }, COUNTDOWN_TICK_MS)
+  }
+
+  /**
    * Stop the spinner and optionally print a failure line prefixed with `✗`.
    */
   fail(finalMessage?: string): void {
     this.pause()
+
     if (finalMessage) {
       process.stderr.write(`✗ ${finalMessage}\n`)
     }
@@ -66,6 +110,7 @@ export class Spinner {
    */
   stop(finalMessage?: string): void {
     this.pause()
+
     if (finalMessage) {
       process.stderr.write(`${finalMessage}\n`)
     }
@@ -90,6 +135,11 @@ export class Spinner {
     if (this.timer !== undefined) {
       clearInterval(this.timer)
       this.timer = undefined
+    }
+
+    if (this.countdownTimer !== undefined) {
+      clearInterval(this.countdownTimer)
+      this.countdownTimer = undefined
     }
 
     if (this.isLive()) {
