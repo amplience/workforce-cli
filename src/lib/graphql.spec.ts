@@ -1,6 +1,6 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
 
-import {ApiError, createRateLimiter, graphqlRequest} from './graphql.js'
+import {ApiError, createRateLimiter, describeRateLimitWait, graphqlRequest, setRateLimitListener} from './graphql.js'
 
 const ENDPOINT = 'https://api.amplience.net/graphql'
 
@@ -17,6 +17,7 @@ describe('graphqlRequest', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     vi.useRealTimers()
+    setRateLimitListener(() => {})
   })
 
   it('posts the query, variables, auth header to the endpoint and returns data on success', async () => {
@@ -199,6 +200,20 @@ describe('graphqlRequest', () => {
     )
   })
 
+  it('attaches query and variables to a thrown ApiError', async () => {
+    mockFetch({
+      json: async () => ({errors: [{message: 'Missing permission read on Hub abc123'}]}),
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+    })
+    const gqlQuery = 'query FetchFlows($hubId: ID!) { flows(hubId: $hubId) { id } }'
+    const vars = {hubId: 'hub-abc'}
+    const error = (await graphqlRequest('token', gqlQuery, 'fetch flows', vars).catch((error_) => error_)) as ApiError
+    expect(error.query).toBe(gqlQuery)
+    expect(error.variables).toEqual(vars)
+  })
+
   it('returns data when the errors array is present but empty', async () => {
     mockFetch({
       json: async () => ({data: {ok: true}, errors: []}),
@@ -226,16 +241,51 @@ describe('graphqlRequest', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
+  it('notifies the rate-limit listener while backing off from a 429', async () => {
+    vi.useFakeTimers()
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({json: async () => ({}), ok: false, status: 429, statusText: 'Too Many Requests'})
+      .mockResolvedValueOnce({json: async () => ({data: {ok: true}}), ok: true, status: 200, statusText: 'OK'})
+    vi.stubGlobal('fetch', fetchMock)
+
+    const listener = vi.fn()
+    setRateLimitListener(listener)
+
+    const promise = graphqlRequest('token', 'query', 'fetch hubs')
+    await vi.advanceTimersByTimeAsync(1000)
+    await promise
+
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(listener).toHaveBeenCalledWith({attempt: 0, waitMs: 1000})
+  })
+
+  describe('describeRateLimitWait', () => {
+    it('describes a proactive throttle wait', () => {
+      const message = describeRateLimitWait({waitMs: 5000})
+
+      expect(message(5)).toBe('Rate limit reached — resuming in 5s...')
+    })
+
+    it('describes a 429 retry wait with the attempt number', () => {
+      const message = describeRateLimitWait({attempt: 1, waitMs: 2000})
+
+      expect(message(2)).toBe('Rate limited by the API — retrying in 2s (attempt 2/5)...')
+    })
+  })
+
   describe('createRateLimiter', () => {
     it('does not delay while under the limit', async () => {
       const sleep = vi.fn(async () => {})
+      const onWait = vi.fn()
       const limiter = createRateLimiter({maxRequests: 3, now: () => 0, sleep, windowMs: 1000})
 
-      await limiter.throttle()
-      await limiter.throttle()
-      await limiter.throttle()
+      await limiter.throttle(onWait)
+      await limiter.throttle(onWait)
+      await limiter.throttle(onWait)
 
       expect(sleep).not.toHaveBeenCalled()
+      expect(onWait).not.toHaveBeenCalled()
     })
 
     it('waits for the window to free up before exceeding the limit', async () => {
@@ -244,14 +294,17 @@ describe('graphqlRequest', () => {
       const sleep = vi.fn(async (ms: number) => {
         clock += ms
       })
+      const onWait = vi.fn()
       const limiter = createRateLimiter({maxRequests: 2, now: () => clock, sleep, windowMs: 1000})
 
-      await limiter.throttle() // [0]
-      await limiter.throttle() // [0, 0]
-      await limiter.throttle() // limit hit -> wait out the full window
+      await limiter.throttle(onWait) // [0]
+      await limiter.throttle(onWait) // [0, 0]
+      await limiter.throttle(onWait) // limit hit -> wait out the full window
 
       expect(sleep).toHaveBeenCalledTimes(1)
       expect(sleep).toHaveBeenCalledWith(1000)
+      expect(onWait).toHaveBeenCalledTimes(1)
+      expect(onWait).toHaveBeenCalledWith(1000)
     })
 
     it('backs off exponentially after a 429 until the retry budget is spent', async () => {
@@ -259,14 +312,16 @@ describe('graphqlRequest', () => {
       const sleep = vi.fn(async (ms: number) => {
         delays.push(ms)
       })
+      const onWait = vi.fn()
       const limiter = createRateLimiter({baseBackoffMs: 100, maxRequests: 60, maxRetries: 3, sleep, windowMs: 60_000})
 
-      expect(await limiter.handleRateLimited(0)).toBe(true)
-      expect(await limiter.handleRateLimited(1)).toBe(true)
-      expect(await limiter.handleRateLimited(2)).toBe(true)
-      expect(await limiter.handleRateLimited(3)).toBe(false)
+      expect(await limiter.handleRateLimited(0, onWait)).toBe(true)
+      expect(await limiter.handleRateLimited(1, onWait)).toBe(true)
+      expect(await limiter.handleRateLimited(2, onWait)).toBe(true)
+      expect(await limiter.handleRateLimited(3, onWait)).toBe(false)
 
       expect(delays).toEqual([100, 200, 400])
+      expect(onWait.mock.calls).toEqual([[100], [200], [400]])
     })
 
     it('caps the 429 backoff at one window', async () => {

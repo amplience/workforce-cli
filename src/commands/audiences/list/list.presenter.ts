@@ -7,8 +7,8 @@ export function renderAudiences(audiences: Audience[]): string {
 
   return renderTable(
     [
-      {label: 'ID', width: 28},
-      {label: 'Label', width: 24},
+      {autoWidth: true, label: 'ID', neverDrop: true},
+      {label: 'Label', neverDrop: true, width: 24},
       {label: 'Gender', width: 14},
       {label: 'Min age', width: 9},
       {label: 'Max age', width: 9},

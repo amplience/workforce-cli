@@ -10,10 +10,10 @@ export default class FlowsImport extends ImportBaseCommand<typeof FlowsImport> {
     'Import content flows from a .json or .jsonl file into the hub assigned to the default profile. Pass --with-dependencies to also import the entities each flow depends on.'
   static enableJsonFlag = true
   static examples = [
-    `<%= config.bin %> <%= command.id %> --file ./export.jsonl`,
-    `<%= config.bin %> <%= command.id %> --file ./export.json`,
-    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --dry-run`,
-    `<%= config.bin %> <%= command.id %> --file ./flows.jsonl --with-dependencies --dependencies-dir ./deps`,
+    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --log-file ./import.log`,
+    `<%= config.bin %> <%= command.id %> --file ./export.json --log-file ./import.log`,
+    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --dry-run --log-file ./import.log`,
+    `<%= config.bin %> <%= command.id %> --file ./flows.jsonl --with-dependencies --dependencies-dir ./deps --log-file ./import.log`,
   ]
   static flags = {
     ...importFlags,

@@ -2,6 +2,7 @@ import type {ImportActionCounts} from '../../types/import.js'
 import type {IdMap} from './id-map.js'
 import type {ExistingIndex, ImporterDefinition, ImportOutcome} from './importer.js'
 
+import {describeRateLimitWait, setRateLimitListener} from '../graphql.js'
 import {Spinner} from '../progress.js'
 import {emptyCounts} from './counts.js'
 import {buildExistingIndex, findAmbiguousImportKeys, importItem} from './engine.js'
@@ -30,6 +31,8 @@ export type OrchestrateOptions = {
   dryRun: boolean
   /** Called after each item resolves, e.g. to log or persist a result line. */
   onResult?: (kind: string, outcome: ImportOutcome, spinner: Spinner) => void
+  /** Called once per stage, after all its items have been processed. */
+  onStageEnd?: (kind: string, total: number) => void
   /** Called once per stage, before its items are processed. */
   onStageStart?: (kind: string, total: number) => void
 }
@@ -53,20 +56,34 @@ export async function orchestrate(stages: Stage[], options: OrchestrateOptions):
     // that are valid on the target hub. Safe because stages are ordered so an item
     // never references another item in the same stage.
     const items = stage.items.map((item) => rewriteReferences(item, idMap))
-
-    // eslint-disable-next-line no-await-in-loop
-    const index = await loadIndex(def, items)
     const importAmbiguous = findAmbiguousImportKeys(items, def.matchKey, def.sourceId)
     const counts = emptyCounts()
 
     options.onStageStart?.(def.kind, items.length)
 
-    // eslint-disable-next-line no-await-in-loop
-    const outcomes = await forEachWithProgress<unknown, ImportOutcome>(items, {
-      label: (item) => `Importing ${def.kind} "${def.label(item)}"`,
-      onResult: (outcome, _item, _index, spinner) => options.onResult?.(def.kind, outcome, spinner),
-      process: (item) => importItem(def, item, {cache, dryRun: options.dryRun, idMap, importAmbiguous, index}, counts),
-    })
+    // One spinner spans loadIndex and item processing so a rate-limit wait during
+    // either phase is still shown, instead of the terminal going silent.
+    const spinner = new Spinner('').start()
+    const previousListener = setRateLimitListener((wait) => spinner.countdown(wait.waitMs, describeRateLimitWait(wait)))
+    let outcomes: ImportOutcome[]
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      const index = await loadIndex(def, items)
+
+      // eslint-disable-next-line no-await-in-loop
+      outcomes = await forEachWithProgress<unknown, ImportOutcome>(items, {
+        label: (item) => `Importing ${def.kind} "${def.label(item)}"`,
+        onResult: (outcome, _item, _index, itemSpinner) => options.onResult?.(def.kind, outcome, itemSpinner),
+        process: (item) =>
+          importItem(def, item, {cache, dryRun: options.dryRun, idMap, importAmbiguous, index}, counts),
+        spinner,
+      })
+    } finally {
+      spinner.stop()
+      setRateLimitListener(previousListener)
+    }
+
+    options.onStageEnd?.(def.kind, items.length)
 
     results.push({counts, kind: def.kind, outcomes})
   }

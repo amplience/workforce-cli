@@ -24,6 +24,11 @@ export type ApiErrorType = 'graphql' | 'graphql-invalid-id' | 'http' | 'network'
 
 /** Structured error thrown by graphqlRequest — carries the HTTP status code when applicable. */
 export class ApiError extends Error {
+  /** The GraphQL query string that triggered the error. */
+  query?: string
+  /** The variables passed with the query (secrets are redacted before logging). */
+  variables?: Record<string, unknown>
+
   constructor(
     message: string,
     public readonly type: ApiErrorType,
@@ -38,14 +43,16 @@ export type RateLimiter = {
   /**
    * React to a 429 response. Waits using exponential backoff (capped at one
    * window) and returns `true` if the caller should retry, or `false` once the
-   * retry budget for the given zero-based `attempt` is exhausted.
+   * retry budget for the given zero-based `attempt` is exhausted. `onWait`, if
+   * given, is called with the wait duration in milliseconds just before waiting.
    */
-  handleRateLimited: (attempt: number) => Promise<boolean>
+  handleRateLimited: (attempt: number, onWait?: (waitMs: number) => void) => Promise<boolean>
   /**
    * Block until issuing a request would not exceed the configured limit within
-   * the sliding window, then record the request's timestamp.
+   * the sliding window, then record the request's timestamp. `onWait`, if
+   * given, is called with the wait duration in milliseconds just before waiting.
    */
-  throttle: () => Promise<void>
+  throttle: (onWait?: (waitMs: number) => void) => Promise<void>
 }
 
 export type RateLimiterOptions = {
@@ -89,7 +96,7 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
   }
 
   return {
-    async handleRateLimited(attempt: number): Promise<boolean> {
+    async handleRateLimited(attempt: number, onWait?: (waitMs: number) => void): Promise<boolean> {
       if (attempt >= maxRetries) {
         return false
       }
@@ -97,6 +104,7 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
       // The API does not tell us when capacity frees up, so estimate it with
       // exponential backoff, never waiting longer than a single window.
       const delay = Math.min(windowMs, baseBackoffMs * 2 ** attempt)
+      onWait?.(delay)
       await sleep(delay)
 
       // The wait may have aged earlier requests out of the window.
@@ -104,13 +112,14 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
       return true
     },
 
-    async throttle(): Promise<void> {
+    async throttle(onWait?: (waitMs: number) => void): Promise<void> {
       prune()
 
       if (requestTimes.length >= maxRequests) {
         const waitMs = windowMs - (now() - requestTimes[0])
 
         if (waitMs > 0) {
+          onWait?.(waitMs)
           await sleep(waitMs)
         }
 
@@ -133,6 +142,40 @@ const GRAPHQL_INVALID_ID_PREFIX = 'Invalid node ID'
  */
 const limiter = createRateLimiter({maxRequests: MAX_REQUESTS_PER_WINDOW, windowMs: RATE_WINDOW_MS})
 
+/** A pause `graphqlRequest` is about to take, either proactively or reacting to a 429. */
+export type RateLimitWait = {
+  /** Zero-based retry attempt, present only when reacting to a 429 (absent for proactive throttling). */
+  attempt?: number
+  waitMs: number
+}
+
+export type RateLimitListener = (wait: RateLimitWait) => void
+
+let rateLimitListener: RateLimitListener = () => {}
+
+/**
+ * Subscribe to rate-limit waits fired by every `graphqlRequest` call, e.g. to
+ * surface a countdown while one is in progress. Returns the previous listener
+ * so a caller can restore it once it's done observing (supports nesting).
+ * `graphqlRequest` has no notion of how — or whether — this is displayed.
+ */
+export function setRateLimitListener(listener: RateLimitListener): RateLimitListener {
+  const previous = rateLimitListener
+  rateLimitListener = listener
+  return previous
+}
+
+/** Build a human-readable countdown message for a rate-limit wait, given the seconds remaining. */
+export function describeRateLimitWait(wait: RateLimitWait): (secondsLeft: number) => string {
+  if (wait.attempt === undefined) {
+    return (secondsLeft) => `Rate limit reached — resuming in ${secondsLeft}s...`
+  }
+
+  const {attempt} = wait
+  return (secondsLeft) =>
+    `Rate limited by the API — retrying in ${secondsLeft}s (attempt ${attempt + 1}/${MAX_RETRIES})...`
+}
+
 /**
  * Send a GraphQL query to the Amplience API on behalf of the holder of the given
  * personal access token. `action` is used to build human-readable error messages
@@ -148,7 +191,7 @@ export async function graphqlRequest<T>(
   // Issue the request, proactively throttling beforehand so we stay within the
   // rate limit. If the API still responds with 429, back off and retry.
   const performRequest = async (): Promise<Response> => {
-    await limiter.throttle()
+    await limiter.throttle((waitMs) => rateLimitListener({waitMs}))
 
     try {
       return await fetch(GRAPHQL_ENDPOINT, {
@@ -161,7 +204,10 @@ export async function graphqlRequest<T>(
       })
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error)
-      throw new ApiError(`Failed to reach the Amplience API: ${reason}`, 'network')
+      const err = new ApiError(`Failed to reach the Amplience API: ${reason}`, 'network')
+      err.query = query
+      err.variables = variables
+      throw err
     }
   }
 
@@ -175,7 +221,7 @@ export async function graphqlRequest<T>(
     }
 
     // eslint-disable-next-line no-await-in-loop
-    if (!(await limiter.handleRateLimited(attempt))) {
+    if (!(await limiter.handleRateLimited(attempt, (waitMs) => rateLimitListener({attempt, waitMs})))) {
       break
     }
   }
@@ -191,7 +237,10 @@ export async function graphqlRequest<T>(
       // Body wasn't parseable JSON — keep the HTTP status detail
     }
 
-    throw new ApiError(`Failed to ${action}: ${detail}`, 'http', response.status)
+    const httpErr = new ApiError(`Failed to ${action}: ${detail}`, 'http', response.status)
+    httpErr.query = query
+    httpErr.variables = variables
+    throw httpErr
   }
 
   const payload = (await response.json()) as GraphQlResponse<T>
@@ -201,11 +250,14 @@ export async function graphqlRequest<T>(
       (e) => GRAPHQL_AUTH_ERRORS.has(e.message) || e.message.startsWith(GRAPHQL_MISSING_PERMISSION_PREFIX),
     )
     const isInvalidId = payload.errors.some((e) => e.message.startsWith(GRAPHQL_INVALID_ID_PREFIX))
-    throw new ApiError(
+    const gqlErr = new ApiError(
       `Failed to ${action}: ${payload.errors.map((graphQlError) => graphQlError.message).join(', ')}`,
       isAuthError ? 'graphql' : isInvalidId ? 'graphql-invalid-id' : 'graphql',
       isAuthError ? 403 : undefined,
     )
+    gqlErr.query = query
+    gqlErr.variables = variables
+    throw gqlErr
   }
 
   return payload.data as T

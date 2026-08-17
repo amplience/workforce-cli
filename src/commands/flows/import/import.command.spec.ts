@@ -131,10 +131,12 @@ function makeJsonl(): string {
 describe('flows import', () => {
   let storedProfiles: string | undefined
   let importFileContent: string
+  let logDir: string
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks()
     importFileContent = makeJsonl()
+    logDir = await mkdtemp(path.join(tmpdir(), 'flows-import-'))
 
     readFileMock.mockImplementation(async (path) => {
       if (!String(path).endsWith('credentials.json')) {
@@ -153,10 +155,11 @@ describe('flows import', () => {
     statMock.mockResolvedValue({isFile: () => true} as Awaited<ReturnType<typeof stat>>)
   })
 
-  afterEach(() => {
+  afterEach(async () => {
     vi.clearAllMocks()
     vi.unstubAllGlobals()
     storedProfiles = undefined
+    await rm(logDir, {force: true, recursive: true})
   })
 
   const setProfile = (): void => {
@@ -164,7 +167,9 @@ describe('flows import', () => {
   }
 
   it('errors when no default profile is set', async () => {
-    const {error} = await captureOutput(async () => FlowsImport.run(['--file', './export.jsonl']))
+    const {error} = await captureOutput(async () =>
+      FlowsImport.run(['--file', './export.jsonl', '--log-file', './import.log']),
+    )
     expect(error?.message).to.contain('No default profile is set')
   })
 
@@ -172,7 +177,9 @@ describe('flows import', () => {
     setProfile()
     const fetchMock = mockFetch()
 
-    const {stdout} = await captureOutput(async () => FlowsImport.run(['--file', './export.jsonl', '--force']))
+    const {stdout} = await captureOutput(async () =>
+      FlowsImport.run(['--file', './export.jsonl', '--force', '--log-file', path.join(logDir, 'import.log')]),
+    )
 
     expect(stdout).to.contain('1 created, 1 updated, 0 skipped, 0 failed')
 
@@ -186,7 +193,9 @@ describe('flows import', () => {
     setProfile()
     const fetchMock = mockFetch()
 
-    const {stdout} = await captureOutput(async () => FlowsImport.run(['--file', './export.jsonl', '--dry-run']))
+    const {stdout} = await captureOutput(async () =>
+      FlowsImport.run(['--file', './export.jsonl', '--dry-run', '--log-file', path.join(logDir, 'import.log')]),
+    )
 
     expect(stdout).to.contain('Dry run — 1 created, 1 updated, 0 skipped, 0 failed')
 
@@ -200,7 +209,7 @@ describe('flows import', () => {
     mockFetch()
 
     const {error} = await captureOutput(async () =>
-      FlowsImport.run(['--file', './export.jsonl', '--with-dependencies']),
+      FlowsImport.run(['--file', './export.jsonl', '--with-dependencies', '--log-file', './import.log']),
     )
 
     expect(error?.message).to.contain('--dependencies-dir flag is required')
@@ -250,31 +259,26 @@ describe('flows import', () => {
       return importFileContent
     })
 
-    const logDir = await mkdtemp(path.join(tmpdir(), 'flows-import-'))
     const logFile = path.join(logDir, 'run.log')
 
-    try {
-      await captureOutput(async () =>
-        FlowsImport.run([
-          '--file',
-          './export.jsonl',
-          '--with-dependencies',
-          '--dependencies-dir',
-          './deps',
-          '--log-file',
-          logFile,
-          '--force',
-        ]),
-      )
+    await captureOutput(async () =>
+      FlowsImport.run([
+        '--file',
+        './export.jsonl',
+        '--with-dependencies',
+        '--dependencies-dir',
+        './deps',
+        '--log-file',
+        logFile,
+        '--force',
+      ]),
+    )
 
-      const contents = readFileSync(logFile, 'utf8')
-      expect(contents).toContain('import 2 flow(s) and dependencies from "./export.jsonl"')
-      expect(contents).toContain('Importing 1 audience(s)...')
-      expect(contents).toContain('Created audience "New audience"')
-      expect(contents).toContain('Updated flow "Existing label"')
-      expect(contents).toContain('Created flow "New label"')
-    } finally {
-      await rm(logDir, {force: true, recursive: true})
-    }
+    const contents = readFileSync(logFile, 'utf8')
+    expect(contents).toContain('import 2 flow(s) and dependencies from "./export.jsonl"')
+    expect(contents).toContain('Importing 1 audience(s)...')
+    expect(contents).toContain('Created audience "New audience"')
+    expect(contents).toContain('Updated flow "Existing label"')
+    expect(contents).toContain('Created flow "New label"')
   })
 })

@@ -20,7 +20,7 @@ function toItem(parsed: unknown, location: string): AiModelImportItem {
 /**
  * Importer for AI models — matched by global id. Models are never created or
  * remapped; only their per-hub `enabled` state is applied. A model absent from
- * the hub is skipped with a warning.
+ * the hub, or RETIRED, is skipped with a warning.
  */
 export function createAiModelImporter(
   transport: AiModelTransport,
@@ -30,6 +30,11 @@ export function createAiModelImporter(
   const decide = (item: AiModelImportItem, existing: AIModel | undefined): Decision<AIModel> => {
     if (existing === undefined) {
       return {kind: 'skip', reason: `model "${item.id}" is not available on this hub`}
+    }
+
+    // A RETIRED model can't be enabled/disabled going forward, regardless of its current state.
+    if (existing.lifecycle?.stage === 'RETIRED') {
+      return {kind: 'skip', reason: 'model has been deprecated'}
     }
 
     if (existing.enabled === item.enabled) {
