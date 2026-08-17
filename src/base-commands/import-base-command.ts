@@ -29,7 +29,7 @@ export const importFlags = {
   }),
   'log-file': Flags.string({
     description: 'Append the action log to this file, in addition to writing it to stderr',
-    required: false,
+    required: true,
   }),
 }
 
