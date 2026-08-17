@@ -7,8 +7,8 @@ export function renderAIModels(models: AIModel[]): string {
 
   return renderTable(
     [
-      {label: 'ID', width: 28},
-      {label: 'Label', width: 24},
+      {autoWidth: true, label: 'ID', neverDrop: true},
+      {label: 'Label', neverDrop: true, width: 24},
       {label: 'Provider', width: 16},
       {label: 'Stage', width: 12},
       {label: 'Enabled', width: 9},
