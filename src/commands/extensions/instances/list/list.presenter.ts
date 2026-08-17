@@ -7,8 +7,8 @@ export function renderExtensionInstances(instances: ExtensionInstance[]): string
 
   return renderTable(
     [
-      {label: 'ID', width: 28},
-      {label: 'Label', width: 20},
+      {autoWidth: true, label: 'ID', neverDrop: true},
+      {label: 'Label', neverDrop: true, width: 20},
       {label: 'Extension', width: 28},
       {label: 'Release', width: 28},
       {label: 'Created', width: 26},

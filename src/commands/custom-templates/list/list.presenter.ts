@@ -8,8 +8,8 @@ export function renderCustomTemplates(templates: CustomTemplate[], hubId: string
 
   return renderTable(
     [
-      {label: 'ID', width: 28},
-      {label: 'Label', width: 24},
+      {autoWidth: true, label: 'ID', neverDrop: true},
+      {label: 'Label', neverDrop: true, width: 24},
       {label: 'Category', width: 18},
       {label: 'Scope', width: 8},
       {label: 'Model', width: 18},
