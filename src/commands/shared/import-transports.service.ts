@@ -342,6 +342,7 @@ const STAGE_ORDER: EntityKind[] = [
   'extension',
   'extension-release',
   'extension-instance',
+  'flow',
   'tone',
   'brand',
   'audience',
