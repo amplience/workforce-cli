@@ -270,6 +270,7 @@ describe('flows import', () => {
       const contents = readFileSync(logFile, 'utf8')
       expect(contents).toContain('import 2 flow(s) and dependencies from "./export.jsonl"')
       expect(contents).toContain('Importing 1 audience(s)...')
+      expect(contents).toContain('Imported 1 audience(s)')
       expect(contents).toContain('Created audience "New audience"')
       expect(contents).toContain('Updated flow "Existing label"')
       expect(contents).toContain('Created flow "New label"')

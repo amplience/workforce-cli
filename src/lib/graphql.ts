@@ -43,14 +43,16 @@ export type RateLimiter = {
   /**
    * React to a 429 response. Waits using exponential backoff (capped at one
    * window) and returns `true` if the caller should retry, or `false` once the
-   * retry budget for the given zero-based `attempt` is exhausted.
+   * retry budget for the given zero-based `attempt` is exhausted. `onWait`, if
+   * given, is called with the wait duration in milliseconds just before waiting.
    */
-  handleRateLimited: (attempt: number) => Promise<boolean>
+  handleRateLimited: (attempt: number, onWait?: (waitMs: number) => void) => Promise<boolean>
   /**
    * Block until issuing a request would not exceed the configured limit within
-   * the sliding window, then record the request's timestamp.
+   * the sliding window, then record the request's timestamp. `onWait`, if
+   * given, is called with the wait duration in milliseconds just before waiting.
    */
-  throttle: () => Promise<void>
+  throttle: (onWait?: (waitMs: number) => void) => Promise<void>
 }
 
 export type RateLimiterOptions = {
@@ -94,7 +96,7 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
   }
 
   return {
-    async handleRateLimited(attempt: number): Promise<boolean> {
+    async handleRateLimited(attempt: number, onWait?: (waitMs: number) => void): Promise<boolean> {
       if (attempt >= maxRetries) {
         return false
       }
@@ -102,6 +104,7 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
       // The API does not tell us when capacity frees up, so estimate it with
       // exponential backoff, never waiting longer than a single window.
       const delay = Math.min(windowMs, baseBackoffMs * 2 ** attempt)
+      onWait?.(delay)
       await sleep(delay)
 
       // The wait may have aged earlier requests out of the window.
@@ -109,13 +112,14 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
       return true
     },
 
-    async throttle(): Promise<void> {
+    async throttle(onWait?: (waitMs: number) => void): Promise<void> {
       prune()
 
       if (requestTimes.length >= maxRequests) {
         const waitMs = windowMs - (now() - requestTimes[0])
 
         if (waitMs > 0) {
+          onWait?.(waitMs)
           await sleep(waitMs)
         }
 
@@ -138,6 +142,40 @@ const GRAPHQL_INVALID_ID_PREFIX = 'Invalid node ID'
  */
 const limiter = createRateLimiter({maxRequests: MAX_REQUESTS_PER_WINDOW, windowMs: RATE_WINDOW_MS})
 
+/** A pause `graphqlRequest` is about to take, either proactively or reacting to a 429. */
+export type RateLimitWait = {
+  /** Zero-based retry attempt, present only when reacting to a 429 (absent for proactive throttling). */
+  attempt?: number
+  waitMs: number
+}
+
+export type RateLimitListener = (wait: RateLimitWait) => void
+
+let rateLimitListener: RateLimitListener = () => {}
+
+/**
+ * Subscribe to rate-limit waits fired by every `graphqlRequest` call, e.g. to
+ * surface a countdown while one is in progress. Returns the previous listener
+ * so a caller can restore it once it's done observing (supports nesting).
+ * `graphqlRequest` has no notion of how — or whether — this is displayed.
+ */
+export function setRateLimitListener(listener: RateLimitListener): RateLimitListener {
+  const previous = rateLimitListener
+  rateLimitListener = listener
+  return previous
+}
+
+/** Build a human-readable countdown message for a rate-limit wait, given the seconds remaining. */
+export function describeRateLimitWait(wait: RateLimitWait): (secondsLeft: number) => string {
+  if (wait.attempt === undefined) {
+    return (secondsLeft) => `Rate limit reached — resuming in ${secondsLeft}s...`
+  }
+
+  const {attempt} = wait
+  return (secondsLeft) =>
+    `Rate limited by the API — retrying in ${secondsLeft}s (attempt ${attempt + 1}/${MAX_RETRIES})...`
+}
+
 /**
  * Send a GraphQL query to the Amplience API on behalf of the holder of the given
  * personal access token. `action` is used to build human-readable error messages
@@ -153,7 +191,7 @@ export async function graphqlRequest<T>(
   // Issue the request, proactively throttling beforehand so we stay within the
   // rate limit. If the API still responds with 429, back off and retry.
   const performRequest = async (): Promise<Response> => {
-    await limiter.throttle()
+    await limiter.throttle((waitMs) => rateLimitListener({waitMs}))
 
     try {
       return await fetch(GRAPHQL_ENDPOINT, {
@@ -183,7 +221,7 @@ export async function graphqlRequest<T>(
     }
 
     // eslint-disable-next-line no-await-in-loop
-    if (!(await limiter.handleRateLimited(attempt))) {
+    if (!(await limiter.handleRateLimited(attempt, (waitMs) => rateLimitListener({attempt, waitMs})))) {
       break
     }
   }

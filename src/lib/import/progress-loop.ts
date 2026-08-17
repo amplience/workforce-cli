@@ -1,4 +1,9 @@
+import type {RateLimitListener} from '../graphql.js'
+
+import {describeRateLimitWait, setRateLimitListener} from '../graphql.js'
 import {Spinner} from '../progress.js'
+
+const noopListener: RateLimitListener = () => {}
 
 export type ProgressOptions<TItem, TResult> = {
   /** Spinner text for an item, excluding the progress percentage prefix. */
@@ -7,12 +12,16 @@ export type ProgressOptions<TItem, TResult> = {
   onResult?: (result: TResult, item: TItem, index: number, spinner: Spinner) => void
   /** Process a single item, returning its result. */
   process: (item: TItem, index: number) => Promise<TResult>
+  /** Reuse an already-started spinner instead of creating one — the caller owns starting/stopping it. */
+  spinner?: Spinner
 }
 
 /**
  * Run an async `process` over `items` sequentially while animating a spinner
- * with a `[NN%]` progress prefix. Owns the spinner lifecycle so it is always
- * stopped, even if `process` throws. Results are returned in input order.
+ * with a `[NN%]` progress prefix. Creates and stops its own spinner (showing a
+ * rate-limit countdown while one is active) unless one is passed in via
+ * `options.spinner`, in which case the caller owns its lifecycle — including
+ * any rate-limit countdown. Results are returned in input order.
  */
 export async function forEachWithProgress<TItem, TResult>(
   items: TItem[],
@@ -20,7 +29,13 @@ export async function forEachWithProgress<TItem, TResult>(
 ): Promise<TResult[]> {
   const {label, onResult, process} = options
   const results: TResult[] = []
-  const spinner = new Spinner('').start()
+  const ownsSpinner = options.spinner === undefined
+  const spinner = options.spinner ?? new Spinner('').start()
+  let previousListener: RateLimitListener = noopListener
+
+  if (ownsSpinner) {
+    previousListener = setRateLimitListener((wait) => spinner.countdown(wait.waitMs, describeRateLimitWait(wait)))
+  }
 
   try {
     for (const [index, item] of items.entries()) {
@@ -34,7 +49,10 @@ export async function forEachWithProgress<TItem, TResult>(
       onResult?.(result, item, index, spinner)
     }
   } finally {
-    spinner.stop()
+    if (ownsSpinner) {
+      spinner.stop()
+      setRateLimitListener(previousListener)
+    }
   }
 
   return results
