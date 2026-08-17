@@ -1,7 +1,7 @@
 import type {GenericImportSummary} from '../../../base-commands/import-base-command.js'
 
 import {ImportBaseCommand, importFlags} from '../../../base-commands/import-base-command.js'
-import {buildWebhookImporter} from '../../shared/import-transports.service.js'
+import {buildImporter} from '../../shared/import-transports.service.js'
 
 export default class WebhooksImport extends ImportBaseCommand<typeof WebhooksImport> {
   static description = 'Import webhooks from a .json or .jsonl file into the hub assigned to the default profile'
@@ -17,9 +17,7 @@ export default class WebhooksImport extends ImportBaseCommand<typeof WebhooksImp
 
   async run(): Promise<GenericImportSummary> {
     const {hubId, token} = this.profile
-    // Reject still-placeholder HMAC secrets (fail create, omit on update) — unlike
-    // flow dependency import, which sends secret placeholders literally.
-    const def = buildWebhookImporter(token, hubId, true)
+    const def = buildImporter('webhook', token, hubId)
     return this.runImport({def, entityNoun: 'webhook'})
   }
 }

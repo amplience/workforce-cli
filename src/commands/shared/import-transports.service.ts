@@ -322,29 +322,18 @@ export function buildImporter(
     }
 
     case 'webhook': {
-      return buildWebhookImporter(token, hubId)
+      return createWebhookImporter(
+        {
+          create: (input) => createWebhookListener(token, input),
+          list: () => fetchAllWebhookListeners(token, hubId),
+          update: (input) => updateWebhookListener(token, input),
+        },
+        hubId,
+        (contents) =>
+          parseImportFile(contents, toWebhookItem, {arrayTypeError: 'File must contain a JSON array of webhooks'}),
+      )
     }
   }
-}
-
-/**
- * Build the webhook importer wired to the webhook service. `rejectPlaceholderSecrets`
- * makes the standalone `webhooks import` command fail a create whose HMAC secret is
- * still the export placeholder and omit a still-placeholder secret on update; it is
- * left off for flow dependency import, which sends placeholders literally.
- */
-export function buildWebhookImporter(token: string, hubId: string, rejectPlaceholderSecrets = false) {
-  return createWebhookImporter(
-    {
-      create: (input) => createWebhookListener(token, input),
-      list: () => fetchAllWebhookListeners(token, hubId),
-      update: (input) => updateWebhookListener(token, input),
-    },
-    hubId,
-    (contents) =>
-      parseImportFile(contents, toWebhookItem, {arrayTypeError: 'File must contain a JSON array of webhooks'}),
-    rejectPlaceholderSecrets,
-  )
 }
 
 /** The order dependencies must be imported so every reference resolves before its dependant. */
