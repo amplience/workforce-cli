@@ -15,6 +15,7 @@ import {createResolvers} from './dependencies.service.js'
 export default class FlowsExport extends BaseCommandWithProfile<typeof FlowsExport> {
   static description =
     'Export all content flows on the hub assigned to the default profile. Pass --with-dependencies to also export the entities each flow depends on.'
+  static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %>`,
     `<%= config.bin %> <%= command.id %> --output json`,
