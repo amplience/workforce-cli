@@ -154,7 +154,7 @@ describe('webhooks import', () => {
     expect(error?.message).to.contain('No default profile is set')
   })
 
-  it('creates new webhooks and skips existing ones without --replace', async () => {
+  it('creates new webhooks and updates existing ones matched by label', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockFetch()
 
@@ -163,21 +163,8 @@ describe('webhooks import', () => {
     )
 
     expect(result?.created).to.equal(1)
-    expect(result?.skipped).to.equal(1)
-    expect(result?.updated).to.equal(0)
-
-    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
-    const bodies = (fetchMock.mock.calls as FetchCall[]).map(([, init]) => init.body)
-    // The existing webhook must not be updated when --replace is not set.
-    expect(bodies.some((body) => body.includes('UpdateWebhookListener'))).toBe(false)
-    expect(bodies.some((body) => body.includes('CreateWebhookListener'))).toBe(true)
-  })
-
-  it('updates existing webhooks matched by label with --replace', async () => {
-    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
-    mockFetch()
-
-    await captureOutput(async () => WebhooksImport.run(['--file', './export.jsonl', '--replace', '--force']))
+    expect(result?.skipped).to.equal(0)
+    expect(result?.updated).to.equal(1)
 
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
     const calls = fetchMock.mock.calls as FetchCall[]
@@ -188,6 +175,9 @@ describe('webhooks import', () => {
     // Matched by label, so the existing webhook's id is used for the update.
     expect(variables.id).to.equal(existingWebhookId)
     expect(variables.label).to.equal(existingLabel)
+
+    const bodies = calls.map(([, init]) => init.body)
+    expect(bodies.some((body) => body.includes('CreateWebhookListener'))).toBe(true)
   })
 
   it('makes no mutations in dry-run mode', async () => {
@@ -195,7 +185,7 @@ describe('webhooks import', () => {
     mockFetch()
 
     const {result} = await captureOutput<ImportSummary>(async () =>
-      WebhooksImport.run(['--file', './export.jsonl', '--replace', '--dry-run']),
+      WebhooksImport.run(['--file', './export.jsonl', '--dry-run']),
     )
 
     expect(result?.dryRun).to.equal(true)
@@ -227,7 +217,7 @@ describe('webhooks import', () => {
     })
 
     const {result} = await captureOutput<ImportSummary>(async () =>
-      WebhooksImport.run(['--file', './export.jsonl', '--replace', '--force']),
+      WebhooksImport.run(['--file', './export.jsonl', '--force']),
     )
 
     expect(result?.created).to.equal(0)
@@ -256,7 +246,7 @@ describe('webhooks import', () => {
     })
 
     const {result} = await captureOutput<ImportSummary>(async () =>
-      WebhooksImport.run(['--file', './export.jsonl', '--replace', '--force']),
+      WebhooksImport.run(['--file', './export.jsonl', '--force']),
     )
 
     expect(result?.created).to.equal(0)
@@ -349,7 +339,7 @@ describe('webhooks import', () => {
     })
 
     const {result} = await captureOutput<ImportSummary>(async () =>
-      WebhooksImport.run(['--file', './export.jsonl', '--replace', '--force']),
+      WebhooksImport.run(['--file', './export.jsonl', '--force']),
     )
 
     expect(result?.updated).to.equal(1)

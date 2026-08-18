@@ -1378,14 +1378,14 @@ Import tones of voice into the hub assigned to the default profile from a file p
 
 `--file` accepts either a path to a `.json`/`.jsonl` file or the raw file contents themselves. The value is treated as a path when it resolves to a file on disk; otherwise it is parsed directly as the file contents. This lets you pipe or paste an export inline without writing it to a file first.
 
-The command loops through each tone and either creates a new tone or, when a tone with the same `label` already exists on the hub, updates it. Existing tones are only updated when `--replace` is set; otherwise they are skipped.
+The command loops through each tone and either creates a new tone or, when a tone with the same `label` already exists on the hub, updates it.
 
 Because tones are matched by `label`, a label must be unambiguous to be imported. A tone is **skipped** (never created or updated) when its `label` appears more than once **in the import file** or more than once **among the hub's existing tones** — in either case there is no single tone to match against. Each skipped tone still counts towards the `skipped` total in the summary. Progress is reported per tone with a running percentage and the current action, followed by a summary of how many tones were created, updated, skipped and failed.
 
-Omit `--file` to be prompted for the path, and omit `--replace` / `--no-replace` to be prompted whether existing tones should be replaced. Before importing, you are asked to confirm how many tones will be created and updated; pass `--force` to skip this confirmation. Pass `--dry-run` to preview the outcome without making any changes. Supports `--json` for machine-readable output of the import summary.
+Omit `--file` to be prompted for the path. Before importing, you are asked to confirm how many tones will be created and updated; pass `--force` to skip this confirmation. Pass `--dry-run` to preview the outcome without making any changes. Supports `--json` for machine-readable output of the import summary.
 
 ```sh
-# Import tones from an NDJSON export, skipping any that already exist
+# Import tones from an NDJSON export, creating or updating as needed
 workforce tones import --file ./export.jsonl
 
 # Import tones from a JSON array export
@@ -1394,26 +1394,22 @@ workforce tones import --file ./export.json
 # Import tones by piping the file contents instead of passing a path
 cat ./export.jsonl | workforce tones import --file -
 
-# Import tones, replacing any that already exist
-workforce tones import --file ./export.jsonl --replace
-
 # Preview the import without making any changes
 workforce tones import --file ./export.jsonl --dry-run
 
 # Import tones without the confirmation prompt
-workforce tones import --file ./export.jsonl --replace --force
+workforce tones import --file ./export.jsonl --force
 
-# Interactive (prompts for the file path or contents and whether to replace existing tones)
+# Interactive (prompts for the file path or contents)
 workforce tones import
 ```
 
-| Flag         | Alias | Description                                                                   |
-| ------------ | ----- | ----------------------------------------------------------------------------- |
-| `--file`     | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents                     |
-| `--replace`  | `-r`  | Replace tones that already exist on the hub (use `--no-replace` to keep them) |
-| `--dry-run`  |       | Preview the changes without applying them                                     |
-| `--force`    | `-f`  | Skip the confirmation prompt                                                  |
-| `--log-file` |       | Append the action log to this file, in addition to stderr                     |
+| Flag         | Alias | Description                                                |
+| ------------ | ----- | ----------------------------------------------------------- |
+| `--file`     | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents   |
+| `--dry-run`  |       | Preview the changes without applying them                   |
+| `--force`    | `-f`  | Skip the confirmation prompt                                 |
+| `--log-file` |       | Append the action log to this file, in addition to stderr   |
 
 ---
 
@@ -2049,44 +2045,40 @@ Import webhooks into the hub assigned to the default profile from a file produce
 
 `--file` accepts either a path to a `.json`/`.jsonl` file or the raw file contents themselves. The value is treated as a path when it resolves to a file on disk; otherwise it is parsed directly as the file contents.
 
-The command loops through each webhook and either creates a new webhook or, when a webhook with the same `label` already exists on the hub, updates it. Existing webhooks are only updated when `--replace` is set; otherwise they are skipped.
+The command loops through each webhook and either creates a new webhook or, when a webhook with the same `label` already exists on the hub, updates it.
 
 Because webhooks are matched by `label`, a label must be unambiguous to be imported. A webhook is **skipped** (never created or updated) when its `label` appears more than once **in the import file** or more than once **among the hub's existing webhooks** — in either case there is no single webhook to match against.
 
 If an HMAC webhook's `secret` is still the `{{WORKFORCE_CLI_WEBHOOK_SECRET:...}}` placeholder inserted by `export` (i.e. it was not replaced with a real secret before importing): updating an existing webhook leaves its current secret untouched, but creating a new webhook fails, since a real secret must be supplied to create one.
 
-Progress is reported per webhook with a running percentage and the current action, followed by a summary of how many webhooks were created, updated, skipped and failed. Omit `--file` to be prompted for the path, and omit `--replace` / `--no-replace` to be prompted whether existing webhooks should be replaced. Before importing, you are asked to confirm how many webhooks will be created and updated; pass `--force` to skip this confirmation. Pass `--dry-run` to preview the outcome without making any changes. Supports `--json` for machine-readable output of the import summary.
+Progress is reported per webhook with a running percentage and the current action, followed by a summary of how many webhooks were created, updated, skipped and failed. Omit `--file` to be prompted for the path. Before importing, you are asked to confirm how many webhooks will be created and updated; pass `--force` to skip this confirmation. Pass `--dry-run` to preview the outcome without making any changes. Supports `--json` for machine-readable output of the import summary.
 
 ```sh
-# Import webhooks from an NDJSON export, skipping any that already exist
+# Import webhooks from an NDJSON export, creating or updating as needed
 workforce webhooks import --file ./export.jsonl
 
 # Import webhooks from a JSON array export
 workforce webhooks import --file ./export.json
 
-# Import webhooks, replacing any that already exist
-workforce webhooks import --file ./export.jsonl --replace
-
 # Preview the import without making any changes
 workforce webhooks import --file ./export.jsonl --dry-run
 
 # Import webhooks without the confirmation prompt
-workforce webhooks import --file ./export.jsonl --replace --force
+workforce webhooks import --file ./export.jsonl --force
 
 # Append a detailed action log to a file
 workforce webhooks import --file ./export.jsonl --log-file ./import.log
 
-# Interactive (prompts for the file path or contents and whether to replace existing webhooks)
+# Interactive (prompts for the file path or contents)
 workforce webhooks import
 ```
 
-| Flag         | Alias | Description                                                                      |
-| ------------ | ----- | -------------------------------------------------------------------------------- |
-| `--file`     | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import             |
-| `--replace`  | `-r`  | Replace webhooks that already exist on the hub (use `--no-replace` to keep them) |
-| `--dry-run`  |       | Preview the changes without applying them                                        |
-| `--force`    | `-f`  | Skip the confirmation prompt                                                     |
-| `--log-file` |       | Append the action log to this file, in addition to stderr                        |
+| Flag         | Alias | Description                                                           |
+| ------------ | ----- | ----------------------------------------------------------------------- |
+| `--file`     | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import  |
+| `--dry-run`  |       | Preview the changes without applying them                              |
+| `--force`    | `-f`  | Skip the confirmation prompt                                           |
+| `--log-file` |       | Append the action log to this file, in addition to stderr              |
 
 ---
 

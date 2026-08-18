@@ -4,7 +4,7 @@ import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-p
 import {FileLogger} from '../../../lib/file-logger.js'
 import {emitActionLog} from '../../../lib/import/action-log.js'
 import {forEachWithProgress} from '../../../lib/import/progress-loop.js'
-import {confirm, input} from '../../../lib/prompts.js'
+import {input} from '../../../lib/prompts.js'
 import {buildImportSummary, formatResultLines, renderImportSummary} from './import.presenter.js'
 import {
   createImportContext,
@@ -24,8 +24,6 @@ export default class WebhooksImport extends BaseCommandWithProfile<typeof Webhoo
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl`,
     `<%= config.bin %> <%= command.id %> --file ./export.json`,
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl --dry-run`,
-    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --replace`,
-    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --replace --force`,
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl --log-file ./import.log 2> import.log`,
   ]
   static flags = {
@@ -47,12 +45,6 @@ export default class WebhooksImport extends BaseCommandWithProfile<typeof Webhoo
       description: 'Append the action log to this file, in addition to writing it to stderr',
       required: false,
     }),
-    replace: Flags.boolean({
-      allowNo: true,
-      char: 'r',
-      description: 'Replace webhooks that already exist on the hub',
-      required: false,
-    }),
   }
 
   async run(): Promise<ImportSummary> {
@@ -67,15 +59,6 @@ export default class WebhooksImport extends BaseCommandWithProfile<typeof Webhoo
     const total = webhooks.length
     const webhookWord = total === 1 ? 'webhook' : 'webhooks'
 
-    const replace = await this.resolveFlagBoolean('replace', {
-      default: false,
-      prompt: () =>
-        confirm({
-          default: false,
-          message: 'Replace webhooks that already exist?',
-        }),
-    })
-
     const dryRun = this.flags['dry-run']
 
     const {byLabel: existingByLabel, duplicateLabels: duplicateExistingLabels} = await this.withProgress(
@@ -89,7 +72,7 @@ export default class WebhooksImport extends BaseCommandWithProfile<typeof Webhoo
       duplicateImportLabels.has(webhook.label) || duplicateExistingLabels.has(webhook.label)
 
     const importable = webhooks.filter((webhook) => !isAmbiguous(webhook))
-    const toUpdate = replace ? importable.filter((webhook) => existingByLabel.has(webhook.label)).length : 0
+    const toUpdate = importable.filter((webhook) => existingByLabel.has(webhook.label)).length
     const toCreate = importable.filter((webhook) => !existingByLabel.has(webhook.label)).length
     const toSkip = webhooks.length - toUpdate - toCreate
 
@@ -109,7 +92,6 @@ export default class WebhooksImport extends BaseCommandWithProfile<typeof Webhoo
       duplicateImportLabels,
       existingByLabel,
       hubId,
-      replace,
       token,
     })
 

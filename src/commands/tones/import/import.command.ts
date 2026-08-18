@@ -4,7 +4,7 @@ import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-p
 import {FileLogger} from '../../../lib/file-logger.js'
 import {emitActionLog} from '../../../lib/import/action-log.js'
 import {forEachWithProgress} from '../../../lib/import/progress-loop.js'
-import {confirm, input} from '../../../lib/prompts.js'
+import {input} from '../../../lib/prompts.js'
 import {buildImportSummary, formatResultLines, renderImportSummary} from './import.presenter.js'
 import {
   createImportContext,
@@ -24,8 +24,6 @@ export default class TonesImport extends BaseCommandWithProfile<typeof TonesImpo
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl`,
     `<%= config.bin %> <%= command.id %> --file ./export.json`,
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl --dry-run`,
-    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --replace`,
-    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --replace --force`,
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl --log-file ./import.log 2> import.log`,
   ]
   static flags = {
@@ -47,12 +45,6 @@ export default class TonesImport extends BaseCommandWithProfile<typeof TonesImpo
       description: 'Append the action log to this file, in addition to writing it to stderr',
       required: false,
     }),
-    replace: Flags.boolean({
-      allowNo: true,
-      char: 'r',
-      description: 'Replace tones that already exist on the hub',
-      required: false,
-    }),
   }
 
   async run(): Promise<ImportSummary> {
@@ -66,15 +58,6 @@ export default class TonesImport extends BaseCommandWithProfile<typeof TonesImpo
     const tones = this.parseTonesContent(contents, source)
     const total = tones.length
     const toneWord = total === 1 ? 'tone' : 'tones'
-
-    const replace = await this.resolveFlagBoolean('replace', {
-      default: false,
-      prompt: () =>
-        confirm({
-          default: false,
-          message: 'Replace tones that already exist?',
-        }),
-    })
 
     const dryRun = this.flags['dry-run']
 
@@ -94,7 +77,7 @@ export default class TonesImport extends BaseCommandWithProfile<typeof TonesImpo
       duplicateImportLabels.has(tone.label) || duplicateExistingLabels.has(tone.label)
 
     const importable = tones.filter((tone) => !isAmbiguous(tone))
-    const toUpdate = replace ? importable.filter((tone) => existingByLabel.has(tone.label)).length : 0
+    const toUpdate = importable.filter((tone) => existingByLabel.has(tone.label)).length
     const toCreate = importable.filter((tone) => !existingByLabel.has(tone.label)).length
     const toSkip = tones.length - toUpdate - toCreate
 
@@ -114,7 +97,6 @@ export default class TonesImport extends BaseCommandWithProfile<typeof TonesImpo
       duplicateImportLabels,
       existingByLabel,
       hubId,
-      replace,
       token,
     })
 

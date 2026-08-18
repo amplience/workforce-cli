@@ -13,7 +13,7 @@ export type ImportTone = {
   label: string
 }
 
-export type SkipReason = 'duplicate-existing' | 'duplicate-import' | 'exists'
+export type SkipReason = 'duplicate-existing' | 'duplicate-import'
 
 export type ImportResult = {
   action: ImportAction
@@ -115,7 +115,6 @@ export type ImportContext = {
   duplicateImportLabels: Set<string>
   existingByLabel: Map<string, Tone>
   hubId: string
-  replace: boolean
   token: string
 }
 
@@ -127,12 +126,11 @@ export function createImportContext(options: ImportContext): ImportContext {
  * Import a single tone, matching it against the existing tones by label. A tone
  * is ignored when its label appears more than once in the import data or in the
  * hub's existing tones, because the match is ambiguous. Otherwise, when a tone
- * with the same label exists it is updated (only when `replace` is set,
- * otherwise it is skipped); when none exists it is created. When `dryRun` is set
- * the outcome is computed without calling the API.
+ * with the same label exists it is updated; when none exists it is created.
+ * When `dryRun` is set the outcome is computed without calling the API.
  */
 export async function importTone(context: ImportContext, tone: ImportTone): Promise<ImportResult> {
-  const {dryRun, duplicateExistingLabels, duplicateImportLabels, existingByLabel, hubId, replace, token} = context
+  const {dryRun, duplicateExistingLabels, duplicateImportLabels, existingByLabel, hubId, token} = context
 
   if (duplicateImportLabels.has(tone.label)) {
     return {action: 'skipped', reason: 'duplicate-import', tone}
@@ -143,10 +141,6 @@ export async function importTone(context: ImportContext, tone: ImportTone): Prom
   }
 
   const existing = existingByLabel.get(tone.label)
-
-  if (existing && !replace) {
-    return {action: 'skipped', reason: 'exists', tone}
-  }
 
   try {
     if (existing) {

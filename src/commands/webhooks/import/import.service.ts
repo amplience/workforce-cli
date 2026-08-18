@@ -22,7 +22,7 @@ export type ImportWebhook = {
   security: CreateWebhookListenerSecurity
 }
 
-export type SkipReason = 'duplicate-existing' | 'duplicate-import' | 'exists'
+export type SkipReason = 'duplicate-existing' | 'duplicate-import'
 
 export type ImportResult = {
   action: ImportAction
@@ -135,7 +135,6 @@ export type ImportContext = {
   duplicateImportLabels: Set<string>
   existingByLabel: Map<string, WebhookListener>
   hubId: string
-  replace: boolean
   token: string
 }
 
@@ -165,7 +164,7 @@ function toUpdateSecurity(security: CreateWebhookListenerSecurity): UpdateWebhoo
  * outcome is computed without calling the API.
  */
 export async function importWebhookListener(context: ImportContext, webhook: ImportWebhook): Promise<ImportResult> {
-  const {dryRun, duplicateExistingLabels, duplicateImportLabels, existingByLabel, hubId, replace, token} = context
+  const {dryRun, duplicateExistingLabels, duplicateImportLabels, existingByLabel, hubId, token} = context
 
   if (duplicateImportLabels.has(webhook.label)) {
     return {action: 'skipped', reason: 'duplicate-import', webhook}
@@ -176,10 +175,6 @@ export async function importWebhookListener(context: ImportContext, webhook: Imp
   }
 
   const existing = existingByLabel.get(webhook.label)
-
-  if (existing && !replace) {
-    return {action: 'skipped', reason: 'exists', webhook}
-  }
 
   try {
     if (existing) {

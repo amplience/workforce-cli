@@ -52,19 +52,9 @@ function describeWebhook(result: ImportResult): string {
 }
 
 function skipDetail(result: ImportResult): string {
-  switch (result.reason) {
-    case 'duplicate-existing': {
-      return ' (more than one webhook with this label exists on the hub)'
-    }
-
-    case 'duplicate-import': {
-      return ' (appears more than once in the import file)'
-    }
-
-    default: {
-      return ' (use --replace to overwrite)'
-    }
-  }
+  return result.reason === 'duplicate-existing'
+    ? ' (more than one webhook with this label exists on the hub)'
+    : ' (appears more than once in the import file)'
 }
 
 export function renderImportSummary(summary: ImportSummary): string {
