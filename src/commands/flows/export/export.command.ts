@@ -9,7 +9,7 @@ import {prepareOutputDir, writeDependencies} from '../../../lib/flow-export/depe
 import {extractReferences} from '../../../lib/flow-export/extract-references.js'
 import {resolveDependencies} from '../../../lib/flow-export/resolve-dependencies.js'
 import {input} from '../../../lib/prompts.js'
-import {fetchAllContentFlows} from '../flows.service.js'
+import {fetchAllContentFlows, fetchContentFlow} from '../flows.service.js'
 import {createResolvers} from './dependencies.service.js'
 
 export default class FlowsExport extends BaseCommandWithProfile<typeof FlowsExport> {
@@ -19,12 +19,16 @@ export default class FlowsExport extends BaseCommandWithProfile<typeof FlowsExpo
     `<%= config.bin %> <%= command.id %>`,
     `<%= config.bin %> <%= command.id %> --output json`,
     `<%= config.bin %> <%= command.id %> > export.jsonl`,
+    `<%= config.bin %> <%= command.id %> --flow-id Q29udGVudEZsb3c6MzBjOTIxMGY= > export.jsonl`,
     `<%= config.bin %> <%= command.id %> --output json > export.json`,
     `<%= config.bin %> <%= command.id %> --with-dependencies --dependencies-outdir ./deps > export.jsonl`,
   ]
   static flags = {
     'dependencies-outdir': Flags.string({
       description: 'Directory to write flow dependencies to (required with --with-dependencies)',
+    }),
+    'flow-id': Flags.string({
+      description: 'Export a flow by ID',
     }),
     output: Flags.string({
       default: 'ndjson',
@@ -41,12 +45,15 @@ export default class FlowsExport extends BaseCommandWithProfile<typeof FlowsExpo
     const {profile} = this
     const {value: format} = await this.resolveFlagValue('output', {required: true})
     const withDependencies = this.flags['with-dependencies']
+    const {value: flowId} = await this.resolveFlagValue('flow-id')
 
     // Resolve and validate the dependencies output directory up front, before any
     // work, so the command fails fast when it is missing or not empty.
     const outdir = withDependencies ? await this.resolveDependenciesOutdir() : undefined
 
-    const flows = await this.withProgress('Fetching flows...', () => fetchAllContentFlows(profile.token, profile.hubId))
+    const flows = flowId
+      ? [await this.resolveFlowById(profile.token, flowId)]
+      : await this.resolveAllFlows(profile.token, profile.hubId)
 
     const output =
       format === 'json' ? JSON.stringify(flows, null, 2) : flows.map((flow) => JSON.stringify(flow)).join('\n')
@@ -103,6 +110,10 @@ export default class FlowsExport extends BaseCommandWithProfile<typeof FlowsExpo
     this.logToStderr(`Wrote ${total} ${total === 1 ? 'dependency' : 'dependencies'} to ${outdir}`)
   }
 
+  private async resolveAllFlows(token: string, hubId: string) {
+    return this.withProgress('Fetching flows...', () => fetchAllContentFlows(token, hubId))
+  }
+
   /**
    * Resolve the required `--dependencies-outdir` value: prompt for it in an
    * interactive terminal, or error when running non-interactively. The chosen
@@ -126,5 +137,15 @@ export default class FlowsExport extends BaseCommandWithProfile<typeof FlowsExpo
     }
 
     return outdir
+  }
+
+  private async resolveFlowById(token: string, id: string) {
+    const flow = await this.withProgress('Fetching flow...', () => fetchContentFlow(token, id))
+
+    if (flow === undefined) {
+      this.error(`No flow found with id "${id}". Run "workforce flows list" to see available flow IDs.`)
+    }
+
+    return flow
   }
 }
