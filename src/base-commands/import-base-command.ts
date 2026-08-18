@@ -1,6 +1,7 @@
 import {Command, Flags} from '@oclif/core'
 
 import type {EntityRef} from '../lib/dependencies/entity-kinds.js'
+import type {IdMap} from '../lib/import/id-map.js'
 import type {ImporterDefinition, ImportOutcome} from '../lib/import/importer.js'
 import type {ImportActionCounts} from '../types/import.js'
 
@@ -10,6 +11,7 @@ import {FileLogger} from '../lib/file-logger.js'
 import {emitActionLog} from '../lib/import/action-log.js'
 import {countsLine, emptyCounts} from '../lib/import/counts.js'
 import {buildExistingIndex, findAmbiguousImportKeys, importItem} from '../lib/import/engine.js'
+import {unresolvedId} from '../lib/import/id-map.js'
 import {orchestrate} from '../lib/import/orchestrate.js'
 import {forEachWithProgress} from '../lib/import/progress-loop.js'
 import {rewriteItemReferences} from '../lib/import/rewrite-references.js'
@@ -118,6 +120,22 @@ function unresolvedReason(outcome: ImportOutcome | undefined): string {
   return 'could not be mapped to the target hub'
 }
 
+function markMissingDependencies<I, E extends {id: string}, C, U>(
+  items: I[],
+  def: ImporterDefinition<I, E, C, U>,
+  dependencyReferences: ((item: I) => EntityRef[]) | undefined,
+  idMap: IdMap,
+): void {
+  for (const item of items) {
+    const refs = dependencyReferences?.(item) ?? collectReferences(item, def.sourceId(item))
+    for (const ref of refs) {
+      if (ref.kind !== 'ai-model' && !idMap.has(ref.id)) {
+        idMap.set(ref.id, unresolvedId(ref.id))
+      }
+    }
+  }
+}
+
 /**
  * A base command for entity imports. Provides the shared flags and a generic
  * `runImport` that resolves the file, loads existing entities, confirms, runs the
@@ -201,6 +219,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     dependencyReferences?: (item: I) => EntityRef[]
     dir: string
     entityNoun: string
+    rewriteDependencies?: (item: I, idMap: IdMap) => {unmapped: EntityRef[]; value: I}
   }): Promise<DependencyImportSummary> {
     const {def, dir, entityNoun} = options
     const {hubId, token} = this.profile
@@ -235,7 +254,11 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       (item) => options.dependencyReferences?.(item) ?? collectReferences(item, def.sourceId(item)),
     )
     const stages = await buildDependencyStages(token, hubId, dir, seeds)
-    const {idMap, stages: stageResults} = await orchestrate(stages, {
+    const {
+      idMap,
+      outcomeBySourceId,
+      stages: stageResults,
+    } = await orchestrate(stages, {
       dryRun,
       onResult: (kind, outcome, spinner) =>
         emitActionLog({
@@ -251,13 +274,8 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       },
     })
 
-    const outcomeBySourceId = new Map<string, ImportOutcome>()
     for (const stage of stageResults) {
       for (const outcome of stage.outcomes) {
-        if (outcome.sourceId !== undefined) {
-          outcomeBySourceId.set(outcome.sourceId, outcome)
-        }
-
         const label = outcome.label ?? outcome.sourceId ?? ''
         if (outcome.action === 'skipped' && outcome.reason !== undefined) {
           this.logToStderr(`Skipped ${stage.kind} "${label}" - ${outcome.reason}`)
@@ -265,10 +283,18 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
           this.logToStderr(`Failed to import ${stage.kind} "${label}" - ${outcome.error}`)
         }
       }
+
+      for (const ref of stage.unresolved) {
+        const reason = unresolvedReason(outcomeBySourceId.get(ref.id))
+        this.logToStderr(`Unresolved ${ref.kind} dependency "${ref.id}" in ${stage.kind} "${ref.from}" - ${reason}`)
+      }
     }
 
+    markMissingDependencies(items, def, options.dependencyReferences, idMap)
+
     const rewritten = items.map((item) => {
-      const {unmapped, value} = rewriteItemReferences(item, idMap, def.sourceId(item))
+      const {unmapped, value} =
+        options.rewriteDependencies?.(item, idMap) ?? rewriteItemReferences(item, idMap, def.sourceId(item))
       for (const ref of unmapped) {
         const reason = unresolvedReason(outcomeBySourceId.get(ref.id))
         this.logToStderr(

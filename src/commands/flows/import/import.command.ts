@@ -4,6 +4,7 @@ import type {DependencyImportSummary} from '../../../base-commands/import-base-c
 
 import {ImportBaseCommand, importFlags} from '../../../base-commands/import-base-command.js'
 import {extractReferences} from '../../../lib/dependencies/extract-references.js'
+import {rewriteFlowDefinition} from '../../../lib/import/rewrite-references.js'
 import {buildImporter} from '../../shared/import-transports.service.js'
 
 export default class FlowsImport extends ImportBaseCommand<typeof FlowsImport> {
@@ -42,6 +43,10 @@ export default class FlowsImport extends ImportBaseCommand<typeof FlowsImport> {
       dependencyReferences: (flow) => extractReferences(flow.flow),
       dir,
       entityNoun: 'flow',
+      rewriteDependencies(flow, idMap) {
+        const {json, unmapped} = rewriteFlowDefinition(flow.flow, idMap)
+        return {unmapped, value: {...flow, flow: json}}
+      },
     })
   }
 }

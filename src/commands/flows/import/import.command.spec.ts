@@ -216,6 +216,54 @@ describe('flows import', () => {
     expect(input).not.toHaveBeenCalled()
   })
 
+  it('reports dependencies that are absent from the dependency files', async () => {
+    setProfile()
+    const fetchMock = mockFetch()
+    const audienceId = Buffer.from('ContentGenerationAudience:missing').toString('base64')
+    importFileContent = JSON.stringify({
+      description: 'New description',
+      flow: JSON.stringify({audience: audienceId}),
+      id: 'src-new',
+      label: 'New label',
+    })
+
+    readFileMock.mockImplementation(async (filePath) => {
+      const requested = String(filePath)
+      if (requested.endsWith('credentials.json')) {
+        return storedProfiles as string
+      }
+
+      if (requested.includes('deps')) {
+        const error = new Error('ENOENT') as Error & {code: string}
+        error.code = 'ENOENT'
+        throw error
+      }
+
+      return importFileContent
+    })
+
+    const {stderr} = await captureOutput(async () =>
+      FlowsImport.run([
+        '--file',
+        './export.jsonl',
+        '--with-dependencies',
+        '--dependencies-dir',
+        './deps',
+        '--force',
+        '--log-file',
+        path.join(logDir, 'import.log'),
+      ]),
+    )
+
+    expect(stderr).to.contain(`Unresolved audience dependency "${audienceId}" in flow "New label"`)
+    expect(stderr).to.contain('not found in the dependency files')
+    const [, createRequest] = fetchMock.mock.calls.find(([, init]) =>
+      JSON.parse((init as {body: string}).body).query.includes('CreateContentFlow'),
+    ) as [unknown, {body: string}]
+    const {variables} = JSON.parse(createRequest.body) as {variables: {flow: string}}
+    expect(JSON.parse(variables.flow)).toEqual({audience: `__workforce-unresolved__:${audienceId}`})
+  })
+
   it('logs flow outcomes to a single --log-file', async () => {
     setProfile()
     mockFetch()
