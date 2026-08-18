@@ -11,7 +11,11 @@ import {createAiModelImporter, toAiModelItem} from '../../lib/import/importers/a
 import {createAudienceImporter, toAudienceItem} from '../../lib/import/importers/audience.js'
 import {createBrandImporter, toBrandItem} from '../../lib/import/importers/brand.js'
 import {createCustomTemplateImporter, toTemplateItem} from '../../lib/import/importers/custom-template.js'
-import {createExtensionInstanceImporter, toInstanceItem} from '../../lib/import/importers/extension-instance.js'
+import {
+  collectGlobalExtensionIds,
+  createExtensionInstanceImporter,
+  toInstanceItem,
+} from '../../lib/import/importers/extension-instance.js'
 import {createExtensionReleaseImporter, toReleaseItem} from '../../lib/import/importers/extension-release.js'
 import {createExtensionImporter, toExtensionItem} from '../../lib/import/importers/extension.js'
 import {createFlowImporter, toFlow} from '../../lib/import/importers/flow.js'
@@ -63,12 +67,10 @@ async function readTypeFile(dir: string, basename: string): Promise<string | und
 }
 
 /**
- * Extension ids that are externally managed on the source hub — the exporting
- * user lacked READ permission (`extension.cmsHub.userPermissions` omits `READ`).
- * These extensions (and their releases) are globally installed on every hub, so
- * their ids are referenced as-is rather than created or updated. The permission
- * is only recorded on the instances file's nested extension, so the set is
- * derived from there.
+ * Seed the shared set of extension ids this hub does not own, from the instances
+ * file (the only place `extension.cmsHub.userPermissions` is recorded). The set
+ * is mutable: the extension importer adds to it as it reuses public and
+ * other-hub extensions, so the extension-release stage skips their releases too.
  */
 async function computeGlobalExtensionIds(dir: string): Promise<Set<string>> {
   const contents = await readTypeFile(dir, ENTITY_FILE_BASENAME['extension-instance'])
@@ -76,20 +78,11 @@ async function computeGlobalExtensionIds(dir: string): Promise<Set<string>> {
     return new Set()
   }
 
-  const entries = parseImportFile(
-    contents,
-    (parsed) => parsed as {extension?: {cmsHub?: {userPermissions?: string[]}; id?: string}},
-    {arrayTypeError: 'File must contain a JSON array of extension instances'},
+  return collectGlobalExtensionIds(
+    parseImportFile(contents, toInstanceItem, {
+      arrayTypeError: 'File must contain a JSON array of extension instances',
+    }),
   )
-
-  const global = new Set<string>()
-  for (const {extension} of entries) {
-    if (extension?.id !== undefined && !(extension.cmsHub?.userPermissions ?? []).includes('READ')) {
-      global.add(extension.id)
-    }
-  }
-
-  return global
 }
 
 /**
@@ -112,8 +105,8 @@ type BuiltImporter =
 /**
  * Build a per-kind importer with its transport and parser wired to existing
  * services. `globalExtensionIds` only affects the extension and
- * extension-release importers; a single-entity port that never touches externally
- * managed extensions can omit it. Overloaded so a literal `kind` yields that
+ * extension-release importers; a single-entity port that never touches
+ * extensions owned by another hub can omit it. Overloaded so a literal `kind` yields that
  * entity's concrete importer type (for single-entity command ports), while an
  * `EntityKind` variable yields the union (for the dependency-stage loop).
  */

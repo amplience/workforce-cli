@@ -2,7 +2,7 @@ import {captureOutput} from '@oclif/test'
 import {readFile, stat, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import type {InstancesImportSummary} from './import.command.js'
+import type {DependencyImportSummary} from '../../../../base-commands/import-base-command.js'
 
 import {confirm} from '../../../../lib/prompts.js'
 import ExtensionsInstancesImport from './import.command.js'
@@ -27,6 +27,15 @@ const readFileMock = vi.mocked(readFile)
 const statMock = vi.mocked(stat)
 const writeFileMock = vi.mocked(writeFile)
 const confirmMock = vi.mocked(confirm)
+const originalRun = ExtensionsInstancesImport.run.bind(ExtensionsInstancesImport)
+
+function runWithLogFile(argv: string[]): Promise<DependencyImportSummary> {
+  return originalRun([
+    ...argv,
+    '--log-file',
+    '/tmp/workforce-cli-extension-instances-import.log',
+  ]) as Promise<DependencyImportSummary>
+}
 
 const existingInstanceId = 'inst-existing'
 
@@ -143,6 +152,9 @@ describe('extensions instances import', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.spyOn(ExtensionsInstancesImport, 'run').mockImplementation(
+      runWithLogFile as typeof ExtensionsInstancesImport.run,
+    )
     confirmMock.mockResolvedValue(true)
 
     originalColumns = process.env.COLUMNS
@@ -173,6 +185,7 @@ describe('extensions instances import', () => {
     process.env.COLUMNS = originalColumns
     vi.clearAllMocks()
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
     storedProfiles = undefined
   })
 
@@ -189,15 +202,15 @@ describe('extensions instances import', () => {
     withProfile()
     const fetchMock = mockFetch()
 
-    const {result, stderr} = await captureOutput<InstancesImportSummary>(async () =>
+    const {result, stderr} = await captureOutput<DependencyImportSummary>(async () =>
       ExtensionsInstancesImport.run(['--file', './export.jsonl', '--force']),
     )
 
-    expect(result?.instances.created).to.equal(1)
-    expect(result?.instances.updated).to.equal(1)
-    expect(result?.instances.skipped).to.equal(0)
-    expect(stderr).to.contain('Updated instance "Existing Instance"')
-    expect(stderr).to.contain('Created instance "New Instance"')
+    expect(result?.counts.created).to.equal(1)
+    expect(result?.counts.updated).to.equal(1)
+    expect(result?.counts.skipped).to.equal(0)
+    expect(stderr).to.contain('Updated extension instance "Existing Instance"')
+    expect(stderr).to.contain('Created extension instance "New Instance"')
     expect(confirmMock).not.toHaveBeenCalled()
 
     const operations = fetchMock.mock.calls.map(([, init]) => JSON.parse((init as {body: string}).body).query as string)
@@ -209,7 +222,7 @@ describe('extensions instances import', () => {
     withProfile()
     const fetchMock = mockFetch()
 
-    const {result} = await captureOutput<InstancesImportSummary>(async () =>
+    const {result} = await captureOutput<DependencyImportSummary>(async () =>
       ExtensionsInstancesImport.run(['--file', './export.jsonl', '--dry-run']),
     )
 
@@ -233,7 +246,7 @@ describe('extensions instances import', () => {
     expect(error?.message).to.contain('No extension instances found')
   })
 
-  it('processes instances ordered by release createdDate ascending', async () => {
+  it('processes imported instances in source order', async () => {
     withProfile()
 
     importFileContent = [
@@ -253,8 +266,8 @@ describe('extensions instances import', () => {
     const posA = stderr.indexOf('Instance A')
     const posB = stderr.indexOf('Instance B')
     const posC = stderr.indexOf('Instance C')
+    expect(posC).toBeLessThan(posA)
     expect(posA).toBeLessThan(posB)
-    expect(posB).toBeLessThan(posC)
   })
 
   it('skips all instances sharing an extension id + label duplicated in the import file', async () => {
@@ -265,12 +278,12 @@ describe('extensions instances import', () => {
       .map((instance) => JSON.stringify(instance))
       .join('\n')
 
-    const {result, stderr} = await captureOutput<InstancesImportSummary>(async () =>
+    const {result, stderr} = await captureOutput<DependencyImportSummary>(async () =>
       ExtensionsInstancesImport.run(['--file', './export.jsonl', '--force']),
     )
 
-    expect(result?.instances.skipped).to.equal(2)
-    expect(stderr).to.contain('Skipped instance "Dup"')
+    expect(result?.counts.skipped).to.equal(2)
+    expect(stderr).to.contain('Skipped extension instance "Dup"')
     expect(stderr).to.contain('appears more than once in the import')
 
     const operations = fetchMock.mock.calls.map(([, init]) => JSON.parse((init as {body: string}).body).query as string)
@@ -301,12 +314,12 @@ describe('extensions instances import', () => {
 
     importFileContent = JSON.stringify([makeInstance('Existing Instance')])
 
-    const {result, stderr} = await captureOutput<InstancesImportSummary>(async () =>
+    const {result, stderr} = await captureOutput<DependencyImportSummary>(async () =>
       ExtensionsInstancesImport.run(['--file', './export.jsonl', '--force']),
     )
 
-    expect(result?.instances.skipped).to.equal(1)
-    expect(stderr).to.contain('Skipped instance "Existing Instance"')
+    expect(result?.counts.skipped).to.equal(1)
+    expect(stderr).to.contain('Skipped extension instance "Existing Instance"')
     expect(stderr).to.contain('matches more than one existing')
 
     const operations = fetchMock.mock.calls.map(([, init]) => JSON.parse((init as {body: string}).body).query as string)
@@ -351,7 +364,7 @@ describe('extensions instances import', () => {
       return importFileContent
     })
 
-    const {result, stderr, stdout} = await captureOutput<InstancesImportSummary>(async () =>
+    const {result, stderr, stdout} = await captureOutput<DependencyImportSummary>(async () =>
       ExtensionsInstancesImport.run([
         '--file',
         './export.jsonl',

@@ -5,7 +5,7 @@ import type {ImporterDefinition, ImporterTransport} from '../importer.js'
 export type InstanceImportItem = {
   description?: null | string
   env: unknown
-  extension: {id: string}
+  extension: {cmsHub?: {userPermissions?: string[]}; id: string}
   extensionRelease: {id: string}
   id?: string
   label: string
@@ -87,3 +87,21 @@ export function createExtensionInstanceImporter(
 }
 
 export {toItem as toInstanceItem}
+
+/**
+ * Extension ids the exporting user could not read (`extension.cmsHub.userPermissions`
+ * omits `READ`) — they are managed outside the source hub and installed on every
+ * hub under the same id. The permission is only recorded on an instance's nested
+ * extension, so it is collected here and shared with the extension and
+ * extension-release importers, which must not create or update them.
+ */
+export function collectGlobalExtensionIds(items: InstanceImportItem[]): Set<string> {
+  const external = new Set<string>()
+  for (const {extension} of items) {
+    if (extension?.id !== undefined && !(extension.cmsHub?.userPermissions ?? []).includes('READ')) {
+      external.add(extension.id)
+    }
+  }
+
+  return external
+}

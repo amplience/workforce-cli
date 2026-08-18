@@ -27,6 +27,11 @@ const readFileMock = vi.mocked(readFile)
 const statMock = vi.mocked(stat)
 const writeFileMock = vi.mocked(writeFile)
 const confirmMock = vi.mocked(confirm)
+const originalRun = TonesImport.run.bind(TonesImport)
+
+function runWithLogFile(argv: string[]): Promise<GenericImportSummary> {
+  return originalRun([...argv, '--log-file', '/tmp/workforce-cli-tones-import.log']) as Promise<GenericImportSummary>
+}
 
 const existingLabel = 'Existing tone'
 const existingToneId = 'tone-existing'
@@ -93,6 +98,7 @@ describe('tones import', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.spyOn(TonesImport, 'run').mockImplementation(runWithLogFile as typeof TonesImport.run)
     confirmMock.mockResolvedValue(true)
 
     statMock.mockImplementation(async () => ({isFile: () => true}) as Awaited<ReturnType<typeof stat>>)
@@ -123,6 +129,7 @@ describe('tones import', () => {
     process.env.COLUMNS = originalColumns
     vi.clearAllMocks()
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
     storedProfiles = undefined
   })
 

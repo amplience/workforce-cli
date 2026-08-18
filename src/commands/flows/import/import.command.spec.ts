@@ -216,7 +216,7 @@ describe('flows import', () => {
     expect(input).not.toHaveBeenCalled()
   })
 
-  it('logs dependency and flow outcomes to a single --log-file', async () => {
+  it('logs flow outcomes to a single --log-file', async () => {
     setProfile()
     mockFetch()
 
@@ -261,7 +261,7 @@ describe('flows import', () => {
 
     const logFile = path.join(logDir, 'run.log')
 
-    await captureOutput(async () =>
+    const {stdout} = await captureOutput(async () =>
       FlowsImport.run([
         '--file',
         './export.jsonl',
@@ -276,8 +276,18 @@ describe('flows import', () => {
 
     const contents = readFileSync(logFile, 'utf8')
     expect(contents).toContain('import 2 flow(s) and dependencies from "./export.jsonl"')
-    expect(contents).toContain('Importing 1 audience(s)...')
-    expect(contents).toContain('Created audience "New audience"')
+    expect(stdout).toMatchInlineSnapshot(`
+      "
+
+        ┌────────────────┬───────────────────────────────────────────┐
+        │ Import summary │                                           │
+        ├────────────────┼───────────────────────────────────────────┤
+        │ audience       │ 1 created, 0 updated, 0 skipped, 0 failed │
+        ├────────────────┼───────────────────────────────────────────┤
+        │ flows          │ 1 created, 1 updated, 0 skipped, 0 failed │
+        └────────────────┴───────────────────────────────────────────┘
+      "
+    `)
     expect(contents).toContain('Updated flow "Existing label"')
     expect(contents).toContain('Created flow "New label"')
   })

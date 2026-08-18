@@ -1,5 +1,6 @@
 import {Command, Flags} from '@oclif/core'
 
+import type {EntityRef} from '../lib/dependencies/entity-kinds.js'
 import type {ImporterDefinition, ImportOutcome} from '../lib/import/importer.js'
 import type {ImportActionCounts} from '../types/import.js'
 
@@ -197,6 +198,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
    */
   protected async importWithDependencies<I, E extends {id: string}, C, U>(options: {
     def: ImporterDefinition<I, E, C, U>
+    dependencyReferences?: (item: I) => EntityRef[]
     dir: string
     entityNoun: string
   }): Promise<DependencyImportSummary> {
@@ -229,7 +231,9 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       `${dryRun ? 'dry run: ' : ''}import ${items.length} ${entityNoun}(s) and dependencies from ${source}`,
     )
 
-    const seeds = items.flatMap((item) => collectReferences(item, def.sourceId(item)))
+    const seeds = items.flatMap(
+      (item) => options.dependencyReferences?.(item) ?? collectReferences(item, def.sourceId(item)),
+    )
     const stages = await buildDependencyStages(token, hubId, dir, seeds)
     const {idMap, stages: stageResults} = await orchestrate(stages, {
       dryRun,

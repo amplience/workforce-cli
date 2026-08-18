@@ -91,7 +91,7 @@ describe('entity importers', () => {
       const outcome = await importItem(def, {label: 'Ext'}, ctx(index), emptyCounts())
 
       expect(outcome.action).toEqual('skipped')
-      expect(outcome.reason).toContain('another hub')
+      expect(outcome.reason).toContain('globally installed')
       expect(outcome.targetId).toEqual('e1')
       expect(update).not.toHaveBeenCalled()
     })
@@ -122,7 +122,7 @@ describe('entity importers', () => {
       const outcome = await importItem(def, {id: 'e-global', label: 'Ext'}, context, emptyCounts())
 
       expect(outcome.action).toEqual('skipped')
-      expect(outcome.reason).toContain('externally')
+      expect(outcome.reason).toContain('globally installed')
       expect(outcome.targetId).toEqual('e-global')
       // The id is still mapped to itself so flow references resolve without a warning.
       expect(context.idMap.get('e-global')).toEqual('e-global')
@@ -175,7 +175,7 @@ describe('entity importers', () => {
       )
 
       expect(outcome.action).toEqual('skipped')
-      expect(outcome.reason).toContain('externally')
+      expect(outcome.reason).toContain('globally installed')
       expect(outcome.targetId).toEqual('rel-global')
       expect(create).not.toHaveBeenCalled()
       expect(update).not.toHaveBeenCalled()

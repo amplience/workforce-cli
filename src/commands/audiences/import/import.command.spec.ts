@@ -28,6 +28,15 @@ const readFileMock = vi.mocked(readFile)
 const statMock = vi.mocked(stat)
 const writeFileMock = vi.mocked(writeFile)
 const confirmMock = vi.mocked(confirm)
+const originalRun = AudiencesImport.run.bind(AudiencesImport)
+
+function runWithLogFile(argv: string[]): Promise<GenericImportSummary> {
+  return originalRun([
+    ...argv,
+    '--log-file',
+    '/tmp/workforce-cli-audiences-import.log',
+  ]) as Promise<GenericImportSummary>
+}
 
 function hubAudience(overrides: Partial<Audience> & {id: string; label: string}): Audience {
   return {
@@ -98,6 +107,7 @@ describe('audiences import', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.spyOn(AudiencesImport, 'run').mockImplementation(runWithLogFile as typeof AudiencesImport.run)
 
     confirmMock.mockResolvedValue(true)
     statMock.mockRejectedValue(new Error('ENOENT'))
@@ -124,6 +134,7 @@ describe('audiences import', () => {
     process.env.COLUMNS = originalColumns
     vi.clearAllMocks()
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
     storedProfiles = undefined
   })
 

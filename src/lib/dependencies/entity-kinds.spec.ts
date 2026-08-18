@@ -36,6 +36,7 @@ describe('entity-kinds', () => {
       ['Extension', 'extension'],
       ['ExtensionInstance', 'extension-instance'],
       ['ExtensionRelease', 'extension-release'],
+      ['ContentFlow', 'flow'],
       ['ContentGenerationBriefTemplate', 'custom-template'],
       ['ContentGenerationBrandVoice', 'brand'],
       ['ContentGenerationTone', 'tone'],
@@ -63,6 +64,7 @@ describe('entity-kinds', () => {
         extension: 'extensions',
         'extension-instance': 'extension-instances',
         'extension-release': 'extension-releases',
+        flow: 'flows',
         tone: 'tones',
         webhook: 'webhooks',
       })

@@ -28,6 +28,10 @@ const statMock = vi.mocked(stat)
 const writeFileMock = vi.mocked(writeFile)
 const confirmMock = vi.mocked(confirm)
 
+function runImport(argv: string[]): Promise<GenericImportSummary> {
+  return AIModelsImport.run([...argv, '--log-file', '/tmp/workforce-cli-ai-models-import.log'])
+}
+
 const enabledModelId = 'model-enabled'
 const disabledModelId = 'model-disabled'
 
@@ -124,7 +128,7 @@ describe('ai-models import', () => {
   })
 
   it('errors when no default profile is set', async () => {
-    const {error} = await captureOutput(async () => AIModelsImport.run(['--file', './models.jsonl', '--force']))
+    const {error} = await captureOutput(async () => runImport(['--file', './models.jsonl', '--force']))
     expect(error?.message).to.contain('No default profile is set')
   })
 
@@ -133,7 +137,7 @@ describe('ai-models import', () => {
     mockFetch()
 
     const {result} = await captureOutput<GenericImportSummary>(async () =>
-      AIModelsImport.run(['--file', './models.jsonl', '--force']),
+      runImport(['--file', './models.jsonl', '--force']),
     )
 
     // Enable + disable both map to the framework's 'updated' action; an id not on
@@ -163,7 +167,7 @@ describe('ai-models import', () => {
     })
 
     const {result} = await captureOutput<GenericImportSummary>(async () =>
-      AIModelsImport.run(['--file', './models.jsonl', '--force']),
+      runImport(['--file', './models.jsonl', '--force']),
     )
 
     expect(result?.counts.skipped).to.equal(2)
@@ -180,7 +184,7 @@ describe('ai-models import', () => {
     mockFetch()
 
     const {result} = await captureOutput<GenericImportSummary>(async () =>
-      AIModelsImport.run(['--file', './models.jsonl', '--dry-run']),
+      runImport(['--file', './models.jsonl', '--dry-run']),
     )
 
     expect(result?.dryRun).to.equal(true)
@@ -204,7 +208,7 @@ describe('ai-models import', () => {
       return storedProfiles as string
     })
 
-    const {error} = await captureOutput(async () => AIModelsImport.run(['--file', './models.json', '--force']))
+    const {error} = await captureOutput(async () => runImport(['--file', './models.json', '--force']))
     expect(error?.message).to.contain('No AI model configurations found')
   })
 })

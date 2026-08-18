@@ -29,6 +29,15 @@ const readFileMock = vi.mocked(readFile)
 const statMock = vi.mocked(stat)
 const writeFileMock = vi.mocked(writeFile)
 const confirmMock = vi.mocked(confirm)
+const originalRun = BrandsImport.run.bind(BrandsImport)
+
+function runWithLogFile(argv: string[]): Promise<DependencyImportSummary> {
+  return originalRun([
+    ...argv,
+    '--log-file',
+    '/tmp/workforce-cli-brands-import.log',
+  ]) as Promise<DependencyImportSummary>
+}
 
 /** An opaque tone id, base64-encoded so it resolves to the `tone` entity kind. */
 const TONE_REF_ID = Buffer.from('ContentGenerationTone:tone-src').toString('base64')
@@ -109,6 +118,7 @@ describe('brands import', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.spyOn(BrandsImport, 'run').mockImplementation(runWithLogFile as typeof BrandsImport.run)
 
     confirmMock.mockResolvedValue(true)
     statMock.mockRejectedValue(new Error('ENOENT'))
@@ -135,6 +145,7 @@ describe('brands import', () => {
     process.env.COLUMNS = originalColumns
     vi.clearAllMocks()
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
     storedProfiles = undefined
   })
 

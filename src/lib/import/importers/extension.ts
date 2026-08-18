@@ -33,11 +33,15 @@ function toItem(parsed: unknown, location: string): ExtensionImportItem {
 }
 
 /**
- * Importer for extensions — matched by label. An extension owned by another hub
- * (organization-level or shared) is reused as-is rather than updated. An
- * extension in `globalExtensionIds` is externally managed (the exporting user
- * lacked READ permission on the source hub); it is globally installed on every
- * hub, so its id is referenced as-is without creating or updating anything.
+ * Importer for extensions — matched by label. An extension this hub does not own
+ * is never created or updated, only referenced: a public extension (published by
+ * another hub and installed on every hub under the same id), an extension owned
+ * by another hub (organization-level or shared), or one already in
+ * `globalExtensionIds` because the exporting user lacked READ permission on it.
+ *
+ * `globalExtensionIds` is shared with the extension-release importer and is
+ * added to here, so releases of an extension reused by this stage are skipped
+ * rather than updated (updating one needs a permission on the owning hub).
  */
 export function createExtensionImporter(
   transport: ExtensionTransport,
@@ -45,12 +49,36 @@ export function createExtensionImporter(
   parse: (contents: string) => ExtensionImportItem[],
   globalExtensionIds: Set<string> = new Set(),
 ): ImporterDefinition<ExtensionImportItem, Extension, ExtensionCreateInput, ExtensionUpdateInput> {
+  const markExternal = (...ids: Array<string | undefined>): void => {
+    for (const id of ids) {
+      if (id !== undefined) {
+        globalExtensionIds.add(id)
+      }
+    }
+  }
+
+  const globalReason = 'managed externally - globally installed and available on every hub'
+
   const decide = (item: ExtensionImportItem, existing: Extension | undefined): Decision<Extension> => {
     if (item.id !== undefined && globalExtensionIds.has(item.id)) {
       return {
         existing: {id: item.id} as Extension,
         kind: 'reuse',
-        reason: 'managed externally - globally installed and available on every hub',
+        reason: globalReason,
+      }
+    }
+
+    if (item.visibility === 'PUBLIC') {
+      // A public extension has one record, shared by every hub under the same id,
+      // so it resolves even when the target hub has no matching entry to reuse.
+      const id = existing?.id ?? item.id
+      if (id !== undefined) {
+        markExternal(id, item.id)
+        return {
+          existing: {id} as Extension,
+          kind: 'reuse',
+          reason: globalReason,
+        }
       }
     }
 
@@ -59,7 +87,12 @@ export function createExtensionImporter(
     }
 
     if (existing.cmsHub.id !== hubId) {
-      return {existing, kind: 'reuse', reason: 'owned by another hub - used as-is'}
+      markExternal(existing.id, item.id)
+      return {
+        existing,
+        kind: 'reuse',
+        reason: globalReason,
+      }
     }
 
     return {existing, kind: 'update'}

@@ -29,6 +29,10 @@ const statMock = vi.mocked(stat)
 const writeFileMock = vi.mocked(writeFile)
 const confirmMock = vi.mocked(confirm)
 
+function runImport(argv: string[]): Promise<DependencyImportSummary> {
+  return CustomTemplatesImport.run([...argv, '--log-file', '/tmp/workforce-cli-custom-templates-import.log'])
+}
+
 function hubTemplate(overrides: Partial<CustomTemplate> & {id: string; label: string}): CustomTemplate {
   return {
     category: 'General Purpose',
@@ -137,7 +141,7 @@ describe('custom-templates import', () => {
 
   it('errors when no default profile is set', async () => {
     const {error} = await captureOutput(async () =>
-      CustomTemplatesImport.run(['--file', JSON.stringify([exportedTemplate()]), '--force']),
+      runImport(['--file', JSON.stringify([exportedTemplate()]), '--force']),
     )
     expect(error?.message).to.contain('No default profile is set')
   })
@@ -146,7 +150,7 @@ describe('custom-templates import', () => {
     withProfile()
     mockRoutedFetch({})
 
-    const {error} = await captureOutput(async () => CustomTemplatesImport.run(['--file', '[]', '--force']))
+    const {error} = await captureOutput(async () => runImport(['--file', '[]', '--force']))
     expect(error?.message).to.contain('No custom templates found')
   })
 
@@ -155,7 +159,7 @@ describe('custom-templates import', () => {
     mockRoutedFetch({existing: []})
 
     const {result} = await captureOutput<DependencyImportSummary>(async () =>
-      CustomTemplatesImport.run(['--file', JSON.stringify([exportedTemplate()]), '--force']),
+      runImport(['--file', JSON.stringify([exportedTemplate()]), '--force']),
     )
 
     expect(result?.total).to.equal(1)
@@ -168,7 +172,7 @@ describe('custom-templates import', () => {
     mockRoutedFetch({existing: [hubTemplate({id: 'tmpl-1', label: 'My Template'})]})
 
     const {result} = await captureOutput<DependencyImportSummary>(async () =>
-      CustomTemplatesImport.run(['--file', JSON.stringify([exportedTemplate()]), '--force']),
+      runImport(['--file', JSON.stringify([exportedTemplate()]), '--force']),
     )
 
     expect(result?.counts.updated).to.equal(1)
@@ -182,7 +186,7 @@ describe('custom-templates import', () => {
     mockRoutedFetch({existing: []})
 
     const {result} = await captureOutput<DependencyImportSummary>(async () =>
-      CustomTemplatesImport.run(['--file', JSON.stringify([exportedTemplate()]), '--dry-run', '--force']),
+      runImport(['--file', JSON.stringify([exportedTemplate()]), '--dry-run', '--force']),
     )
 
     expect(result?.dryRun).to.equal(true)
@@ -195,9 +199,7 @@ describe('custom-templates import', () => {
     mockRoutedFetch({existing: []})
     confirmMock.mockResolvedValue(false)
 
-    const {error} = await captureOutput(async () =>
-      CustomTemplatesImport.run(['--file', JSON.stringify([exportedTemplate()])]),
-    )
+    const {error} = await captureOutput(async () => runImport(['--file', JSON.stringify([exportedTemplate()])]))
 
     expect(error?.message).to.contain('Aborted')
     expect(fetchCallsMatching('createContentGenerationBriefTemplate')).to.have.length(0)
@@ -212,9 +214,7 @@ describe('custom-templates import', () => {
       exportedTemplate({id: 'tmpl-b', label: 'My Template'}),
     ])
 
-    const {result} = await captureOutput<DependencyImportSummary>(async () =>
-      CustomTemplatesImport.run(['--file', file, '--force']),
-    )
+    const {result} = await captureOutput<DependencyImportSummary>(async () => runImport(['--file', file, '--force']))
 
     expect(result?.counts.created).to.equal(0)
     expect(result?.counts.updated).to.equal(0)
@@ -230,7 +230,7 @@ describe('custom-templates import', () => {
     })
 
     const {result} = await captureOutput<DependencyImportSummary>(async () =>
-      CustomTemplatesImport.run(['--file', JSON.stringify([exportedTemplate({label: 'My Template'})]), '--force']),
+      runImport(['--file', JSON.stringify([exportedTemplate({label: 'My Template'})]), '--force']),
     )
 
     expect(result?.counts.created).to.equal(0)
