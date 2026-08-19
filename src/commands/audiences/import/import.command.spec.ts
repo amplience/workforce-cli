@@ -31,11 +31,7 @@ const confirmMock = vi.mocked(confirm)
 const originalRun = AudiencesImport.run.bind(AudiencesImport)
 
 async function runWithLogFile(argv: string[]): Promise<GenericImportSummary> {
-  const result = await originalRun([
-    ...argv,
-    '--log-file',
-    '/tmp/workforce-cli-audiences-import.log',
-  ])
+  const result = await originalRun([...argv, '--log-file', '/tmp/workforce-cli-audiences-import.log'])
   return result
 }
 

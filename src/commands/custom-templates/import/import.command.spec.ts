@@ -30,7 +30,11 @@ const writeFileMock = vi.mocked(writeFile)
 const confirmMock = vi.mocked(confirm)
 
 async function runImport(argv: string[]): Promise<DependencyImportSummary> {
-  const result = await CustomTemplatesImport.run([...argv, '--log-file', '/tmp/workforce-cli-custom-templates-import.log'])
+  const result = await CustomTemplatesImport.run([
+    ...argv,
+    '--log-file',
+    '/tmp/workforce-cli-custom-templates-import.log',
+  ])
   return result
 }
 
