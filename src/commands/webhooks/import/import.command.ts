@@ -7,11 +7,10 @@ export default class WebhooksImport extends ImportBaseCommand<typeof WebhooksImp
   static description = 'Import webhooks from a .json or .jsonl file into the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
-    `<%= config.bin %> <%= command.id %> --file ./export.jsonl`,
-    `<%= config.bin %> <%= command.id %> --file ./export.json`,
-    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --dry-run`,
-    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --force`,
-    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --log-file ./import.log 2> import.log`,
+    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --log-file ./import.log`,
+    `<%= config.bin %> <%= command.id %> --file ./export.json --log-file ./import.log`,
+    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --log-file ./import.log --dry-run`,
+    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --log-file ./import.log --force`,
   ]
   static flags = {...importFlags}
 
