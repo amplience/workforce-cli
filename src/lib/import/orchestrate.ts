@@ -80,7 +80,7 @@ export async function orchestrate(stages: Stage[], options: OrchestrateOptions):
 
       // eslint-disable-next-line no-await-in-loop
       outcomes = await forEachWithProgress<unknown, ImportOutcome>(items, {
-        label: (item) => `Importing ${def.kind} "${def.label(item)}"`,
+        label: (item) => `${options.dryRun ? '[dry-run] ' : ''}Importing ${def.kind} "${def.label(item)}"`,
         onResult: (outcome, _item, _index, itemSpinner) => options.onResult?.(def.kind, outcome, itemSpinner),
         process: (item) =>
           importItem(def, item, {cache, dryRun: options.dryRun, idMap, importAmbiguous, index}, counts),

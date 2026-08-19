@@ -59,28 +59,32 @@ export type DependencyImportSummary = {
   total: number
 }
 
+export function outcomeLinePrefix(dryRun: boolean): string {
+  return dryRun ? '[dry-run] ' : ''
+}
+
 /** Human-readable result lines for a single processed item. */
 export function formatOutcomeLines(label: string, kind: string, outcome: ImportOutcome, dryRun: boolean): string[] {
-  const prefix = dryRun ? 'Would ' : ''
+  const prefix = outcomeLinePrefix(dryRun)
   switch (outcome.action) {
     case 'created': {
-      return [`${prefix}${dryRun ? 'create' : 'Created'} ${kind} "${label}"`]
+      return [`${prefix}Created ${kind} "${label}"`]
     }
 
     case 'failed': {
-      return [`Failed to import ${kind} "${label}": ${outcome.error ?? 'unknown error'}`]
+      return [`${prefix}Failed to import ${kind} "${label}": ${outcome.error ?? 'unknown error'}`]
     }
 
     case 'none': {
-      return [`Reused existing ${kind} "${label}"`]
+      return [`${prefix}Reused existing ${kind} "${label}"`]
     }
 
     case 'skipped': {
-      return [`Skipped ${kind} "${label}"${outcome.reason ? ` (${outcome.reason})` : ''}`]
+      return [`${prefix}Skipped ${kind} "${label}"${outcome.reason ? ` (${outcome.reason})` : ''}`]
     }
 
     case 'updated': {
-      return [`${prefix}${dryRun ? 'update' : 'Updated'} ${kind} "${label}"`]
+      return [`${prefix}Updated ${kind} "${label}"`]
     }
   }
 }
@@ -177,7 +181,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     // A caller-supplied logger is shared across multiple phases (e.g. dependencies then flows) and is
     // the caller's responsibility to close; otherwise this call owns its own header and lifecycle.
     const log =
-      options.log ?? FileLogger.open(flags['log-file'], `${dryRun ? 'dry run: ' : ''}import ${total} ${entityNoun}(s)`)
+      options.log ?? FileLogger.open(flags['log-file'], `${outcomeLinePrefix(dryRun)}import ${total} ${entityNoun}(s)`)
     const counts = emptyCounts()
     const ctx = {
       cache: new Map<string, ImportOutcome>(),
@@ -188,7 +192,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     }
 
     const outcomes = await forEachWithProgress<I, ImportOutcome>(items, {
-      label: (item) => `Importing ${entityNoun} "${def.label(item)}"`,
+      label: (item) => `${outcomeLinePrefix(dryRun)}Importing ${entityNoun} "${def.label(item)}"`,
       onResult: (outcome, item, _index, spinner) =>
         emitActionLog({
           failed: outcome.action === 'failed',
@@ -247,7 +251,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
 
     const log = FileLogger.open(
       flags['log-file'],
-      `${dryRun ? 'dry run: ' : ''}import ${items.length} ${entityNoun}(s) and dependencies from ${source}`,
+      `${outcomeLinePrefix(dryRun)}import ${items.length} ${entityNoun}(s) and dependencies from ${source}`,
     )
 
     const seeds = items.flatMap(
@@ -268,7 +272,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
           spinner,
         }),
       onStageStart: (kind, total) => {
-        const message = `Importing ${total} ${kind}(s)...`
+        const message = `${outcomeLinePrefix(dryRun)}Importing ${total} ${kind}(s)...`
         this.logToStderr(message)
         log?.write([message])
       },
@@ -278,15 +282,17 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       for (const outcome of stage.outcomes) {
         const label = outcome.label ?? outcome.sourceId ?? ''
         if (outcome.action === 'skipped' && outcome.reason !== undefined) {
-          this.logToStderr(`Skipped ${stage.kind} "${label}" - ${outcome.reason}`)
+          this.logToStderr(`${outcomeLinePrefix(dryRun)}Skipped ${stage.kind} "${label}" - ${outcome.reason}`)
         } else if (outcome.action === 'failed' && outcome.error !== undefined) {
-          this.logToStderr(`Failed to import ${stage.kind} "${label}" - ${outcome.error}`)
+          this.logToStderr(`${outcomeLinePrefix(dryRun)}Failed to import ${stage.kind} "${label}" - ${outcome.error}`)
         }
       }
 
       for (const ref of stage.unresolved) {
         const reason = unresolvedReason(outcomeBySourceId.get(ref.id))
-        this.logToStderr(`Unresolved ${ref.kind} dependency "${ref.id}" in ${stage.kind} "${ref.from}" - ${reason}`)
+        this.logToStderr(
+          `${outcomeLinePrefix(dryRun)}Unresolved ${ref.kind} dependency "${ref.id}" in ${stage.kind} "${ref.from}" - ${reason}`,
+        )
       }
     }
 
@@ -298,7 +304,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       for (const ref of unmapped) {
         const reason = unresolvedReason(outcomeBySourceId.get(ref.id))
         this.logToStderr(
-          `Unresolved ${ref.kind} dependency "${ref.id}" in ${entityNoun} "${def.label(value)}" - ${reason}`,
+          `${outcomeLinePrefix(dryRun)}Unresolved ${ref.kind} dependency "${ref.id}" in ${entityNoun} "${def.label(value)}" - ${reason}`,
         )
       }
 
@@ -357,7 +363,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     const summary = await this.importParsed(def, items, {entityNoun})
 
     this.log('')
-    this.log(`${dryRun ? 'Dry run — ' : ''}${countsLine(summary.counts)}`)
+    this.log(`${outcomeLinePrefix(dryRun)}${countsLine(summary.counts)}`)
 
     return summary
   }
