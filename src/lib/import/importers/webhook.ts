@@ -47,7 +47,6 @@ function toCreateSecurity(security: ImportedSecurity): CreateWebhookListenerSecu
     return {type: 'none'}
   }
 
-  // The secret is sent exactly as it appears (a placeholder passes through unchanged).
   return {
     algorithm: security.algorithm,
     encoding: security.encoding,
@@ -58,10 +57,8 @@ function toCreateSecurity(security: ImportedSecurity): CreateWebhookListenerSecu
 }
 
 /**
- * Build the update security block. When `rejectPlaceholderSecrets` is set, a
- * still-placeholder HMAC secret is omitted so the existing secret is left
- * untouched; otherwise the secret is sent as-is (matching flow dependency
- * import, which sends placeholders literally).
+ * Build the update security block. A still-placeholder HMAC secret is omitted
+ * so the existing secret is left untouched.
  */
 function toUpdateSecurity(security: ImportedSecurity): UpdateWebhookListenerSecurity {
   if (security.type === 'none') {
@@ -90,11 +87,8 @@ function toItem(parsed: unknown, location: string): WebhookImportItem {
 }
 
 /**
- * Importer for webhook listeners — matched by label. When
- * `rejectPlaceholderSecrets` is set (the standalone `webhooks import` command),
- * creating a webhook whose HMAC secret is still the export placeholder fails, and
- * updating one omits the placeholder secret. Left off (the default) for flow
- * dependency import, which sends secret placeholders literally.
+ * Importer for webhook listeners — matched by label. Webhooks whose HMAC
+ * secret is still the export placeholder are skipped.
  */
 export function createWebhookImporter(
   transport: WebhookTransport,
@@ -116,6 +110,14 @@ export function createWebhookImporter(
       schema: item.schema,
       security: toUpdateSecurity(item.security),
     }),
+    decide(item, existing) {
+      const security = toCreateSecurity(item.security)
+      if (security.type === 'hmac' && isPlaceholderSecret(security.secret)) {
+        return {kind: 'skip', reason: 'Placeholder HMAC secret remains in the import data'}
+      }
+
+      return existing === undefined ? {kind: 'create'} : {existing, kind: 'update'}
+    },
     existingKey: (entity) => entity.label,
     kind: 'webhook',
     label: (item) => item.label,

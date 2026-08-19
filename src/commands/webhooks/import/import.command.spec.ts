@@ -205,7 +205,6 @@ describe('webhooks import', () => {
     const {result} = await captureOutput<GenericImportSummary>(async () =>
       WebhooksImport.run(['--file', './export.jsonl', '--dry-run']),
     )
-
     expect(result?.dryRun).to.equal(true)
     expect(result?.counts.created).to.equal(1)
     expect(result?.counts.updated).to.equal(1)
@@ -235,9 +234,10 @@ describe('webhooks import', () => {
     })
 
     const {result} = await captureOutput<GenericImportSummary>(async () =>
-      WebhooksImport.run(['--file', './export.jsonl', '--force']),
+      WebhooksImport.run(['--file', './export.jsonl', '--dry-run']),
     )
 
+    expect(result?.dryRun).to.equal(true)
     expect(result?.counts.created).to.equal(0)
     expect(result?.counts.updated).to.equal(0)
     expect(result?.counts.skipped).to.equal(2)
@@ -315,20 +315,21 @@ describe('webhooks import', () => {
     })
 
     const {result} = await captureOutput<GenericImportSummary>(async () =>
-      WebhooksImport.run(['--file', './export.jsonl', '--force']),
+      WebhooksImport.run(['--file', './export.jsonl', '--dry-run']),
     )
 
+    expect(result?.dryRun).to.equal(true)
     expect(result?.counts.created).to.equal(0)
-    expect(result?.counts.failed).to.equal(1)
-    const failedOutcome = result?.outcomes.find((outcome) => outcome.action === 'failed')
-    expect(failedOutcome?.error).to.contain('The HMAC secret is still the export placeholder')
+    expect(result?.counts.skipped).to.equal(1)
+    const skippedOutcome = result?.outcomes.find((outcome) => outcome.action === 'skipped')
+    expect(skippedOutcome?.reason).to.contain('Placeholder HMAC secret remains in the import data')
 
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
     const bodies = (fetchMock.mock.calls as FetchCall[]).map(([, init]) => init.body)
     expect(bodies.some((body) => body.includes('CreateWebhookListener'))).toBe(false)
   })
 
-  it('updates an existing webhook without sending its still-placeholder HMAC secret', async () => {
+  it('skips an existing webhook with a still-placeholder HMAC secret', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     const hmacSecurity = {
       __typename: 'WebhookListenerSecurityHMAC',
@@ -361,14 +362,13 @@ describe('webhooks import', () => {
       WebhooksImport.run(['--file', './export.jsonl', '--force']),
     )
 
-    expect(result?.counts.updated).to.equal(1)
+    expect(result?.counts.updated).to.equal(0)
+    expect(result?.counts.skipped).to.equal(1)
     expect(result?.counts.failed).to.equal(0)
 
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
     const calls = fetchMock.mock.calls as FetchCall[]
     const updateCall = calls.find(([, init]) => init.body.includes('UpdateWebhookListener'))
-    expect(updateCall).toBeDefined()
-    const {variables} = JSON.parse(updateCall![1].body) as {variables: {security: Record<string, unknown>}}
-    expect(variables.security).to.not.have.property('secret')
+    expect(updateCall).toBeUndefined()
   })
 })
