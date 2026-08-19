@@ -16,6 +16,7 @@ function makeResolvers(overrides: Partial<Resolvers> = {}): Resolvers {
     extension: identity,
     'extension-instance': async (id) => ({extension: {id: 'ext-1'}, extensionRelease: {id: 'rel-1'}, id}),
     'extension-release': identity,
+    flow: identity,
     tone: identity,
     webhook: identity,
     ...overrides,

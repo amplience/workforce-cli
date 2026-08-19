@@ -29,8 +29,9 @@ const writeFileMock = vi.mocked(writeFile)
 const confirmMock = vi.mocked(confirm)
 const originalRun = WebhooksImport.run.bind(WebhooksImport)
 
-function runWithLogFile(argv: string[]): Promise<GenericImportSummary> {
-  return originalRun([...argv, '--log-file', '/tmp/workforce-cli-webhooks-import.log']) as Promise<GenericImportSummary>
+async function runWithLogFile(argv: string[]): Promise<GenericImportSummary> {
+  const result = await originalRun([...argv, '--log-file', '/tmp/workforce-cli-webhooks-import.log'])
+  return result
 }
 
 const existingLabel = 'Existing webhook'

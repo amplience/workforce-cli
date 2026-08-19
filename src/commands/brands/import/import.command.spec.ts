@@ -31,12 +31,13 @@ const writeFileMock = vi.mocked(writeFile)
 const confirmMock = vi.mocked(confirm)
 const originalRun = BrandsImport.run.bind(BrandsImport)
 
-function runWithLogFile(argv: string[]): Promise<DependencyImportSummary> {
-  return originalRun([
+async function runWithLogFile(argv: string[]): Promise<DependencyImportSummary> {
+  const result = await originalRun([
     ...argv,
     '--log-file',
     '/tmp/workforce-cli-brands-import.log',
-  ]) as Promise<DependencyImportSummary>
+  ])
+  return result
 }
 
 /** An opaque tone id, base64-encoded so it resolves to the `tone` entity kind. */

@@ -158,7 +158,7 @@ describe('orchestrate', () => {
       label: (item) => item.label,
       async loadExisting(items) {
         for (const item of items) seenChildIds.push(item.childId)
-        return {get() {}, isAmbiguous: () => false}
+        return {get: () => ({} as never), isAmbiguous: () => false}
       },
       matchKey: (item) => item.label,
       parse: () => [],
@@ -193,7 +193,7 @@ describe('orchestrate', () => {
       label: (item) => item.label,
       async loadExisting(items) {
         for (const item of items) seenChildIds.push(item.childId)
-        return {get() {}, isAmbiguous: () => false}
+        return {get: () => ({} as never), isAmbiguous: () => false}
       },
       matchKey: (item) => item.label,
       parse: () => [],

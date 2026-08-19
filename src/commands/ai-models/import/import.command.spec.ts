@@ -28,8 +28,9 @@ const statMock = vi.mocked(stat)
 const writeFileMock = vi.mocked(writeFile)
 const confirmMock = vi.mocked(confirm)
 
-function runImport(argv: string[]): Promise<GenericImportSummary> {
-  return AIModelsImport.run([...argv, '--log-file', '/tmp/workforce-cli-ai-models-import.log'])
+async function runImport(argv: string[]): Promise<GenericImportSummary> {
+  const result = await AIModelsImport.run([...argv, '--log-file', '/tmp/workforce-cli-ai-models-import.log'])
+  return result
 }
 
 const enabledModelId = 'model-enabled'

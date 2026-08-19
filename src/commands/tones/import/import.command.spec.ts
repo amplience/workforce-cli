@@ -29,8 +29,9 @@ const writeFileMock = vi.mocked(writeFile)
 const confirmMock = vi.mocked(confirm)
 const originalRun = TonesImport.run.bind(TonesImport)
 
-function runWithLogFile(argv: string[]): Promise<GenericImportSummary> {
-  return originalRun([...argv, '--log-file', '/tmp/workforce-cli-tones-import.log']) as Promise<GenericImportSummary>
+async function runWithLogFile(argv: string[]): Promise<GenericImportSummary> {
+  const result = await originalRun([...argv, '--log-file', '/tmp/workforce-cli-tones-import.log'])
+  return result
 }
 
 const existingLabel = 'Existing tone'

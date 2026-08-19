@@ -29,12 +29,13 @@ const writeFileMock = vi.mocked(writeFile)
 const confirmMock = vi.mocked(confirm)
 const originalRun = ExtensionsInstancesImport.run.bind(ExtensionsInstancesImport)
 
-function runWithLogFile(argv: string[]): Promise<DependencyImportSummary> {
-  return originalRun([
+async function runWithLogFile(argv: string[]): Promise<DependencyImportSummary> {
+  const result = await originalRun([
     ...argv,
     '--log-file',
     '/tmp/workforce-cli-extension-instances-import.log',
-  ]) as Promise<DependencyImportSummary>
+  ])
+  return result
 }
 
 const existingInstanceId = 'inst-existing'

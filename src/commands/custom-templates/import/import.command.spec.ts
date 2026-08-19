@@ -29,8 +29,9 @@ const statMock = vi.mocked(stat)
 const writeFileMock = vi.mocked(writeFile)
 const confirmMock = vi.mocked(confirm)
 
-function runImport(argv: string[]): Promise<DependencyImportSummary> {
-  return CustomTemplatesImport.run([...argv, '--log-file', '/tmp/workforce-cli-custom-templates-import.log'])
+async function runImport(argv: string[]): Promise<DependencyImportSummary> {
+  const result = await CustomTemplatesImport.run([...argv, '--log-file', '/tmp/workforce-cli-custom-templates-import.log'])
+  return result
 }
 
 function hubTemplate(overrides: Partial<CustomTemplate> & {id: string; label: string}): CustomTemplate {

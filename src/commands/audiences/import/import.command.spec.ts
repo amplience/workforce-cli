@@ -30,12 +30,13 @@ const writeFileMock = vi.mocked(writeFile)
 const confirmMock = vi.mocked(confirm)
 const originalRun = AudiencesImport.run.bind(AudiencesImport)
 
-function runWithLogFile(argv: string[]): Promise<GenericImportSummary> {
-  return originalRun([
+async function runWithLogFile(argv: string[]): Promise<GenericImportSummary> {
+  const result = await originalRun([
     ...argv,
     '--log-file',
     '/tmp/workforce-cli-audiences-import.log',
-  ]) as Promise<GenericImportSummary>
+  ])
+  return result
 }
 
 function hubAudience(overrides: Partial<Audience> & {id: string; label: string}): Audience {
