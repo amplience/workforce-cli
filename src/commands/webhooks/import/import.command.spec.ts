@@ -292,7 +292,7 @@ describe('webhooks import', () => {
     expect(error?.message).to.contain('No webhooks found')
   })
 
-  it('creates a webhook with an HMAC secret export placeholder', async () => {
+  it('refuses to create a webhook with an HMAC secret export placeholder', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockFetch([])
 
@@ -318,12 +318,14 @@ describe('webhooks import', () => {
       WebhooksImport.run(['--file', './export.jsonl', '--force']),
     )
 
-    expect(result?.counts.created).to.equal(1)
-    expect(result?.counts.failed).to.equal(0)
+    expect(result?.counts.created).to.equal(0)
+    expect(result?.counts.failed).to.equal(1)
+    const failedOutcome = result?.outcomes.find((outcome) => outcome.action === 'failed')
+    expect(failedOutcome?.error).to.contain('The HMAC secret is still the export placeholder')
 
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
     const bodies = (fetchMock.mock.calls as FetchCall[]).map(([, init]) => init.body)
-    expect(bodies.some((body) => body.includes('CreateWebhookListener'))).toBe(true)
+    expect(bodies.some((body) => body.includes('CreateWebhookListener'))).toBe(false)
   })
 
   it('updates an existing webhook without sending its still-placeholder HMAC secret', async () => {

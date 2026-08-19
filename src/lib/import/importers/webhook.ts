@@ -52,7 +52,7 @@ function toCreateSecurity(security: ImportedSecurity): CreateWebhookListenerSecu
     algorithm: security.algorithm,
     encoding: security.encoding,
     header: security.header,
-    secret: security.secret ?? '',
+    secret: security.secret as string,
     type: 'hmac',
   }
 }
@@ -63,23 +63,20 @@ function toCreateSecurity(security: ImportedSecurity): CreateWebhookListenerSecu
  * untouched; otherwise the secret is sent as-is (matching flow dependency
  * import, which sends placeholders literally).
  */
-function toUpdateSecurity(
-  security: ImportedSecurity,
-  rejectPlaceholderSecrets: boolean,
-): UpdateWebhookListenerSecurity {
+function toUpdateSecurity(security: ImportedSecurity): UpdateWebhookListenerSecurity {
   if (security.type === 'none') {
     return {type: 'none'}
   }
 
   const {algorithm, encoding, header, secret} = security
-  const omitSecret = rejectPlaceholderSecrets && secret !== undefined && isPlaceholderSecret(secret)
+  const omitSecret = secret !== undefined && isPlaceholderSecret(secret)
 
   return {
     algorithm,
     encoding,
     header,
     type: 'hmac',
-    ...(omitSecret ? {} : {secret: secret ?? ''}),
+    ...(omitSecret || secret === undefined ? {} : {secret}),
   }
 }
 
@@ -103,12 +100,11 @@ export function createWebhookImporter(
   transport: WebhookTransport,
   hubId: string,
   parse: (contents: string) => WebhookImportItem[],
-  rejectPlaceholderSecrets = false,
 ): ImporterDefinition<WebhookImportItem, WebhookListener, CreateWebhookListenerInput, UpdateWebhookListenerInput> {
   return {
     buildCreate(item) {
       const security = toCreateSecurity(item.security)
-      if (rejectPlaceholderSecrets && security.type === 'hmac' && isPlaceholderSecret(security.secret)) {
+      if (security.type === 'hmac' && isPlaceholderSecret(security.secret)) {
         throw new Error('The HMAC secret is still the export placeholder — provide a real secret before importing')
       }
 
@@ -118,7 +114,7 @@ export function createWebhookImporter(
       id: existing.id,
       label: item.label,
       schema: item.schema,
-      security: toUpdateSecurity(item.security, rejectPlaceholderSecrets),
+      security: toUpdateSecurity(item.security),
     }),
     existingKey: (entity) => entity.label,
     kind: 'webhook',
