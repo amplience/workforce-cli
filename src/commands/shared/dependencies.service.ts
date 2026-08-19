@@ -8,7 +8,7 @@ import {fetchCustomTemplate} from '../custom-templates/get/get.service.js'
 import {fetchExtension} from '../extensions/get/get.service.js'
 import {fetchExtensionInstancesForExport} from '../extensions/instances/export/export.service.js'
 import {fetchExtensionRelease} from '../extensions/releases/get/get.service.js'
-import {fetchContentFlow} from '../flows/get/get.service.js'
+import {fetchContentFlow} from '../flows/flows.service.js'
 import {fetchAllContentGenerationTones} from '../tones/tones.service.js'
 import {fetchAllWebhookListenersForExport} from '../webhooks/webhooks.service.js'
 

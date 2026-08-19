@@ -1,6 +1,44 @@
 import type {Flow, FlowRunsPagination, FlowsPage, PageInfo} from '../../types/flows.js'
 
-import {graphqlRequest} from '../../lib/graphql.js'
+import {ApiError, graphqlRequest} from '../../lib/graphql.js'
+
+const GET_CONTENT_FLOW_QUERY = `query GetContentFlow($id: ID!) {
+  node(id: $id) {
+    ... on ContentFlow {
+      id
+      label
+      description
+      status
+      flow
+      createdDate
+      updatedDate
+      lastRunDate
+    }
+  }
+}`
+
+type GetContentFlowResponse = {
+  node?: null | Partial<Flow>
+}
+
+export async function fetchContentFlow(token: string, id: string): Promise<Flow | undefined> {
+  let data: GetContentFlowResponse
+  try {
+    data = await graphqlRequest<GetContentFlowResponse>(token, GET_CONTENT_FLOW_QUERY, 'fetch flow', {id})
+  } catch (error) {
+    if (error instanceof ApiError && error.type === 'graphql-invalid-id' && error.message.includes(`"${id}"`))
+      return undefined
+    throw error
+  }
+
+  const {node} = data
+
+  if (!node || node.id === undefined) {
+    return undefined
+  }
+
+  return node as Flow
+}
 
 const LIST_CONTENT_FLOWS_QUERY = `query ListContentFlows(
   $hubId: ID!

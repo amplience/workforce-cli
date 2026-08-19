@@ -6,7 +6,7 @@ import type {Flow} from '../../../types/flows.js'
 import {dependencyExportFlags, ExportBaseCommand} from '../../../base-commands/export-base-command.js'
 import {extractReferences} from '../../../lib/dependencies/extract-references.js'
 import {type ExportFormat, formatExport} from '../../../lib/export.js'
-import {fetchAllContentFlows} from '../flows.service.js'
+import {fetchAllContentFlows, fetchContentFlow} from '../flows.service.js'
 
 export default class FlowsExport extends ExportBaseCommand<typeof FlowsExport> {
   static description =
@@ -15,11 +15,15 @@ export default class FlowsExport extends ExportBaseCommand<typeof FlowsExport> {
     `<%= config.bin %> <%= command.id %>`,
     `<%= config.bin %> <%= command.id %> --output json`,
     `<%= config.bin %> <%= command.id %> > export.jsonl`,
+    `<%= config.bin %> <%= command.id %> --flow-id Q29udGVudEZsb3c6MzBjOTIxMGY= > export.jsonl`,
     `<%= config.bin %> <%= command.id %> --output json > export.json`,
     `<%= config.bin %> <%= command.id %> --with-dependencies --dependencies-outdir ./deps > export.jsonl`,
   ]
   static flags = {
     ...dependencyExportFlags,
+    'flow-id': Flags.string({
+      description: 'Export a flow by ID',
+    }),
     output: Flags.string({
       default: 'ndjson',
       description: 'Output format',
@@ -31,12 +35,15 @@ export default class FlowsExport extends ExportBaseCommand<typeof FlowsExport> {
     const {profile} = this
     const {value: format} = await this.resolveFlagValue('output', {required: true})
     const withDependencies = this.flags['with-dependencies']
+    const {value: flowId} = await this.resolveFlagValue('flow-id')
 
     // Resolve and validate the dependencies output directory up front, before any
     // work, so the command fails fast when it is missing or not empty.
     const outdir = withDependencies ? await this.resolveDependenciesOutdir() : undefined
 
-    const flows = await this.withProgress('Fetching flows...', () => fetchAllContentFlows(profile.token, profile.hubId))
+    const flows = flowId
+      ? [await this.resolveFlowById(profile.token, flowId)]
+      : await this.resolveAllFlows(profile.token, profile.hubId)
 
     this.log(formatExport(flows, format as ExportFormat))
 
@@ -68,5 +75,19 @@ export default class FlowsExport extends ExportBaseCommand<typeof FlowsExport> {
     }
 
     return seeds
+  }
+
+  private async resolveAllFlows(token: string, hubId: string) {
+    return this.withProgress('Fetching flows...', () => fetchAllContentFlows(token, hubId))
+  }
+
+  private async resolveFlowById(token: string, id: string) {
+    const flow = await this.withProgress('Fetching flow...', () => fetchContentFlow(token, id))
+
+    if (flow === undefined) {
+      this.error(`No flow found with id "${id}". Run "workforce flows list" to see available flow IDs.`)
+    }
+
+    return flow
   }
 }
