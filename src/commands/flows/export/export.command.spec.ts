@@ -72,6 +72,11 @@ function jsonResponse(body: unknown) {
   return {json: async () => body, ok: true, status: 200, statusText: 'OK'}
 }
 
+function mockSingleFlow(flow: Flow | null): void {
+  const fetchMock = vi.fn(async () => jsonResponse({data: {node: flow}}))
+  vi.stubGlobal('fetch', fetchMock)
+}
+
 function enoent(): NodeJS.ErrnoException {
   const error = new Error('ENOENT') as NodeJS.ErrnoException
   error.code = 'ENOENT'
@@ -183,6 +188,27 @@ describe('flows export', () => {
 
     const parsed = JSON.parse(stdout) as Flow[]
     expect(parsed.map((flow) => flow.id)).to.deep.equal(['flow-1', 'flow-2'])
+  })
+
+  it('exports a single flow by id with --flow-id', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockSingleFlow(makeFlow('flow-1'))
+
+    const {stdout} = await captureOutput(async () => FlowsExport.run(['--flow-id', 'flow-1']))
+
+    expect((JSON.parse(stdout.trimEnd()) as Flow).id).to.equal('flow-1')
+
+    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('errors when no flow is found for --flow-id', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockSingleFlow(null)
+
+    const {error} = await captureOutput(async () => FlowsExport.run(['--flow-id', 'missing-flow']))
+
+    expect(error?.message).to.contain('No flow found with id "missing-flow"')
   })
 
   it('errors when --with-dependencies is set without --dependencies-outdir non-interactively', async () => {

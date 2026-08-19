@@ -44,6 +44,7 @@ pnpm build
     - [`workforce flows update`](#workforce-flows-update)
     - [`workforce flows delete`](#workforce-flows-delete)
     - [`workforce flows export`](#workforce-flows-export)
+      - [Exporting flow dependencies](#exporting-flow-dependencies)
     - [`workforce flows import`](#workforce-flows-import)
     - [`workforce flows runs list`](#workforce-flows-runs-list)
     - [`workforce flows runs get`](#workforce-flows-runs-get)
@@ -67,6 +68,22 @@ pnpm build
     - [`workforce extensions instances list`](#workforce-extensions-instances-list)
     - [`workforce extensions instances export`](#workforce-extensions-instances-export)
       - [Secret env var placeholders](#secret-env-var-placeholders)
+    - [`workforce extensions instances import`](#workforce-extensions-instances-import)
+    - [`workforce custom-templates`](#workforce-custom-templates)
+    - [`workforce custom-templates list`](#workforce-custom-templates-list)
+    - [`workforce custom-templates get`](#workforce-custom-templates-get)
+    - [`workforce custom-templates create`](#workforce-custom-templates-create)
+    - [`workforce custom-templates update`](#workforce-custom-templates-update)
+    - [`workforce custom-templates delete`](#workforce-custom-templates-delete)
+    - [`workforce custom-templates export`](#workforce-custom-templates-export)
+    - [`workforce custom-templates import`](#workforce-custom-templates-import)
+    - [`workforce tones`](#workforce-tones)
+    - [`workforce tones list`](#workforce-tones-list)
+    - [`workforce tones create`](#workforce-tones-create)
+    - [`workforce tones update`](#workforce-tones-update)
+    - [`workforce tones delete`](#workforce-tones-delete)
+    - [`workforce tones export`](#workforce-tones-export)
+    - [`workforce tones import`](#workforce-tones-import)
     - [`workforce brands`](#workforce-brands)
     - [`workforce brands list`](#workforce-brands-list)
     - [`workforce brands create`](#workforce-brands-create)
@@ -74,6 +91,12 @@ pnpm build
     - [`workforce brands delete`](#workforce-brands-delete)
     - [`workforce brands export`](#workforce-brands-export)
     - [`workforce brands import`](#workforce-brands-import)
+    - [`workforce ai-models`](#workforce-ai-models)
+    - [`workforce ai-models list`](#workforce-ai-models-list)
+    - [`workforce ai-models enable`](#workforce-ai-models-enable)
+    - [`workforce ai-models disable`](#workforce-ai-models-disable)
+    - [`workforce ai-models export`](#workforce-ai-models-export)
+    - [`workforce ai-models import`](#workforce-ai-models-import)
     - [`workforce audiences`](#workforce-audiences)
     - [`workforce audiences list`](#workforce-audiences-list)
     - [`workforce audiences create`](#workforce-audiences-create)
@@ -372,11 +395,14 @@ workforce flows delete
 
 ### `workforce flows export`
 
-Export all content flows on the hub assigned to the default profile. Outputs newline-delimited JSON (one flow per line) by default, or a single JSON array with `--output json`. Redirect the output to save it to a file.
+Export all content flows on the hub assigned to the default profile, or a single flow with `--flow-id`. Outputs newline-delimited JSON (one flow per line) by default, or a single JSON array with `--output json`. Redirect the output to save it to a file.
 
 ```sh
 # Export all flows as newline-delimited JSON
 workforce flows export
+
+# Export a single flow by id
+workforce flows export --flow-id <flow-id>
 
 # Export all flows as a single JSON array
 workforce flows export --output json
@@ -390,6 +416,7 @@ workforce flows export --output json > export.json
 
 | Flag        | Description                                   |
 | ----------- | --------------------------------------------- |
+| `--flow-id` | Export a single flow by id                    |
 | `--output`  | Output format: `ndjson` (default) or `json`   |
 | `--profile` | Profile to use instead of the default profile |
 
@@ -428,6 +455,7 @@ workforce flows export --with-dependencies --dependencies-outdir ./deps --output
 
 | Flag                    | Description                                                                   |
 | ----------------------- | ----------------------------------------------------------------------------- |
+| `--flow-id`             | Export a single flow by id                                                    |
 | `--output`              | Output format: `ndjson` (default) or `json`                                   |
 | `--with-dependencies`   | Also export the entities each flow depends on, into `--dependencies-outdir`   |
 | `--dependencies-outdir` | Directory to write flow dependencies to (required with `--with-dependencies`) |

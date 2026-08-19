@@ -4,8 +4,8 @@ import type {Flow} from '../../../types/flows.js'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
 import {input} from '../../../lib/prompts.js'
+import {fetchContentFlow} from '../flows.service.js'
 import {renderFlow} from './get.presenter.js'
-import {fetchContentFlow} from './get.service.js'
 
 export default class FlowsGet extends BaseCommandWithProfile<typeof FlowsGet> {
   static description = 'Get a content flow by id for the hub assigned to the default profile'
