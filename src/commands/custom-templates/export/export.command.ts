@@ -22,6 +22,7 @@ export default class CustomTemplatesExport extends ExportBaseCommand<typeof Cust
     output: Flags.string({
       default: 'ndjson',
       description: 'Output format',
+      exclusive: ['json'],
       options: ['ndjson', 'json'],
     }),
   }

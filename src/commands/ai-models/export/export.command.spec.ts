@@ -122,4 +122,17 @@ describe('ai-models export', () => {
       "
     `)
   })
+
+  it('supports --json without --output', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockModels([sampleModel, secondModel])
+
+    const {error, stdout} = await captureOutput(async () => AIModelsExport.run(['--json']))
+
+    expect(error).to.equal(undefined)
+    expect(JSON.parse(stdout)).to.deep.equal([
+      {enabled: true, id: 'model-1', label: 'Fast Model'},
+      {enabled: false, id: 'model-2', label: 'Quality Model'},
+    ])
+  })
 })

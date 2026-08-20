@@ -123,4 +123,14 @@ describe('tones export', () => {
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
+
+  it('supports --json without --output', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockTonesPages([{pageInfo: {endCursor: null, hasNextPage: false}, tones: [sampleTone, secondTone]}])
+
+    const {error, stdout} = await captureOutput(async () => TonesExport.run(['--json']))
+
+    expect(error).to.equal(undefined)
+    expect(JSON.parse(stdout)).to.deep.equal([sampleTone, secondTone])
+  })
 })

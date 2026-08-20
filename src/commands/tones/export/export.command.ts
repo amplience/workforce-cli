@@ -20,6 +20,7 @@ export default class TonesExport extends BaseCommandWithProfile<typeof TonesExpo
     output: Flags.string({
       default: 'ndjson',
       description: 'Output format',
+      exclusive: ['json'],
       options: ['ndjson', 'json'],
     }),
   }

@@ -20,6 +20,7 @@ export default class WebhooksExport extends BaseCommandWithProfile<typeof Webhoo
     output: Flags.string({
       default: 'ndjson',
       description: 'Output format',
+      exclusive: ['json'],
       options: ['ndjson', 'json'],
     }),
   }

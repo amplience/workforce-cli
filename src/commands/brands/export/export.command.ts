@@ -22,6 +22,7 @@ export default class BrandsExport extends ExportBaseCommand<typeof BrandsExport>
     output: Flags.string({
       default: 'ndjson',
       description: 'Output format',
+      exclusive: ['json'],
       options: ['ndjson', 'json'],
     }),
   }

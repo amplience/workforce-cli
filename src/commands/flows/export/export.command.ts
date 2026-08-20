@@ -28,6 +28,7 @@ export default class FlowsExport extends ExportBaseCommand<typeof FlowsExport> {
     output: Flags.string({
       default: 'ndjson',
       description: 'Output format',
+      exclusive: ['json'],
       options: ['ndjson', 'json'],
     }),
   }
