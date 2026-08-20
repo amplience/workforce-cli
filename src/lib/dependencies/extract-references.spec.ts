@@ -16,6 +16,7 @@ const ids = {
   tone: encode('ContentGenerationTone:to1'),
   user: encode('User:u1'),
   webhook: encode('WebhookListener:w1'),
+  webhookUnused: encode('WebhookListener:w2'),
 }
 
 const sampleFlow = {
@@ -32,7 +33,8 @@ const sampleFlow = {
       data: {
         instances: [{id: ids.instance}],
         templateId: ids.template,
-        webhookListeners: [{webhookId: ids.webhook}],
+        // webhookListeners is a hub-wide catalog; only ids.webhook is the actual trigger
+        webhookListeners: [{webhookId: ids.webhook}, {webhookId: ids.webhookUnused}],
       },
     },
   ],
@@ -74,6 +76,12 @@ describe('extract-references', () => {
     it('ignores User ids', () => {
       const refs = extractReferences(JSON.stringify(sampleFlow))
       expect(refs.some((ref) => ref.id === ids.user)).toBe(false)
+    })
+
+    it('excludes webhooks that appear only in webhookListeners, not in action config', () => {
+      const refs = extractReferences(JSON.stringify(sampleFlow))
+      expect(refs.some((ref) => ref.id === ids.webhookUnused)).toBe(false)
+      expect(refs.some((ref) => ref.id === ids.webhook)).toBe(true)
     })
 
     it('returns an empty array for a flow with no references', () => {
