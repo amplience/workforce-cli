@@ -58,7 +58,7 @@ export abstract class ExportBaseCommand<T extends typeof Command> extends BaseCo
     const resolvers = createResolvers(this.profile.token, this.profile.hubId)
     const {collection, missing} = await this.withProgress('Resolving dependencies...', (update) =>
       resolveDependencies(seeds, resolvers, (resolved, queued) =>
-        update(`Resolving dependencies... ${resolved} resolved, ${queued} queued`),
+        update(`Resolving dependencies... ${resolved} resolved, ${queued} queued, ${resolved + queued} total`),
       ),
     )
 

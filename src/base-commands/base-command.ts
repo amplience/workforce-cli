@@ -2,8 +2,8 @@ import {Command, Flags} from '@oclif/core'
 
 import {getApiErrorMessage} from '../lib/api-error.js'
 import {writeErrorReport} from '../lib/error-report.js'
-import {describeRateLimitWait, setRateLimitListener} from '../lib/graphql.js'
 import {Spinner} from '../lib/progress.js'
+import {describeRateLimitWait, setRateLimitListener} from '../lib/rate-limiter.js'
 
 const ISSUES_URL = 'https://github.com/amplience/workforce-cli/issues'
 

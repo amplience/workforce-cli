@@ -461,9 +461,15 @@ async run(): Promise<void> {
 
 The spinner is only displayed when stdout is a TTY (interactive terminal), making it safe for piped output and CI environments. Use `spinner.update()` to show progress without restarting, and always call `spinner.stop()` to clean up.
 
-The shared GraphQL rate limiter (`src/lib/graphql.ts`) fires a `RateLimitWait` event through `setRateLimitListener()`
-whenever a request is paused — either proactively throttling to stay under the API's requests-per-minute limit, or
-backing off after a 429 response. `graphql.ts` knows nothing about `Spinner`; whichever code currently owns a spinner
+The shared GraphQL rate limiter (`src/lib/rate-limiter.ts`, wired up by `src/lib/graphql.ts`) fires a `RateLimitWait`
+event through `setRateLimitListener()` whenever a request is paused — either proactively throttling to stay under the
+API's requests-per-minute limit, or backing off after a 429 response. `createRateLimiter()` is a generic,
+GraphQL-agnostic engine (reusable by any future rate-limited API client): it's burstable, so the first
+`burstRequests` requests fire back to back, then the remaining budget is paced evenly across the rest of the window,
+so long-running commands never stall for a full window like they would
+under a naive burst-then-stop limiter. Only waits of `MIN_RATE_LIMIT_NOTIFY_MS` (3s) or more fire the listener, so the
+short paced waits don't interrupt the spinner — only genuinely long waits (429 backoff, or the window's hard cap) do.
+`graphql.ts` knows nothing about `Spinner`; whichever code currently owns a spinner
 (`withProgress()`, `forEachWithProgress()`, `orchestrate()`) registers a listener that calls `spinner.countdown(waitMs,
 describeRateLimitWait(wait))` and restores the previous listener once it stops owning the spinner. No per-command code
 is needed to get this for free.
