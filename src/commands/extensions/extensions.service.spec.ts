@@ -40,7 +40,7 @@ const baseExtension: Extension = {
 
 function makePageResponse(
   extensions: Extension[],
-  pageInfo: {endCursor?: string | null; hasNextPage?: boolean; hasPreviousPage?: boolean; startCursor?: string | null},
+  pageInfo: {endCursor?: null | string; hasNextPage?: boolean; hasPreviousPage?: boolean; startCursor?: null | string},
 ) {
   return {
     data: {
