@@ -430,8 +430,10 @@ All commands use these instead of reading `this.flags` directly.
   fire at full speed, then the remaining budget (57 requests/minute, leaving a safety margin below the
   GraphQL API's 60/minute limit — configured in `src/lib/graphql.ts`) is paced evenly across the rest of
   the window instead of stalling once the burst is used up
-- Rate-limit countdown displayed in spinner only for waits of 3s or more (short
-  paced waits don't interrupt the spinner)
+- `throttle()` enqueues callers and a single internal queue driver releases them one at a time, so concurrent
+  callers queue up safely instead of racing to compute their own slot
+- Rate-limit countdown displayed in spinner only when backing off from a 429 (proactive pacing converges to a
+  steady sub-window cadence, so it never needs to interrupt the spinner)
 - Safe for piped output (spinner only on TTY)
 
 ## Examples of Using These Patterns
