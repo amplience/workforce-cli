@@ -4,9 +4,9 @@ import {resolveEntityKind} from './entity-kinds.js'
 
 /**
  * Recursively collect every string value reachable from `value`, walking
- * objects and arrays, into `out`.
+ * objects and arrays, into `out`. Keys in `skipKeys` are not descended into.
  */
-function collectStrings(value: unknown, out: string[]): void {
+function collectStrings(value: unknown, out: string[], skipKeys?: ReadonlySet<string>): void {
   if (typeof value === 'string') {
     out.push(value)
     return
@@ -14,15 +14,17 @@ function collectStrings(value: unknown, out: string[]): void {
 
   if (Array.isArray(value)) {
     for (const item of value) {
-      collectStrings(item, out)
+      collectStrings(item, out, skipKeys)
     }
 
     return
   }
 
   if (typeof value === 'object' && value !== null) {
-    for (const item of Object.values(value)) {
-      collectStrings(item, out)
+    for (const [key, item] of Object.entries(value)) {
+      if (!skipKeys?.has(key)) {
+        collectStrings(item, out, skipKeys)
+      }
     }
   }
 }
@@ -36,9 +38,9 @@ function collectStrings(value: unknown, out: string[]): void {
  * discovery robust to schema and action-type changes. `selfId` is the entity's
  * own id, excluded so an entity is never treated as a dependency of itself.
  */
-export function collectReferences(value: unknown, selfId?: string): EntityRef[] {
+export function collectReferences(value: unknown, selfId?: string, skipKeys?: ReadonlySet<string>): EntityRef[] {
   const candidates: string[] = []
-  collectStrings(value, candidates)
+  collectStrings(value, candidates, skipKeys)
 
   const seen = new Set<string>()
   const refs: EntityRef[] = []
@@ -63,6 +65,9 @@ export function collectReferences(value: unknown, selfId?: string): EntityRef[] 
  * Extract the de-duplicated dependency references from a flow's `flow` property
  * (an escaped JSON string). Throws when the flow definition is not valid JSON.
  */
+// webhookListeners in virtualActions is a hub-wide catalog, not an actual dependency.
+const FLOW_SKIP_KEYS = new Set(['webhookListeners'])
+
 export function extractReferences(flowJson: string): EntityRef[] {
   let parsed: unknown
   try {
@@ -71,5 +76,5 @@ export function extractReferences(flowJson: string): EntityRef[] {
     throw new Error('The flow definition is not valid JSON')
   }
 
-  return collectReferences(parsed)
+  return collectReferences(parsed, undefined, FLOW_SKIP_KEYS)
 }
