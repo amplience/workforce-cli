@@ -15,6 +15,7 @@ const ids = {
   template: encode('ContentGenerationBriefTemplate:t1'),
   tone: encode('ContentGenerationTone:to1'),
   user: encode('User:u1'),
+  virtualOnly: encode('ContentGenerationModel:virtual-only'),
   webhook: encode('WebhookListener:w1'),
   webhookUnused: encode('WebhookListener:w2'),
 }
@@ -33,7 +34,9 @@ const sampleFlow = {
       data: {
         instances: [{id: ids.instance}],
         templateId: ids.template,
-        // webhookListeners is a hub-wide catalog; only ids.webhook is the actual trigger
+        // virtualActions is derived, not an actual dependency, so nothing in
+        // here should be extracted — including this virtual-only model.
+        virtualOnlyRef: ids.virtualOnly,
         webhookListeners: [{webhookId: ids.webhook}, {webhookId: ids.webhookUnused}],
       },
     },
@@ -51,7 +54,6 @@ describe('extract-references', () => {
       expect(refs).toEqual(
         sortRefs([
           {id: ids.instance, kind: 'extension-instance'},
-          {id: ids.template, kind: 'custom-template'},
           {id: ids.model1, kind: 'ai-model'},
           {id: ids.model2, kind: 'ai-model'},
           {id: ids.webhook, kind: 'webhook'},
@@ -78,10 +80,17 @@ describe('extract-references', () => {
       expect(refs.some((ref) => ref.id === ids.user)).toBe(false)
     })
 
-    it('excludes webhooks that appear only in webhookListeners, not in action config', () => {
+    it('skips the entire virtualActions subtree', () => {
       const refs = extractReferences(JSON.stringify(sampleFlow))
+      // References that appear only inside virtualActions are not extracted:
+      // the virtual-only model, the unused webhook, and the standalone
+      // templateId (in `actions` the template id is only embedded in a string).
+      expect(refs.some((ref) => ref.id === ids.virtualOnly)).toBe(false)
       expect(refs.some((ref) => ref.id === ids.webhookUnused)).toBe(false)
+      expect(refs.some((ref) => ref.id === ids.template)).toBe(false)
+      // References that also appear outside virtualActions are still extracted.
       expect(refs.some((ref) => ref.id === ids.webhook)).toBe(true)
+      expect(refs.some((ref) => ref.id === ids.instance)).toBe(true)
     })
 
     it('returns an empty array for a flow with no references', () => {

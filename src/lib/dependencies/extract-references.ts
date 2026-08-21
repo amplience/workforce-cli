@@ -62,12 +62,16 @@ export function collectReferences(value: unknown, selfId?: string, skipKeys?: Re
 }
 
 /**
+ * A set of keys in a flow definition
+ * that should be skipped when extracting references,
+ * because they are not actual dependencies.
+ */
+const FLOW_SKIP_KEYS = new Set(['virtualActions'])
+
+/**
  * Extract the de-duplicated dependency references from a flow's `flow` property
  * (an escaped JSON string). Throws when the flow definition is not valid JSON.
  */
-// webhookListeners in virtualActions is a hub-wide catalog, not an actual dependency.
-const FLOW_SKIP_KEYS = new Set(['webhookListeners'])
-
 export function extractReferences(flowJson: string): EntityRef[] {
   let parsed: unknown
   try {
