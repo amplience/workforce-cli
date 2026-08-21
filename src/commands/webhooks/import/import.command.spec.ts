@@ -305,7 +305,7 @@ describe('webhooks import', () => {
             algorithm: 'SHA256',
             encoding: 'HEX',
             header: 'X-Signature',
-            secret: '{{WORKFORCE_CLI_WEBHOOK_SECRET:New secured webhook}}',
+            secret: '{{WORKFORCE_CLI:WEBHOOKS:New secured webhook:SECRET}}',
             type: 'hmac',
           },
         })
@@ -349,7 +349,7 @@ describe('webhooks import', () => {
             algorithm: 'SHA256',
             encoding: 'HEX',
             header: 'X-Signature',
-            secret: `{{WORKFORCE_CLI_WEBHOOK_SECRET:${existingLabel}}}`,
+            secret: `{{WORKFORCE_CLI:WEBHOOKS:${existingLabel}:SECRET}}`,
             type: 'hmac',
           },
         })

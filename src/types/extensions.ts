@@ -123,8 +123,9 @@ export type ExportedExtensionInstance = {
   extension: {
     cmsHub: {id: string; userPermissions: string[]}
     id: string
+    label: string
   }
-  extensionRelease: {envSchema: unknown; id: string}
+  extensionRelease: {envSchema: unknown; id: string; label: string}
   id: string
   label: string
   organization: {id: string; label: string; name: string}

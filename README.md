@@ -441,7 +441,7 @@ The flows themselves are still written to stdout (honouring `--output`). The dep
 
 Only the entity types actually referenced by the exported flows produce a file; unused types are omitted. Each referenced entity is written once, even when several flows use it. The output directory must be empty or not yet exist, so an export never overwrites unrelated files.
 
-Sensitive values are replaced with placeholders you can find and replace before importing: extension-instance write-only env vars become `{{WORKFORCE_CLI_ENV_SECRET:KEY}}` and webhook HMAC secrets become `{{WORKFORCE_CLI_WEBHOOK_SECRET:<label>}}`. AI models are exported as their per-hub configuration (`{id, label, enabled}`), since models cannot be created or removed on a hub — only enabled or disabled.
+Sensitive values are replaced with placeholders you can find and replace before importing: extension-instance write-only env vars become `{{WORKFORCE_CLI:EXTENSIONS:<extension label>:<release label>:<instance label>:<field name>}}` and webhook HMAC secrets become `{{WORKFORCE_CLI:WEBHOOKS:<label>:SECRET}}`. Every label segment is scoped to the specific entity it came from (so, unlike a plain field name, two instances that both have a `CLIENT_SECRET` field never end up with the same placeholder), and any `:` inside a label is escaped as `\:` so it can't be confused with the segment delimiter. AI models are exported as their per-hub configuration (`{id, label, enabled}`), since models cannot be created or removed on a hub — only enabled or disabled.
 
 If a referenced dependency cannot be found, it is skipped with a warning on stderr and the export continues with the dependencies that do resolve. (Genuine API or network errors still fail the command.)
 
@@ -471,7 +471,7 @@ Flows are matched by **label**: when a flow with the same label already exists o
 
 Pass `--with-dependencies` together with `--dependencies-dir <dir>` to also import the entities each flow depends on — the folder produced by `workforce flows export --with-dependencies`. Each dependency type (extensions, extension instances, extension releases, custom templates, brands, tones, AI models, audiences, webhooks) is imported first, matched by label (AI models by their global id), then every hub-specific id inside each flow is rewritten from the source hub's id to the target hub's id before the flow is imported. Dependencies are de-duplicated so each unique entity is imported once, even when referenced by several flows. A referenced dependency that is missing from the folder is left unresolved with a warning, and the flow is still imported.
 
-Secret placeholders written by the exporter (`{{WORKFORCE_CLI_ENV_SECRET:…}}`, `{{WORKFORCE_CLI_WEBHOOK_SECRET:…}}`) are imported exactly as they appear — resolve them (manually or with a script) before importing.
+Secret placeholders written by the exporter (`{{WORKFORCE_CLI:EXTENSIONS:…}}`, `{{WORKFORCE_CLI:WEBHOOKS:…}}`) are imported exactly as they appear — resolve them (manually or with a script) before importing.
 
 Omit `--file` to be prompted for the path. Pass `--dry-run` to preview every planned action (per dependency and per flow) without making any changes. Before importing, you are asked to confirm; pass `--force` to skip this confirmation. Supports `--json` for machine-readable output of the import summary.
 
@@ -1003,36 +1003,38 @@ workforce extensions instances export --output json > export.json
 Extension instances can have env vars that are marked `writeOnly` in their schema — typically API keys, tokens, and other secrets. The Amplience API never returns the values of these fields, so the export command replaces any missing `writeOnly` field with a placeholder of the form:
 
 ```
-{{WORKFORCE_CLI_ENV_SECRET:FIELD_NAME}}
+{{WORKFORCE_CLI:EXTENSIONS:<extension label>:<release label>:<instance label>:<field name>}}
 ```
 
-For example, an instance with `CLIENT_SECRET` and `CLIENT_ID` env vars where `CLIENT_SECRET` is write-only would export as:
+The placeholder is scoped by the extension, release and instance labels the field came from (not just the field name), so two different instances that both have, say, a `CLIENT_SECRET` field never produce the same placeholder — each can be found and replaced with its own real secret without ambiguity. Since labels are free-form text, any `:` they contain is escaped as `\:` so it can never be mistaken for the delimiter between segments.
+
+For example, an instance labelled "Production" of release `v1.0.0` of the "Amplience Dynamic Content" extension, with `CLIENT_SECRET` and `CLIENT_ID` env vars where `CLIENT_SECRET` is write-only, would export as:
 
 ```json
 {
   "env": {
     "CLIENT_ID": "my-client-id",
-    "CLIENT_SECRET": "{{WORKFORCE_CLI_ENV_SECRET:CLIENT_SECRET}}"
+    "CLIENT_SECRET": "{{WORKFORCE_CLI:EXTENSIONS:Amplience Dynamic Content:v1.0.0:Production:CLIENT_SECRET}}"
   }
 }
 ```
 
 Before importing the export into another hub (or restoring it to the same hub), placeholders must be replaced with the real secret values. You can do this in several ways:
 
-- **Manually** — find and replace all `{{WORKFORCE_CLI_ENV_SECRET:...}}` occurrences in the exported file before importing.
+- **Manually** — find and replace all `{{WORKFORCE_CLI:EXTENSIONS:...}}` occurrences in the exported file before importing.
 - **Programmatically** — the format is designed to be easy to target with standard tools:
 
   ```sh
-  # Replace a specific field using sed
-  sed 's/{{WORKFORCE_CLI_ENV_SECRET:CLIENT_SECRET}}/my-real-secret/g' export.jsonl > import-ready.jsonl
+  # Replace a specific instance's field using sed
+  sed 's/{{WORKFORCE_CLI:EXTENSIONS:Amplience Dynamic Content:v1.0.0:Production:CLIENT_SECRET}}/my-real-secret/g' export.jsonl > import-ready.jsonl
 
   # Find all placeholders with grep
-  grep -o '{{WORKFORCE_CLI_ENV_SECRET:[^}]*}}' export.jsonl | sort -u
+  grep -o '{{WORKFORCE_CLI:EXTENSIONS:[^}]*}}' export.jsonl | sort -u
   ```
 
 - **With `jq`** — extract and inspect placeholders across all instances:
   ```sh
-  jq -r '.env | to_entries[] | select(.value | startswith("{{WORKFORCE_CLI_ENV_SECRET:")) | "\(.key): \(.value)"' export.jsonl
+  jq -r '.env | to_entries[] | select(.value | startswith("{{WORKFORCE_CLI:EXTENSIONS:")) | "\(.key): \(.value)"' export.jsonl
   ```
 
 Fields that already have a value (non-`writeOnly`, or `writeOnly` fields that were set and returned by the API) are exported as-is and do not require replacement.
@@ -1088,7 +1090,7 @@ workforce extensions instances import --file ./export.jsonl --force --json
 | `--force`             | Skip the confirmation prompt                                                                                   |
 | `--log-file`          | Append the action log to this file, in addition to writing it to stderr                                        |
 
-> **Before importing:** ensure any `{{WORKFORCE_CLI_ENV_SECRET:...}}` placeholders in the export file have been replaced with real secret values. See [Secret env var placeholders](#secret-env-var-placeholders) above.
+> **Before importing:** ensure any `{{WORKFORCE_CLI:EXTENSIONS:...}}` placeholders in the export file have been replaced with real secret values. See [Secret env var placeholders](#secret-env-var-placeholders) above.
 
 ---
 
@@ -1254,10 +1256,10 @@ workforce custom-templates export --with-dependencies --dependencies-outdir ./de
 workforce custom-templates export --with-dependencies --dependencies-outdir ./deps --output json > export.json
 ```
 
-| Flag                    | Description                                                                        |
-| ----------------------- | ---------------------------------------------------------------------------------- |
-| `--output`              | Output format: `ndjson` (default) or `json`                                        |
-| `--with-dependencies`   | Also export the AI models each template depends on, into `--dependencies-outdir`   |
+| Flag                    | Description                                                                       |
+| ----------------------- | --------------------------------------------------------------------------------- |
+| `--output`              | Output format: `ndjson` (default) or `json`                                       |
+| `--with-dependencies`   | Also export the AI models each template depends on, into `--dependencies-outdir`  |
 | `--dependencies-outdir` | Directory to write template dependencies to (required with `--with-dependencies`) |
 | `--profile`             | Profile to use instead of the default profile                                     |
 
@@ -1294,15 +1296,15 @@ workforce custom-templates import --file ./export.jsonl --force --log-file ./imp
 workforce custom-templates import --log-file ./import.log
 ```
 
-| Flag                  | Alias | Description                                                                             |
-| --------------------- | ----- | --------------------------------------------------------------------------------------- |
-| `--file`              | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import                   |
-| `--with-dependencies` |       | Apply the AI model configurations referenced by the templates on the target hub         |
-| `--dependencies-dir`  |       | Directory to read template dependencies from (required with `--with-dependencies`)    |
-| `--dry-run`           |       | Preview the changes without applying them                                              |
-| `--log-file`          |       | Append the action log to this file, in addition to writing it to stderr                |
-| `--force`             | `-f`  | Skip the confirmation prompt                                                           |
-| `--profile`           |       | Profile to use instead of the default profile                                          |
+| Flag                  | Alias | Description                                                                        |
+| --------------------- | ----- | ---------------------------------------------------------------------------------- |
+| `--file`              | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import               |
+| `--with-dependencies` |       | Apply the AI model configurations referenced by the templates on the target hub    |
+| `--dependencies-dir`  |       | Directory to read template dependencies from (required with `--with-dependencies`) |
+| `--dry-run`           |       | Preview the changes without applying them                                          |
+| `--log-file`          |       | Append the action log to this file, in addition to writing it to stderr            |
+| `--force`             | `-f`  | Skip the confirmation prompt                                                       |
+| `--profile`           |       | Profile to use instead of the default profile                                      |
 
 ---
 
@@ -1469,7 +1471,7 @@ workforce tones import --log-file ./import.log
 
 | Flag         | Alias | Description                                                             |
 | ------------ | ----- | ----------------------------------------------------------------------- |
-| `--file`     | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents              |
+| `--file`     | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents               |
 | `--dry-run`  |       | Preview the changes without applying them                               |
 | `--force`    | `-f`  | Skip the confirmation prompt                                            |
 | `--log-file` |       | Append the action log to this file, in addition to writing it to stderr |
@@ -1620,12 +1622,12 @@ workforce brands export --with-dependencies --dependencies-outdir ./deps > expor
 workforce brands export --with-dependencies --dependencies-outdir ./deps --output json > export.json
 ```
 
-| Flag                    | Description                                                                   |
-| ----------------------- | ----------------------------------------------------------------------------- |
-| `--output`              | Output format: `ndjson` (default) or `json`                                   |
-| `--with-dependencies`   | Also export the tones each brand depends on, into `--dependencies-outdir`     |
-| `--dependencies-outdir` | Directory to write brand dependencies to (required with `--with-dependencies`)|
-| `--profile`             | Profile to use instead of the default profile                                 |
+| Flag                    | Description                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------ |
+| `--output`              | Output format: `ndjson` (default) or `json`                                    |
+| `--with-dependencies`   | Also export the tones each brand depends on, into `--dependencies-outdir`      |
+| `--dependencies-outdir` | Directory to write brand dependencies to (required with `--with-dependencies`) |
+| `--profile`             | Profile to use instead of the default profile                                  |
 
 ### `workforce brands import`
 
@@ -1663,15 +1665,15 @@ workforce brands import --file ./export.jsonl --force --log-file ./import.log
 workforce brands import --log-file ./import.log
 ```
 
-| Flag                  | Alias | Description                                                                    |
-| --------------------- | ----- | ------------------------------------------------------------------------------ |
-| `--file`              | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import           |
-| `--with-dependencies` |       | Create or update the tones of voice referenced by the brands on the target hub |
-| `--dependencies-dir`  |       | Directory to read brand dependencies from (required with `--with-dependencies`)|
-| `--dry-run`           |       | Preview the changes without applying them                                      |
-| `--log-file`          |       | Append the action log to this file, in addition to writing it to stderr        |
-| `--force`             | `-f`  | Skip the confirmation prompt                                                   |
-| `--profile`           |       | Profile to use instead of the default profile                                  |
+| Flag                  | Alias | Description                                                                     |
+| --------------------- | ----- | ------------------------------------------------------------------------------- |
+| `--file`              | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import            |
+| `--with-dependencies` |       | Create or update the tones of voice referenced by the brands on the target hub  |
+| `--dependencies-dir`  |       | Directory to read brand dependencies from (required with `--with-dependencies`) |
+| `--dry-run`           |       | Preview the changes without applying them                                       |
+| `--log-file`          |       | Append the action log to this file, in addition to writing it to stderr         |
+| `--force`             | `-f`  | Skip the confirmation prompt                                                    |
+| `--profile`           |       | Profile to use instead of the default profile                                   |
 
 ---
 
@@ -2121,7 +2123,7 @@ workforce webhooks delete
 
 Export all webhooks on the hub assigned to the default profile. Outputs newline-delimited JSON (one webhook per line) by default, or a single JSON array with `--output json`. Redirect the output to save it to a file.
 
-Since the HMAC `secret` is write-only and never returned by the API, exported HMAC webhooks have their `secret` replaced with a placeholder of the form `{{WORKFORCE_CLI_WEBHOOK_SECRET:<label>}}`. `workforce webhooks import` recognises this placeholder (see below), so re-importing an unmodified export is safe.
+Since the HMAC `secret` is write-only and never returned by the API, exported HMAC webhooks have their `secret` replaced with a placeholder of the form `{{WORKFORCE_CLI:WEBHOOKS:<label>:SECRET}}` (any `:` in the label is escaped as `\:`). `workforce webhooks import` recognises this placeholder (see below), so re-importing an unmodified export is safe.
 
 ```sh
 # Export all webhooks as newline-delimited JSON
@@ -2152,7 +2154,7 @@ The command loops through each webhook and either creates a new webhook or, when
 
 Because webhooks are matched by `label`, a label must be unambiguous to be imported. A webhook is **skipped** (never created or updated) when its `label` appears more than once **in the import file** or more than once **among the hub's existing webhooks** — in either case there is no single webhook to match against.
 
-If an HMAC webhook's `secret` is still the `{{WORKFORCE_CLI_WEBHOOK_SECRET:...}}` placeholder inserted by `export` (i.e. it was not replaced with a real secret before importing): updating an existing webhook leaves its current secret untouched, but creating a new webhook fails, since a real secret must be supplied to create one.
+If an HMAC webhook's `secret` is still the `{{WORKFORCE_CLI:WEBHOOKS:...:SECRET}}` placeholder inserted by `export` (i.e. it was not replaced with a real secret before importing): updating an existing webhook leaves its current secret untouched, but creating a new webhook fails, since a real secret must be supplied to create one.
 
 Progress is reported per webhook with a running percentage and the current action, followed by a summary of how many webhooks were created, updated, skipped and failed. Omit `--file` to be prompted for the path. Before importing, you are asked to confirm how many webhooks will be created and updated; pass `--force` to skip this confirmation. Pass `--dry-run` to preview the outcome without making any changes. Supports `--json` for machine-readable output of the import summary.
 

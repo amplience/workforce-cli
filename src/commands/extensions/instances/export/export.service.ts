@@ -1,8 +1,7 @@
 import type {ExportedExtensionInstance} from '../../../../types/extensions.js'
 
 import {graphqlRequest} from '../../../../lib/graphql.js'
-
-const WRITE_ONLY_PLACEHOLDER_PREFIX = 'WORKFORCE_CLI_ENV_SECRET'
+import {buildSecretPlaceholder} from '../../../../lib/secret-placeholder.js'
 
 const EXPORTED_INSTANCE_BODY = `id
     label
@@ -22,10 +21,12 @@ const EXPORTED_INSTANCE_BODY = `id
     }
     extensionRelease {
       id
+      label
       envSchema
     }
     extension {
       id
+      label
       cmsHub {
         id
         userPermissions
@@ -51,7 +52,11 @@ type ListInstancesForExportResponse = {
   }
 }
 
-export function applyWriteOnlyPlaceholders(env: unknown, envSchema: unknown): Record<string, unknown> {
+export function applyWriteOnlyPlaceholders(
+  env: unknown,
+  envSchema: unknown,
+  labels: {extensionLabel: string; instanceLabel: string; releaseLabel: string},
+): Record<string, unknown> {
   const envObj = (typeof env === 'object' && env !== null ? env : {}) as Record<string, unknown>
 
   if (typeof envSchema !== 'object' || envSchema === null) {
@@ -68,7 +73,13 @@ export function applyWriteOnlyPlaceholders(env: unknown, envSchema: unknown): Re
 
   for (const [key, propSchema] of Object.entries(schema.properties)) {
     if (propSchema.writeOnly === true && !(key in result)) {
-      result[key] = `{{${WRITE_ONLY_PLACEHOLDER_PREFIX}:${key}}}`
+      result[key] = buildSecretPlaceholder(
+        'EXTENSIONS',
+        labels.extensionLabel,
+        labels.releaseLabel,
+        labels.instanceLabel,
+        key,
+      )
     }
   }
 
@@ -90,6 +101,10 @@ export async function fetchExtensionInstancesForExport(
 
   return instances.map((instance) => ({
     ...instance,
-    env: applyWriteOnlyPlaceholders(instance.env, instance.extensionRelease.envSchema),
+    env: applyWriteOnlyPlaceholders(instance.env, instance.extensionRelease.envSchema, {
+      extensionLabel: instance.extension.label,
+      instanceLabel: instance.label,
+      releaseLabel: instance.extensionRelease.label,
+    }),
   }))
 }

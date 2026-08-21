@@ -384,7 +384,7 @@ describe('webhooks service', () => {
 
   describe('isPlaceholderSecret', () => {
     it('returns true for a valid placeholder', () => {
-      expect(isPlaceholderSecret('{{WORKFORCE_CLI_WEBHOOK_SECRET:My Webhook}}')).toBe(true)
+      expect(isPlaceholderSecret('{{WORKFORCE_CLI:WEBHOOKS:My Webhook:SECRET}}')).toBe(true)
     })
 
     it('returns false for a real secret', () => {
@@ -392,7 +392,7 @@ describe('webhooks service', () => {
     })
 
     it('returns false when the string only starts with the prefix but has no closing braces', () => {
-      expect(isPlaceholderSecret('{{WORKFORCE_CLI_WEBHOOK_SECRET:My Webhook')).toBe(false)
+      expect(isPlaceholderSecret('{{WORKFORCE_CLI:WEBHOOKS:My Webhook')).toBe(false)
     })
 
     it('returns false for an empty string', () => {
@@ -451,7 +451,7 @@ describe('webhooks service', () => {
         digestPrefix: null,
         encoding: 'HEX',
         header: 'X-Signature',
-        secret: '{{WORKFORCE_CLI_WEBHOOK_SECRET:My Webhook}}',
+        secret: '{{WORKFORCE_CLI:WEBHOOKS:My Webhook:SECRET}}',
         type: 'hmac',
       })
     })
@@ -463,7 +463,7 @@ describe('webhooks service', () => {
       const result = await fetchAllWebhookListenersForExport('token', 'hub-1')
 
       const [{security}] = result
-      expect(security.type === 'hmac' && security.secret).toBe('{{WORKFORCE_CLI_WEBHOOK_SECRET:Order Events}}')
+      expect(security.type === 'hmac' && security.secret).toBe('{{WORKFORCE_CLI:WEBHOOKS:Order Events:SECRET}}')
     })
 
     it('leaves None security unchanged', async () => {

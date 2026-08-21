@@ -328,8 +328,8 @@ When `--with-dependencies` is set, the directory holds one file per entity type:
 - Only entity types actually referenced produce a file; unused types are omitted
 - Each file follows the `--output` format: NDJSON (`.jsonl`) by default, JSON array (`.json`) with `--output json`
 - Sensitive values are replaced with placeholders:
-  - Extension-instance write-only env vars: `{{WORKFORCE_CLI_ENV_SECRET:KEY}}`
-  - Webhook HMAC secrets: `{{WORKFORCE_CLI_WEBHOOK_SECRET:<label>}}`
+  - Extension-instance write-only env vars: `{{WORKFORCE_CLI:EXTENSIONS:<extension label>:<release label>:<instance label>:<field name>}}`
+  - Webhook HMAC secrets: `{{WORKFORCE_CLI:WEBHOOKS:<label>:SECRET}}`
   - AI model configs are exported as `{id, label, enabled}` (models cannot be created/removed, only enabled/disabled)
 - Unresolved dependencies (not found on source hub) are skipped with warnings; the export continues with resolved deps
 

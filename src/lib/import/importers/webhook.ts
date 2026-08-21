@@ -9,11 +9,11 @@ import type {
 } from '../../../types/webhooks.js'
 import type {ImporterDefinition, ImporterTransport} from '../importer.js'
 
-const WEBHOOK_SECRET_PLACEHOLDER_PREFIX = 'WORKFORCE_CLI_WEBHOOK_SECRET'
+import {isSecretPlaceholder} from '../../secret-placeholder.js'
 
-/** Whether a secret is still the `{{WORKFORCE_CLI_WEBHOOK_SECRET:<label>}}` export placeholder. */
+/** Whether a secret is still the `{{WORKFORCE_CLI:WEBHOOKS:<label>:SECRET}}` export placeholder. */
 function isPlaceholderSecret(secret: string): boolean {
-  return secret.startsWith(`{{${WEBHOOK_SECRET_PLACEHOLDER_PREFIX}:`) && secret.endsWith('}}')
+  return isSecretPlaceholder(secret, 'WEBHOOKS')
 }
 
 /** The security block of an exported webhook, whose HMAC secret is a placeholder. */
