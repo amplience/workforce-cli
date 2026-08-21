@@ -259,7 +259,7 @@ describe('graphqlRequest', () => {
     await promise
 
     expect(listener).toHaveBeenCalledTimes(1)
-    expect(listener).toHaveBeenCalledWith({attempt: 0, waitMs: 1000})
+    expect(listener).toHaveBeenCalledWith({attempt: 0, maxRetries: 8, waitMs: 1000})
   })
 
   it('does not notify the rate-limit listener for a proactive wait below the threshold', async () => {

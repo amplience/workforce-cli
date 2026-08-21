@@ -5,9 +5,9 @@ import {createRateLimiter, describeRateLimitWait} from './rate-limiter.js'
 describe('rate-limiter', () => {
   describe('describeRateLimitWait', () => {
     it('describes a 429 retry wait with the attempt number', () => {
-      const message = describeRateLimitWait({attempt: 1, waitMs: 2000})
+      const message = describeRateLimitWait({attempt: 1, maxRetries: 3, waitMs: 2000})
 
-      expect(message(2)).toBe('Rate limited by the API — retrying in 2s (attempt 2/8)...')
+      expect(message(2)).toBe('Rate limited by the API — retrying in 2s (attempt 2/3)...')
     })
   })
 

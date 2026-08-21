@@ -7,6 +7,8 @@ const MAX_RETRIES = 8
 export type RateLimiter = {
   /** React to a 429: waits with exponential backoff (capped at one window), returning `false` once `attempt` exhausts the retry budget. */
   handleRateLimited: (attempt: number, onWait?: (waitMs: number) => void) => Promise<boolean>
+  /** The retry budget passed to `handleRateLimited`, resolved from `RateLimiterOptions.maxRetries`. */
+  maxRetries: number
   /** Queue behind other in-flight callers and wait until issuing a request would stay within the sliding window. */
   throttle: (onWait?: (waitMs: number) => void) => Promise<void>
 }
@@ -127,6 +129,8 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
       return true
     },
 
+    maxRetries,
+
     async throttle(onWait?: (waitMs: number) => void): Promise<void> {
       const ready = new Promise<void>((resolve) => {
         requestQueue.push({onWait, resolve})
@@ -144,6 +148,8 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
 export type RateLimitWait = {
   /** Zero-based retry attempt. */
   attempt: number
+  /** The retry budget the attempt is counted against, i.e. the limiter's `maxRetries`. */
+  maxRetries: number
   waitMs: number
 }
 
@@ -168,7 +174,7 @@ export function notifyRateLimitListener(wait: RateLimitWait): void {
 }
 
 /** Build a human-readable countdown message for a rate-limit wait, given the seconds remaining. */
-export function describeRateLimitWait({attempt}: RateLimitWait): (secondsLeft: number) => string {
+export function describeRateLimitWait({attempt, maxRetries}: RateLimitWait): (secondsLeft: number) => string {
   return (secondsLeft) =>
-    `Rate limited by the API — retrying in ${secondsLeft}s (attempt ${attempt + 1}/${MAX_RETRIES})...`
+    `Rate limited by the API — retrying in ${secondsLeft}s (attempt ${attempt + 1}/${maxRetries})...`
 }
