@@ -57,12 +57,13 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends B
     return super.catch(err)
   }
 
-  protected async confirm(message = 'Are you sure?', defaultValue = true): Promise<boolean> {
+  protected async confirm(message = 'Are you sure?'): Promise<boolean> {
     if (this.flags.force) {
-      return defaultValue
+      return true
     }
 
-    return confirm({default: defaultValue, message})
+    // Default to "no" so an accidental Enter never confirms a destructive action.
+    return confirm({default: false, message})
   }
 
   public async finally(error: Error | undefined): Promise<void> {

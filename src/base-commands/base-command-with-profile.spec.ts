@@ -42,7 +42,7 @@ class ThrowingCommand extends BaseCommandWithProfile<typeof ThrowingCommand> {
 }
 
 // Config for the ConfirmCommand's call to this.confirm(), set per test.
-let confirmConfig: {default?: boolean; message?: string} = {}
+let confirmConfig: {message?: string} = {}
 
 class ConfirmCommand extends BaseCommandWithProfile<typeof ConfirmCommand> {
   static flags = {
@@ -50,7 +50,7 @@ class ConfirmCommand extends BaseCommandWithProfile<typeof ConfirmCommand> {
   }
 
   async run(): Promise<void> {
-    const result = await this.confirm(confirmConfig.message, confirmConfig.default)
+    const result = await this.confirm(confirmConfig.message)
     this.log(`Result: ${result}`)
   }
 }
@@ -186,9 +186,9 @@ describe('BaseCommandWithProfile', () => {
   })
 
   describe('confirm', () => {
-    it('prompts the user and returns their answer', async () => {
+    it('prompts the user, defaulting to "no", and returns their answer', async () => {
       confirmMock.mockResolvedValue(true)
-      confirmConfig = {default: false, message: 'Proceed?'}
+      confirmConfig = {message: 'Proceed?'}
 
       const {stdout} = await captureOutput(async () => ConfirmCommand.run([]))
       expect(confirmMock).toHaveBeenCalledWith({default: false, message: 'Proceed?'})
@@ -197,29 +197,23 @@ describe('BaseCommandWithProfile', () => {
 
     it('returns the prompt answer when the user declines', async () => {
       confirmMock.mockResolvedValue(false)
-      confirmConfig = {default: true, message: 'Proceed?'}
+      confirmConfig = {message: 'Proceed?'}
 
       const {stdout} = await captureOutput(async () => ConfirmCommand.run([]))
       expect(stdout).toEqual('Result: false\n')
     })
 
-    it('uses the default message and default value when none are provided', async () => {
+    it('uses the default message when none is provided', async () => {
       confirmMock.mockResolvedValue(true)
 
       const {stdout} = await captureOutput(async () => ConfirmCommand.run([]))
-      expect(confirmMock).toHaveBeenCalledWith({default: true, message: 'Are you sure?'})
+      expect(confirmMock).toHaveBeenCalledWith({default: false, message: 'Are you sure?'})
       expect(stdout).toEqual('Result: true\n')
     })
 
-    it('returns the default value without prompting when --force is used', async () => {
-      confirmConfig = {default: false, message: 'Proceed?'}
+    it('returns true without prompting when --force is used', async () => {
+      confirmConfig = {message: 'Proceed?'}
 
-      const {stdout} = await captureOutput(async () => ConfirmCommand.run(['--force']))
-      expect(confirmMock).not.toHaveBeenCalled()
-      expect(stdout).toEqual('Result: false\n')
-    })
-
-    it('defaults to true under --force when no default value is provided', async () => {
       const {stdout} = await captureOutput(async () => ConfirmCommand.run(['--force']))
       expect(confirmMock).not.toHaveBeenCalled()
       expect(stdout).toEqual('Result: true\n')

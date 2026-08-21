@@ -572,7 +572,7 @@ const replace = await this.resolveFlagBoolean('replace', {
 
 ### Confirmation prompts
 
-Use `this.confirm(message?, defaultValue?)` for yes/no confirmations before a destructive or irreversible action. It returns `defaultValue` (default `true`) without prompting when `--force` is set, so add a `--force` boolean flag to any command that confirms.
+Use `this.confirm(message?)` for yes/no confirmations before a destructive or irreversible action. It always prompts with a default answer of "no" — the user must explicitly type "y" to proceed, so an accidental Enter never confirms a destructive action. It returns `true` without prompting when `--force` is set, so add a `--force` boolean flag to any command that confirms.
 
 ```ts
 const confirmed = await this.confirm(`Are you sure you want to delete flow "${id}"?`)
