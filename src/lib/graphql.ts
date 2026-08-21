@@ -53,11 +53,7 @@ export async function graphqlRequest<T>(
   action: string,
   variables?: Record<string, unknown>,
 ): Promise<T> {
-  // Issue the request, proactively throttling beforehand so we stay within the
-  // rate limit. If the API still responds with 429, back off and retry.
   const performRequest = async (): Promise<Response> => {
-    // Proactive pacing converges to a steady sub-window cadence, so it never
-    // warrants interrupting the spinner — only 429 backoff does.
     await limiter.throttle()
 
     try {
