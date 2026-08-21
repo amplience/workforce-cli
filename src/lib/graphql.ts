@@ -1,3 +1,4 @@
+import {ApiError} from './api-error.js'
 import {createRateLimiter, notifyRateLimitListener} from './rate-limiter.js'
 
 const GRAPHQL_ENDPOINT = process.env.GRAPHQL_ENDPOINT ?? 'https://api.amplience.net/graphql'
@@ -17,31 +18,9 @@ const RATE_WINDOW_MS = 60_000
 /** HTTP status the API returns when the rate limit has been exceeded. */
 const TOO_MANY_REQUESTS = 429
 
-/** Proactive throttle waits shorter than this aren't worth interrupting the spinner for. */
-const MIN_RATE_LIMIT_NOTIFY_MS = 3000
-
 type GraphQlResponse<T> = {
   data?: T
   errors?: Array<{[key: string]: unknown; message: string}>
-}
-
-export type ApiErrorType = 'graphql' | 'graphql-invalid-id' | 'http' | 'network'
-
-/** Structured error thrown by graphqlRequest — carries the HTTP status code when applicable. */
-export class ApiError extends Error {
-  /** The GraphQL query string that triggered the error. */
-  query?: string
-  /** The variables passed with the query (secrets are redacted before logging). */
-  variables?: Record<string, unknown>
-
-  constructor(
-    message: string,
-    public readonly type: ApiErrorType,
-    public readonly statusCode?: number,
-  ) {
-    super(message)
-    this.name = 'ApiError'
-  }
 }
 
 /** GraphQL error messages from the Amplience API that indicate an authentication failure. */
@@ -77,13 +56,9 @@ export async function graphqlRequest<T>(
   // Issue the request, proactively throttling beforehand so we stay within the
   // rate limit. If the API still responds with 429, back off and retry.
   const performRequest = async (): Promise<Response> => {
-    // Sub-threshold paced waits don't interrupt the spinner — only long waits
-    // (near a full window, or a 429 backoff) surface a countdown.
-    await limiter.throttle((waitMs) => {
-      if (waitMs >= MIN_RATE_LIMIT_NOTIFY_MS) {
-        notifyRateLimitListener({waitMs})
-      }
-    })
+    // Proactive pacing converges to a steady sub-window cadence, so it never
+    // warrants interrupting the spinner — only 429 backoff does.
+    await limiter.throttle()
 
     try {
       return await fetch(GRAPHQL_ENDPOINT, {

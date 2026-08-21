@@ -2,21 +2,12 @@
 const BASE_BACKOFF_MS = 1000
 
 /** Number of times a rate-limited (429) request is retried before giving up. */
-const MAX_RETRIES = 5
+const MAX_RETRIES = 8
 
 export type RateLimiter = {
-  /**
-   * React to a 429 response. Waits using exponential backoff (capped at one
-   * window) and returns `true` if the caller should retry, or `false` once the
-   * retry budget for the given zero-based `attempt` is exhausted. `onWait`, if
-   * given, is called with the wait duration in milliseconds just before waiting.
-   */
+  /** React to a 429: waits with exponential backoff (capped at one window), returning `false` once `attempt` exhausts the retry budget. */
   handleRateLimited: (attempt: number, onWait?: (waitMs: number) => void) => Promise<boolean>
-  /**
-   * Block until issuing a request would not exceed the configured limit within
-   * the sliding window, then record the request's timestamp. `onWait`, if
-   * given, is called with the wait duration in milliseconds just before waiting.
-   */
+  /** Queue behind other in-flight callers and wait until issuing a request would stay within the sliding window. */
   throttle: (onWait?: (waitMs: number) => void) => Promise<void>
 }
 
@@ -49,6 +40,10 @@ const defaultSleep = (ms: number): Promise<void> =>
  * Up to `burstRequests` fire back to back; after that, requests are paced so
  * the remaining budget is spread over the remaining window instead of all
  * being used up front and then stalling until the window rolls over.
+ *
+ * `throttle()` enqueues its caller and `drainQueue()` releases queued callers
+ * one at a time, so concurrent calls queue up behind each other instead of
+ * each one racing to compute its own slot.
  */
 export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
   const {maxRequests, windowMs} = options
@@ -61,10 +56,59 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
 
   const requestTimes: number[] = []
 
-  // Discard timestamps that have aged out of the window.
-  const prune = (): void => {
+  const discardExpiredRequestTimes = (): void => {
     while (requestTimes.length > 0 && now() - requestTimes[0] >= windowMs) {
       requestTimes.shift()
+    }
+  }
+
+  // Wait time for a slot right now, based only on requests already recorded — recording a new one is drainQueue()'s job.
+  const nextWaitMs = (): number => {
+    discardExpiredRequestTimes()
+
+    const used = requestTimes.length
+
+    if (used < burstRequests) {
+      return 0
+    }
+
+    const oldestExpiresIn = requestTimes[0] + windowMs - now()
+
+    if (used >= maxRequests) {
+      return oldestExpiresIn
+    }
+
+    const remaining = maxRequests - used
+    const spacing = Math.max(steadySpacingMs, oldestExpiresIn / remaining)
+    return requestTimes[used - 1] + spacing - now()
+  }
+
+  type QueuedRequest = {onWait?: (waitMs: number) => void; resolve: () => void}
+
+  const requestQueue: QueuedRequest[] = []
+  let isDraining = false
+
+  const drainQueue = async (): Promise<void> => {
+    if (isDraining) {
+      return
+    }
+
+    isDraining = true
+    try {
+      while (requestQueue.length > 0) {
+        const waitMs = nextWaitMs()
+
+        if (waitMs > 0) {
+          requestQueue[0].onWait?.(waitMs)
+          // eslint-disable-next-line no-await-in-loop
+          await sleep(waitMs)
+        }
+
+        requestTimes.push(now())
+        requestQueue.shift()?.resolve()
+      }
+    } finally {
+      isDraining = false
     }
   }
 
@@ -74,58 +118,32 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
         return false
       }
 
-      // The API does not tell us when capacity frees up, so estimate it with
-      // exponential backoff, never waiting longer than a single window.
+      // The API doesn't say when capacity frees up, so estimate with exponential backoff, capped at one window.
       const delay = Math.min(windowMs, baseBackoffMs * 2 ** attempt)
       onWait?.(delay)
       await sleep(delay)
 
-      // The wait may have aged earlier requests out of the window.
-      prune()
+      discardExpiredRequestTimes()
       return true
     },
 
     async throttle(onWait?: (waitMs: number) => void): Promise<void> {
-      prune()
+      const ready = new Promise<void>((resolve) => {
+        requestQueue.push({onWait, resolve})
+      })
 
-      const waitMs = nextWaitMs()
+      // drainQueue() only resolves once the whole queue is empty, not just this caller's turn, so it isn't awaited here.
+      drainQueue().catch(() => {})
 
-      if (waitMs > 0) {
-        onWait?.(waitMs)
-        await sleep(waitMs)
-        prune()
-      }
-
-      requestTimes.push(now())
-
-      function nextWaitMs(): number {
-        const used = requestTimes.length
-
-        if (used < burstRequests) {
-          return 0
-        }
-
-        const oldestExpiresIn = requestTimes[0] + windowMs - now()
-
-        if (used >= maxRequests) {
-          // Hard cap: wait for the oldest request to age out of the window.
-          return oldestExpiresIn
-        }
-
-        // Past the burst but under the cap: spread the remaining budget over
-        // the time left in the window instead of firing immediately.
-        const remaining = maxRequests - used
-        const spacing = Math.max(steadySpacingMs, oldestExpiresIn / remaining)
-        return requestTimes[used - 1] + spacing - now()
-      }
+      await ready
     },
   }
 }
 
-/** A pause a rate-limited call is about to take, either proactively or reacting to a 429. */
+/** A pause a rate-limited call is about to take while backing off from a 429. */
 export type RateLimitWait = {
-  /** Zero-based retry attempt, present only when reacting to a 429 (absent for proactive throttling). */
-  attempt?: number
+  /** Zero-based retry attempt. */
+  attempt: number
   waitMs: number
 }
 
@@ -150,12 +168,7 @@ export function notifyRateLimitListener(wait: RateLimitWait): void {
 }
 
 /** Build a human-readable countdown message for a rate-limit wait, given the seconds remaining. */
-export function describeRateLimitWait(wait: RateLimitWait): (secondsLeft: number) => string {
-  if (wait.attempt === undefined) {
-    return (secondsLeft) => `Rate limit reached — resuming in ${secondsLeft}s...`
-  }
-
-  const {attempt} = wait
+export function describeRateLimitWait({attempt}: RateLimitWait): (secondsLeft: number) => string {
   return (secondsLeft) =>
     `Rate limited by the API — retrying in ${secondsLeft}s (attempt ${attempt + 1}/${MAX_RETRIES})...`
 }

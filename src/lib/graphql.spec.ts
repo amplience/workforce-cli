@@ -1,6 +1,7 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
 
-import {ApiError, graphqlRequest} from './graphql.js'
+import {ApiError} from './api-error.js'
+import {graphqlRequest} from './graphql.js'
 import {setRateLimitListener} from './rate-limiter.js'
 
 const ENDPOINT = 'https://api.amplience.net/graphql'

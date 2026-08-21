@@ -1,8 +1,8 @@
 import {captureOutput} from '@oclif/test'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {ApiError} from '../lib/api-error.js'
 import {writeErrorReport} from '../lib/error-report.js'
-import {ApiError} from '../lib/graphql.js'
 import {BaseCommand} from './base-command.js'
 
 vi.mock('../lib/error-report.js', () => ({

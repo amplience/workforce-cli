@@ -3,7 +3,7 @@ import {homedir} from 'node:os'
 import path from 'node:path'
 import {inspect} from 'node:util'
 
-import {ApiError} from './graphql.js'
+import {ApiError} from './api-error.js'
 
 const LOGS_DIR = path.join('.amplience', 'workforce', 'logs')
 const LOG_FILE = 'error.log'

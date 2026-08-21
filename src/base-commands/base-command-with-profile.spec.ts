@@ -3,8 +3,8 @@ import {captureOutput} from '@oclif/test'
 import {readFile, stat} from 'node:fs/promises'
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {ApiError} from '../lib/api-error.js'
 import * as credentials from '../lib/credentials.js'
-import {ApiError} from '../lib/graphql.js'
 import {confirm} from '../lib/prompts.js'
 import {BaseCommandWithProfile} from './base-command-with-profile.js'
 

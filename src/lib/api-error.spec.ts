@@ -1,7 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {getApiErrorMessage} from './api-error.js'
-import {ApiError} from './graphql.js'
+import {ApiError, getApiErrorMessage} from './api-error.js'
 
 describe('getApiErrorMessage', () => {
   it('returns null for non-Error values', () => {

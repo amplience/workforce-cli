@@ -129,7 +129,7 @@ A command (or `BaseCommandWithProfile`) may override `catch()` to add a friendli
 
 ### ApiError structure and handling
 
-The `ApiError` class (from `src/lib/graphql.ts`) carries structured error information:
+The `ApiError` class (from `src/lib/api-error.ts`) carries structured error information:
 
 - **`type`**: One of `'network'`, `'http'`, `'graphql'`, or `'graphql-invalid-id'`
 - **`statusCode`** (optional): HTTP status code (e.g., `401`, `429`, `500`)
@@ -479,13 +479,14 @@ is needed to get this for free.
 Extract complex data-fetching and business logic into `*.service.ts` files to keep commands thin and testable. Services should:
 
 - Handle API calls and data transformations
-- Throw `ApiError` from `src/lib/graphql.ts` for API failures (so `BaseCommand` can classify them)
+- Throw `ApiError` from `src/lib/api-error.ts` for API failures (so `BaseCommand` can classify them)
 - Be stateless functions rather than classes, unless managing lifecycle (e.g. pagination state)
 - Include comprehensive test coverage with mocked API calls
 
 ```ts
 // service.ts
-import {graphqlRequest, ApiError} from '../../../lib/graphql.js'
+import {ApiError} from '../../../lib/api-error.js'
+import {graphqlRequest} from '../../../lib/graphql.js'
 
 export async function fetchResources(token: string, hubId: string): Promise<Resource[]> {
   try {

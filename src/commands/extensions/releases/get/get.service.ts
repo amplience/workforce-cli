@@ -1,6 +1,7 @@
 import type {ExtensionRelease, ExtensionReleaseSourceFile} from '../../../../types/extensions.js'
 
-import {ApiError, graphqlRequest} from '../../../../lib/graphql.js'
+import {ApiError} from '../../../../lib/api-error.js'
+import {graphqlRequest} from '../../../../lib/graphql.js'
 import {EXTENSION_RELEASE_FIELDS} from '../releases.service.js'
 
 const GET_EXTENSION_RELEASE_QUERY = `query GetExtensionRelease($id: ID!) {

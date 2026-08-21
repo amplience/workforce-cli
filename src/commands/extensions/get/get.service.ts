@@ -1,6 +1,7 @@
 import type {Extension} from '../../../types/extensions.js'
 
-import {ApiError, graphqlRequest} from '../../../lib/graphql.js'
+import {ApiError} from '../../../lib/api-error.js'
+import {graphqlRequest} from '../../../lib/graphql.js'
 import {EXTENSION_FIELDS} from '../extensions.service.js'
 
 const GET_EXTENSION_QUERY = `query GetExtension($id: ID!) {

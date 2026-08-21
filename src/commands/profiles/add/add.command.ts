@@ -1,9 +1,8 @@
 import {Flags} from '@oclif/core'
 
 import {BaseCommand} from '../../../base-commands/base-command.js'
-import {getApiErrorMessage} from '../../../lib/api-error.js'
+import {ApiError, getApiErrorMessage} from '../../../lib/api-error.js'
 import {addProfile, isValidProfileName, profileExists} from '../../../lib/credentials.js'
-import {ApiError} from '../../../lib/graphql.js'
 import {input, password, select} from '../../../lib/prompts.js'
 import {fetchHubs} from '../profiles.service.js'
 

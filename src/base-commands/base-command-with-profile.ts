@@ -3,8 +3,8 @@ import {openSync} from 'node:fs'
 import {readFile, stat} from 'node:fs/promises'
 import tty from 'node:tty'
 
+import {ApiError} from '../lib/api-error.js'
 import {getDefaultProfile, getProfile, type Profile} from '../lib/credentials.js'
-import {ApiError} from '../lib/graphql.js'
 import {confirm} from '../lib/prompts.js'
 import {BaseCommand} from './base-command.js'
 
