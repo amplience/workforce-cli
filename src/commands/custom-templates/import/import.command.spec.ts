@@ -2,8 +2,8 @@ import {captureOutput} from '@oclif/test'
 import {readFile, stat, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import type {DependencyImportSummary} from '../../../base-commands/import-base-command.js'
 import type {CustomTemplate} from '../../../types/custom-templates.js'
-import type {TemplateImportSummary} from './import.presenter.js'
 
 import {confirm} from '../../../lib/prompts.js'
 import CustomTemplatesImport from './import.command.js'
@@ -28,6 +28,15 @@ const readFileMock = vi.mocked(readFile)
 const statMock = vi.mocked(stat)
 const writeFileMock = vi.mocked(writeFile)
 const confirmMock = vi.mocked(confirm)
+
+async function runImport(argv: string[]): Promise<DependencyImportSummary> {
+  const result = await CustomTemplatesImport.run([
+    ...argv,
+    '--log-file',
+    '/tmp/workforce-cli-custom-templates-import.log',
+  ])
+  return result
+}
 
 function hubTemplate(overrides: Partial<CustomTemplate> & {id: string; label: string}): CustomTemplate {
   return {
@@ -137,7 +146,7 @@ describe('custom-templates import', () => {
 
   it('errors when no default profile is set', async () => {
     const {error} = await captureOutput(async () =>
-      CustomTemplatesImport.run(['--file', JSON.stringify([exportedTemplate()]), '--force']),
+      runImport(['--file', JSON.stringify([exportedTemplate()]), '--force']),
     )
     expect(error?.message).to.contain('No default profile is set')
   })
@@ -146,7 +155,7 @@ describe('custom-templates import', () => {
     withProfile()
     mockRoutedFetch({})
 
-    const {error} = await captureOutput(async () => CustomTemplatesImport.run(['--file', '[]', '--force']))
+    const {error} = await captureOutput(async () => runImport(['--file', '[]', '--force']))
     expect(error?.message).to.contain('No custom templates found')
   })
 
@@ -154,12 +163,12 @@ describe('custom-templates import', () => {
     withProfile()
     mockRoutedFetch({existing: []})
 
-    const {result} = await captureOutput<TemplateImportSummary>(async () =>
-      CustomTemplatesImport.run(['--file', JSON.stringify([exportedTemplate()]), '--force']),
+    const {result} = await captureOutput<DependencyImportSummary>(async () =>
+      runImport(['--file', JSON.stringify([exportedTemplate()]), '--force']),
     )
 
     expect(result?.total).to.equal(1)
-    expect(result?.created).to.equal(1)
+    expect(result?.counts.created).to.equal(1)
     expect(fetchCallsMatching('createContentGenerationBriefTemplate')).to.have.length(1)
   })
 
@@ -167,12 +176,12 @@ describe('custom-templates import', () => {
     withProfile()
     mockRoutedFetch({existing: [hubTemplate({id: 'tmpl-1', label: 'My Template'})]})
 
-    const {result} = await captureOutput<TemplateImportSummary>(async () =>
-      CustomTemplatesImport.run(['--file', JSON.stringify([exportedTemplate()]), '--force']),
+    const {result} = await captureOutput<DependencyImportSummary>(async () =>
+      runImport(['--file', JSON.stringify([exportedTemplate()]), '--force']),
     )
 
-    expect(result?.updated).to.equal(1)
-    expect(result?.created).to.equal(0)
+    expect(result?.counts.updated).to.equal(1)
+    expect(result?.counts.created).to.equal(0)
     expect(fetchCallsMatching('createContentGenerationBriefTemplate')).to.have.length(0)
     expect(fetchCallsMatching('updateContentGenerationBriefTemplate')).to.have.length(1)
   })
@@ -181,12 +190,12 @@ describe('custom-templates import', () => {
     withProfile()
     mockRoutedFetch({existing: []})
 
-    const {result} = await captureOutput<TemplateImportSummary>(async () =>
-      CustomTemplatesImport.run(['--file', JSON.stringify([exportedTemplate()]), '--dry-run', '--force']),
+    const {result} = await captureOutput<DependencyImportSummary>(async () =>
+      runImport(['--file', JSON.stringify([exportedTemplate()]), '--dry-run', '--force']),
     )
 
     expect(result?.dryRun).to.equal(true)
-    expect(result?.created).to.equal(1)
+    expect(result?.counts.created).to.equal(1)
     expect(fetchCallsMatching('createContentGenerationBriefTemplate')).to.have.length(0)
   })
 
@@ -195,9 +204,7 @@ describe('custom-templates import', () => {
     mockRoutedFetch({existing: []})
     confirmMock.mockResolvedValue(false)
 
-    const {error} = await captureOutput(async () =>
-      CustomTemplatesImport.run(['--file', JSON.stringify([exportedTemplate()])]),
-    )
+    const {error} = await captureOutput(async () => runImport(['--file', JSON.stringify([exportedTemplate()])]))
 
     expect(error?.message).to.contain('Aborted')
     expect(fetchCallsMatching('createContentGenerationBriefTemplate')).to.have.length(0)
@@ -207,15 +214,16 @@ describe('custom-templates import', () => {
     withProfile()
     mockRoutedFetch({existing: []})
 
-    const file = JSON.stringify([exportedTemplate({label: 'My Template'}), exportedTemplate({label: 'My Template'})])
+    const file = JSON.stringify([
+      exportedTemplate({id: 'tmpl-a', label: 'My Template'}),
+      exportedTemplate({id: 'tmpl-b', label: 'My Template'}),
+    ])
 
-    const {result} = await captureOutput<TemplateImportSummary>(async () =>
-      CustomTemplatesImport.run(['--file', file, '--force']),
-    )
+    const {result} = await captureOutput<DependencyImportSummary>(async () => runImport(['--file', file, '--force']))
 
-    expect(result?.created).to.equal(0)
-    expect(result?.updated).to.equal(0)
-    expect(result?.skipped).to.equal(2)
+    expect(result?.counts.created).to.equal(0)
+    expect(result?.counts.updated).to.equal(0)
+    expect(result?.counts.skipped).to.equal(2)
     expect(fetchCallsMatching('createContentGenerationBriefTemplate')).to.have.length(0)
     expect(fetchCallsMatching('updateContentGenerationBriefTemplate')).to.have.length(0)
   })
@@ -226,13 +234,13 @@ describe('custom-templates import', () => {
       existing: [hubTemplate({id: 'tmpl-1', label: 'My Template'}), hubTemplate({id: 'tmpl-2', label: 'My Template'})],
     })
 
-    const {result} = await captureOutput<TemplateImportSummary>(async () =>
-      CustomTemplatesImport.run(['--file', JSON.stringify([exportedTemplate({label: 'My Template'})]), '--force']),
+    const {result} = await captureOutput<DependencyImportSummary>(async () =>
+      runImport(['--file', JSON.stringify([exportedTemplate({label: 'My Template'})]), '--force']),
     )
 
-    expect(result?.created).to.equal(0)
-    expect(result?.updated).to.equal(0)
-    expect(result?.skipped).to.equal(1)
+    expect(result?.counts.created).to.equal(0)
+    expect(result?.counts.updated).to.equal(0)
+    expect(result?.counts.skipped).to.equal(1)
     expect(fetchCallsMatching('createContentGenerationBriefTemplate')).to.have.length(0)
     expect(fetchCallsMatching('updateContentGenerationBriefTemplate')).to.have.length(0)
   })

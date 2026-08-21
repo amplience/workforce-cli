@@ -20,6 +20,7 @@ export default class AudiencesExport extends BaseCommandWithProfile<typeof Audie
     output: Flags.string({
       default: 'ndjson',
       description: 'Output format',
+      exclusive: ['json'],
       options: ['ndjson', 'json'],
     }),
   }

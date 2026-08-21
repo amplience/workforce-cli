@@ -1,59 +1,8 @@
-import type {
-  ExportedExtensionInstance,
-  ExportedExtensionRelease,
-  ExtensionVisibility,
-} from '../../../../types/extensions.js'
+import type {ExportedExtensionInstance} from '../../../../types/extensions.js'
 
 import {graphqlRequest} from '../../../../lib/graphql.js'
 
 const WRITE_ONLY_PLACEHOLDER_PREFIX = 'WORKFORCE_CLI_ENV_SECRET'
-
-const LIST_INSTANCES_FOR_EXPORT_QUERY = `query ListExtensionInstancesForExport($hubId: ID!) {
-  node(id: $hubId) {
-    ... on CMSHub {
-      extensionInstances {
-        id
-        extension {
-          id
-          visibility
-          cmsHub {
-            id
-            userPermissions
-          }
-        }
-        extensionRelease {
-          id
-        }
-      }
-    }
-  }
-}`
-
-type ShallowInstance = {
-  extension: {
-    cmsHub: {id: string; userPermissions: string[]}
-    id: string
-    visibility: ExtensionVisibility
-  }
-  extensionRelease: {id: string}
-  id: string
-}
-
-type ListInstancesForExportResponse = {
-  node?: {
-    extensionInstances?: ShallowInstance[]
-  }
-}
-
-const EXPORTED_RELEASE_FIELDS = `id
-      label
-      releaseNotes
-      draft
-      deprecated
-      latest
-      envSchema
-      createdDate
-      updatedDate`
 
 const EXPORTED_INSTANCE_BODY = `id
     label
@@ -71,69 +20,35 @@ const EXPORTED_INSTANCE_BODY = `id
       label
       name
     }
+    extensionRelease {
+      id
+      envSchema
+    }
     extension {
       id
-      label
-      description
-      url
-      icon
-      visibility
-      createdDate
-      updatedDate
       cmsHub {
         id
         userPermissions
       }
     }`
 
-const GET_FULL_INSTANCE_WITH_SOURCE_FILES_QUERY = `query GetExtensionInstanceWithSourceFiles($id: ID!) {
-  extensionInstance(id: $id) {
-    ${EXPORTED_INSTANCE_BODY}
-    extensionRelease {
-      ${EXPORTED_RELEASE_FIELDS}
-      sourceFiles {
-        path
-        content
+const LIST_INSTANCES_FOR_EXPORT_QUERY = `query ListExtensionInstancesForExport($hubId: ID!) {
+  node(id: $hubId) {
+    ... on CMSHub {
+      extensionInstances {
+        ${EXPORTED_INSTANCE_BODY}
       }
     }
   }
 }`
 
-const GET_FULL_INSTANCE_WITHOUT_SOURCE_FILES_QUERY = `query GetExtensionInstanceWithoutSourceFiles($id: ID!) {
-  extensionInstance(id: $id) {
-    ${EXPORTED_INSTANCE_BODY}
-    extensionRelease {
-      ${EXPORTED_RELEASE_FIELDS}
-    }
-  }
-}`
+// The API returns `env` untyped; placeholders are applied before it is exported.
+type RawExportedInstance = Omit<ExportedExtensionInstance, 'env'> & {env: unknown}
 
-type GetFullInstanceResponse = {
-  extensionInstance?: RawFullInstance
-}
-
-type RawFullInstance = {
-  cmsHub: {id: string; label: string; name: string}
-  createdBy: {email: string; id: string; name: string}
-  createdDate: string
-  description: null | string
-  env: unknown
-  extension: {
-    cmsHub: {id: string; userPermissions: string[]}
-    createdDate: string
-    description: string
-    icon: null | string
-    id: string
-    label: string
-    updatedDate: string
-    url: null | string
-    visibility: ExtensionVisibility
+type ListInstancesForExportResponse = {
+  node?: {
+    extensionInstances?: RawExportedInstance[]
   }
-  extensionRelease: ExportedExtensionRelease
-  id: string
-  label: string
-  organization: {id: string; label: string; name: string}
-  updatedDate: string
 }
 
 export function applyWriteOnlyPlaceholders(env: unknown, envSchema: unknown): Record<string, unknown> {
@@ -160,28 +75,9 @@ export function applyWriteOnlyPlaceholders(env: unknown, envSchema: unknown): Re
   return result
 }
 
-async function fetchFullInstance(
-  token: string,
-  id: string,
-  includeSourceFiles: boolean,
-): Promise<ExportedExtensionInstance> {
-  const query = includeSourceFiles
-    ? GET_FULL_INSTANCE_WITH_SOURCE_FILES_QUERY
-    : GET_FULL_INSTANCE_WITHOUT_SOURCE_FILES_QUERY
-
-  const data = await graphqlRequest<GetFullInstanceResponse>(token, query, 'fetch extension instance for export', {id})
-
-  const raw = data.extensionInstance as RawFullInstance
-
-  const env = applyWriteOnlyPlaceholders(raw.env, raw.extensionRelease?.envSchema)
-
-  return {...raw, env}
-}
-
 export async function fetchExtensionInstancesForExport(
   token: string,
   hubId: string,
-  includeSourceFiles = true,
 ): Promise<ExportedExtensionInstance[]> {
   const data = await graphqlRequest<ListInstancesForExportResponse>(
     token,
@@ -190,12 +86,10 @@ export async function fetchExtensionInstancesForExport(
     {hubId},
   )
 
-  const shallowInstances = data.node?.extensionInstances ?? []
+  const instances = data.node?.extensionInstances ?? []
 
-  return Promise.all(
-    shallowInstances.map((instance) => {
-      const withSourceFiles = includeSourceFiles && instance.extension.cmsHub.userPermissions.includes('READ')
-      return fetchFullInstance(token, instance.id, withSourceFiles)
-    }),
-  )
+  return instances.map((instance) => ({
+    ...instance,
+    env: applyWriteOnlyPlaceholders(instance.env, instance.extensionRelease.envSchema),
+  }))
 }

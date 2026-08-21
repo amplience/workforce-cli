@@ -272,4 +272,42 @@ describe('flows export', () => {
     expect(stderr).to.contain('Skipped brand dependency')
     expect(writeFileMock.mock.calls.some(([path]) => String(path).endsWith('brands.jsonl'))).toBe(false)
   })
+
+  it('returns exported flows as JSON with --json', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockPages([{flows: [makeFlow('flow-1'), makeFlow('flow-2')]}])
+
+    const {result} = await captureOutput<Flow[]>(async () => FlowsExport.run(['--json']))
+
+    expect(result).toHaveLength(2)
+    expect(result?.[0].id).to.equal('flow-1')
+    expect(result?.[1].id).to.equal('flow-2')
+  })
+
+  it('returns a single flow as JSON with --json and --flow-id', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockSingleFlow(makeFlow('flow-1'))
+
+    const {result} = await captureOutput<Flow[]>(async () => FlowsExport.run(['--flow-id', 'flow-1', '--json']))
+
+    expect(result).toHaveLength(1)
+    expect(result?.[0].id).to.equal('flow-1')
+    expect(result?.[0].label).to.equal('Flow flow-1')
+  })
+
+  it('returns exported flows with dependencies as JSON', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    readdirMock.mockRejectedValue(enoent())
+
+    const brandId = Buffer.from('ContentGenerationBrandVoice:b1').toString('base64')
+    const flow: Flow = {...makeFlow('flow-1'), flow: JSON.stringify({edges: [{inputs: {'amp:brandVoice': brandId}}]})}
+    mockFlowsAndBrands([flow], [{id: brandId, label: 'Brand 1'}])
+
+    const {result} = await captureOutput<Flow[]>(async () =>
+      FlowsExport.run(['--with-dependencies', '--dependencies-outdir', './deps', '--json']),
+    )
+
+    expect(result).toHaveLength(1)
+    expect(result?.[0].id).to.equal('flow-1')
+  })
 })

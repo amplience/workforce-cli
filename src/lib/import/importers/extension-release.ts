@@ -48,9 +48,11 @@ function toItem(parsed: unknown, location: string): ReleaseImportItem {
  * Importer for extension releases — matched by (extension id, label). Existing
  * releases have no hub-wide list, so they are loaded lazily per referenced
  * (already-remapped) target extension id. A release whose extension is in
- * `globalExtensionIds` belongs to an externally-managed extension; it is
- * globally installed, so its id is referenced as-is without any hub lookup or
- * create/update.
+ * `globalExtensionIds` belongs to an extension this hub does not own (public,
+ * owned by another hub, or externally managed). Its id is referenced as-is
+ * without any hub lookup or create/update, because mutating it would need a
+ * permission on the owning hub. The set is populated by the extension importer,
+ * which runs first.
  */
 export function createExtensionReleaseImporter(
   transport: ReleaseTransport,
@@ -87,7 +89,7 @@ export function createExtensionReleaseImporter(
       return {
         existing: {id: item.id} as ExtensionRelease,
         kind: 'reuse',
-        reason: 'managed externally - belongs to a globally installed extension',
+        reason: 'public extension - belongs to a globally installed extension',
       }
     }
 

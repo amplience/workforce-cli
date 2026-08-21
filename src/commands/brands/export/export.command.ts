@@ -3,23 +3,26 @@ import {Flags} from '@oclif/core'
 import type {ExportFormat} from '../../../lib/export.js'
 import type {Brand} from '../../../types/brands.js'
 
-import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
+import {dependencyExportFlags, ExportBaseCommand} from '../../../base-commands/export-base-command.js'
 import {formatExport} from '../../../lib/export.js'
 import {fetchBrandsForExport} from './export.service.js'
 
-export default class BrandsExport extends BaseCommandWithProfile<typeof BrandsExport> {
-  static description = 'Export all brands on the hub assigned to the default profile'
+export default class BrandsExport extends ExportBaseCommand<typeof BrandsExport> {
+  static description =
+    'Export all brands on the hub assigned to the default profile. Pass --with-dependencies to also export the tones of voice each brand depends on.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %>`,
     `<%= config.bin %> <%= command.id %> --output json`,
     `<%= config.bin %> <%= command.id %> > export.jsonl`,
-    `<%= config.bin %> <%= command.id %> --output json > export.json`,
+    `<%= config.bin %> <%= command.id %> --with-dependencies --dependencies-outdir ./deps > export.jsonl`,
   ]
   static flags = {
+    ...dependencyExportFlags,
     output: Flags.string({
       default: 'ndjson',
       description: 'Output format',
+      exclusive: ['json'],
       options: ['ndjson', 'json'],
     }),
   }
@@ -27,10 +30,15 @@ export default class BrandsExport extends BaseCommandWithProfile<typeof BrandsEx
   async run(): Promise<Brand[]> {
     const {hubId, token} = this.profile
     const {value: format} = await this.resolveFlagValue('output', {required: true})
+    const outdir = this.flags['with-dependencies'] ? await this.resolveDependenciesOutdir() : undefined
 
     const brands = await this.withProgress('Exporting brands...', () => fetchBrandsForExport(token, hubId))
 
     this.log(formatExport(brands, format as ExportFormat))
+
+    if (outdir !== undefined) {
+      await this.exportDependencies(this.entitySeeds(brands), outdir, format as ExportFormat)
+    }
 
     return brands
   }

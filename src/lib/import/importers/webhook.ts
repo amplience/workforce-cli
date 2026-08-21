@@ -2,11 +2,19 @@ import type {
   CreateWebhookListenerInput,
   CreateWebhookListenerSecurity,
   UpdateWebhookListenerInput,
+  UpdateWebhookListenerSecurity,
   WebhookListener,
   WebhookListenerSecurityHMACAlgorithm,
   WebhookListenerSecurityHMACEncoding,
 } from '../../../types/webhooks.js'
 import type {ImporterDefinition, ImporterTransport} from '../importer.js'
+
+const WEBHOOK_SECRET_PLACEHOLDER_PREFIX = 'WORKFORCE_CLI_WEBHOOK_SECRET'
+
+/** Whether a secret is still the `{{WORKFORCE_CLI_WEBHOOK_SECRET:<label>}}` export placeholder. */
+function isPlaceholderSecret(secret: string): boolean {
+  return secret.startsWith(`{{${WEBHOOK_SECRET_PLACEHOLDER_PREFIX}:`) && secret.endsWith('}}')
+}
 
 /** The security block of an exported webhook, whose HMAC secret is a placeholder. */
 type ImportedSecurity =
@@ -39,13 +47,33 @@ function toCreateSecurity(security: ImportedSecurity): CreateWebhookListenerSecu
     return {type: 'none'}
   }
 
-  // The secret is sent exactly as it appears (a placeholder passes through unchanged).
   return {
     algorithm: security.algorithm,
     encoding: security.encoding,
     header: security.header,
-    secret: security.secret ?? '',
+    secret: security.secret as string,
     type: 'hmac',
+  }
+}
+
+/**
+ * Build the update security block. A still-placeholder HMAC secret is omitted
+ * so the existing secret is left untouched.
+ */
+function toUpdateSecurity(security: ImportedSecurity): UpdateWebhookListenerSecurity {
+  if (security.type === 'none') {
+    return {type: 'none'}
+  }
+
+  const {algorithm, encoding, header, secret} = security
+  const omitSecret = secret !== undefined && isPlaceholderSecret(secret)
+
+  return {
+    algorithm,
+    encoding,
+    header,
+    type: 'hmac',
+    ...(omitSecret || secret === undefined ? {} : {secret}),
   }
 }
 
@@ -58,25 +86,38 @@ function toItem(parsed: unknown, location: string): WebhookImportItem {
   return data
 }
 
-/** Importer for webhook listeners — matched by label. */
+/**
+ * Importer for webhook listeners — matched by label. Webhooks whose HMAC
+ * secret is still the export placeholder are skipped.
+ */
 export function createWebhookImporter(
   transport: WebhookTransport,
   hubId: string,
   parse: (contents: string) => WebhookImportItem[],
 ): ImporterDefinition<WebhookImportItem, WebhookListener, CreateWebhookListenerInput, UpdateWebhookListenerInput> {
   return {
-    buildCreate: (item) => ({
-      cmsHubId: hubId,
-      label: item.label,
-      schema: item.schema,
-      security: toCreateSecurity(item.security),
-    }),
+    buildCreate(item) {
+      const security = toCreateSecurity(item.security)
+      if (security.type === 'hmac' && isPlaceholderSecret(security.secret)) {
+        throw new Error('The HMAC secret is still the export placeholder — provide a real secret before importing')
+      }
+
+      return {cmsHubId: hubId, label: item.label, schema: item.schema, security}
+    },
     buildUpdate: (item, existing) => ({
       id: existing.id,
       label: item.label,
       schema: item.schema,
-      security: toCreateSecurity(item.security),
+      security: toUpdateSecurity(item.security),
     }),
+    decide(item, existing) {
+      const security = toCreateSecurity(item.security)
+      if (security.type === 'hmac' && isPlaceholderSecret(security.secret)) {
+        return {kind: 'skip', reason: 'Placeholder HMAC secret remains in the import data'}
+      }
+
+      return existing === undefined ? {kind: 'create'} : {existing, kind: 'update'}
+    },
     existingKey: (entity) => entity.label,
     kind: 'webhook',
     label: (item) => item.label,

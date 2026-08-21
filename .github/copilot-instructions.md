@@ -238,6 +238,206 @@ export default class ExportCommand extends BaseCommandWithProfile<typeof ExportC
 
 When `--json` is set by the user, oclif automatically returns the structured data and suppresses `this.log` output, so the export format flag doesn't conflict with JSON mode.
 
+## Import and Export with Dependencies
+
+Many entities reference other entities by ID (e.g., flows reference extensions, custom templates, brands, etc.). To move entities between hubs, their dependencies must be exported and imported alongside them. A unified framework handles this for import/export commands.
+
+### Base Command Classes
+
+**`ExportBaseCommand`** (in `src/base-commands/export-base-command.ts`) extends `BaseCommandWithProfile` to add optional dependency export:
+
+- Adds `--with-dependencies` flag (boolean) to export the entity dependency graph
+- Adds `--dependencies-outdir` flag (string) for the output directory (required when `--with-dependencies` is set; prompted interactively in TTY, errors non-interactively)
+- Provides `entitySeeds(entities)` to extract referenced entity IDs, deduplicating and excluding self-references
+- Provides `exportDependencies(seeds, outdir, format)` to resolve and write the dependency closure
+- Handles `--output ndjson|json` (inherited from export subclass)
+
+**`ImportBaseCommand`** (in `src/base-commands/import-base-command.ts`) extends `BaseCommandWithProfile` to add:
+
+- Shared import flags: `--file` (path or contents), `--dry-run` (preview without changes), `--log-file` (required, appended to), `--force` (skip confirmation), `--with-dependencies` (import dependency dirs), `--dependencies-dir` (source directory, required with `--with-dependencies`)
+- `runImport({def, entityNoun})` — parses and runs a single-entity import, returns `GenericImportSummary` with counts
+- `importWithDependencies({def, entityNoun, dir})` — runs dependency-aware imports (orchestrated stages, id-remapping, unresolved-reference reporting)
+- `resolveDependenciesDir()` — resolves `--dependencies-dir` flag (prompts in TTY, errors non-interactively)
+
+### Export Implementation Pattern
+
+Extend `ExportBaseCommand` and override the `run()` method. Call `entitySeeds()` to extract seeds from exported entities, then call `exportDependencies()` if `--with-dependencies` is set:
+
+```ts
+import {ExportBaseCommand, dependencyExportFlags} from '../../../base-commands/export-base-command.js'
+import {fetchAllResources, formatExport} from './my-export.service.js'
+
+export default class MyExportCommand extends ExportBaseCommand<typeof MyExportCommand> {
+  static description = 'Export all resources'
+  static enableJsonFlag = true
+  static flags = {
+    output: Flags.string({description: 'Output format: ndjson (default) or json'}),
+    ...dependencyExportFlags,
+  }
+
+  async run(): Promise<Resource[]> {
+    const {output} = this.flags
+    const resources = await fetchAllResources(this.profile.token, this.profile.hubId)
+
+    // Stream resources to stdout
+    if (output === 'json') {
+      this.log(JSON.stringify(resources, null, 2))
+    } else {
+      resources.forEach((r) => this.log(JSON.stringify(r)))
+    }
+
+    // Export dependencies if requested
+    if (this.flags['with-dependencies']) {
+      const outdir = await this.resolveDependenciesOutdir()
+      const seeds = this.entitySeeds(resources) // Extracts referenced entity IDs
+      await this.exportDependencies(seeds, outdir, output as ExportFormat)
+    }
+
+    return resources
+  }
+}
+```
+
+For entities whose references are embedded (e.g., a flow's references live inside an escaped JSON string), extract custom seeds instead of using `entitySeeds()`:
+
+```ts
+if (this.flags['with-dependencies']) {
+  const outdir = await this.resolveDependenciesOutdir()
+  const seeds = flows.flatMap((flow) => extractReferences(flow.flow)) // Custom extraction
+  await this.exportDependencies(seeds, outdir, output)
+}
+```
+
+### Dependency Directory Format
+
+When `--with-dependencies` is set, the directory holds one file per entity type:
+
+```
+<dependencies-outdir>/
+  ai-models.jsonl           # (optional) AI models referenced by exported entities
+  audiences.jsonl
+  brands.jsonl
+  custom-templates.jsonl
+  extension-instances.jsonl
+  extension-releases.jsonl
+  extensions.jsonl
+  tones.jsonl
+  webhooks.jsonl
+```
+
+- Only entity types actually referenced produce a file; unused types are omitted
+- Each file follows the `--output` format: NDJSON (`.jsonl`) by default, JSON array (`.json`) with `--output json`
+- Sensitive values are replaced with placeholders:
+  - Extension-instance write-only env vars: `{{WORKFORCE_CLI_ENV_SECRET:KEY}}`
+  - Webhook HMAC secrets: `{{WORKFORCE_CLI_WEBHOOK_SECRET:<label>}}`
+  - AI model configs are exported as `{id, label, enabled}` (models cannot be created/removed, only enabled/disabled)
+- Unresolved dependencies (not found on source hub) are skipped with warnings; the export continues with resolved deps
+
+### Import Implementation Pattern
+
+Extend `ImportBaseCommand` and provide an `ImporterDefinition` for your entity type:
+
+```ts
+import {importFlags, ImportBaseCommand} from '../../../base-commands/import-base-command.js'
+import {createMyImporter} from '../../../lib/import/importers/my-entity.js'
+import {formatExport, fetchAllResources} from './my-import.service.js'
+
+export default class MyImportCommand extends ImportBaseCommand<typeof MyImportCommand> {
+  static description = 'Import resources'
+  static enableJsonFlag = true
+  static flags = {
+    ...importFlags,
+    replace: Flags.boolean({description: 'Replace existing resources'}),
+  }
+
+  async run(): Promise<GenericImportSummary> {
+    const {replace} = this.flags
+
+    // Create the entity-specific importer definition
+    const def = createMyImporter({
+      transport: {
+        list: () => fetchAllResources(this.profile.token, this.profile.hubId),
+        create: (item) => createResource(this.profile.token, this.profile.hubId, item),
+        update: (item) => updateResource(this.profile.token, this.profile.hubId, item),
+      },
+    })
+
+    // For dependency-aware imports, use importWithDependencies; otherwise runImport
+    if (this.flags['with-dependencies']) {
+      const dir = await this.resolveDependenciesDir()
+      return await this.importWithDependencies({def, entityNoun: 'resource', dir})
+    } else {
+      return await this.runImport({def, entityNoun: 'resource'})
+    }
+  }
+}
+```
+
+### ImporterDefinition Contract
+
+Each entity type needs a `createXImporter(transport, hubId?, parse)` factory in `src/lib/import/importers/<entity>.ts` that returns an `ImporterDefinition<I, E, C, U>`:
+
+```ts
+export function createMyImporter(options: {
+  transport: {list: () => Promise<E[]>; create: (item: C) => Promise<E>; update: (item: U) => Promise<E>}
+  hubId?: string
+  parse?: (raw: unknown) => I
+}): ImporterDefinition<I, E, C, U> {
+  return {
+    // Parse raw import file item to internal type I
+    parse: (raw) => options.parse?.(raw) ?? (raw as I),
+
+    // Determine the import key for matching (label, id, composite, etc.)
+    matchKey: (item: I): string => item.label,
+
+    // Get the key from an existing entity
+    existingKey: (entity: E): string => entity.label,
+
+    // Extract the source id (for id-remapping; undefined if id is global/stable)
+    sourceId: (item: I): string | undefined => item.id,
+
+    // Build a create mutation input from I
+    buildCreate: (item: I): C => ({...item}),
+
+    // Build an update mutation input from I
+    buildUpdate: (item: I): U => ({...item}),
+
+    // Optional: custom decision logic (create/update/reuse/skip)
+    decide: (item: I, existing: E | undefined): Decision<E> => {
+      if (!existing) return {kind: 'create'}
+      if (item.label === existing.label) return {kind: 'update'}
+      return {kind: 'skip', reason: 'exists elsewhere'}
+    },
+
+    // Optional: load existing entities (defaults to transport.list())
+    loadExisting: () => options.transport.list(),
+
+    // The transport layer: list/create/update
+    transport: options.transport,
+  }
+}
+```
+
+### Orchestrated Multi-Stage Imports
+
+When `--with-dependencies` is set, `importWithDependencies()` coordinates a multi-stage import:
+
+1. **Build dependency stages** — reads per-type files from `--dependencies-dir` (order: ai-models, extensions, extension-releases, extension-instances, tones, brands, audiences, custom-templates, webhooks), parses each, prunes unreferenced items (only keeps items referenced by the main entities), and builds stages with topological ordering
+2. **Orchestrate** — each stage imports its entities, building a shared `idMap` (source id → target id) for id-remapping in later stages
+3. **Rewrite references** — before importing main entities, all references to dependency ids are rewritten (source id → target id via idMap) so dependent ids resolve on the target hub
+4. **Log outcomes** — unresolved references (missing deps, unremappable ids) are reported per stage with reasons
+
+All of this is automatic when calling `importWithDependencies()` — the command only needs to extract seeds and pass them.
+
+### Dry-run Behavior
+
+When `--dry-run` is set:
+
+- No mutations are applied; all changes are previewed
+- Synthetic placeholder IDs are assigned to dry-run-created entities so dependent entities can reference them (ensuring the full dependency graph is previewed, not just the first stage)
+- The final summary shows "would create/update/reuse/skip" actions
+- User is not asked to confirm when `--dry-run` is set (previewing is the confirmation)
+
 ## Progress spinners
 
 Commands that perform long-running operations should use the spinner helper from `BaseCommand` to provide visual feedback. The spinner automatically adapts based on whether stdout is a TTY and doesn't interfere with piped output.

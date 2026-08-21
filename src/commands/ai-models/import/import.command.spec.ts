@@ -2,9 +2,10 @@ import {captureOutput} from '@oclif/test'
 import {readFile, stat, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import type {GenericImportSummary} from '../../../base-commands/import-base-command.js'
+
 import {confirm} from '../../../lib/prompts.js'
 import AIModelsImport from './import.command.js'
-import {ImportSummary} from './import.service.js'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
@@ -26,6 +27,11 @@ const readFileMock = vi.mocked(readFile)
 const statMock = vi.mocked(stat)
 const writeFileMock = vi.mocked(writeFile)
 const confirmMock = vi.mocked(confirm)
+
+async function runImport(argv: string[]): Promise<GenericImportSummary> {
+  const result = await AIModelsImport.run([...argv, '--log-file', '/tmp/workforce-cli-ai-models-import.log'])
+  return result
+}
 
 const enabledModelId = 'model-enabled'
 const disabledModelId = 'model-disabled'
@@ -123,22 +129,23 @@ describe('ai-models import', () => {
   })
 
   it('errors when no default profile is set', async () => {
-    const {error} = await captureOutput(async () => AIModelsImport.run(['--file', './models.jsonl', '--force']))
+    const {error} = await captureOutput(async () => runImport(['--file', './models.jsonl', '--force']))
     expect(error?.message).to.contain('No default profile is set')
   })
 
-  it('enables and disables models and reports unknown ids as failures', async () => {
+  it('enables and disables models and skips unknown ids', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockFetch()
 
-    const {result} = await captureOutput<ImportSummary>(async () =>
-      AIModelsImport.run(['--file', './models.jsonl', '--force']),
+    const {result} = await captureOutput<GenericImportSummary>(async () =>
+      runImport(['--file', './models.jsonl', '--force']),
     )
 
-    expect(result?.enabled).to.equal(1)
-    expect(result?.disabled).to.equal(1)
-    expect(result?.failed).to.equal(1)
-    expect(result?.unchanged).to.equal(0)
+    // Enable + disable both map to the framework's 'updated' action; an id not on
+    // the hub is skipped with a reason (not a hard failure).
+    expect(result?.counts.updated).to.equal(2)
+    expect(result?.counts.skipped).to.equal(1)
+    expect(result?.counts.failed).to.equal(0)
 
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
     const bodies = (fetchMock.mock.calls as FetchCall[]).map(([, init]) => init.body)
@@ -160,13 +167,12 @@ describe('ai-models import', () => {
       return storedProfiles as string
     })
 
-    const {result} = await captureOutput<ImportSummary>(async () =>
-      AIModelsImport.run(['--file', './models.jsonl', '--force']),
+    const {result} = await captureOutput<GenericImportSummary>(async () =>
+      runImport(['--file', './models.jsonl', '--force']),
     )
 
-    expect(result?.unchanged).to.equal(2)
-    expect(result?.enabled).to.equal(0)
-    expect(result?.disabled).to.equal(0)
+    expect(result?.counts.skipped).to.equal(2)
+    expect(result?.counts.updated).to.equal(0)
 
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
     const bodies = (fetchMock.mock.calls as FetchCall[]).map(([, init]) => init.body)
@@ -178,13 +184,12 @@ describe('ai-models import', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockFetch()
 
-    const {result} = await captureOutput<ImportSummary>(async () =>
-      AIModelsImport.run(['--file', './models.jsonl', '--dry-run']),
+    const {result} = await captureOutput<GenericImportSummary>(async () =>
+      runImport(['--file', './models.jsonl', '--dry-run']),
     )
 
     expect(result?.dryRun).to.equal(true)
-    expect(result?.enabled).to.equal(1)
-    expect(result?.disabled).to.equal(1)
+    expect(result?.counts.updated).to.equal(2)
     expect(confirmMock).not.toHaveBeenCalled()
 
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
@@ -204,7 +209,7 @@ describe('ai-models import', () => {
       return storedProfiles as string
     })
 
-    const {error} = await captureOutput(async () => AIModelsImport.run(['--file', './models.json', '--force']))
+    const {error} = await captureOutput(async () => runImport(['--file', './models.json', '--force']))
     expect(error?.message).to.contain('No AI model configurations found')
   })
 })

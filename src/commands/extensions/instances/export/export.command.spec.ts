@@ -22,31 +22,16 @@ const writeFileMock = vi.mocked(writeFile)
 function makeInstance(id: string): ExportedExtensionInstance {
   return {
     cmsHub: {id: 'hub-123', label: 'My Hub', name: 'my-hub'},
-    createdBy: {email: 'user@example.com', id: 'user-1', name: 'User One'},
     createdDate: '2026-01-01T00:00:00.000Z',
     description: null,
     env: {ENDPOINT: 'https://example.com'},
     extension: {
       cmsHub: {id: 'source-hub-1', userPermissions: ['READ']},
-      createdDate: '2025-01-01T00:00:00.000Z',
-      description: 'An extension',
-      icon: null,
       id: 'ext-1',
-      label: 'My Extension',
-      updatedDate: '2025-06-01T00:00:00.000Z',
-      url: null,
-      visibility: 'PUBLIC',
     },
     extensionRelease: {
-      createdDate: '2025-06-01T00:00:00.000Z',
-      deprecated: false,
-      draft: false,
       envSchema: {properties: {ENDPOINT: {type: 'string'}}},
       id: 'rel-1',
-      label: 'v1.0.0',
-      latest: true,
-      releaseNotes: null,
-      updatedDate: '2025-06-01T00:00:00.000Z',
     },
     id,
     label: `Instance ${id}`,
@@ -55,24 +40,15 @@ function makeInstance(id: string): ExportedExtensionInstance {
   }
 }
 
-/** Stub fetch for the two-query pattern: list + one detail per instance. */
+/** Stub fetch for the single list query that returns every instance. */
 function mockInstances(instances: ExportedExtensionInstance[]): ReturnType<typeof vi.fn> {
   const fetchMock = vi.fn()
 
-  // Query 1 — shallow list
   fetchMock.mockResolvedValueOnce({
     json: async () => ({
       data: {
         node: {
-          extensionInstances: instances.map((inst) => ({
-            extension: {
-              cmsHub: {id: 'source-hub', userPermissions: ['READ']},
-              id: inst.extension.id,
-              visibility: inst.extension.visibility,
-            },
-            extensionRelease: {id: inst.extensionRelease.id},
-            id: inst.id,
-          })),
+          extensionInstances: instances,
         },
       },
     }),
@@ -80,16 +56,6 @@ function mockInstances(instances: ExportedExtensionInstance[]): ReturnType<typeo
     status: 200,
     statusText: 'OK',
   })
-
-  // Query 2 — one per instance
-  for (const inst of instances) {
-    fetchMock.mockResolvedValueOnce({
-      json: async () => ({data: {extensionInstance: inst}}),
-      ok: true,
-      status: 200,
-      statusText: 'OK',
-    })
-  }
 
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock

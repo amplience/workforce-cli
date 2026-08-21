@@ -75,6 +75,74 @@ describe('orchestrate', () => {
     expect(result.stages[0].counts.created).toEqual(1)
   })
 
+  it('reports references absent from dependency data', async () => {
+    const missingToneId = Buffer.from('ContentGenerationTone:missing').toString('base64')
+    const brandDef = baseDefinition(
+      'brand',
+      transport({create: vi.fn(async () => ({id: 'brand-target', label: 'brand'}))}),
+    )
+    const stages: Stage[] = [
+      {
+        def: brandDef as unknown as Stage['def'],
+        items: [{id: 'brand-source', label: 'brand', tone: {id: missingToneId}}],
+      },
+    ]
+
+    const result = await orchestrate(stages, {dryRun: false})
+
+    expect(result.stages[0].unresolved).toEqual([{from: 'brand', id: missingToneId, kind: 'tone'}])
+  })
+
+  it('reports references whose dependency import fails', async () => {
+    const toneId = Buffer.from('ContentGenerationTone:tone').toString('base64')
+    const toneDef = baseDefinition(
+      'tone',
+      transport({
+        create: vi.fn(async () => {
+          throw new Error('API rejected tone')
+        }),
+      }),
+    )
+    const brandDef = baseDefinition(
+      'brand',
+      transport({create: vi.fn(async () => ({id: 'brand-target', label: 'brand'}))}),
+    )
+    const stages: Stage[] = [
+      {def: toneDef as unknown as Stage['def'], items: [{id: toneId, label: 'tone'}]},
+      {
+        def: brandDef as unknown as Stage['def'],
+        items: [{id: 'brand-source', label: 'brand', tone: {id: toneId}}],
+      },
+    ]
+
+    const result = await orchestrate(stages, {dryRun: false})
+
+    expect(result.stages[1].unresolved).toEqual([{from: 'brand', id: toneId, kind: 'tone'}])
+  })
+
+  it('reports references whose dependency cannot be matched during a dry run', async () => {
+    const toneId = Buffer.from('ContentGenerationTone:tone').toString('base64')
+    const toneDef: ImporterDefinition<Entity, Entity> = {
+      ...baseDefinition('tone', transport()),
+      decide: () => ({kind: 'skip', reason: 'matches more than one existing tone on the hub'}),
+    }
+    const brandDef = baseDefinition(
+      'brand',
+      transport({create: vi.fn(async () => ({id: 'brand-target', label: 'brand'}))}),
+    )
+    const stages: Stage[] = [
+      {def: toneDef as unknown as Stage['def'], items: [{id: toneId, label: 'tone'}]},
+      {
+        def: brandDef as unknown as Stage['def'],
+        items: [{id: 'brand-source', label: 'brand', tone: {id: toneId}}],
+      },
+    ]
+
+    const result = await orchestrate(stages, {dryRun: true})
+
+    expect(result.stages[1].unresolved).toEqual([{from: 'brand', id: toneId, kind: 'tone'}])
+  })
+
   it('remaps references before loadExisting runs so it sees target ids', async () => {
     const childDef = baseDefinition(
       'child',
@@ -90,7 +158,7 @@ describe('orchestrate', () => {
       label: (item) => item.label,
       async loadExisting(items) {
         for (const item of items) seenChildIds.push(item.childId)
-        return {get() {}, isAmbiguous: () => false}
+        return {get: () => ({}) as never, isAmbiguous: () => false}
       },
       matchKey: (item) => item.label,
       parse: () => [],
@@ -125,7 +193,7 @@ describe('orchestrate', () => {
       label: (item) => item.label,
       async loadExisting(items) {
         for (const item of items) seenChildIds.push(item.childId)
-        return {get() {}, isAmbiguous: () => false}
+        return {get: () => ({}) as never, isAmbiguous: () => false}
       },
       matchKey: (item) => item.label,
       parse: () => [],

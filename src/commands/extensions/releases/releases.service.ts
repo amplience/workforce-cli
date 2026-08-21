@@ -83,6 +83,22 @@ export async function fetchExtensionReleases(
   return {pageInfo, releases}
 }
 
+export async function listReleases(token: string, extensionId: string): Promise<ExtensionRelease[]> {
+  const all: ExtensionRelease[] = []
+  let after: string | undefined
+  let hasNextPage = true
+  while (hasNextPage) {
+    // eslint-disable-next-line no-await-in-loop
+    const page = await fetchExtensionReleases(token, extensionId, {after, first: 50})
+    all.push(...page.releases)
+    hasNextPage = page.pageInfo.hasNextPage
+    after = page.pageInfo.endCursor ?? undefined
+    if (after === undefined) break
+  }
+
+  return all
+}
+
 /**
  * Normalise an arbitrary value into an array of source files, or return `null`
  * when the value is not an array of objects with `path` and `content` strings.

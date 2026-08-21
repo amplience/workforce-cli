@@ -1,13 +1,16 @@
 import type {ImportActionCounts} from '../../types/import.js'
+import type {EntityRef} from '../dependencies/entity-kinds.js'
 import type {IdMap} from './id-map.js'
 import type {ExistingIndex, ImporterDefinition, ImportOutcome} from './importer.js'
 
-import {rewriteReferences} from '../flow-import/rewrite-references.js'
+import {collectReferences} from '../dependencies/extract-references.js'
 import {describeRateLimitWait, setRateLimitListener} from '../graphql.js'
 import {Spinner} from '../progress.js'
 import {emptyCounts} from './counts.js'
 import {buildExistingIndex, findAmbiguousImportKeys, importItem} from './engine.js'
+import {isUnresolvedId} from './id-map.js'
 import {forEachWithProgress} from './progress-loop.js'
+import {rewriteReferences} from './rewrite-references.js'
 
 /** One dependency type's importer paired with its parsed items. */
 export type Stage = {
@@ -20,12 +23,16 @@ export type StageResult = {
   counts: ImportActionCounts
   kind: string
   outcomes: ImportOutcome[]
+  unresolved: UnresolvedReference[]
 }
 
 export type OrchestrationResult = {
   idMap: IdMap
+  outcomeBySourceId: Map<string, ImportOutcome>
   stages: StageResult[]
 }
+
+export type UnresolvedReference = EntityRef & {from: string}
 
 export type OrchestrateOptions = {
   dryRun: boolean
@@ -47,6 +54,7 @@ export async function orchestrate(stages: Stage[], options: OrchestrateOptions):
   const idMap: IdMap = new Map()
   const cache = new Map<string, ImportOutcome>()
   const results: StageResult[] = []
+  const outcomeBySourceId = new Map<string, ImportOutcome>()
 
   for (const stage of stages) {
     const def = stage.def as ImporterDefinition<unknown, {id: string}, unknown, unknown>
@@ -72,7 +80,7 @@ export async function orchestrate(stages: Stage[], options: OrchestrateOptions):
 
       // eslint-disable-next-line no-await-in-loop
       outcomes = await forEachWithProgress<unknown, ImportOutcome>(items, {
-        label: (item) => `Importing ${def.kind} "${def.label(item)}"`,
+        label: (item) => `${options.dryRun ? '[dry-run] ' : ''}Importing ${def.kind} "${def.label(item)}"`,
         onResult: (outcome, _item, _index, itemSpinner) => options.onResult?.(def.kind, outcome, itemSpinner),
         process: (item) =>
           importItem(def, item, {cache, dryRun: options.dryRun, idMap, importAmbiguous, index}, counts),
@@ -85,10 +93,38 @@ export async function orchestrate(stages: Stage[], options: OrchestrateOptions):
 
     options.onStageEnd?.(def.kind, items.length)
 
-    results.push({counts, kind: def.kind, outcomes})
+    for (const outcome of outcomes) {
+      if (outcome.sourceId !== undefined) {
+        outcomeBySourceId.set(outcome.sourceId, outcome)
+      }
+    }
+
+    results.push({counts, kind: def.kind, outcomes, unresolved: []})
   }
 
-  return {idMap, stages: results}
+  for (const [index, stage] of stages.entries()) {
+    const def = stage.def as ImporterDefinition<unknown, {id: string}, unknown, unknown>
+    results[index].unresolved = collectUnresolvedReferences(stage.items, def, idMap)
+  }
+
+  return {idMap, outcomeBySourceId, stages: results}
+}
+
+function collectUnresolvedReferences(
+  items: unknown[],
+  def: ImporterDefinition<unknown, {id: string}, unknown, unknown>,
+  idMap: IdMap,
+): UnresolvedReference[] {
+  return items.flatMap((item) =>
+    collectReferences(item, def.sourceId(item)).flatMap((ref) => {
+      if (ref.kind === 'ai-model') {
+        return []
+      }
+
+      const targetId = idMap.get(ref.id)
+      return targetId === undefined || isUnresolvedId(targetId) ? [{...ref, from: def.label(item)}] : []
+    }),
+  )
 }
 
 function loadIndex(

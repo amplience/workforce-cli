@@ -20,6 +20,7 @@ export default class AIModelsExport extends BaseCommandWithProfile<typeof AIMode
     output: Flags.string({
       default: 'ndjson',
       description: 'Output format',
+      exclusive: ['json'],
       options: ['ndjson', 'json'],
     }),
   }

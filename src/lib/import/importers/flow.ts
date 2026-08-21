@@ -8,6 +8,27 @@ export type FlowCreateInput = {cmsHubId: string; description: string; flow: stri
 export type FlowUpdateInput = {description: string; flow: string; id: string; label: string}
 export type FlowTransport = ImporterTransport<Flow, FlowCreateInput, FlowUpdateInput>
 
+/**
+ * Validate a parsed value as a flow object and normalise it into an
+ * `ImportFlow`. `location` describes where the value came from (e.g. a line or
+ * array index) and is used in error messages.
+ */
+export function toFlow(parsed: unknown, location: string): FlowImportItem {
+  const data = parsed as {description?: unknown; flow?: unknown; id?: unknown; label?: unknown}
+
+  if (typeof data?.label !== 'string' || typeof data?.description !== 'string' || typeof data?.flow !== 'string') {
+    throw new TypeError(`${location} must contain "label", "description" and "flow" string properties`)
+  }
+
+  const flow: FlowImportItem = {description: data.description, flow: data.flow, label: data.label}
+
+  if (typeof data.id === 'string') {
+    flow.id = data.id
+  }
+
+  return flow
+}
+
 /** Importer for content flows — matched by label. */
 export function createFlowImporter(
   transport: FlowTransport,

@@ -1,0 +1,465 @@
+# Import/Export Architecture in workforce-cli
+
+## Overview
+
+The workforce-cli project uses a sophisticated, modular architecture for importing and exporting entities. The system supports:
+- **Single-entity imports/exports** with optional dependency management
+- **Bulk operations** with NDJSON and JSON formatting
+- **Dry-run capability** for previewing changes
+- **Dependency resolution and remapping** for complex entity graphs
+- **Progress tracking and rate-limiting** for large operations
+- **Comprehensive logging** to file and stderr
+
+## Base Command Classes
+
+### ImportBaseCommand
+**Location:** [src/base-commands/import-base-command.ts](src/base-commands/import-base-command.ts)
+
+Provides shared functionality for all import commands:
+
+**Shared Flags** (via `importFlags`):
+- `--file/-F` - Path to a .json or .jsonl file, or raw file contents
+- `--dry-run` - Preview changes without applying them
+- `--force/-f` - Skip the confirmation prompt
+- `--log-file` (required) - Append action log to this file in addition to stderr
+
+**Core Methods:**
+- `importParsed<I, E, C, U>()` - Generic importer that handles confirmation, progress tracking, and logging
+- `importWithDependencies<I, E, C, U>()` - Import entities + their dependency graph from a `--dependencies-dir`
+- `resolveDependenciesDir()` - Resolve and validate the dependencies directory
+- `parseItems()` - Parse and validate import file contents
+
+**Key Features:**
+- Centralizes cross-cutting concerns: dry-run logic, confirmation prompts, file/stdin resolution
+- Threads a shared `FileLogger` across multiple import stages (useful for dependency imports)
+- Threads a shared `IdMap` to track source→target id mappings across all stages
+- Renders a `GenericImportSummary` (counts + outcomes) or `DependencyImportSummary` (with per-dependency-type counts)
+
+### ExportBaseCommand
+**Location:** [src/base-commands/export-base-command.ts](src/base-commands/export-base-command.ts)
+
+Provides shared functionality for exports that can optionally export dependencies:
+
+**Dependency Export Flags** (via `dependencyExportFlags`):
+- `--with-dependencies` - Also export the entities each item depends on
+- `--dependencies-outdir` - Directory to write dependencies to (required with `--with-dependencies`)
+
+**Core Methods:**
+- `entitySeeds(entities)` - Extract de-duplicated dependency references from entities
+- `exportDependencies(seeds, outdir, format)` - Resolve and write the dependency tree
+- `resolveDependenciesOutdir()` - Resolve and validate the dependencies output directory
+
+**Key Features:**
+- Integrates with the dependency resolution system to fetch and write all transitive dependencies
+- Supports custom seed extraction (e.g., flows parse a nested JSON string)
+- Warns about missing dependencies but still succeeds for dependencies that do resolve
+
+## Import Commands (Using ImportBaseCommand)
+
+Currently **8 import commands**, all following the same pattern:
+
+| Command | Location | Supports Dependencies |
+|---------|----------|----------------------|
+| `ai-models import` | `src/commands/ai-models/import/` | No (ai-models are not remappable) |
+| `audiences import` | `src/commands/audiences/import/` | No |
+| `brands import` | `src/commands/brands/import/` | No |
+| `custom-templates import` | `src/commands/custom-templates/import/` | Yes (via `--with-dependencies --dependencies-dir`) |
+| `extensions instances import` | `src/commands/extensions/instances/import/` | Yes |
+| `flows import` | `src/commands/flows/import/` | Yes |
+| `tones import` | `src/commands/tones/import/` | No |
+| `webhooks import` | `src/commands/webhooks/import/` | No |
+
+### Example: Simple Import (audiences)
+**Location:** [src/commands/audiences/import/import.command.ts](src/commands/audiences/import/import.command.ts)
+
+```typescript
+export default class AudiencesImport extends ImportBaseCommand<typeof AudiencesImport> {
+  static description = 'Import audiences from a .json or .jsonl file...'
+  static enableJsonFlag = true
+  static flags = {...importFlags}
+
+  async run(): Promise<GenericImportSummary> {
+    const {hubId, token} = this.profile
+    const def = buildImporter('audience', token, hubId)
+    return this.runImport({def, entityNoun: 'audience'})
+  }
+}
+```
+
+### Example: Complex Import with Dependencies (flows)
+**Location:** [src/commands/flows/import/import.command.ts](src/commands/flows/import/import.command.ts)
+
+```typescript
+static flags = {
+  ...importFlags,
+  'dependencies-dir': Flags.string({...}),
+  'with-dependencies': Flags.boolean({default: false}),
+}
+
+async run(): Promise<DependencyImportSummary> {
+  const def = buildImporter('flow', token, hubId)
+  
+  if (!this.flags['with-dependencies']) {
+    // Simple flow import
+    const summary = await this.runImport({def, entityNoun: 'flow'})
+    return {counts: summary.counts, dependencies: {}, dryRun: summary.dryRun, total: summary.total}
+  }
+  
+  // Import with dependencies: resolves nested entities first, remaps ids
+  const dir = await this.resolveDependenciesDir()
+  return this.importWithDependencies({
+    def,
+    dependencyReferences: (flow) => extractReferences(flow.flow),
+    dir,
+    entityNoun: 'flow',
+  })
+}
+```
+
+## Export Commands (Using ExportBaseCommand)
+
+Currently **4 export commands** that support dependency export:
+
+| Command | Location |
+|---------|----------|
+| `brands export` | `src/commands/brands/export/` |
+| `custom-templates export` | `src/commands/custom-templates/export/` |
+| `extensions instances export` | `src/commands/extensions/instances/export/` |
+| `flows export` | `src/commands/flows/export/` |
+
+All other commands (audiences, tones, webhooks, ai-models) do simple NDJSON exports without a base class.
+
+### Example: Export with Dependencies (flows)
+**Location:** [src/commands/flows/export/export.command.ts](src/commands/flows/export/export.command.ts)
+
+```typescript
+static flags = {
+  ...dependencyExportFlags,
+  output: Flags.string({default: 'ndjson', options: ['ndjson', 'json']}),
+}
+
+async run(): Promise<Flow[]> {
+  const flows = await this.withProgress('Fetching flows...', () => fetchAllContentFlows(...))
+  
+  this.log(formatExport(flows, format))
+  
+  if (outdir !== undefined) {
+    // Extract and export dependency tree
+    await this.exportDependencies(this.flowSeeds(flows), outdir, format)
+  }
+  
+  return flows
+}
+
+private flowSeeds(flows: Flow[]): EntityRef[] {
+  // Custom extraction because flow is a JSON string property
+  return flows.flatMap(flow => extractReferences(flow.flow))
+}
+```
+
+## Core Import Infrastructure
+
+### src/lib/import/ - Import Engine and Orchestration
+
+**Key Files:**
+
+1. **importer.ts** - Type definitions for the import system
+   - `ImporterDefinition<I, E, C, U>` - Declarative entity-type descriptor
+     - `I` = parsed import item type
+     - `E` = existing entity type
+     - `C` = create payload type
+     - `U` = update payload type
+   - `ImportOutcome` - Per-item result (action + optional error/label/targetId)
+   - `ImporterTransport<E, C, U>` - Side-effecting surface (create/update/list)
+
+2. **engine.ts** - Decision and apply logic
+   - `buildExistingIndex()` - Index existing entities by key, marking ambiguous ones
+   - `findAmbiguousImportKeys()` - Detect conflicting source ids for same key
+   - `importItem()` - Core per-item logic:
+     - Caches results for duplicate source ids (import-once)
+     - Decides create/update/reuse/skip based on existing entity
+     - Applies the decision (mutations are no-ops in dry-run)
+     - Records source→target id mapping
+     - Returns outcome with action + optional error
+
+3. **orchestrate.ts** - Multi-stage orchestration
+   - `orchestrate(stages)` - Import an entity's dependency graph in order
+   - Shares one `idMap` and one import-cache across all stages
+   - Rewrites each item's references using the accumulated id-map before importing
+   - Returns orchestration result with id-map and per-stage results
+
+4. **progress-loop.ts** - Progress tracking
+   - `forEachWithProgress()` - Run async process over items with spinner + rate-limit countdown
+   - Supports external spinner (for multi-stage operations)
+   - Integrates with GraphQL rate limiter
+
+5. **counts.ts** - Action tallying
+   - `emptyCounts()` - Initialize created/updated/skipped/failed counters
+   - `tally()` - Increment counters based on action
+
+6. **id-map.ts** - Source→target id remapping
+   - `recordId()` - Store successful mapping
+   - `dryRunPlaceholderId()` - Synthetic id for dry-run created entities (so dependants don't reference source)
+   - `unresolvedId()` - Placeholder for unresolved dependencies (so obviously broken)
+
+7. **rewrite-references.ts** - Reference remapping
+   - `rewriteReferences()` - Recursively replace all string values that are source ids with their target ids
+   - `rewriteItemReferences()` - Returns both rewritten item and list of unmapped references
+
+8. **parse-import-file.ts** - File parsing
+   - Handles both JSON arrays and NDJSON (newline-delimited JSON)
+
+9. **prune-dependencies.ts** - Dependency pruning
+   - Prunes dependency-resolved graph to only what is referenced
+
+10. **action-log.ts** - Logging to file + stderr
+    - `emitActionLog()` - Write result lines to file logger and stderr (respecting TTY)
+
+### src/lib/import/importers/ - Entity-Specific Implementations
+
+Each entity type has its own importer factory:
+
+```
+ai-model.ts                - AI models (not remappable, uses id as match key)
+audience.ts                - Audiences
+brand.ts                   - Brands
+custom-template.ts         - Custom templates
+extension.ts               - Extensions
+extension-instance.ts      - Extension instances (tracks global extension ids)
+extension-release.ts       - Extension releases (uses global extension id set)
+flow.ts                    - Flows (with nested JSON flow definition)
+tone.ts                    - Tones of voice
+webhook.ts                 - Webhooks
+```
+
+Each factory:
+1. Creates parser from service module (e.g., `toAudienceItem`)
+2. Builds transports (create/update/list via existing services)
+3. Defines the `ImporterDefinition`:
+   - Match key (usually label, except ai-models which use id)
+   - Source id extraction (for id mapping)
+   - Custom existing-loader (for parent-scoped entities)
+   - Custom decide logic (for complex decisions like extension release reuse)
+
+### src/commands/shared/import-transports.service.ts
+
+Wires importers together with existing services:
+
+- **`buildImporter(kind, token, hubId, globalExtensionIds?)`** - Factory function with TypeScript overloads
+  - Literal `kind` parameter yields concrete importer type (for single-entity commands)
+  - `EntityKind` variable yields union type (for dependency-stage loop)
+  - Returns fully-wired importer with transport + parser
+
+- **`buildDependencyStages(token, hubId, dir, seeds)`** - Build import stages for dependency graph
+  - Reads per-entity-type dependency files from directory (tries .jsonl then .json)
+  - Parses each file using the appropriate importer's parser
+  - Prunes to only dependencies referenced by seeds
+  - Returns stages in dependency order (dependencies before dependants)
+  - Handles global extension ids (extensions other hubs own, not to be created)
+
+## Core Export Infrastructure
+
+### src/lib/export.ts
+
+Minimal export formatting:
+
+```typescript
+export type ExportFormat = 'json' | 'ndjson'
+
+export function formatExport(items: unknown[], format: ExportFormat): string
+  // json: single pretty-printed array
+  // ndjson (default): one item per line
+```
+
+### src/lib/dependencies/ - Dependency Resolution & Writing
+
+**Key Files:**
+
+1. **entity-kinds.ts** - Entity type definitions
+   - `EntityKind` - The 10 migratable dependency types
+   - `EntityRef` - A reference (id + kind pair)
+   - `ENTITY_FILE_BASENAME` - Per-kind output file names (e.g., "flows", "audiences")
+   - `resolveEntityKind()` - Decode base64 GraphQL id to EntityKind
+
+2. **extract-references.ts** - Dependency extraction
+   - `collectReferences(value)` - Recursively walk object/array, collect all string values, classify as EntityRefs
+   - `extractReferences(flowJson)` - Extract from flow's nested JSON string property
+   - Ignores non-migratable kinds (User, agents, etc.)
+
+3. **resolve-dependencies.ts** - Fetching missing dependencies
+   - `resolveDependencies(seeds, resolvers, onProgress)` - Recursively fetch dependency graph
+   - Uses per-kind resolver functions (created by `createResolvers()`)
+   - Returns collection of all resolved entities + missing ids
+   - Respects rate limiting with progress callback
+
+4. **dependency-writer.ts** - Writing to disk
+   - `prepareOutputDir()` - Create or validate empty directory
+   - `writeDependencies()` - Write resolved entities to per-type files (NDJSON or JSON)
+
+## Shared Patterns and Conventions
+
+### 1. **Importer Definition Pattern**
+
+Every importable entity type defines an `ImporterDefinition`:
+
+```typescript
+{
+  kind: 'audience',
+  label: (item) => item.name,
+  matchKey: (item) => item.name,  // or item.id for ai-models
+  existingKey: (entity) => entity.name,
+  sourceId: (item) => item.sourceId || undefined,
+  parse: (contents) => parseAudienceItems(contents),
+  buildCreate: (item) => ({name: item.name, ...}),
+  buildUpdate: (item, existing) => ({id: existing.id, name: item.name, ...}),
+  transport: {
+    list: () => fetchAllAudiences(...),
+    create: (input) => createAudience(...),
+    update: (input) => updateAudience(...),
+  },
+}
+```
+
+### 2. **Three-Tier Decision Logic**
+
+1. **Ambiguity Check** - Skip if key has conflicting source ids
+2. **Decision Method**
+   - Default: reuse existing if found, create if not
+   - Custom: entity-specific logic (e.g., extension releases only reuse, never update)
+3. **Apply** - Mutations are no-ops in dry-run
+
+### 3. **ID Mapping and Reference Rewriting**
+
+When importing with dependencies:
+1. Dependencies are imported first in dependency order
+2. Their source→target id mappings accumulate in a shared `idMap`
+3. Before importing the main entities, all their references are rewritten using the `idMap`
+4. Unmapped references (dependencies that failed/were skipped) are reported as unresolved
+
+### 4. **Dry-Run Semantics**
+
+- No actual mutations (create/update calls skipped)
+- Synthetic placeholder ids used for dry-run-created entities
+- Unresolved placeholders for failed dependencies
+- Summary shows what *would* happen
+
+### 5. **Logging Pattern**
+
+Shared `FileLogger` across phases:
+- Opened with header describing the import
+- Written to both stderr (with spinner suppression on non-TTY) and file
+- Closed after all phases complete
+- Allows tracking imports across multiple stages (dependencies + main entities)
+
+### 6. **Export Format Pattern**
+
+All bulk export operations support:
+- **Default: NDJSON** - One item per line, streams well, processes line-by-line
+- **Optional: JSON** - Single pretty-printed array
+- **Flag:** `--output json` or `--output ndjson`
+
+For entities with dependencies:
+- Main entities → stdout
+- Dependencies → `--dependencies-outdir` in per-type layout
+- Both support NDJSON/JSON formatting
+
+## Recent Structural Patterns
+
+### 1. **Dependency Management (New Pattern)**
+
+Introduced a unified dependency resolution system:
+- Generic `EntityRef` type for all reference types
+- `resolveEntityKind()` decodes GraphQL ids to CLI entity kinds
+- `resolveDependencies()` recursively fetches entire transitive closure
+- Multi-stage orchestration ensures proper import order
+
+This allows any entity that references others to support `--with-dependencies`.
+
+### 2. **Staged Import Orchestration**
+
+New `orchestrate()` function for multi-entity imports:
+- Processes stages in order (dependencies before dependants)
+- Shares id-map across stages (so references resolve to target hub ids)
+- Shares import-cache (so duplicate source ids are imported only once)
+- Reports per-stage summaries
+- Handles rate-limiting with spinner countdown
+
+### 3. **Service Layer Separation**
+
+Clear separation of concerns:
+- `*.service.ts` in entity directories: GraphQL fetch/mutation logic
+- `src/lib/import/importers/*.ts`: Entity-specific parsers and transport wiring
+- `src/lib/import/*.ts`: Generic, reusable engine and orchestration
+- `src/base-commands/import-base-command.ts`: Command framework
+
+### 4. **Flag Resolution Helpers**
+
+Centralized in `BaseCommandWithProfile`:
+- `resolveFlagValue()` - String/number flag with optional prompt
+- `resolveFlagFile()` - File/stdin resolution with optional prompt
+- `resolveFlagBoolean()` - Boolean flag with optional prompt and --force handling
+
+All commands use these instead of reading `this.flags` directly.
+
+### 5. **Progress and Rate Limiting**
+
+- Integrated `Spinner` for TTY feedback
+- Rate-limit listener integration (no special per-command code needed)
+- Rate-limit countdown displayed in spinner during waits
+- Safe for piped output (spinner only on TTY)
+
+## Examples of Using These Patterns
+
+### Adding a New Simple Import (e.g., hypothetical "groups")
+
+1. Create entity-specific importer: `src/lib/import/importers/group.ts`
+   - Export `createGroupImporter()` and `toGroupItem()`
+2. Add `buildImporter('group', ...)` overload to `src/commands/shared/import-transports.service.ts`
+3. Create command: `src/commands/groups/import/import.command.ts`
+   ```typescript
+   export default class GroupsImport extends ImportBaseCommand<typeof GroupsImport> {
+     static description = 'Import groups...'
+     static flags = {...importFlags}
+     async run(): Promise<GenericImportSummary> {
+       const def = buildImporter('group', this.profile.token, this.profile.hubId)
+       return this.runImport({def, entityNoun: 'group'})
+     }
+   }
+   ```
+
+### Adding Dependency Export to an Existing Export Command
+
+1. Change base class to `ExportBaseCommand`
+2. Spread `dependencyExportFlags` into static flags
+3. Add logic to extract entity seeds (using `entitySeeds()` or custom extraction)
+4. Call `exportDependencies()` when `--with-dependencies` is set
+
+## Files to Review
+
+**High-Level Architecture:**
+- [src/base-commands/import-base-command.ts](src/base-commands/import-base-command.ts) - Import command framework
+- [src/base-commands/export-base-command.ts](src/base-commands/export-base-command.ts) - Export command framework
+- [src/commands/shared/import-transports.service.ts](src/commands/shared/import-transports.service.ts) - Importer factory
+
+**Engine & Orchestration:**
+- [src/lib/import/importer.ts](src/lib/import/importer.ts) - Type system
+- [src/lib/import/engine.ts](src/lib/import/engine.ts) - Decision and apply logic
+- [src/lib/import/orchestrate.ts](src/lib/import/orchestrate.ts) - Multi-stage orchestration
+
+**Dependency System:**
+- [src/lib/dependencies/entity-kinds.ts](src/lib/dependencies/entity-kinds.ts) - Kind resolution
+- [src/lib/dependencies/extract-references.ts](src/lib/dependencies/extract-references.ts) - Reference extraction
+- [src/lib/dependencies/resolve-dependencies.ts](src/lib/dependencies/resolve-dependencies.ts) - Fetching
+- [src/lib/dependencies/dependency-writer.ts](src/lib/dependencies/dependency-writer.ts) - Writing to disk
+
+**Example Commands:**
+- [src/commands/flows/import/import.command.ts](src/commands/flows/import/import.command.ts) - Complex import with deps
+- [src/commands/audiences/import/import.command.ts](src/commands/audiences/import/import.command.ts) - Simple import
+- [src/commands/flows/export/export.command.ts](src/commands/flows/export/export.command.ts) - Export with deps
+- [src/commands/brands/export/export.command.ts](src/commands/brands/export/export.command.ts) - Simpler export with deps
+
+**Utilities:**
+- [src/lib/import/progress-loop.ts](src/lib/import/progress-loop.ts) - Progress tracking
+- [src/lib/import/id-map.ts](src/lib/import/id-map.ts) - ID remapping
+- [src/lib/import/rewrite-references.ts](src/lib/import/rewrite-references.ts) - Reference rewriting
+- [src/lib/export.ts](src/lib/export.ts) - Export formatting

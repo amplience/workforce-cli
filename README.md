@@ -1041,21 +1041,17 @@ Fields that already have a value (non-`writeOnly`, or `writeOnly` fields that we
 
 Import extension instances into the hub assigned to the default profile from a file produced by `workforce extensions instances export`. The file may be either a JSON array of instances (`--output json`) or newline-delimited JSON (`.jsonl`, the default export format).
 
-**Label-based matching** — `label` is the key used to determine whether an entity already exists in the target hub. When an instance, extension, or release with the same label is found it is updated; when none is found a new one is created. IDs are not used for matching because they are not stable across hubs.
+**Matching** — an instance is matched against the hub's existing instances by its **extension id together with its label** (a label is only unique within an extension). When a match is found the instance is updated; otherwise a new instance is created **using the extension id and extension release id exactly as they appear in the import file**. (Use `--with-dependencies` to also bring the extension and release across and remap those ids — see below.)
 
-**Ambiguous instances are skipped** — because instances are matched by label, a label must be unambiguous. An instance is **skipped** (with its dependencies) when:
+**Ambiguous instances are skipped** — an instance is **skipped** when its (extension id + label) appears more than once **in the import file**, or matches more than one **existing** instance on the hub; in either case there is no single instance to act on. Instances are processed in ascending release `createdDate` order (oldest first).
 
-- its `label` appears more than once **in the import file**, or more than once **among the hub's existing instances** — in either case there is no single instance to match against; or
-- the extension it references appears with the **same label but a different id** elsewhere in the import file. Instances legitimately share an extension (same label _and_ id), so that case is fine; a label pointing at conflicting ids cannot be resolved, so those instances are skipped.
+Without `--with-dependencies` (the default), only the instances themselves are created or updated — their extension and release are **not** touched, and the extension id / release id from the import file are used as-is.
 
-Without `--with-dependencies` (the default), every extension and release referenced in the file must already exist in the target hub (matched by label). When an extension or release is not found, the corresponding instance is skipped with a message pointing you to `--with-dependencies`.
+With `--with-dependencies` you must also pass `--dependencies-dir <dir>` (the folder produced by `workforce extensions instances export --with-dependencies`). The command reads the referenced extensions and releases from that directory, creates or updates them on the target hub first, then rewrites each instance's extension and release ids to the target hub's ids before importing the instances:
 
-With `--with-dependencies`, the command resolves each instance's extension and release from the target hub (again by label) and creates or updates them as needed before creating or updating the instance:
-
-- An extension that does not exist is created; an existing extension is updated (label, description, url, icon, visibility synced from the export).
-- A release that does not exist is created; an existing release is updated. Releases are processed in ascending `createdDate` order (oldest first) so dependencies are always in place before they are needed.
-- Extensions and releases owned by another hub (organization-level or shared) are used as-is and never modified.
-- If a release has no source files in the export it cannot be created — the instance is skipped for that release. Re-export with source files included to avoid this.
+- An extension that does not exist is created; an existing one (matched by label) is updated. Extensions owned by another hub (organization-level or shared) are used as-is.
+- A release that does not exist is created; an existing one is updated. Releases with no source files in the export cannot be created and are skipped.
+- Only the extensions and releases actually referenced by the imported instances are imported (the directory is pruned to what is used).
 
 ```sh
 # Import instances from an NDJSON export (extensions and releases must already exist in the target hub)
@@ -1067,11 +1063,11 @@ workforce extensions instances import --file ./export.json
 # Preview the changes without making them
 workforce extensions instances import --file ./export.jsonl --dry-run
 
-# Create or update extensions and releases as well as instances
-workforce extensions instances import --file ./export.jsonl --with-dependencies
+# Create or update the instances' extensions and releases too, from a dependencies folder
+workforce extensions instances import --file ./export.jsonl --with-dependencies --dependencies-dir ./deps
 
 # Skip the confirmation prompt (for CI / scripts)
-workforce extensions instances import --file ./export.jsonl --with-dependencies --force
+workforce extensions instances import --file ./export.jsonl --with-dependencies --dependencies-dir ./deps --force
 
 # Append a detailed action log to a file
 workforce extensions instances import --file ./export.jsonl --log-file ./import.log
@@ -1083,13 +1079,14 @@ workforce extensions instances import --file ./export.jsonl 2> import.log
 workforce extensions instances import --file ./export.jsonl --force --json
 ```
 
-| Flag                  | Description                                                                         |
-| --------------------- | ----------------------------------------------------------------------------------- |
-| `--file`              | Path to a `.json`/`.jsonl` file, or the raw file contents, to import                |
-| `--with-dependencies` | Create or update each instance's extension and release if they do not already exist |
-| `--dry-run`           | Preview the changes without applying them                                           |
-| `--force`             | Skip the confirmation prompt                                                        |
-| `--log-file`          | Append the action log to this file, in addition to writing it to stderr             |
+| Flag                  | Description                                                                                                    |
+| --------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `--file`              | Path to a `.json`/`.jsonl` file, or the raw file contents, to import                                           |
+| `--with-dependencies` | Also create or update each instance's extension and release, from `--dependencies-dir`                         |
+| `--dependencies-dir`  | Directory to read the instances' extension and release dependencies from (required with `--with-dependencies`) |
+| `--dry-run`           | Preview the changes without applying them                                                                      |
+| `--force`             | Skip the confirmation prompt                                                                                   |
+| `--log-file`          | Append the action log to this file, in addition to writing it to stderr                                        |
 
 > **Before importing:** ensure any `{{WORKFORCE_CLI_ENV_SECRET:...}}` placeholders in the export file have been replaced with real secret values. See [Secret env var placeholders](#secret-env-var-placeholders) above.
 
@@ -1229,9 +1226,40 @@ workforce custom-templates export > export.jsonl
 workforce custom-templates export --output json > export.json
 ```
 
-| Flag       | Description                                 |
-| ---------- | ------------------------------------------- |
-| `--output` | Output format: `ndjson` (default) or `json` |
+| Flag        | Description                                   |
+| ----------- | --------------------------------------------- |
+| `--output`  | Output format: `ndjson` (default) or `json`   |
+| `--profile` | Profile to use instead of the default profile |
+
+#### Exporting custom template dependencies
+
+Custom templates can reference AI models. To move templates between hubs you also need the AI models they depend on. Pass `--with-dependencies` to export the AI models alongside the templates.
+
+The templates themselves are still written to stdout (honouring `--output`). The dependencies are written to the directory given by `--dependencies-outdir` (required when `--with-dependencies` is set), one file per entity type:
+
+```
+<dependencies-outdir>/
+  ai-models.jsonl                # AI models referenced by the exported templates
+```
+
+Only the entity types actually referenced by the exported templates produce a file. Each referenced entity is written once, even when several templates use it. The output directory must be empty or not yet exist.
+
+AI models are exported as their per-hub configuration (`{id, label, enabled}`), since models cannot be created or removed on a hub — only enabled or disabled.
+
+```sh
+# Export templates to a file and their AI models to ./deps
+workforce custom-templates export --with-dependencies --dependencies-outdir ./deps > export.jsonl
+
+# Same, as JSON arrays
+workforce custom-templates export --with-dependencies --dependencies-outdir ./deps --output json > export.json
+```
+
+| Flag                    | Description                                                                        |
+| ----------------------- | ---------------------------------------------------------------------------------- |
+| `--output`              | Output format: `ndjson` (default) or `json`                                        |
+| `--with-dependencies`   | Also export the AI models each template depends on, into `--dependencies-outdir`   |
+| `--dependencies-outdir` | Directory to write template dependencies to (required with `--with-dependencies`) |
+| `--profile`             | Profile to use instead of the default profile                                     |
 
 ### `workforce custom-templates import`
 
@@ -1239,38 +1267,42 @@ Import custom templates into the hub assigned to the default profile from a file
 
 Templates are matched by **label** rather than by id, because template ids are not stable across hubs. For each template in the file, an existing hub-specific template with the same label is **updated in place**; otherwise a new template is **created**.
 
-Because templates are matched by `label`, a label must be unambiguous to be imported. A template is **skipped** (never created or updated) when its `label` appears more than once **in the import file** or more than once **among the hub's existing hub-specific templates** — in either case there is no single template to match against. Each skipped template still counts towards the `skipped` total in the summary.
+Because templates are matched by `label`, a label must be unambiguous to be imported. A template is **skipped** (never created or updated) when its `label` appears more than once **in the import file** or more than once **among the hub's existing hub-specific templates** — in either case there is no single template to match against.
 
-`--file` accepts either a path to a `.json`/`.jsonl` file or the raw file contents themselves. The value is treated as a path when it resolves to a file on disk; otherwise it is parsed directly as the file contents. Progress is reported per template with a running percentage, followed by a summary of how many templates were created, updated, skipped and failed. Pass `--dry-run` to preview the changes without applying them.
+`--file` accepts either a path to a `.json`/`.jsonl` file or the raw file contents themselves. The value is treated as a path when it resolves to a file on disk; otherwise it is parsed directly as the file contents. Progress is reported per template, followed by a summary of how many templates were created, updated, skipped and failed.
 
-Omit `--file` to be prompted for the path. Before importing you are asked to confirm how many templates will be created, updated and skipped; pass `--force` to skip this confirmation. Supports `--json` for machine-readable output of the import summary.
+Pass `--with-dependencies` together with `--dependencies-dir <dir>` to also import the AI models each template depends on — the folder produced by `workforce custom-templates export --with-dependencies`. AI models are matched by id and their enabled/disabled state is applied.
+
+Pass `--dry-run` to preview the changes without applying them. Before importing you are asked to confirm; pass `--force` to skip this confirmation. Supports `--json` for machine-readable output of the import summary.
+
+Omit `--file` to be prompted for the path.
 
 ```sh
 # Import templates from an NDJSON export
-workforce custom-templates import --file ./export.jsonl
-
-# Preview the changes without applying them
-workforce custom-templates import --file ./export.jsonl --dry-run
-
-# Import without the confirmation prompt (for CI / scripts)
-workforce custom-templates import --file ./export.jsonl --force
-
-# Append a detailed action log to a file
 workforce custom-templates import --file ./export.jsonl --log-file ./import.log
 
-# Machine-readable JSON summary
-workforce custom-templates import --file ./export.jsonl --force --json
+# Import templates with their AI models
+workforce custom-templates import --file ./export.jsonl --with-dependencies --dependencies-dir ./deps --log-file ./import.log
+
+# Preview the changes without applying them
+workforce custom-templates import --file ./export.jsonl --dry-run --log-file ./import.log
+
+# Import without the confirmation prompt (for CI / scripts)
+workforce custom-templates import --file ./export.jsonl --force --log-file ./import.log
 
 # Interactive (prompts for the file path or contents)
-workforce custom-templates import
+workforce custom-templates import --log-file ./import.log
 ```
 
-| Flag         | Alias | Description                                                             |
-| ------------ | ----- | ----------------------------------------------------------------------- |
-| `--file`     | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import    |
-| `--dry-run`  |       | Preview the changes without applying them                               |
-| `--force`    | `-f`  | Skip the confirmation prompt                                            |
-| `--log-file` |       | Append the action log to this file, in addition to writing it to stderr |
+| Flag                  | Alias | Description                                                                             |
+| --------------------- | ----- | --------------------------------------------------------------------------------------- |
+| `--file`              | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import                   |
+| `--with-dependencies` |       | Apply the AI model configurations referenced by the templates on the target hub         |
+| `--dependencies-dir`  |       | Directory to read template dependencies from (required with `--with-dependencies`)    |
+| `--dry-run`           |       | Preview the changes without applying them                                              |
+| `--log-file`          |       | Append the action log to this file, in addition to writing it to stderr                |
+| `--force`             | `-f`  | Skip the confirmation prompt                                                           |
+| `--profile`           |       | Profile to use instead of the default profile                                          |
 
 ---
 
@@ -1396,9 +1428,10 @@ workforce tones export > export.jsonl
 workforce tones export --output json > export.json
 ```
 
-| Flag       | Description                                 |
-| ---------- | ------------------------------------------- |
-| `--output` | Output format: `ndjson` (default) or `json` |
+| Flag        | Description                                   |
+| ----------- | --------------------------------------------- |
+| `--output`  | Output format: `ndjson` (default) or `json`   |
+| `--profile` | Profile to use instead of the default profile |
 
 ### `workforce tones import`
 
@@ -1406,42 +1439,41 @@ Import tones of voice into the hub assigned to the default profile from a file p
 
 `--file` accepts either a path to a `.json`/`.jsonl` file or the raw file contents themselves. The value is treated as a path when it resolves to a file on disk; otherwise it is parsed directly as the file contents. This lets you pipe or paste an export inline without writing it to a file first.
 
-The command loops through each tone and either creates a new tone or, when a tone with the same `label` already exists on the hub, updates it. Existing tones are only updated when `--replace` is set; otherwise they are skipped.
+The command loops through each tone and either creates a new tone or, when a tone with the same `label` already exists on the hub, updates it in place.
 
-Because tones are matched by `label`, a label must be unambiguous to be imported. A tone is **skipped** (never created or updated) when its `label` appears more than once **in the import file** or more than once **among the hub's existing tones** — in either case there is no single tone to match against. Each skipped tone still counts towards the `skipped` total in the summary. Progress is reported per tone with a running percentage and the current action, followed by a summary of how many tones were created, updated, skipped and failed.
+Because tones are matched by `label`, a label must be unambiguous to be imported. A tone is **skipped** (never created or updated) when its `label` appears more than once **in the import file** or more than once **among the hub's existing tones** — in either case there is no single tone to match against.
 
-Omit `--file` to be prompted for the path, and omit `--replace` / `--no-replace` to be prompted whether existing tones should be replaced. Before importing, you are asked to confirm how many tones will be created and updated; pass `--force` to skip this confirmation. Pass `--dry-run` to preview the outcome without making any changes. Supports `--json` for machine-readable output of the import summary.
+Progress is reported per tone, followed by a summary of how many tones were created, updated, skipped and failed. Pass `--dry-run` to preview the outcome without making any changes. Before importing, you are asked to confirm; pass `--force` to skip this confirmation. Supports `--json` for machine-readable output of the import summary.
+
+Omit `--file` to be prompted for the path.
 
 ```sh
-# Import tones from an NDJSON export, skipping any that already exist
-workforce tones import --file ./export.jsonl
+# Import tones from an NDJSON export (existing tones are updated in place)
+workforce tones import --file ./export.jsonl --log-file ./import.log
 
 # Import tones from a JSON array export
-workforce tones import --file ./export.json
+workforce tones import --file ./export.json --log-file ./import.log
 
 # Import tones by piping the file contents instead of passing a path
-cat ./export.jsonl | workforce tones import --file -
-
-# Import tones, replacing any that already exist
-workforce tones import --file ./export.jsonl --replace
+cat ./export.jsonl | workforce tones import --file - --log-file ./import.log
 
 # Preview the import without making any changes
-workforce tones import --file ./export.jsonl --dry-run
+workforce tones import --file ./export.jsonl --dry-run --log-file ./import.log
 
 # Import tones without the confirmation prompt
-workforce tones import --file ./export.jsonl --replace --force
+workforce tones import --file ./export.jsonl --force --log-file ./import.log
 
-# Interactive (prompts for the file path or contents and whether to replace existing tones)
-workforce tones import
+# Interactive (prompts for the file path or contents)
+workforce tones import --log-file ./import.log
 ```
 
-| Flag         | Alias | Description                                                                   |
-| ------------ | ----- | ----------------------------------------------------------------------------- |
-| `--file`     | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents                     |
-| `--replace`  | `-r`  | Replace tones that already exist on the hub (use `--no-replace` to keep them) |
-| `--dry-run`  |       | Preview the changes without applying them                                     |
-| `--force`    | `-f`  | Skip the confirmation prompt                                                  |
-| `--log-file` |       | Append the action log to this file, in addition to stderr                     |
+| Flag         | Alias | Description                                                             |
+| ------------ | ----- | ----------------------------------------------------------------------- |
+| `--file`     | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents              |
+| `--dry-run`  |       | Preview the changes without applying them                               |
+| `--force`    | `-f`  | Skip the confirmation prompt                                            |
+| `--log-file` |       | Append the action log to this file, in addition to writing it to stderr |
+| `--profile`  |       | Profile to use instead of the default profile                           |
 
 ---
 
@@ -1546,7 +1578,7 @@ workforce brands delete
 
 ### `workforce brands export`
 
-Export all brands on the hub assigned to the default profile. Each brand's tone of voice (if assigned) is embedded in the export, so an import can recreate a missing tone with `--with-dependencies` without a separate export. Outputs newline-delimited JSON (one brand per line) by default, or a single JSON array with `--output json`. Redirect the output to save it to a file.
+Export all brands on the hub assigned to the default profile. Outputs newline-delimited JSON (one brand per line) by default, or a single JSON array with `--output json`. Redirect the output to save it to a file.
 
 ```sh
 # Export all brands as newline-delimited JSON
@@ -1562,9 +1594,38 @@ workforce brands export > export.jsonl
 workforce brands export --output json > export.json
 ```
 
-| Flag       | Description                                 |
-| ---------- | ------------------------------------------- |
-| `--output` | Output format: `ndjson` (default) or `json` |
+| Flag        | Description                                   |
+| ----------- | --------------------------------------------- |
+| `--output`  | Output format: `ndjson` (default) or `json`   |
+| `--profile` | Profile to use instead of the default profile |
+
+#### Exporting brand dependencies
+
+Brands reference tones of voice by id. To move brands between hubs you also need the tones they depend on. Pass `--with-dependencies` to export the tones alongside the brands.
+
+The brands themselves are still written to stdout (honouring `--output`). The dependencies are written to the directory given by `--dependencies-outdir` (required when `--with-dependencies` is set), one file per entity type:
+
+```
+<dependencies-outdir>/
+  tones.jsonl                    # Tones of voice referenced by the exported brands
+```
+
+Only the entity types actually referenced by the exported brands produce a file. Each referenced entity is written once, even when several brands use it. The output directory must be empty or not yet exist.
+
+```sh
+# Export brands to a file and their tones to ./deps
+workforce brands export --with-dependencies --dependencies-outdir ./deps > export.jsonl
+
+# Same, as JSON arrays
+workforce brands export --with-dependencies --dependencies-outdir ./deps --output json > export.json
+```
+
+| Flag                    | Description                                                                   |
+| ----------------------- | ----------------------------------------------------------------------------- |
+| `--output`              | Output format: `ndjson` (default) or `json`                                   |
+| `--with-dependencies`   | Also export the tones each brand depends on, into `--dependencies-outdir`     |
+| `--dependencies-outdir` | Directory to write brand dependencies to (required with `--with-dependencies`)|
+| `--profile`             | Profile to use instead of the default profile                                 |
 
 ### `workforce brands import`
 
@@ -1572,37 +1633,45 @@ Import brands into the hub assigned to the default profile from a file produced 
 
 Brands are matched by **label** rather than by id, because brand ids are not stable across hubs. For each brand in the file, an existing brand with the same label is **updated in place**; otherwise a new brand is **created**.
 
-Because brands are matched by `label`, a label must be unambiguous to be imported. A brand is **skipped** (never created or updated) when its `label` appears more than once **in the import file** or more than once **among the hub's existing brands** — in either case there is no single brand to match against. Each skipped brand still counts towards the `skipped` total in the summary.
+Because brands are matched by `label`, a label must be unambiguous to be imported. A brand is **skipped** (never created or updated) when its `label` appears more than once **in the import file** or more than once **among the hub's existing brands** — in either case there is no single brand to match against.
 
-Each brand's tone of voice, if any, is also matched by label. Pass `--with-dependencies` to bring the brands' tones across too: any referenced tone that does not already exist on the target hub is **created** (using the tone's embedded label and description), and any that does exist is **updated** to match. Without `--with-dependencies` the tone is ignored — the brand is imported without changing or linking a tone.
+`--file` accepts either a path to a `.json`/`.jsonl` file or the raw file contents themselves. Progress is reported per brand, followed by a summary of how many brands were created, updated, skipped and failed.
 
-When `--with-dependencies` is set, a tone must be unambiguous to be applied. A brand is **skipped** when its tone's `label` is ambiguous — either it appears in the import file against more than one tone **id** (the same id repeated is fine, since several brands can share one tone), or more than one existing tone on the hub shares that label. In either case there is no single tone to create or update, so the brand is skipped and counts towards the `skipped` total. Without `--with-dependencies` this check does not apply, because the tone is ignored.
+Pass `--with-dependencies` together with `--dependencies-dir <dir>` to also import the tones each brand depends on — the folder produced by `workforce brands export --with-dependencies`. Tones are matched by label and created if missing or updated if they already exist.
 
-`--file` accepts either a path to a `.json`/`.jsonl` file or the raw file contents themselves. Progress is reported per brand with a running percentage, followed by a summary of how many brands were created, updated, skipped and failed (and how many tones were created and updated, when `--with-dependencies` is used). Pass `--dry-run` to preview the changes without applying them.
+Pass `--dry-run` to preview the changes without applying them. Before importing you are asked to confirm; pass `--force` to skip this confirmation. Supports `--json` for machine-readable output of the import summary.
 
-Omit `--file` to be prompted for the path. Before importing you are asked to confirm how many brands will be created, updated and skipped; pass `--force` to skip this confirmation. Supports `--json` for machine-readable output of the import summary.
+Omit `--file` to be prompted for the path.
 
 ```sh
 # Import brands from an NDJSON export
-workforce brands import --file ./export.jsonl
+workforce brands import --file ./export.jsonl --log-file ./import.log
 
-# Import brands, creating any missing tones of voice they reference
-workforce brands import --file ./export.jsonl --with-dependencies
+# Import brands from a JSON array export
+workforce brands import --file ./export.json --log-file ./import.log
+
+# Import brands with their tones of voice
+workforce brands import --file ./export.jsonl --with-dependencies --dependencies-dir ./deps --log-file ./import.log
 
 # Preview the changes without applying them
-workforce brands import --file ./export.jsonl --dry-run
+workforce brands import --file ./export.jsonl --dry-run --log-file ./import.log
 
 # Import without the confirmation prompt (for CI / scripts)
-workforce brands import --file ./export.jsonl --force
+workforce brands import --file ./export.jsonl --force --log-file ./import.log
+
+# Interactive (prompts for the file path or contents)
+workforce brands import --log-file ./import.log
 ```
 
 | Flag                  | Alias | Description                                                                    |
 | --------------------- | ----- | ------------------------------------------------------------------------------ |
 | `--file`              | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import           |
 | `--with-dependencies` |       | Create or update the tones of voice referenced by the brands on the target hub |
+| `--dependencies-dir`  |       | Directory to read brand dependencies from (required with `--with-dependencies`)|
 | `--dry-run`           |       | Preview the changes without applying them                                      |
-| `--force`             | `-f`  | Skip the confirmation prompt                                                   |
 | `--log-file`          |       | Append the action log to this file, in addition to writing it to stderr        |
+| `--force`             | `-f`  | Skip the confirmation prompt                                                   |
+| `--profile`           |       | Profile to use instead of the default profile                                  |
 
 ---
 
@@ -1679,7 +1748,7 @@ workforce ai-models export > models.jsonl
 
 ### `workforce ai-models import`
 
-Import AI model configurations into the hub assigned to the default profile. Only the enabled state of each model is applied — models are never created or removed. Models are matched by `id` (stable across hubs); a configuration whose `id` is not present on the hub is reported as a failure. Prompts for confirmation unless `--force` is passed.
+Import AI model configurations into the hub assigned to the default profile. Only the enabled state of each model is applied — models are never created or removed. Models are matched by `id` (stable across hubs); a configuration whose `id` is not present on the hub is skipped (with a reason). Prompts for confirmation unless `--force` is passed.
 
 The input may be a `.json` array or newline-delimited `.jsonl` file (each entry needs a string `id` and a boolean `enabled`), passed with `--file`, or piped via `--file -`.
 
@@ -1855,30 +1924,32 @@ Import audiences into the hub assigned to the default profile from a file produc
 
 Audiences are matched by **label** rather than by id, because audience ids are not stable across hubs. For each audience in the file, an existing audience with the same label is **updated in place**; otherwise a new audience is **created**.
 
-Because audiences are matched by `label`, a label must be unambiguous to be imported. An audience is **skipped** (never created or updated) when its `label` appears more than once **in the import file** or more than once **among the hub's existing audiences** — in either case there is no single audience to match against. Each skipped audience still counts towards the `skipped` total in the summary.
+Because audiences are matched by `label`, a label must be unambiguous to be imported. An audience is **skipped** (never created or updated) when its `label` appears more than once **in the import file** or more than once **among the hub's existing audiences** — in either case there is no single audience to match against.
 
-`--file` accepts either a path to a `.json`/`.jsonl` file or the raw file contents themselves. The value is treated as a path when it resolves to a file on disk; otherwise it is parsed directly as the file contents. Progress is reported per audience with a running percentage, followed by a summary of how many audiences were created, updated, skipped and failed. Pass `--dry-run` to preview the changes without applying them.
+`--file` accepts either a path to a `.json`/`.jsonl` file or the raw file contents themselves. The value is treated as a path when it resolves to a file on disk; otherwise it is parsed directly as the file contents. Progress is reported per audience, followed by a summary of how many audiences were created, updated, skipped and failed.
 
-Omit `--file` to be prompted for the path. Before importing you are asked to confirm how many audiences will be imported into which hub; pass `--force` to skip this confirmation. Supports `--json` for machine-readable output of the import summary.
+Pass `--dry-run` to preview the changes without applying them. Before importing you are asked to confirm; pass `--force` to skip this confirmation. Supports `--json` for machine-readable output of the import summary.
+
+Omit `--file` to be prompted for the path.
 
 ```sh
 # Import audiences from an NDJSON export
-workforce audiences import --file ./export.jsonl
-
-# Preview the changes without applying them
-workforce audiences import --file ./export.jsonl --dry-run
-
-# Import without the confirmation prompt (for CI / scripts)
-workforce audiences import --file ./export.jsonl --force
-
-# Append a detailed action log to a file
 workforce audiences import --file ./export.jsonl --log-file ./import.log
 
+# Import audiences from a JSON array export
+workforce audiences import --file ./export.json --log-file ./import.log
+
+# Preview the changes without applying them
+workforce audiences import --file ./export.jsonl --dry-run --log-file ./import.log
+
+# Import without the confirmation prompt (for CI / scripts)
+workforce audiences import --file ./export.jsonl --force --log-file ./import.log
+
 # Machine-readable JSON summary
-workforce audiences import --file ./export.jsonl --force --json
+workforce audiences import --file ./export.jsonl --force --json --log-file ./import.log
 
 # Interactive (prompts for the file path or contents)
-workforce audiences import
+workforce audiences import --log-file ./import.log
 ```
 
 | Flag         | Alias | Description                                                             |
@@ -2077,44 +2148,40 @@ Import webhooks into the hub assigned to the default profile from a file produce
 
 `--file` accepts either a path to a `.json`/`.jsonl` file or the raw file contents themselves. The value is treated as a path when it resolves to a file on disk; otherwise it is parsed directly as the file contents.
 
-The command loops through each webhook and either creates a new webhook or, when a webhook with the same `label` already exists on the hub, updates it. Existing webhooks are only updated when `--replace` is set; otherwise they are skipped.
+The command loops through each webhook and either creates a new webhook or, when a webhook with the same `label` already exists on the hub, updates it in place.
 
 Because webhooks are matched by `label`, a label must be unambiguous to be imported. A webhook is **skipped** (never created or updated) when its `label` appears more than once **in the import file** or more than once **among the hub's existing webhooks** — in either case there is no single webhook to match against.
 
 If an HMAC webhook's `secret` is still the `{{WORKFORCE_CLI_WEBHOOK_SECRET:...}}` placeholder inserted by `export` (i.e. it was not replaced with a real secret before importing): updating an existing webhook leaves its current secret untouched, but creating a new webhook fails, since a real secret must be supplied to create one.
 
-Progress is reported per webhook with a running percentage and the current action, followed by a summary of how many webhooks were created, updated, skipped and failed. Omit `--file` to be prompted for the path, and omit `--replace` / `--no-replace` to be prompted whether existing webhooks should be replaced. Before importing, you are asked to confirm how many webhooks will be created and updated; pass `--force` to skip this confirmation. Pass `--dry-run` to preview the outcome without making any changes. Supports `--json` for machine-readable output of the import summary.
+Progress is reported per webhook with a running percentage and the current action, followed by a summary of how many webhooks were created, updated, skipped and failed. Omit `--file` to be prompted for the path. Before importing, you are asked to confirm how many webhooks will be created and updated; pass `--force` to skip this confirmation. Pass `--dry-run` to preview the outcome without making any changes. Supports `--json` for machine-readable output of the import summary.
 
 ```sh
-# Import webhooks from an NDJSON export, skipping any that already exist
+# Import webhooks from an NDJSON export (existing webhooks are updated in place)
 workforce webhooks import --file ./export.jsonl
 
 # Import webhooks from a JSON array export
 workforce webhooks import --file ./export.json
 
-# Import webhooks, replacing any that already exist
-workforce webhooks import --file ./export.jsonl --replace
-
 # Preview the import without making any changes
 workforce webhooks import --file ./export.jsonl --dry-run
 
 # Import webhooks without the confirmation prompt
-workforce webhooks import --file ./export.jsonl --replace --force
+workforce webhooks import --file ./export.jsonl --force
 
 # Append a detailed action log to a file
 workforce webhooks import --file ./export.jsonl --log-file ./import.log
 
-# Interactive (prompts for the file path or contents and whether to replace existing webhooks)
+# Interactive (prompts for the file path or contents)
 workforce webhooks import
 ```
 
-| Flag         | Alias | Description                                                                      |
-| ------------ | ----- | -------------------------------------------------------------------------------- |
-| `--file`     | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import             |
-| `--replace`  | `-r`  | Replace webhooks that already exist on the hub (use `--no-replace` to keep them) |
-| `--dry-run`  |       | Preview the changes without applying them                                        |
-| `--force`    | `-f`  | Skip the confirmation prompt                                                     |
-| `--log-file` |       | Append the action log to this file, in addition to stderr                        |
+| Flag         | Alias | Description                                                          |
+| ------------ | ----- | -------------------------------------------------------------------- |
+| `--file`     | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import |
+| `--dry-run`  |       | Preview the changes without applying them                            |
+| `--force`    | `-f`  | Skip the confirmation prompt                                         |
+| `--log-file` |       | Append the action log to this file, in addition to stderr            |
 
 ---
 

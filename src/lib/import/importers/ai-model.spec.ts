@@ -1,0 +1,59 @@
+import {describe, expect, it, vi} from 'vitest'
+
+import type {AIModel} from '../../../types/ai-models.js'
+
+import {emptyCounts} from '../counts.js'
+import {buildExistingIndex, importItem} from '../engine.js'
+import {createAiModelImporter} from './ai-model.js'
+import {ctx, noopTransport} from './importer-test-utils.js'
+
+const aiModel = (id: string, enabled: boolean): AIModel => ({enabled, id}) as AIModel
+const retiredAiModel = (id: string, enabled: boolean): AIModel =>
+  ({enabled, id, lifecycle: {retirementDate: null, stage: 'RETIRED'}}) as AIModel
+
+describe('ai-model importer', () => {
+  it('updates when the enabled state differs', async () => {
+    const update = vi.fn(async () => aiModel('m1', true))
+    const def = createAiModelImporter({...noopTransport(), update}, 'hub-1', () => [])
+    const index = buildExistingIndex([aiModel('m1', false)], (m) => m.id)
+
+    const outcome = await importItem(def, {enabled: true, id: 'm1'}, ctx(index), emptyCounts())
+
+    expect(outcome.action).toEqual('updated')
+    expect(update).toHaveBeenCalledWith({enabled: true, hubId: 'hub-1', id: 'm1'})
+  })
+
+  it('reuses when the enabled state already matches', async () => {
+    const update = vi.fn()
+    const def = createAiModelImporter({...noopTransport(), update}, 'hub-1', () => [])
+    const index = buildExistingIndex([aiModel('m1', true)], (m) => m.id)
+
+    const outcome = await importItem(def, {enabled: true, id: 'm1'}, ctx(index), emptyCounts())
+
+    expect(outcome.action).toEqual('skipped')
+    expect(outcome.reason).toContain('already enabled')
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('skips a model that is not on the hub', async () => {
+    const def = createAiModelImporter(noopTransport(), 'hub-1', () => [])
+    const index = buildExistingIndex<AIModel>([], (m) => m.id)
+
+    const outcome = await importItem(def, {enabled: true, id: 'missing'}, ctx(index), emptyCounts())
+
+    expect(outcome.action).toEqual('skipped')
+    expect(outcome.reason).toContain('not available')
+  })
+
+  it('skips a RETIRED model even when its enabled state already matches', async () => {
+    const update = vi.fn()
+    const def = createAiModelImporter({...noopTransport(), update}, 'hub-1', () => [])
+    const index = buildExistingIndex([retiredAiModel('m1', true)], (m) => m.id)
+
+    const outcome = await importItem(def, {enabled: true, id: 'm1'}, ctx(index), emptyCounts())
+
+    expect(outcome.action).toEqual('skipped')
+    expect(outcome.reason).toContain('deprecated')
+    expect(update).not.toHaveBeenCalled()
+  })
+})
