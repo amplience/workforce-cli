@@ -4,10 +4,6 @@ import type {ExportedExtensionInstance} from '../../../../types/extensions.js'
 
 import {applyWriteOnlyPlaceholders, fetchExtensionInstancesForExport} from './export.service.js'
 
-// A literal backslash, built from a char code rather than a `'\\'` literal, to keep expected
-// values readable without `unicorn/prefer-string-raw` flagging escape sequences.
-const BACKSLASH = String.fromCodePoint(92)
-
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -130,14 +126,14 @@ describe('export service', () => {
       })
     })
 
-    it('escapes a colon in a label so it cannot merge with a neighbouring segment', () => {
+    it('percent-encodes a colon in a label so it cannot merge with a neighbouring segment', () => {
       const result = applyWriteOnlyPlaceholders(
         {},
         {properties: {API_KEY: {writeOnly: true}}},
         {extensionLabel: 'DC: Dynamic Content', instanceLabel: 'My Instance', releaseLabel: 'v1.0.0'},
       )
       expect(result).toEqual({
-        API_KEY: `{{WORKFORCE_CLI:EXTENSIONS:DC${BACKSLASH}: Dynamic Content:v1.0.0:My Instance:API_KEY}}`,
+        API_KEY: '{{WORKFORCE_CLI:EXTENSIONS:DC%3A Dynamic Content:v1.0.0:My Instance:API_KEY}}',
       })
     })
   })

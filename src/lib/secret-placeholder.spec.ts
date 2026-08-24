@@ -2,10 +2,6 @@ import {describe, expect, it} from 'vitest'
 
 import {buildSecretPlaceholder, isSecretPlaceholder} from './secret-placeholder.js'
 
-// A literal backslash, built from a char code rather than a `'\\'` literal, to keep expected
-// values readable without `unicorn/prefer-string-raw` flagging escape sequences.
-const BACKSLASH = String.fromCodePoint(92)
-
 describe('secret-placeholder', () => {
   describe('buildSecretPlaceholder', () => {
     it('builds a placeholder scoped by entity and segments', () => {
@@ -20,15 +16,15 @@ describe('secret-placeholder', () => {
       ).toBe('{{WORKFORCE_CLI:EXTENSIONS:Amplience Dynamic Content:v1.0.0:DC (V1.0.0):PAT_TOKEN}}')
     })
 
-    it('escapes colons in a segment so they cannot be mistaken for the delimiter', () => {
+    it('percent-encodes colons in a segment so they cannot be mistaken for the delimiter', () => {
       expect(buildSecretPlaceholder('WEBHOOKS', 'My: Webhook', 'SECRET')).toBe(
-        `{{WORKFORCE_CLI:WEBHOOKS:My${BACKSLASH}: Webhook:SECRET}}`,
+        '{{WORKFORCE_CLI:WEBHOOKS:My%3A Webhook:SECRET}}',
       )
     })
 
-    it('escapes a literal backslash so an escaped colon cannot be forged', () => {
-      expect(buildSecretPlaceholder('WEBHOOKS', `My${BACKSLASH}: Webhook`, 'SECRET')).toBe(
-        `{{WORKFORCE_CLI:WEBHOOKS:My${BACKSLASH.repeat(3)}: Webhook:SECRET}}`,
+    it('percent-encodes a literal percent sign so an encoded colon cannot be forged', () => {
+      expect(buildSecretPlaceholder('WEBHOOKS', 'My%3A Webhook', 'SECRET')).toBe(
+        '{{WORKFORCE_CLI:WEBHOOKS:My%253A Webhook:SECRET}}',
       )
     })
   })

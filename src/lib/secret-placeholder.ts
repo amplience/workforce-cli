@@ -1,13 +1,11 @@
 const PLACEHOLDER_PREFIX = 'WORKFORCE_CLI'
 
-// Built from a char code, not a literal, so the escape sequences below aren't string literals
-// that `unicorn/prefer-string-raw` would flag (a lone backslash can't be written as a raw string).
-const BACKSLASH = String.fromCodePoint(92)
-
-// Escape the segment delimiter itself first so a label containing a literal `\:` cannot be
-// mistaken for an escaped colon once the real colons are escaped below.
+// Percent-encode rather than backslash-escape: a literal `\:` is not a valid JSON escape
+// sequence, so writing one directly into exported JSON would produce an unparsable file.
+// Encode `%` first so a literal `%3A` in a label can't be mistaken for an encoded colon once
+// the real colons are encoded below.
 function escapeSegment(segment: string): string {
-  return segment.replaceAll(BACKSLASH, BACKSLASH + BACKSLASH).replaceAll(':', BACKSLASH + ':')
+  return segment.replaceAll('%', '%25').replaceAll(':', '%3A')
 }
 
 /**
