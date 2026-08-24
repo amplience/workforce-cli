@@ -1,6 +1,8 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
 
-import {ApiError, createRateLimiter, describeRateLimitWait, graphqlRequest, setRateLimitListener} from './graphql.js'
+import {ApiError} from './api-error.js'
+import {graphqlRequest} from './graphql.js'
+import {setRateLimitListener} from './rate-limiter.js'
 
 const ENDPOINT = 'https://api.amplience.net/graphql'
 
@@ -257,80 +259,34 @@ describe('graphqlRequest', () => {
     await promise
 
     expect(listener).toHaveBeenCalledTimes(1)
-    expect(listener).toHaveBeenCalledWith({attempt: 0, waitMs: 1000})
+    expect(listener).toHaveBeenCalledWith({attempt: 0, maxRetries: 8, waitMs: 1000})
   })
 
-  describe('describeRateLimitWait', () => {
-    it('describes a proactive throttle wait', () => {
-      const message = describeRateLimitWait({waitMs: 5000})
+  it('does not notify the rate-limit listener for a proactive wait below the threshold', async () => {
+    vi.useFakeTimers()
+    // Import fresh module instances so this test's rate-limiter usage doesn't
+    // leak into (or get polluted by) the shared singleton used elsewhere in this file.
+    vi.resetModules()
+    const freshGraphql = await import('./graphql.js')
+    const freshRateLimiter = await import('./rate-limiter.js')
 
-      expect(message(5)).toBe('Rate limit reached — resuming in 5s...')
-    })
+    const listener = vi.fn()
+    freshRateLimiter.setRateLimitListener(listener)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({json: async () => ({data: {ok: true}}), ok: true, status: 200, statusText: 'OK'}),
+    )
 
-    it('describes a 429 retry wait with the attempt number', () => {
-      const message = describeRateLimitWait({attempt: 1, waitMs: 2000})
+    // Exhaust the burst allowance so the next request is paced rather than immediate.
+    for (let i = 0; i < 30; i++) {
+      // eslint-disable-next-line no-await-in-loop
+      await freshGraphql.graphqlRequest('token', 'query', 'fetch hubs')
+    }
 
-      expect(message(2)).toBe('Rate limited by the API — retrying in 2s (attempt 2/5)...')
-    })
-  })
+    const pacedRequest = freshGraphql.graphqlRequest('token', 'query', 'fetch hubs')
+    await vi.advanceTimersByTimeAsync(3000)
+    await pacedRequest
 
-  describe('createRateLimiter', () => {
-    it('does not delay while under the limit', async () => {
-      const sleep = vi.fn(async () => {})
-      const onWait = vi.fn()
-      const limiter = createRateLimiter({maxRequests: 3, now: () => 0, sleep, windowMs: 1000})
-
-      await limiter.throttle(onWait)
-      await limiter.throttle(onWait)
-      await limiter.throttle(onWait)
-
-      expect(sleep).not.toHaveBeenCalled()
-      expect(onWait).not.toHaveBeenCalled()
-    })
-
-    it('waits for the window to free up before exceeding the limit', async () => {
-      // Requests are instant, so time only advances when the limiter sleeps.
-      let clock = 0
-      const sleep = vi.fn(async (ms: number) => {
-        clock += ms
-      })
-      const onWait = vi.fn()
-      const limiter = createRateLimiter({maxRequests: 2, now: () => clock, sleep, windowMs: 1000})
-
-      await limiter.throttle(onWait) // [0]
-      await limiter.throttle(onWait) // [0, 0]
-      await limiter.throttle(onWait) // limit hit -> wait out the full window
-
-      expect(sleep).toHaveBeenCalledTimes(1)
-      expect(sleep).toHaveBeenCalledWith(1000)
-      expect(onWait).toHaveBeenCalledTimes(1)
-      expect(onWait).toHaveBeenCalledWith(1000)
-    })
-
-    it('backs off exponentially after a 429 until the retry budget is spent', async () => {
-      const delays: number[] = []
-      const sleep = vi.fn(async (ms: number) => {
-        delays.push(ms)
-      })
-      const onWait = vi.fn()
-      const limiter = createRateLimiter({baseBackoffMs: 100, maxRequests: 60, maxRetries: 3, sleep, windowMs: 60_000})
-
-      expect(await limiter.handleRateLimited(0, onWait)).toBe(true)
-      expect(await limiter.handleRateLimited(1, onWait)).toBe(true)
-      expect(await limiter.handleRateLimited(2, onWait)).toBe(true)
-      expect(await limiter.handleRateLimited(3, onWait)).toBe(false)
-
-      expect(delays).toEqual([100, 200, 400])
-      expect(onWait.mock.calls).toEqual([[100], [200], [400]])
-    })
-
-    it('caps the 429 backoff at one window', async () => {
-      const sleep = vi.fn(async () => {})
-      const limiter = createRateLimiter({baseBackoffMs: 1000, maxRequests: 60, maxRetries: 10, sleep, windowMs: 3000})
-
-      await limiter.handleRateLimited(5) // 1000 * 2 ** 5 = 32000, capped to 3000
-
-      expect(sleep).toHaveBeenCalledWith(3000)
-    })
+    expect(listener).not.toHaveBeenCalled()
   })
 })

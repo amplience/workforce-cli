@@ -129,7 +129,7 @@ A command (or `BaseCommandWithProfile`) may override `catch()` to add a friendli
 
 ### ApiError structure and handling
 
-The `ApiError` class (from `src/lib/graphql.ts`) carries structured error information:
+The `ApiError` class (from `src/lib/api-error.ts`) carries structured error information:
 
 - **`type`**: One of `'network'`, `'http'`, `'graphql'`, or `'graphql-invalid-id'`
 - **`statusCode`** (optional): HTTP status code (e.g., `401`, `429`, `500`)
@@ -461,25 +461,34 @@ async run(): Promise<void> {
 
 The spinner is only displayed when stdout is a TTY (interactive terminal), making it safe for piped output and CI environments. Use `spinner.update()` to show progress without restarting, and always call `spinner.stop()` to clean up.
 
-The shared GraphQL rate limiter (`src/lib/graphql.ts`) fires a `RateLimitWait` event through `setRateLimitListener()`
-whenever a request is paused — either proactively throttling to stay under the API's requests-per-minute limit, or
-backing off after a 429 response. `graphql.ts` knows nothing about `Spinner`; whichever code currently owns a spinner
-(`withProgress()`, `forEachWithProgress()`, `orchestrate()`) registers a listener that calls `spinner.countdown(waitMs,
-describeRateLimitWait(wait))` and restores the previous listener once it stops owning the spinner. No per-command code
-is needed to get this for free.
+The shared GraphQL rate limiter (`src/lib/rate-limiter.ts`, wired up by `src/lib/graphql.ts`) fires a `RateLimitWait`
+event through `setRateLimitListener()` whenever a request backs off after a 429 response. `createRateLimiter()` is a
+generic, GraphQL-agnostic engine (reusable by any future rate-limited API client): it's burstable, so the first
+`burstRequests` requests fire back to back, then the remaining budget is paced evenly across the rest of the window,
+so long-running commands never stall for a full window like they would under a naive burst-then-stop limiter.
+`throttle()` enqueues its caller and a single internal `drainQueue()` releases queued callers one at a time, so
+concurrent callers queue up behind each other and get the same pacing as sequential callers instead of racing to
+compute their own slot. Proactive pacing converges to a steady sub-window cadence, so it never warrants interrupting
+the spinner — only 429 backoff does, via `handleRateLimited()`. The `RateLimitWait` payload carries the limiter's
+`maxRetries` alongside the attempt number, so `describeRateLimitWait()`'s message reflects the actual configured retry
+budget rather than a hardcoded default. `graphql.ts` knows nothing about `Spinner`; whichever code currently owns a
+spinner (`withProgress()`, `forEachWithProgress()`, `orchestrate()`) registers a listener that calls
+`spinner.countdown(waitMs, describeRateLimitWait(wait))` and restores the previous listener once it stops owning the
+spinner. No per-command code is needed to get this for free.
 
 ## Service layer patterns
 
 Extract complex data-fetching and business logic into `*.service.ts` files to keep commands thin and testable. Services should:
 
 - Handle API calls and data transformations
-- Throw `ApiError` from `src/lib/graphql.ts` for API failures (so `BaseCommand` can classify them)
+- Throw `ApiError` from `src/lib/api-error.ts` for API failures (so `BaseCommand` can classify them)
 - Be stateless functions rather than classes, unless managing lifecycle (e.g. pagination state)
 - Include comprehensive test coverage with mocked API calls
 
 ```ts
 // service.ts
-import {graphqlRequest, ApiError} from '../../../lib/graphql.js'
+import {ApiError} from '../../../lib/api-error.js'
+import {graphqlRequest} from '../../../lib/graphql.js'
 
 export async function fetchResources(token: string, hubId: string): Promise<Resource[]> {
   try {

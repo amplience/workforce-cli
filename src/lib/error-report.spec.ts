@@ -3,8 +3,8 @@ import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
 
+import {ApiError} from './api-error.js'
 import {formatErrorReport, getErrorLogPath, redactArgv, writeErrorReport} from './error-report.js'
-import {ApiError} from './graphql.js'
 
 describe('error-report', () => {
   describe('getErrorLogPath', () => {

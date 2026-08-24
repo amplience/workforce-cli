@@ -1,6 +1,6 @@
 import {BaseCommand} from '../../base-commands/base-command.js'
+import {ApiError} from '../../lib/api-error.js'
 import {getDefaultProfile, getProfile} from '../../lib/credentials.js'
-import {ApiError} from '../../lib/graphql.js'
 import {renderHub, renderUser, type WhoamiResult} from './whoami.presenter.js'
 import {fetchHubsWithOrganizations, fetchViewer} from './whoami.service.js'
 

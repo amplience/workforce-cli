@@ -1,6 +1,7 @@
 import type {FlowRun} from '../../../../types/flows.js'
 
-import {ApiError, graphqlRequest} from '../../../../lib/graphql.js'
+import {ApiError} from '../../../../lib/api-error.js'
+import {graphqlRequest} from '../../../../lib/graphql.js'
 
 const GET_CONTENT_FLOW_RUN_QUERY = `query GetContentFlowRun($id: ID!) {
   node(id: $id) {

@@ -1,16 +1,19 @@
+import {ApiError} from './api-error.js'
+import {createRateLimiter, notifyRateLimitListener} from './rate-limiter.js'
+
 const GRAPHQL_ENDPOINT = process.env.GRAPHQL_ENDPOINT ?? 'https://api.amplience.net/graphql'
 
 /** Maximum number of GraphQL requests the CLI may issue within `RATE_WINDOW_MS`. */
 const MAX_REQUESTS_PER_WINDOW = 60
 
+/** Margin kept below the API's real limit to absorb clock skew between CLI and API windows. */
+const RATE_LIMIT_SAFETY_MARGIN = 3
+
+/** Requests allowed to fire at full speed before pacing kicks in. */
+const BURST_REQUESTS = 30
+
 /** Length of the rate-limit window in milliseconds (one minute). */
 const RATE_WINDOW_MS = 60_000
-
-/** Initial backoff applied after the first 429 response, doubled on each retry. */
-const BASE_BACKOFF_MS = 1000
-
-/** Number of times a rate-limited (429) request is retried before giving up. */
-const MAX_RETRIES = 5
 
 /** HTTP status the API returns when the rate limit has been exceeded. */
 const TOO_MANY_REQUESTS = 429
@@ -18,117 +21,6 @@ const TOO_MANY_REQUESTS = 429
 type GraphQlResponse<T> = {
   data?: T
   errors?: Array<{[key: string]: unknown; message: string}>
-}
-
-export type ApiErrorType = 'graphql' | 'graphql-invalid-id' | 'http' | 'network'
-
-/** Structured error thrown by graphqlRequest — carries the HTTP status code when applicable. */
-export class ApiError extends Error {
-  /** The GraphQL query string that triggered the error. */
-  query?: string
-  /** The variables passed with the query (secrets are redacted before logging). */
-  variables?: Record<string, unknown>
-
-  constructor(
-    message: string,
-    public readonly type: ApiErrorType,
-    public readonly statusCode?: number,
-  ) {
-    super(message)
-    this.name = 'ApiError'
-  }
-}
-
-export type RateLimiter = {
-  /**
-   * React to a 429 response. Waits using exponential backoff (capped at one
-   * window) and returns `true` if the caller should retry, or `false` once the
-   * retry budget for the given zero-based `attempt` is exhausted. `onWait`, if
-   * given, is called with the wait duration in milliseconds just before waiting.
-   */
-  handleRateLimited: (attempt: number, onWait?: (waitMs: number) => void) => Promise<boolean>
-  /**
-   * Block until issuing a request would not exceed the configured limit within
-   * the sliding window, then record the request's timestamp. `onWait`, if
-   * given, is called with the wait duration in milliseconds just before waiting.
-   */
-  throttle: (onWait?: (waitMs: number) => void) => Promise<void>
-}
-
-export type RateLimiterOptions = {
-  /** Initial backoff in milliseconds after a 429, doubled on each retry. */
-  baseBackoffMs?: number
-  /** Maximum number of requests permitted within `windowMs`. */
-  maxRequests: number
-  /** Number of retries permitted after a 429 before giving up. */
-  maxRetries?: number
-  /** Returns the current time in milliseconds. Injectable for testing. */
-  now?: () => number
-  /** Suspends execution for the given number of milliseconds. Injectable for testing. */
-  sleep?: (ms: number) => Promise<void>
-  /** Length of the sliding window in milliseconds. */
-  windowMs: number
-}
-
-const defaultSleep = (ms: number): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, ms)
-  })
-
-/**
- * Create a rate limiter that proactively keeps requests within `maxRequests`
- * per `windowMs`, and reactively backs off when the API reports a 429.
- */
-export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
-  const {maxRequests, windowMs} = options
-  const baseBackoffMs = options.baseBackoffMs ?? BASE_BACKOFF_MS
-  const maxRetries = options.maxRetries ?? MAX_RETRIES
-  const now = options.now ?? Date.now
-  const sleep = options.sleep ?? defaultSleep
-
-  const requestTimes: number[] = []
-
-  // Discard timestamps that have aged out of the window.
-  const prune = (): void => {
-    while (requestTimes.length > 0 && now() - requestTimes[0] >= windowMs) {
-      requestTimes.shift()
-    }
-  }
-
-  return {
-    async handleRateLimited(attempt: number, onWait?: (waitMs: number) => void): Promise<boolean> {
-      if (attempt >= maxRetries) {
-        return false
-      }
-
-      // The API does not tell us when capacity frees up, so estimate it with
-      // exponential backoff, never waiting longer than a single window.
-      const delay = Math.min(windowMs, baseBackoffMs * 2 ** attempt)
-      onWait?.(delay)
-      await sleep(delay)
-
-      // The wait may have aged earlier requests out of the window.
-      prune()
-      return true
-    },
-
-    async throttle(onWait?: (waitMs: number) => void): Promise<void> {
-      prune()
-
-      if (requestTimes.length >= maxRequests) {
-        const waitMs = windowMs - (now() - requestTimes[0])
-
-        if (waitMs > 0) {
-          onWait?.(waitMs)
-          await sleep(waitMs)
-        }
-
-        prune()
-      }
-
-      requestTimes.push(now())
-    },
-  }
 }
 
 /** GraphQL error messages from the Amplience API that indicate an authentication failure. */
@@ -139,42 +31,15 @@ const GRAPHQL_INVALID_ID_PREFIX = 'Invalid node ID'
 /**
  * Process-wide rate limiter shared by every GraphQL request the CLI makes, so
  * the tool as a whole never exceeds the API's limit of 60 requests per minute.
+ * Bursts up to `BURST_REQUESTS` before pacing the remainder across the window,
+ * so long-running commands (export/import) never stall waiting for a window
+ * to roll over.
  */
-const limiter = createRateLimiter({maxRequests: MAX_REQUESTS_PER_WINDOW, windowMs: RATE_WINDOW_MS})
-
-/** A pause `graphqlRequest` is about to take, either proactively or reacting to a 429. */
-export type RateLimitWait = {
-  /** Zero-based retry attempt, present only when reacting to a 429 (absent for proactive throttling). */
-  attempt?: number
-  waitMs: number
-}
-
-export type RateLimitListener = (wait: RateLimitWait) => void
-
-let rateLimitListener: RateLimitListener = () => {}
-
-/**
- * Subscribe to rate-limit waits fired by every `graphqlRequest` call, e.g. to
- * surface a countdown while one is in progress. Returns the previous listener
- * so a caller can restore it once it's done observing (supports nesting).
- * `graphqlRequest` has no notion of how — or whether — this is displayed.
- */
-export function setRateLimitListener(listener: RateLimitListener): RateLimitListener {
-  const previous = rateLimitListener
-  rateLimitListener = listener
-  return previous
-}
-
-/** Build a human-readable countdown message for a rate-limit wait, given the seconds remaining. */
-export function describeRateLimitWait(wait: RateLimitWait): (secondsLeft: number) => string {
-  if (wait.attempt === undefined) {
-    return (secondsLeft) => `Rate limit reached — resuming in ${secondsLeft}s...`
-  }
-
-  const {attempt} = wait
-  return (secondsLeft) =>
-    `Rate limited by the API — retrying in ${secondsLeft}s (attempt ${attempt + 1}/${MAX_RETRIES})...`
-}
+const limiter = createRateLimiter({
+  burstRequests: BURST_REQUESTS,
+  maxRequests: MAX_REQUESTS_PER_WINDOW - RATE_LIMIT_SAFETY_MARGIN,
+  windowMs: RATE_WINDOW_MS,
+})
 
 /**
  * Send a GraphQL query to the Amplience API on behalf of the holder of the given
@@ -188,10 +53,8 @@ export async function graphqlRequest<T>(
   action: string,
   variables?: Record<string, unknown>,
 ): Promise<T> {
-  // Issue the request, proactively throttling beforehand so we stay within the
-  // rate limit. If the API still responds with 429, back off and retry.
   const performRequest = async (): Promise<Response> => {
-    await limiter.throttle((waitMs) => rateLimitListener({waitMs}))
+    await limiter.throttle()
 
     try {
       return await fetch(GRAPHQL_ENDPOINT, {
@@ -220,8 +83,11 @@ export async function graphqlRequest<T>(
       break
     }
 
+    const notifyBackoffWait = (waitMs: number): void =>
+      notifyRateLimitListener({attempt, maxRetries: limiter.maxRetries, waitMs})
+
     // eslint-disable-next-line no-await-in-loop
-    if (!(await limiter.handleRateLimited(attempt, (waitMs) => rateLimitListener({attempt, waitMs})))) {
+    if (!(await limiter.handleRateLimited(attempt, notifyBackoffWait))) {
       break
     }
   }

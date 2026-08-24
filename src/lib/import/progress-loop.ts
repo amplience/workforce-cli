@@ -1,7 +1,7 @@
-import type {RateLimitListener} from '../graphql.js'
+import type {RateLimitListener} from '../rate-limiter.js'
 
-import {describeRateLimitWait, setRateLimitListener} from '../graphql.js'
 import {Spinner} from '../progress.js'
+import {describeRateLimitWait, setRateLimitListener} from '../rate-limiter.js'
 
 const noopListener: RateLimitListener = () => {}
 
