@@ -30,7 +30,7 @@ const confirmMock = vi.mocked(confirm)
 const originalRun = WebhooksImport.run.bind(WebhooksImport)
 
 async function runWithLogFile(argv: string[]): Promise<GenericImportSummary> {
-  const result = await originalRun([...argv, '--log-file', '/tmp/workforce-cli-webhooks-import.log'])
+  const result = await originalRun([...argv, '--log-file', '/tmp/workforce-cli-webhooks-import.log', '--no-backup'])
   return result
 }
 

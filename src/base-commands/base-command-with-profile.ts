@@ -46,6 +46,7 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends B
   protected args!: ProfileCommandArgs<T>
   protected flags!: ProfileCommandFlags<T>
   protected profile!: Profile & {hubId: string}
+  protected profileName!: string
   private stdinCache?: string
   private terminalStdin?: tty.ReadStream
 
@@ -341,6 +342,8 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends B
           : `No hub is assigned to profile "${profileName}". Assign one with "workforce profiles set-hub".`,
       )
     }
+
+    this.profileName = profileName
 
     return {...profile, hubId: profile.hubId}
   }

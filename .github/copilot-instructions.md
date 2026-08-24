@@ -254,10 +254,12 @@ Many entities reference other entities by ID (e.g., flows reference extensions, 
 
 **`ImportBaseCommand`** (in `src/base-commands/import-base-command.ts`) extends `BaseCommandWithProfile` to add:
 
-- Shared import flags: `--file` (path or contents), `--dry-run` (preview without changes), `--log-file` (required, appended to), `--force` (skip confirmation), `--with-dependencies` (import dependency dirs), `--dependencies-dir` (source directory, required with `--with-dependencies`)
+- Shared import flags: `--file` (path or contents), `--dry-run` (preview without changes), `--log-file` (required, appended to), `--force` (skip confirmation), `--backup-dir` / `--no-backup` (pre-import backup), `--with-dependencies` (import dependency dirs), `--dependencies-dir` (source directory, required with `--with-dependencies`)
 - `runImport({def, entityNoun})` — parses and runs a single-entity import, returns `GenericImportSummary` with counts
 - `importWithDependencies({def, entityNoun, dir})` — runs dependency-aware imports (orchestrated stages, id-remapping, unresolved-reference reporting)
 - `resolveDependenciesDir()` — resolves `--dependencies-dir` flag (prompts in TTY, errors non-interactively)
+
+Every import follows the same shape: **plan → confirm → back up → apply**. The plan is a dry-run pass through the same engine, so it reports exactly what the apply pass will do, and `transport.list()` is memoised per importer so both passes decide against the same hub state. Before applying, the prior state of every entity the run would overwrite is written to a backup directory in the same per-type layout an export produces, alongside a `manifest.json` and an `operations.jsonl` journal of what was applied (including the ids of created entities). A backup that cannot be written aborts the run. See `src/lib/backup/`.
 
 ### Export Implementation Pattern
 

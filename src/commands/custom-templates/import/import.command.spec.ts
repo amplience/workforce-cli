@@ -34,6 +34,7 @@ async function runImport(argv: string[]): Promise<DependencyImportSummary> {
     ...argv,
     '--log-file',
     '/tmp/workforce-cli-custom-templates-import.log',
+    '--no-backup',
   ])
   return result
 }

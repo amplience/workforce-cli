@@ -178,7 +178,14 @@ describe('flows import', () => {
     const fetchMock = mockFetch()
 
     const {stdout} = await captureOutput(async () =>
-      FlowsImport.run(['--file', './export.jsonl', '--force', '--log-file', path.join(logDir, 'import.log')]),
+      FlowsImport.run([
+        '--file',
+        './export.jsonl',
+        '--force',
+        '--log-file',
+        path.join(logDir, 'import.log'),
+        '--no-backup',
+      ]),
     )
 
     expect(stdout).to.contain('1 created, 1 updated, 0 skipped, 0 failed')
@@ -209,7 +216,7 @@ describe('flows import', () => {
     mockFetch()
 
     const {error} = await captureOutput(async () =>
-      FlowsImport.run(['--file', './export.jsonl', '--with-dependencies', '--log-file', './import.log']),
+      FlowsImport.run(['--file', './export.jsonl', '--with-dependencies', '--log-file', './import.log', '--no-backup']),
     )
 
     expect(error?.message).to.contain('--dependencies-dir flag is required')
@@ -252,6 +259,7 @@ describe('flows import', () => {
         '--force',
         '--log-file',
         path.join(logDir, 'import.log'),
+        '--no-backup',
       ]),
     )
 
@@ -319,6 +327,7 @@ describe('flows import', () => {
         '--log-file',
         logFile,
         '--force',
+        '--no-backup',
       ]),
     )
 

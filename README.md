@@ -28,6 +28,7 @@ pnpm build
   - [Installation](#installation)
   - [Contents](#contents)
   - [Usage](#usage)
+    - [Import backups](#import-backups)
   - [Commands](#commands)
     - [`workforce help [COMMAND]`](#workforce-help-command)
     - [`workforce whoami`](#workforce-whoami)
@@ -77,6 +78,7 @@ pnpm build
     - [`workforce custom-templates update`](#workforce-custom-templates-update)
     - [`workforce custom-templates delete`](#workforce-custom-templates-delete)
     - [`workforce custom-templates export`](#workforce-custom-templates-export)
+      - [Exporting custom template dependencies](#exporting-custom-template-dependencies)
     - [`workforce custom-templates import`](#workforce-custom-templates-import)
     - [`workforce tones`](#workforce-tones)
     - [`workforce tones list`](#workforce-tones-list)
@@ -91,6 +93,7 @@ pnpm build
     - [`workforce brands update`](#workforce-brands-update)
     - [`workforce brands delete`](#workforce-brands-delete)
     - [`workforce brands export`](#workforce-brands-export)
+      - [Exporting brand dependencies](#exporting-brand-dependencies)
     - [`workforce brands import`](#workforce-brands-import)
     - [`workforce ai-models`](#workforce-ai-models)
     - [`workforce ai-models list`](#workforce-ai-models-list)
@@ -131,6 +134,38 @@ pnpm build
 ```sh
 workforce <COMMAND>
 ```
+
+### Import backups
+
+Importing is destructive: a matching entity on the hub is **overwritten in place**, and Workforce keeps no version history, so there is nothing to roll back to.
+
+Every `import` command therefore takes a backup automatically, before it changes anything. You do not need to remember to export first.
+
+Each run:
+
+1. Works out exactly what it would change, without touching the hub.
+2. Shows you that plan, warns that the change cannot be undone, and tells you where the backup will be written.
+3. Captures the current state of every entity it is about to overwrite — plus everything those entities depend on — into `~/.amplience/workforce/backups/<hub-id>/<timestamp>/`.
+4. Only then applies the changes.
+
+If the backup cannot be written, the import **aborts without changing anything**.
+
+The backup directory holds one file per entity type, in exactly the layout `export --with-dependencies` produces, so it can be fed straight back into the matching `import` command. Each run prints the restore command when it finishes. Alongside them are:
+
+| File               | Contents                                                                     |
+| ------------------ | ---------------------------------------------------------------------------- |
+| `<type>.jsonl`     | The entities as they were immediately before the import                      |
+| `manifest.json`    | Hub, profile, timestamp, CLI version, redacted arguments and per-type counts |
+| `operations.jsonl` | Every operation the run applied, including the id of each entity it created  |
+
+Backups are written readable only by you (`0700` directories, `0600` files).
+
+Two things a backup deliberately does not cover:
+
+- **Entities the import creates.** There is no prior state to capture, so undoing a create means deleting it. The created id is recorded in `operations.jsonl` and in the action log.
+- **Secrets.** Write-only values (extension instance env vars, webhook HMAC secrets) are exported as placeholders and cannot be restored automatically.
+
+Pass `--backup-dir <dir>` to choose where the backup goes, or `--no-backup` to skip it entirely. `--dry-run` changes nothing, so it never takes a backup.
 
 ## Commands
 
@@ -474,7 +509,9 @@ Pass `--with-dependencies` together with `--dependencies-dir <dir>` to also impo
 
 Secret placeholders written by the exporter (`{{WORKFORCE_CLI:EXTENSIONS:…}}`, `{{WORKFORCE_CLI:WEBHOOKS:…}}`) can be replaced automatically with `--secrets-file` (see [Automating placeholder replacement with `--secrets-file`](#automating-placeholder-replacement-with---secrets-file)); any left unresolved are imported as-is and printed as a warning.
 
-Omit `--file` to be prompted for the path. Pass `--dry-run` to preview every planned action (per dependency and per flow) without making any changes. Before importing, you are asked to confirm; pass `--force` to skip this confirmation. Supports `--json` for machine-readable output of the import summary.
+Omit `--file` to be prompted for the path. Pass `--dry-run` to preview every planned action (per dependency and per flow) without making any changes. Before importing, you are shown what will change and asked to confirm; pass `--force` to skip this confirmation. Supports `--json` for machine-readable output of the import summary.
+
+Every flow this import overwrites is backed up first, along with its dependencies — see [Import backups](#import-backups).
 
 ```sh
 # Import flows from an NDJSON export (matched by label)
@@ -507,6 +544,8 @@ workforce flows import --log-file ./import.log
 | `--dry-run`           |       | Preview the changes without applying them                                      |
 | `--log-file`          |       | Append the action log to this file, in addition to stderr (required)           |
 | `--secrets-file`      |       | Path to a JSON file mapping placeholder tokens to real secret values           |
+| `--backup-dir`        |       | Directory to write the pre-import backup to                                    |
+| `--no-backup`         |       | Skip the pre-import backup (overwritten flows are then unrecoverable)          |
 | `--force`             | `-f`  | Skip the confirmation prompt                                                   |
 | `--profile`           |       | Profile to use instead of the default profile                                  |
 
@@ -1111,6 +1150,8 @@ workforce extensions instances import --file ./export.jsonl --force --json
 | `--force`             | Skip the confirmation prompt                                                                                   |
 | `--log-file`          | Append the action log to this file, in addition to writing it to stderr                                        |
 | `--secrets-file`      | Path to a JSON file mapping placeholder tokens to real secret values                                           |
+| `--backup-dir`        | Directory to write the pre-import backup to                                                                    |
+| `--no-backup`         | Skip the pre-import backup (overwritten instances are then unrecoverable)                                      |
 
 > **Before importing:** ensure any `{{WORKFORCE_CLI:EXTENSIONS:...}}` placeholders in the export file have been replaced with real secret values. See [Secret env var placeholders](#secret-env-var-placeholders) above.
 
@@ -1326,6 +1367,8 @@ workforce custom-templates import --log-file ./import.log
 | `--dry-run`           |       | Preview the changes without applying them                                          |
 | `--log-file`          |       | Append the action log to this file, in addition to writing it to stderr            |
 | `--secrets-file`      |       | Path to a JSON file mapping placeholder tokens to real secret values               |
+| `--backup-dir`        |       | Directory to write the pre-import backup to                                        |
+| `--no-backup`         |       | Skip the pre-import backup (overwritten templates are then unrecoverable)          |
 | `--force`             | `-f`  | Skip the confirmation prompt                                                       |
 | `--profile`           |       | Profile to use instead of the default profile                                      |
 
@@ -1498,6 +1541,8 @@ workforce tones import --log-file ./import.log
 | `--dry-run`      |       | Preview the changes without applying them                               |
 | `--force`        | `-f`  | Skip the confirmation prompt                                            |
 | `--log-file`     |       | Append the action log to this file, in addition to writing it to stderr |
+| `--backup-dir`   |       | Directory to write the pre-import backup to                             |
+| `--no-backup`    |       | Skip the pre-import backup (overwritten tones are then unrecoverable)   |
 | `--secrets-file` |       | Path to a JSON file mapping placeholder tokens to real secret values    |
 | `--profile`      |       | Profile to use instead of the default profile                           |
 
@@ -1697,6 +1742,8 @@ workforce brands import --log-file ./import.log
 | `--dry-run`           |       | Preview the changes without applying them                                       |
 | `--log-file`          |       | Append the action log to this file, in addition to writing it to stderr         |
 | `--secrets-file`      |       | Path to a JSON file mapping placeholder tokens to real secret values            |
+| `--backup-dir`        |       | Directory to write the pre-import backup to                                     |
+| `--no-backup`         |       | Skip the pre-import backup (overwritten brands are then unrecoverable)          |
 | `--force`             | `-f`  | Skip the confirmation prompt                                                    |
 | `--profile`           |       | Profile to use instead of the default profile                                   |
 
@@ -1793,13 +1840,15 @@ workforce ai-models import --file ./models.jsonl --force
 workforce ai-models export | workforce ai-models import --file -
 ```
 
-| Flag             | Description                                                             |
-| ---------------- | ----------------------------------------------------------------------- |
-| `--file`         | Path to a `.json` or `.jsonl` file, the raw contents, or `-` for stdin  |
-| `--dry-run`      | Preview the changes without applying them                               |
-| `--force`        | Skip the confirmation prompt                                            |
-| `--log-file`     | Append the action log to this file, in addition to writing it to stderr |
-| `--secrets-file` | Path to a JSON file mapping placeholder tokens to real secret values    |
+| Flag             | Description                                                              |
+| ---------------- | ------------------------------------------------------------------------ |
+| `--file`         | Path to a `.json` or `.jsonl` file, the raw contents, or `-` for stdin   |
+| `--dry-run`      | Preview the changes without applying them                                |
+| `--force`        | Skip the confirmation prompt                                             |
+| `--log-file`     | Append the action log to this file, in addition to writing it to stderr  |
+| `--backup-dir`   | Directory to write the pre-import backup to                              |
+| `--no-backup`    | Skip the pre-import backup (overwritten webhooks are then unrecoverable) |
+| `--secrets-file` | Path to a JSON file mapping placeholder tokens to real secret values     |
 
 ---
 
@@ -1980,14 +2029,16 @@ workforce audiences import --file ./export.jsonl --force --json --log-file ./imp
 workforce audiences import --log-file ./import.log
 ```
 
-| Flag             | Alias | Description                                                             |
-| ---------------- | ----- | ----------------------------------------------------------------------- |
-| `--file`         | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import    |
-| `--dry-run`      |       | Preview the changes without applying them                               |
-| `--force`        | `-f`  | Skip the confirmation prompt                                            |
-| `--log-file`     |       | Append the action log to this file, in addition to writing it to stderr |
-| `--secrets-file` |       | Path to a JSON file mapping placeholder tokens to real secret values    |
-| `--profile`      |       | Profile to use instead of the default profile                           |
+| Flag             | Alias | Description                                                               |
+| ---------------- | ----- | ------------------------------------------------------------------------- |
+| `--file`         | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import      |
+| `--dry-run`      |       | Preview the changes without applying them                                 |
+| `--force`        | `-f`  | Skip the confirmation prompt                                              |
+| `--log-file`     |       | Append the action log to this file, in addition to writing it to stderr   |
+| `--backup-dir`   |       | Directory to write the pre-import backup to                               |
+| `--no-backup`    |       | Skip the pre-import backup (overwritten audiences are then unrecoverable) |
+| `--secrets-file` |       | Path to a JSON file mapping placeholder tokens to real secret values      |
+| `--profile`      |       | Profile to use instead of the default profile                             |
 
 ---
 
@@ -2211,6 +2262,8 @@ workforce webhooks import
 | `--dry-run`      |       | Preview the changes without applying them                            |
 | `--force`        | `-f`  | Skip the confirmation prompt                                         |
 | `--log-file`     |       | Append the action log to this file, in addition to stderr            |
+| `--backup-dir`   |       | Directory to write the pre-import backup to                          |
+| `--no-backup`    |       | Skip the pre-import backup                                           |
 | `--secrets-file` |       | Path to a JSON file mapping placeholder tokens to real secret values |
 
 ---

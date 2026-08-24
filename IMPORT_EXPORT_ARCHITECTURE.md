@@ -26,17 +26,26 @@ Provides shared functionality for all import commands:
 - `--force/-f` - Skip the confirmation prompt
 - `--log-file` (required) - Append action log to this file in addition to stderr
 - `--secrets-file` - Path to a JSON file mapping placeholder tokens to real secret values, applied to the main file (and, with `--with-dependencies`, every dependency file) before parsing; any placeholder left unresolved afterwards is warned about
+- `--backup-dir` - Where to write the pre-import backup (defaults to `~/.amplience/workforce/backups/<hub>/<timestamp>`)
+- `--no-backup` - Skip the pre-import backup
+
+**Run Shape:**
+
+Every import follows plan → confirm → back up → apply. The plan is a dry-run pass through the same engine, so it reports exactly what the apply pass will do; `transport.list()` is memoised per importer so both passes decide against the same hub state. See `src/lib/backup/`.
 
 **Core Methods:**
 
 - `importParsed<I, E, C, U>()` - Generic importer that handles confirmation, progress tracking, and logging
+- `runImport<I, E, C, U>()` - Plans, confirms, backs up and applies a single-entity import
 - `importWithDependencies<I, E, C, U>()` - Import entities + their dependency graph from a `--dependencies-dir`
 - `resolveDependenciesDir()` - Resolve and validate the dependencies directory
 - `parseItems()` - Parse and validate import file contents
 
 **Key Features:**
 
-- Centralizes cross-cutting concerns: dry-run logic, confirmation prompts, file/stdin resolution
+- Centralizes cross-cutting concerns: planning, confirmation, backup, dry-run logic, file/stdin resolution
+- Captures the prior state of every entity the run overwrites, in the same layout an export writes, so a backup is re-importable
+- Journals each applied operation (including created ids) to `operations.jsonl` in the backup directory
 - Threads a shared `FileLogger` across multiple import stages (useful for dependency imports)
 - Threads a shared `IdMap` to track source→target id mappings across all stages
 - Renders a `GenericImportSummary` (counts + outcomes) or `DependencyImportSummary` (with per-dependency-type counts)

@@ -30,7 +30,7 @@ const confirmMock = vi.mocked(confirm)
 const originalRun = TonesImport.run.bind(TonesImport)
 
 async function runWithLogFile(argv: string[]): Promise<GenericImportSummary> {
-  const result = await originalRun([...argv, '--log-file', '/tmp/workforce-cli-tones-import.log'])
+  const result = await originalRun([...argv, '--log-file', '/tmp/workforce-cli-tones-import.log', '--no-backup'])
   return result
 }
 

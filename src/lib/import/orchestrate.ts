@@ -42,6 +42,8 @@ export type OrchestrateOptions = {
   onStageEnd?: (kind: string, total: number) => void
   /** Called once per stage, before its items are processed. */
   onStageStart?: (kind: string, total: number) => void
+  /** The verb shown before the entity kind in the spinner (default 'Importing'). A custom verb suppresses the dry-run prefix. */
+  verb?: string
 }
 
 /**
@@ -80,7 +82,10 @@ export async function orchestrate(stages: Stage[], options: OrchestrateOptions):
 
       // eslint-disable-next-line no-await-in-loop
       outcomes = await forEachWithProgress<unknown, ImportOutcome>(items, {
-        label: (item) => `${options.dryRun ? '[dry-run] ' : ''}Importing ${def.kind} "${def.label(item)}"`,
+        label: (item) =>
+          options.verb === undefined
+            ? `${options.dryRun ? '[dry-run] ' : ''}Importing ${def.kind} "${def.label(item)}"`
+            : `${options.verb} ${def.kind} "${def.label(item)}"`,
         onResult: (outcome, _item, _index, itemSpinner) => options.onResult?.(def.kind, outcome, itemSpinner),
         process: (item) =>
           importItem(def, item, {cache, dryRun: options.dryRun, idMap, importAmbiguous, index}, counts),

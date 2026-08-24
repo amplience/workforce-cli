@@ -20,14 +20,14 @@ export type WrittenFile = {
  * does not exist; when it already exists it must be empty, otherwise this throws
  * so an export never overwrites unrelated content.
  */
-export async function prepareOutputDir(dir: string): Promise<void> {
+export async function prepareOutputDir(dir: string, mode?: number): Promise<void> {
   let entries: string[]
 
   try {
     entries = await readdir(dir)
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      await mkdir(dir, {recursive: true})
+      await mkdir(dir, {mode, recursive: true})
       return
     }
 
@@ -49,6 +49,7 @@ export async function writeDependencies(
   dir: string,
   collection: DependencyCollection,
   format: ExportFormat,
+  mode?: number,
 ): Promise<WrittenFile[]> {
   const extension = format === 'json' ? 'json' : 'jsonl'
   const written: WrittenFile[] = []
@@ -62,7 +63,7 @@ export async function writeDependencies(
     const file = join(dir, `${ENTITY_FILE_BASENAME[kind]}.${extension}`)
 
     // eslint-disable-next-line no-await-in-loop
-    await writeFile(file, formatExport(items, format), 'utf8')
+    await writeFile(file, formatExport(items, format), {encoding: 'utf8', mode})
 
     written.push({count: items.length, file, kind})
   }

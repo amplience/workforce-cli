@@ -32,7 +32,7 @@ const confirmMock = vi.mocked(confirm)
 const originalRun = BrandsImport.run.bind(BrandsImport)
 
 async function runWithLogFile(argv: string[]): Promise<DependencyImportSummary> {
-  const result = await originalRun([...argv, '--log-file', '/tmp/workforce-cli-brands-import.log'])
+  const result = await originalRun([...argv, '--log-file', '/tmp/workforce-cli-brands-import.log', '--no-backup'])
   return result
 }
 

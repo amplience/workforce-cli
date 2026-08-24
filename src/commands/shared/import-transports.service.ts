@@ -53,6 +53,19 @@ import {
 } from '../tones/tones.service.js'
 import {createWebhookListener, fetchAllWebhookListeners, updateWebhookListener} from '../webhooks/webhooks.service.js'
 
+/**
+ * Run `loader` at most once per importer, so the plan pass and the apply pass of
+ * a single run share one fetch of the hub's existing entities — and both decide
+ * against exactly the same state.
+ */
+function once<T>(loader: () => Promise<T>): () => Promise<T> {
+  let pending: Promise<T> | undefined
+  return () => {
+    pending ??= loader()
+    return pending
+  }
+}
+
 /** Read a dependency file for a type, trying the ndjson then json extension. */
 async function readTypeFile(dir: string, basename: string): Promise<string | undefined> {
   for (const extension of ['jsonl', 'json']) {
@@ -192,7 +205,7 @@ export function buildImporter(
           create() {
             throw new Error('AI models cannot be created')
           },
-          list: () => fetchContentGenerationModels(token, hubId),
+          list: once(() => fetchContentGenerationModels(token, hubId)),
           async update(input) {
             await (input.enabled
               ? enableContentGenerationModel(token, input.hubId, input.id)
@@ -210,7 +223,7 @@ export function buildImporter(
       return createAudienceImporter(
         {
           create: (input) => createAudience(token, input),
-          list: () => fetchAllAudiences(token, hubId),
+          list: once(() => fetchAllAudiences(token, hubId)),
           update: (input) => updateAudience(token, input),
         },
         hubId,
@@ -223,7 +236,7 @@ export function buildImporter(
       return createBrandImporter(
         {
           create: (input) => createBrand(token, input),
-          list: () => fetchBrands(token, hubId),
+          list: once(() => fetchBrands(token, hubId)),
           update: (input) => updateBrand(token, input),
         },
         hubId,
@@ -236,7 +249,7 @@ export function buildImporter(
       return createCustomTemplateImporter(
         {
           create: (input) => createCustomTemplate(token, input),
-          list: () => fetchCustomTemplates(token, hubId),
+          list: once(() => fetchCustomTemplates(token, hubId)),
           update: (input) => updateCustomTemplate(token, input),
         },
         hubId,
@@ -251,7 +264,7 @@ export function buildImporter(
       return createExtensionImporter(
         {
           create: (input) => createExtension(token, input),
-          list: () => listAllExtensions(token, hubId),
+          list: once(() => listAllExtensions(token, hubId)),
           update: (input) => updateExtension(token, input),
         },
         hubId,
@@ -265,7 +278,7 @@ export function buildImporter(
       return createExtensionInstanceImporter(
         {
           create: (input) => createExtensionInstance(token, input),
-          list: () => fetchExtensionInstances(token, hubId),
+          list: once(() => fetchExtensionInstances(token, hubId)),
           update: (input) => updateExtensionInstance(token, input),
         },
         hubId,
@@ -296,7 +309,7 @@ export function buildImporter(
       return createFlowImporter(
         {
           create: (input) => createContentFlow(token, input) as Promise<Flow>,
-          list: () => fetchAllContentFlows(token, hubId),
+          list: once(() => fetchAllContentFlows(token, hubId)),
           update: (input) => updateContentFlow(token, input) as Promise<Flow>,
         },
         hubId,
@@ -308,7 +321,7 @@ export function buildImporter(
       return createToneImporter(
         {
           create: (input) => createContentGenerationTone(token, input),
-          list: () => fetchAllContentGenerationTones(token, hubId),
+          list: once(() => fetchAllContentGenerationTones(token, hubId)),
           update: (input) => updateContentGenerationTone(token, input),
         },
         hubId,
@@ -321,7 +334,7 @@ export function buildImporter(
       return createWebhookImporter(
         {
           create: (input) => createWebhookListener(token, input),
-          list: () => fetchAllWebhookListeners(token, hubId),
+          list: once(() => fetchAllWebhookListeners(token, hubId)),
           update: (input) => updateWebhookListener(token, input),
         },
         hubId,

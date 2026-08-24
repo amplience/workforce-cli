@@ -29,7 +29,12 @@ const writeFileMock = vi.mocked(writeFile)
 const confirmMock = vi.mocked(confirm)
 
 async function runImport(argv: string[]): Promise<GenericImportSummary> {
-  const result = await AIModelsImport.run([...argv, '--log-file', '/tmp/workforce-cli-ai-models-import.log'])
+  const result = await AIModelsImport.run([
+    ...argv,
+    '--log-file',
+    '/tmp/workforce-cli-ai-models-import.log',
+    '--no-backup',
+  ])
   return result
 }
 
