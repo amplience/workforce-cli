@@ -8,6 +8,7 @@ import {
 } from '../ai-models/ai-models.service.js'
 import {createAudience, fetchAllAudiences} from '../audiences/audiences.service.js'
 import {buildDependencyStages, buildImporter} from './import-transports.service.js'
+import {join} from 'node:path'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
@@ -338,7 +339,10 @@ describe('import-transports service', () => {
         seeds: [{id: toneId, kind: 'tone'}],
       })
 
-      expect(onUnresolvedPlaceholders).toHaveBeenCalledWith('tone', ['{{WORKFORCE_CLI:TONES:PLACEHOLDER}}'])
+      expect(onUnresolvedPlaceholders).toHaveBeenCalledWith(
+        ['{{WORKFORCE_CLI:TONES:PLACEHOLDER}}'],
+        join('/', 'test-dir', 'tones'),
+      )
     })
   })
 })

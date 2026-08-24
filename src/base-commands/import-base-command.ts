@@ -269,18 +269,22 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       flags['log-file'],
       `${outcomeLinePrefix(dryRun)}import ${items.length} ${entityNoun}(s) and dependencies from ${source}`,
     )
-    log?.write(replacedSecrets.map((s) => `Replaced secret placeholder "${s}" in ${source}`))
+    log?.write(
+      replacedSecrets.map((s) => `${outcomeLinePrefix(dryRun)}Replaced secret placeholder "${s}" in ${source}`),
+    )
 
     const seeds = items.flatMap(
       (item) => options.dependencyReferences?.(item) ?? collectReferences(item, def.sourceId(item)),
     )
     const stages = await buildDependencyStages(token, hubId, dir, {
-      onReplacedSecrets(kind, placeholders) {
-        log?.write(placeholders.map((s) => `Replaced secret placeholder "${s}" in the ${kind} dependency file`))
+      onReplacedSecrets(placeholders, filePath) {
+        log?.write(
+          placeholders.map((s) => `${outcomeLinePrefix(dryRun)}Replaced secret placeholder "${s}" in ${filePath}`),
+        )
       },
-      onUnresolvedPlaceholders: (kind, placeholders) => {
+      onUnresolvedPlaceholders: (placeholders, filePath) => {
         for (const placeholder of placeholders) {
-          this.warn(`Placeholder ${placeholder} in the ${kind} dependency file was not replaced by --secrets-file`)
+          this.warn(`Placeholder ${placeholder} in ${filePath} was not replaced by --secrets-file`)
         }
       },
       secrets,
@@ -394,7 +398,9 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       flags['log-file'],
       `${outcomeLinePrefix(dryRun)}import ${items.length} ${entityNoun}(s)`,
     )
-    log?.write(replacedSecrets.map((s) => `Replaced secret placeholder "${s}" in ${source}`))
+    log?.write(
+      replacedSecrets.map((s) => `${outcomeLinePrefix(dryRun)}Replaced secret placeholder "${s}" in ${source}`),
+    )
 
     const summary = await this.importParsed(def, items, {entityNoun, log})
 

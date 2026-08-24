@@ -362,8 +362,8 @@ export async function buildDependencyStages(
   hubId: string,
   dir: string,
   options: {
-    onReplacedSecrets?: (kind: EntityKind, secrets: string[]) => void
-    onUnresolvedPlaceholders?: (kind: EntityKind, placeholders: string[]) => void
+    onReplacedSecrets?: (secrets: string[], filePath: string) => void
+    onUnresolvedPlaceholders?: (placeholders: string[], filePath: string) => void
     secrets?: SecretMapping[]
     seeds: EntityRef[]
   },
@@ -383,12 +383,12 @@ export async function buildDependencyStages(
     if (options.secrets) {
       const {replaced, result} = applySecrets(rawContents, options.secrets)
       contents = result
-      if (replaced.length > 0) options.onReplacedSecrets?.(kind, replaced)
+      if (replaced.length > 0) options.onReplacedSecrets?.(replaced, join(dir, ENTITY_FILE_BASENAME[kind]))
     }
 
     const unresolved = findSecretPlaceholders(contents)
     if (unresolved.length > 0) {
-      options.onUnresolvedPlaceholders?.(kind, unresolved)
+      options.onUnresolvedPlaceholders?.(unresolved, join(dir, ENTITY_FILE_BASENAME[kind]))
     }
 
     const items = importer.parse(contents)
