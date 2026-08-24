@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {buildSecretPlaceholder, isSecretPlaceholder} from './secret-placeholder.js'
+import {buildSecretPlaceholder, findSecretPlaceholders, isSecretPlaceholder} from './secret-placeholder.js'
 
 describe('secret-placeholder', () => {
   describe('buildSecretPlaceholder', () => {
@@ -52,6 +52,31 @@ describe('secret-placeholder', () => {
 
     it('returns false for an empty string', () => {
       expect(isSecretPlaceholder('')).toBe(false)
+    })
+  })
+
+  describe('findSecretPlaceholders', () => {
+    it('returns an empty array when there are no placeholders', () => {
+      expect(findSecretPlaceholders('{"a":"real-value"}')).toEqual([])
+    })
+
+    it('finds a single placeholder embedded in other text', () => {
+      expect(findSecretPlaceholders('{"secret":"{{WORKFORCE_CLI:WEBHOOKS:My Webhook:SECRET}}"}')).toEqual([
+        '{{WORKFORCE_CLI:WEBHOOKS:My Webhook:SECRET}}',
+      ])
+    })
+
+    it('finds every distinct placeholder without duplicates', () => {
+      const contents = [
+        '{{WORKFORCE_CLI:WEBHOOKS:A:SECRET}}',
+        '{{WORKFORCE_CLI:WEBHOOKS:A:SECRET}}',
+        '{{WORKFORCE_CLI:EXTENSIONS:Ext:Rel:Inst:KEY}}',
+      ].join(' ')
+
+      expect(findSecretPlaceholders(contents)).toEqual([
+        '{{WORKFORCE_CLI:WEBHOOKS:A:SECRET}}',
+        '{{WORKFORCE_CLI:EXTENSIONS:Ext:Rel:Inst:KEY}}',
+      ])
     })
   })
 })

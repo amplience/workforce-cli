@@ -172,7 +172,7 @@ describe('import-transports service', () => {
   describe('buildDependencyStages', () => {
     it('returns an empty array when no dependency files exist', async () => {
       readFileMock.mockRejectedValue(enoent())
-      const stages = await buildDependencyStages('tok', 'hub-1', '/test-dir', [])
+      const stages = await buildDependencyStages('tok', 'hub-1', '/test-dir', {seeds: []})
       expect(stages).toEqual([])
     })
 
@@ -183,7 +183,7 @@ describe('import-transports service', () => {
         throw enoent()
       })
 
-      const stages = await buildDependencyStages('tok', 'hub-1', '/test-dir', [{id: toneId, kind: 'tone'}])
+      const stages = await buildDependencyStages('tok', 'hub-1', '/test-dir', {seeds: [{id: toneId, kind: 'tone'}]})
 
       expect(stages).toHaveLength(1)
       expect(stages[0].def.kind).toEqual('tone')
@@ -198,7 +198,7 @@ describe('import-transports service', () => {
         throw enoent()
       })
 
-      const stages = await buildDependencyStages('tok', 'hub-1', '/test-dir', [{id: toneId, kind: 'tone'}])
+      const stages = await buildDependencyStages('tok', 'hub-1', '/test-dir', {seeds: [{id: toneId, kind: 'tone'}]})
 
       expect(stages).toHaveLength(1)
       expect(stages[0].def.kind).toEqual('tone')
@@ -208,7 +208,7 @@ describe('import-transports service', () => {
       const permissionError = Object.assign(new Error('EACCES: permission denied'), {code: 'EACCES'})
       readFileMock.mockRejectedValue(permissionError)
 
-      await expect(buildDependencyStages('tok', 'hub-1', '/test-dir', [])).rejects.toThrow('EACCES')
+      await expect(buildDependencyStages('tok', 'hub-1', '/test-dir', {seeds: []})).rejects.toThrow('EACCES')
     })
 
     it('returns stages in dependency order when multiple files are present', async () => {
@@ -229,7 +229,7 @@ describe('import-transports service', () => {
         {id: extId, kind: 'extension' as const},
         {id: modelId, kind: 'ai-model' as const},
       ]
-      const stages = await buildDependencyStages('tok', 'hub-1', '/test-dir', seeds)
+      const stages = await buildDependencyStages('tok', 'hub-1', '/test-dir', {seeds})
 
       expect(stages.map((s) => s.def.kind)).toEqual(['ai-model', 'extension', 'tone'])
     })
@@ -249,7 +249,7 @@ describe('import-transports service', () => {
         throw enoent()
       })
 
-      const stages = await buildDependencyStages('tok', 'hub-1', '/test-dir', [{id: toneId1, kind: 'tone'}])
+      const stages = await buildDependencyStages('tok', 'hub-1', '/test-dir', {seeds: [{id: toneId1, kind: 'tone'}]})
 
       expect(stages).toHaveLength(1)
       expect(stages[0].items.map((item) => (item as {id: string}).id)).toEqual([toneId1])
@@ -258,7 +258,7 @@ describe('import-transports service', () => {
     it('reads the extension-instance file to compute global extension IDs regardless of seeds', async () => {
       readFileMock.mockRejectedValue(enoent())
 
-      await buildDependencyStages('tok', 'hub-1', '/test-dir', [])
+      await buildDependencyStages('tok', 'hub-1', '/test-dir', {seeds: []})
 
       const readCalls = readFileMock.mock.calls.map(([p]) => String(p))
       expect(readCalls.some((p) => p.endsWith('extension-instances.jsonl'))).toBe(true)
@@ -285,7 +285,7 @@ describe('import-transports service', () => {
       })
 
       const seeds = [{id: relId, kind: 'extension-release' as const}]
-      const stages = await buildDependencyStages('tok', 'hub-1', '/test-dir', seeds)
+      const stages = await buildDependencyStages('tok', 'hub-1', '/test-dir', {seeds})
       const releaseStage = stages.find((s) => s.def.kind === 'extension-release')
       expect(releaseStage).toBeDefined()
 
@@ -301,6 +301,44 @@ describe('import-transports service', () => {
       })
 
       expect(decision.kind).toEqual('reuse')
+    })
+
+    it('applies secrets to a dependency file before parsing it', async () => {
+      const toneId = Buffer.from('ContentGenerationTone:t1').toString('base64')
+      readFileMock.mockImplementation(async (path) => {
+        if (String(path).endsWith('tones.jsonl')) {
+          return JSON.stringify({id: toneId, label: '{{WORKFORCE_CLI:TONES:PLACEHOLDER}}'})
+        }
+
+        throw enoent()
+      })
+
+      const stages = await buildDependencyStages('tok', 'hub-1', '/test-dir', {
+        secrets: [{from: '{{WORKFORCE_CLI:TONES:PLACEHOLDER}}', to: 'Formal'}],
+        seeds: [{id: toneId, kind: 'tone'}],
+      })
+
+      const [item] = stages[0].items as Array<{label: string}>
+      expect(item.label).toEqual('Formal')
+    })
+
+    it('reports any placeholder left unresolved in a dependency file after applying secrets', async () => {
+      const toneId = Buffer.from('ContentGenerationTone:t1').toString('base64')
+      readFileMock.mockImplementation(async (path) => {
+        if (String(path).endsWith('tones.jsonl')) {
+          return JSON.stringify({id: toneId, label: '{{WORKFORCE_CLI:TONES:PLACEHOLDER}}'})
+        }
+
+        throw enoent()
+      })
+
+      const onUnresolvedPlaceholders = vi.fn()
+      await buildDependencyStages('tok', 'hub-1', '/test-dir', {
+        onUnresolvedPlaceholders,
+        seeds: [{id: toneId, kind: 'tone'}],
+      })
+
+      expect(onUnresolvedPlaceholders).toHaveBeenCalledWith('tone', ['{{WORKFORCE_CLI:TONES:PLACEHOLDER}}'])
     })
   })
 })

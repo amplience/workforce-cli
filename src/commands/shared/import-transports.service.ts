@@ -3,6 +3,7 @@ import {join} from 'node:path'
 
 import type {EntityKind, EntityRef} from '../../lib/dependencies/entity-kinds.js'
 import type {Stage} from '../../lib/import/orchestrate.js'
+import type {SecretMapping} from '../../lib/import/secrets-file.js'
 import type {AIModel} from '../../types/ai-models.js'
 import type {Flow} from '../../types/flows.js'
 
@@ -23,6 +24,8 @@ import {createToneImporter, toToneItem} from '../../lib/import/importers/tone.js
 import {createWebhookImporter, toWebhookItem} from '../../lib/import/importers/webhook.js'
 import {parseImportFile} from '../../lib/import/parse-import-file.js'
 import {pruneDependencyStages} from '../../lib/import/prune-dependencies.js'
+import {applySecrets} from '../../lib/import/secrets-file.js'
+import {findSecretPlaceholders} from '../../lib/secret-placeholder.js'
 import {
   disableContentGenerationModel,
   enableContentGenerationModel,
@@ -349,12 +352,20 @@ const STAGE_ORDER: EntityKind[] = [
  * `seeds`. A type whose file is absent, or whose entities are all unreferenced,
  * contributes no stage. Pruning always applies: dependencies in the directory
  * that the imported flows do not use are never imported.
+ *
+ * When `secrets` is given, every mapping is applied to each dependency file's raw
+ * contents before it is parsed; `onUnresolvedPlaceholders` is called with any
+ * `{{WORKFORCE_CLI:...}}` placeholder still present afterwards, so the caller can warn.
  */
 export async function buildDependencyStages(
   token: string,
   hubId: string,
   dir: string,
-  seeds: EntityRef[],
+  options: {
+    onUnresolvedPlaceholders?: (kind: EntityKind, placeholders: string[]) => void
+    secrets?: SecretMapping[]
+    seeds: EntityRef[]
+  },
 ): Promise<Stage[]> {
   const globalExtensionIds = await computeGlobalExtensionIds(dir)
   const stages: Stage[] = []
@@ -362,14 +373,20 @@ export async function buildDependencyStages(
   for (const kind of STAGE_ORDER) {
     const importer = buildImporter(kind, token, hubId, globalExtensionIds)
     // eslint-disable-next-line no-await-in-loop
-    const contents = await readTypeFile(dir, ENTITY_FILE_BASENAME[kind])
-    if (contents === undefined) {
+    const rawContents = await readTypeFile(dir, ENTITY_FILE_BASENAME[kind])
+    if (rawContents === undefined) {
       continue
+    }
+
+    const contents = options.secrets ? applySecrets(rawContents, options.secrets) : rawContents
+    const unresolved = findSecretPlaceholders(contents)
+    if (unresolved.length > 0) {
+      options.onUnresolvedPlaceholders?.(kind, unresolved)
     }
 
     const items = importer.parse(contents)
     stages.push({def: importer as unknown as Stage['def'], items: items as unknown[]})
   }
 
-  return pruneDependencyStages(stages, seeds)
+  return pruneDependencyStages(stages, options.seeds)
 }

@@ -25,6 +25,7 @@ Provides shared functionality for all import commands:
 - `--dry-run` - Preview changes without applying them
 - `--force/-f` - Skip the confirmation prompt
 - `--log-file` (required) - Append action log to this file in addition to stderr
+- `--secrets-file` - Path to a JSON file mapping placeholder tokens to real secret values, applied to the main file (and, with `--with-dependencies`, every dependency file) before parsing; any placeholder left unresolved afterwards is warned about
 
 **Core Methods:**
 
