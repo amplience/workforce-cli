@@ -11,14 +11,9 @@ import type {ImporterDefinition, ImporterTransport} from '../importer.js'
 
 import {isSecretPlaceholder} from '../../secret-placeholder.js'
 
-/** Whether a secret is still the `{{WORKFORCE_CLI:WEBHOOKS:<label>:SECRET}}` export placeholder. */
-function isPlaceholderSecret(secret: string): boolean {
-  return isSecretPlaceholder(secret, 'WEBHOOKS')
-}
-
 /** Whether an HMAC secret is present and not the export placeholder — i.e. safe to send to the API. */
 function hasUsableSecret(secret?: string): secret is string {
-  return secret !== undefined && !isPlaceholderSecret(secret)
+  return secret !== undefined && !isSecretPlaceholder(secret, 'WEBHOOKS')
 }
 
 /** The security block of an exported webhook, whose HMAC secret is a placeholder. */
@@ -71,7 +66,7 @@ function toUpdateSecurity(security: ImportedSecurity): UpdateWebhookListenerSecu
   }
 
   const {algorithm, encoding, header, secret} = security
-  const omitSecret = secret !== undefined && isPlaceholderSecret(secret)
+  const omitSecret = secret !== undefined && isSecretPlaceholder(secret, 'WEBHOOKS')
 
   return {
     algorithm,

@@ -9,7 +9,6 @@ import {
   fetchAllWebhookListeners,
   fetchAllWebhookListenersForExport,
   fetchWebhookListeners,
-  isPlaceholderSecret,
   normalizeSecurity,
   normalizeWebhookListener,
   updateWebhookListener,
@@ -379,24 +378,6 @@ describe('webhooks service', () => {
       await deleteWebhookListener('token', 'wh-1')
 
       expect(lastRequestVariables(fetchMock)).to.deep.equal({id: 'wh-1'})
-    })
-  })
-
-  describe('isPlaceholderSecret', () => {
-    it('returns true for a valid placeholder', () => {
-      expect(isPlaceholderSecret('{{WORKFORCE_CLI:WEBHOOKS:My Webhook:SECRET}}')).toBe(true)
-    })
-
-    it('returns false for a real secret', () => {
-      expect(isPlaceholderSecret('my-real-secret')).toBe(false)
-    })
-
-    it('returns false when the string only starts with the prefix but has no closing braces', () => {
-      expect(isPlaceholderSecret('{{WORKFORCE_CLI:WEBHOOKS:My Webhook')).toBe(false)
-    })
-
-    it('returns false for an empty string', () => {
-      expect(isPlaceholderSecret('')).toBe(false)
     })
   })
 

@@ -13,7 +13,7 @@ import type {
 } from '../../types/webhooks.js'
 
 import {graphqlRequest} from '../../lib/graphql.js'
-import {buildSecretPlaceholder, isSecretPlaceholder} from '../../lib/secret-placeholder.js'
+import {buildSecretPlaceholder} from '../../lib/secret-placeholder.js'
 
 export const WEBHOOK_FIELDS = `id
       label
@@ -277,10 +277,6 @@ function toExportedSecurity(security: WebhookListenerSecurity, label: string): E
   if (security.type === 'none') return security
 
   return {...security, secret: buildSecretPlaceholder('WEBHOOKS', label, 'SECRET')}
-}
-
-export function isPlaceholderSecret(secret: string): boolean {
-  return isSecretPlaceholder(secret, 'WEBHOOKS')
 }
 
 const EXPORT_PAGE_SIZE = 50
