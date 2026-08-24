@@ -26,11 +26,14 @@ export function parseSecretsFile(contents: string): SecretMapping[] {
 }
 
 /** Replace every occurrence of each mapping's `from` with its `to` across raw import file contents. */
-export function applySecrets(contents: string, secrets: SecretMapping[]): string {
+export function applySecrets(contents: string, secrets: SecretMapping[]): {replaced: string[]; result: string} {
+  const replaced: string[] = []
   let result = contents
   for (const {from, to} of secrets) {
-    result = result.replaceAll(from, to)
+    const next = result.replaceAll(from, to)
+    if (next !== result) replaced.push(from)
+    result = next
   }
 
-  return result
+  return {replaced, result}
 }

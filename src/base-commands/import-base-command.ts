@@ -249,7 +249,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       required: true,
     })
     const secrets = await this.resolveSecrets()
-    const contents = this.applySecretsAndWarn(rawContents, secrets, source)
+    const {contents, replacedSecrets} = this.applySecretsAndWarn(rawContents, secrets, source)
     const items = this.parseItems(def, contents, source, entityNoun)
 
     if (!dryRun) {
@@ -269,11 +269,15 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       flags['log-file'],
       `${outcomeLinePrefix(dryRun)}import ${items.length} ${entityNoun}(s) and dependencies from ${source}`,
     )
+    log?.write(replacedSecrets.map((s) => `Replaced secret placeholder "${s}" in ${source}`))
 
     const seeds = items.flatMap(
       (item) => options.dependencyReferences?.(item) ?? collectReferences(item, def.sourceId(item)),
     )
     const stages = await buildDependencyStages(token, hubId, dir, {
+      onReplacedSecrets(kind, placeholders) {
+        log?.write(placeholders.map((s) => `Replaced secret placeholder "${s}" in the ${kind} dependency file`))
+      },
       onUnresolvedPlaceholders: (kind, placeholders) => {
         for (const placeholder of placeholders) {
           this.warn(`Placeholder ${placeholder} in the ${kind} dependency file was not replaced by --secrets-file`)
@@ -380,13 +384,19 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     })
 
     const secrets = await this.resolveSecrets()
-    const contents = this.applySecretsAndWarn(rawContents, secrets, source)
+    const {contents, replacedSecrets} = this.applySecretsAndWarn(rawContents, secrets, source)
     const items = this.parseItems(def, contents, source, entityNoun)
 
     this.log(`${dryRun ? 'Previewing import of' : 'Importing'} ${items.length} ${entityNoun}(s) from ${source}...`)
     this.log('')
 
-    const summary = await this.importParsed(def, items, {entityNoun})
+    const log = FileLogger.open(
+      flags['log-file'],
+      `${outcomeLinePrefix(dryRun)}import ${items.length} ${entityNoun}(s)`,
+    )
+    log?.write(replacedSecrets.map((s) => `Replaced secret placeholder "${s}" in ${source}`))
+
+    const summary = await this.importParsed(def, items, {entityNoun, log})
 
     this.log('')
     this.log(`${outcomeLinePrefix(dryRun)}${countsLine(summary.counts)}`)
@@ -395,13 +405,17 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
   }
 
   /** Replace secrets in `contents` and warn about any placeholder left unresolved. */
-  private applySecretsAndWarn(contents: string, secrets: SecretMapping[], source: string): string {
-    const replaced = applySecrets(contents, secrets)
-    for (const placeholder of findSecretPlaceholders(replaced)) {
+  private applySecretsAndWarn(
+    contents: string,
+    secrets: SecretMapping[],
+    source: string,
+  ): {contents: string; replacedSecrets: string[]} {
+    const {replaced: replacedSecrets, result} = applySecrets(contents, secrets)
+    for (const placeholder of findSecretPlaceholders(result)) {
       this.warn(`Placeholder ${placeholder} in ${source} was not replaced by --secrets-file`)
     }
 
-    return replaced
+    return {contents: result, replacedSecrets}
   }
 
   private parseItems<I, E extends {id: string}, C, U>(

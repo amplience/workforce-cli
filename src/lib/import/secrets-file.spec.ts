@@ -46,9 +46,10 @@ describe('secrets-file', () => {
   describe('applySecrets', () => {
     it('replaces every occurrence of a placeholder', () => {
       const contents = '{"a":"{{SECRET}}","b":"{{SECRET}}"}'
-      expect(applySecrets(contents, [{from: '{{SECRET}}', to: 'real-value'}])).toBe(
-        '{"a":"real-value","b":"real-value"}',
-      )
+      expect(applySecrets(contents, [{from: '{{SECRET}}', to: 'real-value'}])).toEqual({
+        replaced: ['{{SECRET}}'],
+        result: '{"a":"real-value","b":"real-value"}',
+      })
     })
 
     it('applies every mapping in order', () => {
@@ -58,15 +59,18 @@ describe('secrets-file', () => {
           {from: '{{A}}', to: '1'},
           {from: '{{B}}', to: '2'},
         ]),
-      ).toBe('1 2')
+      ).toEqual({replaced: ['{{A}}', '{{B}}'], result: '1 2'})
     })
 
     it('returns the contents unchanged when there are no mappings', () => {
-      expect(applySecrets('{{A}}', [])).toBe('{{A}}')
+      expect(applySecrets('{{A}}', [])).toEqual({replaced: [], result: '{{A}}'})
     })
 
     it('leaves unmatched placeholders untouched', () => {
-      expect(applySecrets('{{A}} {{B}}', [{from: '{{A}}', to: '1'}])).toBe('1 {{B}}')
+      expect(applySecrets('{{A}} {{B}}', [{from: '{{A}}', to: '1'}])).toEqual({
+        replaced: ['{{A}}'],
+        result: '1 {{B}}',
+      })
     })
   })
 })

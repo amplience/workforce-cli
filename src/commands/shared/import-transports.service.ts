@@ -362,6 +362,7 @@ export async function buildDependencyStages(
   hubId: string,
   dir: string,
   options: {
+    onReplacedSecrets?: (kind: EntityKind, secrets: string[]) => void
     onUnresolvedPlaceholders?: (kind: EntityKind, placeholders: string[]) => void
     secrets?: SecretMapping[]
     seeds: EntityRef[]
@@ -378,7 +379,13 @@ export async function buildDependencyStages(
       continue
     }
 
-    const contents = options.secrets ? applySecrets(rawContents, options.secrets) : rawContents
+    let contents = rawContents
+    if (options.secrets) {
+      const {replaced, result} = applySecrets(rawContents, options.secrets)
+      contents = result
+      if (replaced.length > 0) options.onReplacedSecrets?.(kind, replaced)
+    }
+
     const unresolved = findSecretPlaceholders(contents)
     if (unresolved.length > 0) {
       options.onUnresolvedPlaceholders?.(kind, unresolved)
