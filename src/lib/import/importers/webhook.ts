@@ -16,6 +16,11 @@ function isPlaceholderSecret(secret: string): boolean {
   return isSecretPlaceholder(secret, 'WEBHOOKS')
 }
 
+/** Whether an HMAC secret is present and not the export placeholder — i.e. safe to send to the API. */
+function hasUsableSecret(secret?: string): secret is string {
+  return secret !== undefined && !isPlaceholderSecret(secret)
+}
+
 /** The security block of an exported webhook, whose HMAC secret is a placeholder. */
 type ImportedSecurity =
   | {
@@ -97,12 +102,13 @@ export function createWebhookImporter(
 ): ImporterDefinition<WebhookImportItem, WebhookListener, CreateWebhookListenerInput, UpdateWebhookListenerInput> {
   return {
     buildCreate(item) {
-      const security = toCreateSecurity(item.security)
-      if (security.type === 'hmac' && isPlaceholderSecret(security.secret)) {
-        throw new Error('The HMAC secret is still the export placeholder — provide a real secret before importing')
+      if (item.security.type === 'hmac' && !hasUsableSecret(item.security.secret)) {
+        throw new Error(
+          'The HMAC secret is missing or still the export placeholder — provide a real secret before importing',
+        )
       }
 
-      return {cmsHubId: hubId, label: item.label, schema: item.schema, security}
+      return {cmsHubId: hubId, label: item.label, schema: item.schema, security: toCreateSecurity(item.security)}
     },
     buildUpdate: (item, existing) => ({
       id: existing.id,
@@ -111,9 +117,8 @@ export function createWebhookImporter(
       security: toUpdateSecurity(item.security),
     }),
     decide(item, existing) {
-      const security = toCreateSecurity(item.security)
-      if (security.type === 'hmac' && isPlaceholderSecret(security.secret)) {
-        return {kind: 'skip', reason: 'Placeholder HMAC secret remains in the import data'}
+      if (item.security.type === 'hmac' && !hasUsableSecret(item.security.secret)) {
+        return {kind: 'skip', reason: 'Missing or placeholder HMAC secret in the import data'}
       }
 
       return existing === undefined ? {kind: 'create'} : {existing, kind: 'update'}
