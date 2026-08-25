@@ -55,7 +55,6 @@ const sampleFlow: UpdatedFlow = {
 }
 
 describe('flows update', () => {
-  let originalColumns: string | undefined
   let storedProfiles: string | undefined
   let storedFiles: Record<string, string> = {}
 
@@ -75,9 +74,8 @@ describe('flows update', () => {
       return {isFile: () => true} as Awaited<ReturnType<typeof stat>>
     })
 
-    originalColumns = process.env.COLUMNS
     // Render the table wide enough that cell values are not wrapped.
-    process.env.COLUMNS = '200'
+    vi.stubEnv('COLUMNS', '200')
 
     readFileMock.mockImplementation(async (path) => {
       const key = String(path)
@@ -100,7 +98,7 @@ describe('flows update', () => {
   })
 
   afterEach(() => {
-    process.env.COLUMNS = originalColumns
+    vi.unstubAllEnvs()
     vi.clearAllMocks()
     vi.unstubAllGlobals()
     storedProfiles = undefined

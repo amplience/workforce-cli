@@ -2,7 +2,7 @@ import {runCommand} from '@oclif/test'
 import {mkdtemp} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
-import {afterEach, beforeEach, describe, expect, it} from 'vitest'
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 // A smoke test that exercises `BaseCommandWithProfile` through oclif's real
 // command-execution pipeline (init → flag parsing → profile resolution) via
@@ -12,15 +12,12 @@ import {afterEach, beforeEach, describe, expect, it} from 'vitest'
 // HOME at an empty temp dir so no credentials exist and profile resolution
 // fails deterministically.
 describe('BaseCommandWithProfile via runCommand', () => {
-  let originalHome: string | undefined
-
   beforeEach(async () => {
-    originalHome = process.env.HOME
-    process.env.HOME = await mkdtemp(path.join(tmpdir(), 'workforce-cli-'))
+    vi.stubEnv('HOME', await mkdtemp(path.join(tmpdir(), 'workforce-cli-')))
   })
 
   afterEach(() => {
-    process.env.HOME = originalHome
+    vi.unstubAllEnvs()
   })
 
   it('errors when no default profile is set', async () => {

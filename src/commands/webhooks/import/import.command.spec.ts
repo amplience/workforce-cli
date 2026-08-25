@@ -118,7 +118,6 @@ const importFile = [
 ].join('\n')
 
 describe('webhooks import', () => {
-  let originalColumns: string | undefined
   let storedProfiles: string | undefined
 
   beforeEach(() => {
@@ -128,8 +127,7 @@ describe('webhooks import', () => {
 
     statMock.mockImplementation(async () => ({isFile: () => true}) as Awaited<ReturnType<typeof stat>>)
 
-    originalColumns = process.env.COLUMNS
-    process.env.COLUMNS = '200'
+    vi.stubEnv('COLUMNS', '200')
 
     readFileMock.mockImplementation(async (filePath) => {
       if (!String(filePath).endsWith('credentials.json')) {
@@ -151,7 +149,7 @@ describe('webhooks import', () => {
   })
 
   afterEach(() => {
-    process.env.COLUMNS = originalColumns
+    vi.unstubAllEnvs()
     vi.clearAllMocks()
     vi.unstubAllGlobals()
     vi.restoreAllMocks()

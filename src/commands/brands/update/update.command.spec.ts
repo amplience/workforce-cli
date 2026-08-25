@@ -89,7 +89,6 @@ function updateInputWasSent(): boolean {
 }
 
 describe('brands update', () => {
-  let originalColumns: string | undefined
   let storedProfiles: string | undefined
 
   beforeEach(() => {
@@ -97,8 +96,7 @@ describe('brands update', () => {
     confirmMock.mockResolvedValue(true)
     statMock.mockRejectedValue(new Error('ENOENT'))
 
-    originalColumns = process.env.COLUMNS
-    process.env.COLUMNS = '200'
+    vi.stubEnv('COLUMNS', '200')
 
     readFileMock.mockImplementation(async () => {
       if (storedProfiles === undefined) {
@@ -116,7 +114,7 @@ describe('brands update', () => {
   })
 
   afterEach(() => {
-    process.env.COLUMNS = originalColumns
+    vi.unstubAllEnvs()
     vi.clearAllMocks()
     vi.unstubAllGlobals()
     storedProfiles = undefined

@@ -57,7 +57,6 @@ function mockUpdatedExtension(extension: Extension): void {
 }
 
 describe('extensions update', () => {
-  let originalColumns: string | undefined
   let storedProfiles: string | undefined
 
   beforeEach(() => {
@@ -68,9 +67,8 @@ describe('extensions update', () => {
     // file.
     statMock.mockRejectedValue(new Error('ENOENT'))
 
-    originalColumns = process.env.COLUMNS
     // Render the table wide enough that cell values are not wrapped.
-    process.env.COLUMNS = '200'
+    vi.stubEnv('COLUMNS', '200')
 
     readFileMock.mockImplementation(async () => {
       if (storedProfiles === undefined) {
@@ -88,7 +86,7 @@ describe('extensions update', () => {
   })
 
   afterEach(() => {
-    process.env.COLUMNS = originalColumns
+    vi.unstubAllEnvs()
     vi.clearAllMocks()
     vi.unstubAllGlobals()
     storedProfiles = undefined
