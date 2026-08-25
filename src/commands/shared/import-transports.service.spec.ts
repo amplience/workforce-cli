@@ -1,4 +1,5 @@
 import {readFile} from 'node:fs/promises'
+import {join} from 'node:path'
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {
@@ -8,7 +9,6 @@ import {
 } from '../ai-models/ai-models.service.js'
 import {createAudience, fetchAllAudiences} from '../audiences/audiences.service.js'
 import {buildDependencyStages, buildImporter} from './import-transports.service.js'
-import {join} from 'node:path'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
