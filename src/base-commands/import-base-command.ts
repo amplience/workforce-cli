@@ -282,8 +282,11 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
           placeholders.map((s) => `${outcomeLinePrefix(dryRun)}Replaced secret placeholder "${s}" in ${filePath}`),
         )
       },
-      onUnresolvedPlaceholders(placeholders, filePath) {
+      onUnresolvedPlaceholders: (placeholders, filePath) => {
         for (const placeholder of placeholders) {
+          this.logToStderr(
+            `${outcomeLinePrefix(dryRun)}Placeholder ${placeholder} in ${filePath} was not replaced by --secrets-file`,
+          )
           log?.write([
             `${outcomeLinePrefix(dryRun)}Placeholder ${placeholder} in ${filePath} was not replaced by --secrets-file`,
           ])
@@ -421,7 +424,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
   ): {contents: string; replacedSecrets: string[]} {
     const {replaced: replacedSecrets, result} = applySecrets(contents, secrets)
     for (const placeholder of findSecretPlaceholders(result)) {
-      this.warn(
+      this.logToStderr(
         `${outcomeLinePrefix(dryRun)}Placeholder ${placeholder} in ${source} was not replaced by --secrets-file`,
       )
     }
