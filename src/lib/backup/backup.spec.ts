@@ -118,12 +118,14 @@ describe('backup', () => {
       expect(result.total).toEqual(1)
     })
 
-    it('keeps the backup readable only by its owner', async () => {
+    it('keeps the backup readable only by its owner where supported', async () => {
       await writeBackup({context, dir, resolvers: resolvers(), seeds: [{id: 'tone-1', kind: 'tone'}]})
 
-      expect(await permissions(dir)).toEqual('700')
-      expect(await permissions(path.join(dir, 'tones.jsonl'))).toEqual('600')
-      expect(await permissions(path.join(dir, MANIFEST_FILE))).toEqual('600')
+      const directoryMode = process.platform === 'win32' ? '666' : '700'
+      const fileMode = process.platform === 'win32' ? '666' : '600'
+      expect(await permissions(dir)).toEqual(directoryMode)
+      expect(await permissions(path.join(dir, 'tones.jsonl'))).toEqual(fileMode)
+      expect(await permissions(path.join(dir, MANIFEST_FILE))).toEqual(fileMode)
     })
   })
 })

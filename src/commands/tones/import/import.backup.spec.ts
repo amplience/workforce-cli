@@ -24,7 +24,6 @@ type ToneNode = {description: string; id: string; label: string}
 
 describe('tones import backup', () => {
   let home: string
-  let originalHome: string | undefined
   let logFile: string
   let backupsRoot: string
   let tones: ToneNode[]
@@ -80,8 +79,8 @@ describe('tones import backup', () => {
   beforeEach(async () => {
     vi.clearAllMocks()
     home = await mkdtemp(path.join(tmpdir(), 'workforce-cli-backup-'))
-    originalHome = process.env.HOME
-    process.env.HOME = home
+    vi.stubEnv('HOME', home)
+    vi.stubEnv('USERPROFILE', home)
     backupsRoot = path.join(home, '.amplience', 'workforce', 'backups', hubId)
     logFile = path.join(home, 'import.log')
     backupExistedAtMutation = undefined
@@ -103,7 +102,7 @@ describe('tones import backup', () => {
 
   afterEach(async () => {
     vi.unstubAllGlobals()
-    process.env.HOME = originalHome
+    vi.unstubAllEnvs()
     await rm(home, {force: true, recursive: true})
   })
 
