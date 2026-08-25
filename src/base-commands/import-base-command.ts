@@ -249,7 +249,12 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       required: true,
     })
     const secrets = await this.resolveSecrets()
-    const {contents, replacedSecrets} = this.applySecretsAndWarn(rawContents, secrets, source, dryRun)
+    const {contents, replacedSecrets, unresolvedSecrets} = this.applySecretsAndWarn(
+      rawContents,
+      secrets,
+      source,
+      dryRun,
+    )
     const items = this.parseItems(def, contents, source, entityNoun)
 
     if (!dryRun) {
@@ -276,6 +281,9 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     const seeds = items.flatMap(
       (item) => options.dependencyReferences?.(item) ?? collectReferences(item, def.sourceId(item)),
     )
+
+    const allUnresolvedSecrets = [...unresolvedSecrets]
+
     const stages = await buildDependencyStages(token, hubId, dir, {
       onReplacedSecrets(placeholders, filePath) {
         log?.write(
@@ -283,6 +291,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
         )
       },
       onUnresolvedPlaceholders: (placeholders, filePath) => {
+        allUnresolvedSecrets.push(...placeholders)
         for (const placeholder of placeholders) {
           this.logToStderr(
             `${outcomeLinePrefix(dryRun)}Placeholder ${placeholder} in ${filePath} was not replaced by --secrets-file`,
@@ -295,6 +304,9 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       secrets,
       seeds,
     })
+
+    await this.confirmUnresolvedSecrets(allUnresolvedSecrets, dryRun)
+
     const {
       idMap,
       outcomeBySourceId,
@@ -393,7 +405,13 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     })
 
     const secrets = await this.resolveSecrets()
-    const {contents, replacedSecrets} = this.applySecretsAndWarn(rawContents, secrets, source, dryRun)
+    const {contents, replacedSecrets, unresolvedSecrets} = this.applySecretsAndWarn(
+      rawContents,
+      secrets,
+      source,
+      dryRun,
+    )
+    await this.confirmUnresolvedSecrets(unresolvedSecrets, dryRun)
     const items = this.parseItems(def, contents, source, entityNoun)
 
     this.log(`${dryRun ? 'Previewing import of' : 'Importing'} ${items.length} ${entityNoun}(s) from ${source}...`)
@@ -421,15 +439,27 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     secrets: SecretMapping[],
     source: string,
     dryRun: boolean = false,
-  ): {contents: string; replacedSecrets: string[]} {
+  ): {contents: string; replacedSecrets: string[]; unresolvedSecrets: string[]} {
     const {replaced: replacedSecrets, result} = applySecrets(contents, secrets)
-    for (const placeholder of findSecretPlaceholders(result)) {
+    const unresolvedSecrets = findSecretPlaceholders(result)
+    for (const placeholder of unresolvedSecrets) {
       this.logToStderr(
         `${outcomeLinePrefix(dryRun)}Placeholder ${placeholder} in ${source} was not replaced by --secrets-file`,
       )
     }
 
-    return {contents: result, replacedSecrets}
+    return {contents: result, replacedSecrets, unresolvedSecrets}
+  }
+
+  /** Prompt the user to continue if any secret placeholders remain unresolved; errors on refusal. */
+  private async confirmUnresolvedSecrets(unresolvedSecrets: string[], dryRun: boolean = false): Promise<void> {
+    if (unresolvedSecrets.length === 0 || dryRun) return
+    const confirmed = await this.confirm(
+      `${unresolvedSecrets.length} secret placeholder(s) could not be replaced. Continue anyway?`,
+    )
+    if (!confirmed) {
+      return this.error('Aborted', {exit: 1})
+    }
   }
 
   private parseItems<I, E extends {id: string}, C, U>(
