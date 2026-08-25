@@ -4,6 +4,22 @@ import type {ImporterDefinition, ImporterTransport} from './importer.js'
 
 import {orchestrate, Stage} from './orchestrate.js'
 
+vi.mock('../progress.js', () => ({
+  Spinner: class {
+    countdown() {}
+
+    persist() {}
+
+    start() {
+      return this
+    }
+
+    stop() {}
+
+    update() {}
+  },
+}))
+
 type Entity = {id: string; label: string}
 
 /** A parent entity referencing a child by the child's (source) id. */
