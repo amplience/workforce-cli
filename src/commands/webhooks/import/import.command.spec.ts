@@ -305,7 +305,7 @@ describe('webhooks import', () => {
             algorithm: 'SHA256',
             encoding: 'HEX',
             header: 'X-Signature',
-            secret: '{{WORKFORCE_CLI_WEBHOOK_SECRET:New secured webhook}}',
+            secret: '{{WORKFORCE_CLI:WEBHOOKS:New secured webhook:SECRET}}',
             type: 'hmac',
           },
         })
@@ -322,7 +322,7 @@ describe('webhooks import', () => {
     expect(result?.counts.created).to.equal(0)
     expect(result?.counts.skipped).to.equal(1)
     const skippedOutcome = result?.outcomes.find((outcome) => outcome.action === 'skipped')
-    expect(skippedOutcome?.reason).to.contain('Placeholder HMAC secret remains in the import data')
+    expect(skippedOutcome?.reason).to.contain('Missing or placeholder HMAC secret in the import data')
 
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
     const bodies = (fetchMock.mock.calls as FetchCall[]).map(([, init]) => init.body)
@@ -349,7 +349,7 @@ describe('webhooks import', () => {
             algorithm: 'SHA256',
             encoding: 'HEX',
             header: 'X-Signature',
-            secret: `{{WORKFORCE_CLI_WEBHOOK_SECRET:${existingLabel}}}`,
+            secret: `{{WORKFORCE_CLI:WEBHOOKS:${existingLabel}:SECRET}}`,
             type: 'hmac',
           },
         })

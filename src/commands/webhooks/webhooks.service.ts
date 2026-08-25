@@ -13,6 +13,7 @@ import type {
 } from '../../types/webhooks.js'
 
 import {graphqlRequest} from '../../lib/graphql.js'
+import {buildSecretPlaceholder} from '../../lib/secret-placeholder.js'
 
 export const WEBHOOK_FIELDS = `id
       label
@@ -267,8 +268,6 @@ export async function deleteWebhookListener(token: string, id: string): Promise<
   return data.deleteWebhookListener ?? false
 }
 
-const WRITE_ONLY_PLACEHOLDER_PREFIX = 'WORKFORCE_CLI_WEBHOOK_SECRET'
-
 /**
  * Fill in the write-only HMAC `secret` with a placeholder identifying the webhook it
  * belongs to, since the API never returns it. `import` can detect this placeholder and
@@ -277,11 +276,7 @@ const WRITE_ONLY_PLACEHOLDER_PREFIX = 'WORKFORCE_CLI_WEBHOOK_SECRET'
 function toExportedSecurity(security: WebhookListenerSecurity, label: string): ExportedWebhookListenerSecurity {
   if (security.type === 'none') return security
 
-  return {...security, secret: `{{${WRITE_ONLY_PLACEHOLDER_PREFIX}:${label}}}`}
-}
-
-export function isPlaceholderSecret(secret: string): boolean {
-  return secret.startsWith(`{{${WRITE_ONLY_PLACEHOLDER_PREFIX}:`) && secret.endsWith('}}')
+  return {...security, secret: buildSecretPlaceholder('WEBHOOKS', label, 'SECRET')}
 }
 
 const EXPORT_PAGE_SIZE = 50

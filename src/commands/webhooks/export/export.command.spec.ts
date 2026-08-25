@@ -145,7 +145,7 @@ describe('webhooks export', () => {
       digestPrefix: null,
       encoding: 'HEX',
       header: 'X-Signature',
-      secret: '{{WORKFORCE_CLI_WEBHOOK_SECRET:Webhook wh-1}}',
+      secret: '{{WORKFORCE_CLI:WEBHOOKS:Webhook wh-1:SECRET}}',
       type: 'hmac',
     })
   })

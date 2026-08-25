@@ -28,10 +28,12 @@ function makeInstance(id: string): ExportedExtensionInstance {
     extension: {
       cmsHub: {id: 'source-hub-1', userPermissions: ['READ']},
       id: 'ext-1',
+      label: 'v1.0.0',
     },
     extensionRelease: {
       envSchema: {properties: {ENDPOINT: {type: 'string'}}},
       id: 'rel-1',
+      label: 'v1.0.0',
     },
     id,
     label: `Instance ${id}`,

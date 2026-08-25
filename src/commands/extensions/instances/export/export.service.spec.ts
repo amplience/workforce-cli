@@ -17,10 +17,12 @@ function makeInstance(id: string, overrides: Partial<ExportedExtensionInstance> 
     extension: {
       cmsHub: {id: 'source-hub-1', userPermissions: ['READ']},
       id: `ext-${id}`,
+      label: 'My Extension',
     },
     extensionRelease: {
       envSchema: {},
       id: `rel-${id}`,
+      label: 'v1.0.0',
     },
     id,
     label: `Instance ${id}`,
@@ -65,16 +67,26 @@ describe('export service', () => {
   })
 
   describe('applyWriteOnlyPlaceholders', () => {
+    const labels = {extensionLabel: 'My Extension', instanceLabel: 'My Instance', releaseLabel: 'v1.0.0'}
+
     it('injects placeholder for writeOnly keys absent from env', () => {
       const result = applyWriteOnlyPlaceholders(
         {ENDPOINT: 'https://example.com'},
         {properties: {API_KEY: {writeOnly: true}, ENDPOINT: {type: 'string'}}},
+        labels,
       )
-      expect(result).toEqual({API_KEY: '{{WORKFORCE_CLI_ENV_SECRET:API_KEY}}', ENDPOINT: 'https://example.com'})
+      expect(result).toEqual({
+        API_KEY: '{{WORKFORCE_CLI:EXTENSIONS:My Extension:v1.0.0:My Instance:API_KEY}}',
+        ENDPOINT: 'https://example.com',
+      })
     })
 
     it('does not overwrite a writeOnly key that is already present', () => {
-      const result = applyWriteOnlyPlaceholders({API_KEY: 'already-set'}, {properties: {API_KEY: {writeOnly: true}}})
+      const result = applyWriteOnlyPlaceholders(
+        {API_KEY: 'already-set'},
+        {properties: {API_KEY: {writeOnly: true}}},
+        labels,
+      )
       expect(result).toEqual({API_KEY: 'already-set'})
     })
 
@@ -82,22 +94,23 @@ describe('export service', () => {
       const result = applyWriteOnlyPlaceholders(
         {ENDPOINT: 'https://example.com'},
         {properties: {ENDPOINT: {type: 'string'}}},
+        labels,
       )
       expect(result).toEqual({ENDPOINT: 'https://example.com'})
     })
 
     it('returns a copy of env when envSchema has no properties', () => {
-      const result = applyWriteOnlyPlaceholders({KEY: 'val'}, {type: 'object'})
+      const result = applyWriteOnlyPlaceholders({KEY: 'val'}, {type: 'object'}, labels)
       expect(result).toEqual({KEY: 'val'})
     })
 
     it('returns a copy of env when envSchema is null', () => {
-      const result = applyWriteOnlyPlaceholders({KEY: 'val'}, null)
+      const result = applyWriteOnlyPlaceholders({KEY: 'val'}, null, labels)
       expect(result).toEqual({KEY: 'val'})
     })
 
     it('returns empty object when env is null', () => {
-      const result = applyWriteOnlyPlaceholders(null, null)
+      const result = applyWriteOnlyPlaceholders(null, null, labels)
       expect(result).toEqual({})
     })
 
@@ -105,10 +118,22 @@ describe('export service', () => {
       const result = applyWriteOnlyPlaceholders(
         {},
         {properties: {SECRET_A: {writeOnly: true}, SECRET_B: {writeOnly: true}}},
+        labels,
       )
       expect(result).toEqual({
-        SECRET_A: '{{WORKFORCE_CLI_ENV_SECRET:SECRET_A}}',
-        SECRET_B: '{{WORKFORCE_CLI_ENV_SECRET:SECRET_B}}',
+        SECRET_A: '{{WORKFORCE_CLI:EXTENSIONS:My Extension:v1.0.0:My Instance:SECRET_A}}',
+        SECRET_B: '{{WORKFORCE_CLI:EXTENSIONS:My Extension:v1.0.0:My Instance:SECRET_B}}',
+      })
+    })
+
+    it('percent-encodes a colon in a label so it cannot merge with a neighbouring segment', () => {
+      const result = applyWriteOnlyPlaceholders(
+        {},
+        {properties: {API_KEY: {writeOnly: true}}},
+        {extensionLabel: 'DC: Dynamic Content', instanceLabel: 'My Instance', releaseLabel: 'v1.0.0'},
+      )
+      expect(result).toEqual({
+        API_KEY: '{{WORKFORCE_CLI:EXTENSIONS:DC%3A Dynamic Content:v1.0.0:My Instance:API_KEY}}',
       })
     })
   })
@@ -143,7 +168,10 @@ describe('export service', () => {
 
       const result = await fetchExtensionInstancesForExport('token', 'hub-123')
 
-      expect(result[0].env).toEqual({API_KEY: '{{WORKFORCE_CLI_ENV_SECRET:API_KEY}}', ENDPOINT: 'https://example.com'})
+      expect(result[0].env).toEqual({
+        API_KEY: '{{WORKFORCE_CLI:EXTENSIONS:My Extension:v1.0.0:Instance inst-1:API_KEY}}',
+        ENDPOINT: 'https://example.com',
+      })
     })
 
     it('returns every instance on the hub', async () => {
