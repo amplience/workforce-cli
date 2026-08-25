@@ -249,7 +249,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       required: true,
     })
     const secrets = await this.resolveSecrets()
-    const {contents, replacedSecrets} = this.applySecretsAndWarn(rawContents, secrets, source)
+    const {contents, replacedSecrets} = this.applySecretsAndWarn(rawContents, secrets, source, dryRun)
     const items = this.parseItems(def, contents, source, entityNoun)
 
     if (!dryRun) {
@@ -282,9 +282,11 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
           placeholders.map((s) => `${outcomeLinePrefix(dryRun)}Replaced secret placeholder "${s}" in ${filePath}`),
         )
       },
-      onUnresolvedPlaceholders: (placeholders, filePath) => {
+      onUnresolvedPlaceholders(placeholders, filePath) {
         for (const placeholder of placeholders) {
-          this.warn(`Placeholder ${placeholder} in ${filePath} was not replaced by --secrets-file`)
+          log?.write([
+            `${outcomeLinePrefix(dryRun)}Placeholder ${placeholder} in ${filePath} was not replaced by --secrets-file`,
+          ])
         }
       },
       secrets,
@@ -388,7 +390,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     })
 
     const secrets = await this.resolveSecrets()
-    const {contents, replacedSecrets} = this.applySecretsAndWarn(rawContents, secrets, source)
+    const {contents, replacedSecrets} = this.applySecretsAndWarn(rawContents, secrets, source, dryRun)
     const items = this.parseItems(def, contents, source, entityNoun)
 
     this.log(`${dryRun ? 'Previewing import of' : 'Importing'} ${items.length} ${entityNoun}(s) from ${source}...`)
@@ -415,10 +417,13 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     contents: string,
     secrets: SecretMapping[],
     source: string,
+    dryRun: boolean = false,
   ): {contents: string; replacedSecrets: string[]} {
     const {replaced: replacedSecrets, result} = applySecrets(contents, secrets)
     for (const placeholder of findSecretPlaceholders(result)) {
-      this.warn(`Placeholder ${placeholder} in ${source} was not replaced by --secrets-file`)
+      this.warn(
+        `${outcomeLinePrefix(dryRun)}Placeholder ${placeholder} in ${source} was not replaced by --secrets-file`,
+      )
     }
 
     return {contents: result, replacedSecrets}

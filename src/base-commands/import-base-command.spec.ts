@@ -188,13 +188,13 @@ describe('ImportBaseCommand secrets handling', () => {
       expect(stderr).to.contain('was not replaced by --secrets-file')
     })
 
-    it('warns about a placeholder left unresolved in a dependency file', async () => {
+    it('logs a placeholder left unresolved in a dependency file', async () => {
       buildDependencyStagesMock.mockImplementation(async (_token, _hubId, dir, options) => {
         options.onUnresolvedPlaceholders?.(['{{WORKFORCE_CLI:WEBHOOKS:Y:SECRET}}'], path.join(dir, 'webhooks'))
         return []
       })
 
-      const {stderr} = await captureOutput(async () =>
+      await captureOutput(async () =>
         TestImportCommand.run([
           '--file',
           JSON.stringify([{label: 'Item 1'}]),
@@ -207,8 +207,10 @@ describe('ImportBaseCommand secrets handling', () => {
         ]),
       )
 
-      expect(stderr).to.contain(`Placeholder {{WORKFORCE_CLI:WEBHOOKS:Y:SECRET}} in ${path.join('./deps', 'webhooks')}`)
-      expect(stderr).to.contain('was not replaced by --secrets-file')
+      const contents = readFileSync(logFile, 'utf8')
+      expect(contents).toContain(
+        `Placeholder {{WORKFORCE_CLI:WEBHOOKS:Y:SECRET}} in ${path.join('./deps', 'webhooks')} was not replaced by --secrets-file`,
+      )
     })
 
     it('logs replaced secret placeholders from a dependency file', async () => {
