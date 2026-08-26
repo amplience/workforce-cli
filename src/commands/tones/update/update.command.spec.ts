@@ -54,7 +54,6 @@ const sampleTone: Tone = {
 }
 
 describe('tones update', () => {
-  let originalColumns: string | undefined
   let storedProfiles: string | undefined
   let exportedFileContent: string
 
@@ -71,8 +70,7 @@ describe('tones update', () => {
       return {isFile: () => true} as Awaited<ReturnType<typeof stat>>
     })
 
-    originalColumns = process.env.COLUMNS
-    process.env.COLUMNS = '200'
+    vi.stubEnv('COLUMNS', '200')
     exportedFileContent = JSON.stringify({
       description: 'File description',
       id: 'tone-1',
@@ -99,7 +97,7 @@ describe('tones update', () => {
   })
 
   afterEach(() => {
-    process.env.COLUMNS = originalColumns
+    vi.unstubAllEnvs()
     vi.clearAllMocks()
     vi.unstubAllGlobals()
     storedProfiles = undefined

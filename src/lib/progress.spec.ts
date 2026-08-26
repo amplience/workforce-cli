@@ -18,8 +18,8 @@ describe('Spinner', () => {
 
   describe('countdown', () => {
     it('does nothing for waits under one second', () => {
-      const spinner = new Spinner('Loading...').start()
       const writeSpy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
+      const spinner = new Spinner('Loading...').start()
       writeSpy.mockClear()
 
       spinner.countdown(500, (secondsLeft) => `Waiting ${secondsLeft}s...`)

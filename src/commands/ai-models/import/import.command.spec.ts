@@ -90,7 +90,6 @@ const importFile = [
 ].join('\n')
 
 describe('ai-models import', () => {
-  let originalColumns: string | undefined
   let storedProfiles: string | undefined
 
   beforeEach(() => {
@@ -99,8 +98,7 @@ describe('ai-models import', () => {
 
     statMock.mockImplementation(async () => ({isFile: () => true}) as Awaited<ReturnType<typeof stat>>)
 
-    originalColumns = process.env.COLUMNS
-    process.env.COLUMNS = '200'
+    vi.stubEnv('COLUMNS', '200')
 
     readFileMock.mockImplementation(async (filePath) => {
       if (!String(filePath).endsWith('credentials.json')) {
@@ -122,7 +120,7 @@ describe('ai-models import', () => {
   })
 
   afterEach(() => {
-    process.env.COLUMNS = originalColumns
+    vi.unstubAllEnvs()
     vi.clearAllMocks()
     vi.unstubAllGlobals()
     storedProfiles = undefined

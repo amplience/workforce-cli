@@ -1,4 +1,4 @@
-import {describe, expect, it} from 'vitest'
+import {afterEach, describe, expect, it, vi} from 'vitest'
 
 import type {AIModel} from '../../../types/ai-models.js'
 
@@ -16,12 +16,14 @@ const sampleModel: AIModel = {
 }
 
 describe('renderAIModels', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
   it('renders a table of AI models', () => {
-    const originalColumns = process.env.COLUMNS
-    process.env.COLUMNS = '200'
+    vi.stubEnv('COLUMNS', '200')
 
     const output = renderAIModels([sampleModel])
-    process.env.COLUMNS = originalColumns
 
     expect(output).toMatchInlineSnapshot(`
       "

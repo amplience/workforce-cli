@@ -143,7 +143,6 @@ function mockFetch(): ReturnType<typeof vi.fn> {
 }
 
 describe('extensions instances import', () => {
-  let originalColumns: string | undefined
   let storedProfiles: string | undefined
   let importFileContent: string
 
@@ -154,8 +153,7 @@ describe('extensions instances import', () => {
     )
     confirmMock.mockResolvedValue(true)
 
-    originalColumns = process.env.COLUMNS
-    process.env.COLUMNS = '200'
+    vi.stubEnv('COLUMNS', '200')
     importFileContent = makeJsonl()
 
     readFileMock.mockImplementation(async (path) => {
@@ -179,7 +177,7 @@ describe('extensions instances import', () => {
   })
 
   afterEach(() => {
-    process.env.COLUMNS = originalColumns
+    vi.unstubAllEnvs()
     vi.clearAllMocks()
     vi.unstubAllGlobals()
     vi.restoreAllMocks()

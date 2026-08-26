@@ -56,13 +56,11 @@ const sampleRelease: ExtensionRelease = {
 }
 
 describe('extensions releases get', () => {
-  let originalColumns: string | undefined
   let storedProfiles: string | undefined
 
   beforeEach(() => {
-    originalColumns = process.env.COLUMNS
     // Render the table wide enough that cell values are not wrapped.
-    process.env.COLUMNS = '200'
+    vi.stubEnv('COLUMNS', '200')
 
     readFileMock.mockImplementation(async () => {
       if (storedProfiles === undefined) {
@@ -80,7 +78,7 @@ describe('extensions releases get', () => {
   })
 
   afterEach(() => {
-    process.env.COLUMNS = originalColumns
+    vi.unstubAllEnvs()
     vi.clearAllMocks()
     vi.unstubAllGlobals()
     storedProfiles = undefined

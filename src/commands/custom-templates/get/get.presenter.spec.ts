@@ -1,4 +1,4 @@
-import {beforeEach, describe, expect, it} from 'vitest'
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import type {CustomTemplate} from '../../../types/custom-templates.js'
 
@@ -37,14 +37,12 @@ const sampleTemplate: CustomTemplate = {
 }
 
 describe('renderCustomTemplate', () => {
-  let originalColumns: string | undefined
-
   beforeEach(() => {
-    originalColumns = process.env.COLUMNS
-    process.env.COLUMNS = '200'
-    return () => {
-      process.env.COLUMNS = originalColumns
-    }
+    vi.stubEnv('COLUMNS', '200')
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
   })
 
   it('renders a hub-specific template', () => {

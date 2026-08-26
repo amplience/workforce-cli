@@ -1,4 +1,4 @@
-import {describe, expect, it} from 'vitest'
+import {afterEach, describe, expect, it, vi} from 'vitest'
 
 import type {Tone} from '../../../types/tones.js'
 
@@ -11,14 +11,14 @@ const sampleTone: Tone = {
 }
 
 describe('renderTones', () => {
-  let originalColumns: string | undefined
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
 
   it('renders a table of tones', () => {
-    originalColumns = process.env.COLUMNS
-    process.env.COLUMNS = '200'
+    vi.stubEnv('COLUMNS', '200')
 
     const output = renderTones([sampleTone])
-    process.env.COLUMNS = originalColumns
 
     expect(output).toMatchInlineSnapshot(`
       "

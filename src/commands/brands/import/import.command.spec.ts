@@ -110,7 +110,6 @@ function fetchCallsMatching(substring: string): unknown[] {
 }
 
 describe('brands import', () => {
-  let originalColumns: string | undefined
   let storedProfiles: string | undefined
 
   beforeEach(() => {
@@ -120,8 +119,7 @@ describe('brands import', () => {
     confirmMock.mockResolvedValue(true)
     statMock.mockRejectedValue(new Error('ENOENT'))
 
-    originalColumns = process.env.COLUMNS
-    process.env.COLUMNS = '200'
+    vi.stubEnv('COLUMNS', '200')
 
     readFileMock.mockImplementation(async () => {
       if (storedProfiles === undefined) {
@@ -139,7 +137,7 @@ describe('brands import', () => {
   })
 
   afterEach(() => {
-    process.env.COLUMNS = originalColumns
+    vi.unstubAllEnvs()
     vi.clearAllMocks()
     vi.unstubAllGlobals()
     vi.restoreAllMocks()

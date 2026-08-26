@@ -51,7 +51,7 @@ describe('ai-models list', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    process.env.COLUMNS = '200'
+    vi.stubEnv('COLUMNS', '200')
 
     readFileMock.mockImplementation(async () => {
       if (storedProfiles === undefined) {
@@ -69,6 +69,7 @@ describe('ai-models list', () => {
   })
 
   afterEach(() => {
+    vi.unstubAllEnvs()
     vi.clearAllMocks()
     vi.unstubAllGlobals()
     storedProfiles = undefined
