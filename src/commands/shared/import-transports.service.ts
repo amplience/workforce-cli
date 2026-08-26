@@ -387,7 +387,7 @@ export async function buildDependencyStages(
 
     if (options.secrets) {
       const {secrets} = options
-      const applyResult = applyAndReport(rawContents, secrets, findSecretPlaceholders)
+      const applyResult = applyAndReport(contents, secrets, findSecretPlaceholders)
       contents = applyResult.result
       if (options.onApplyReplacements) options.onApplyReplacements(applyResult, filePath, 'secrets')
     }

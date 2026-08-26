@@ -312,11 +312,13 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
 
     // A mapping is only truly unused if it matched nothing in the main file or any
     // dependency file, so derive it here from the union of everything replaced.
-    const finalUnusedSecrets = findUnusedMappings(secretsResult.replaced, secrets)
-    const finalUnusedSubstitutions = findUnusedMappings(substitutionsResult.replaced, substitutions)
+    const unusedSecrets = findUnusedMappings(secretsResult.replaced, secrets)
+    const unusedSubstitutions = findUnusedMappings(substitutionsResult.replaced, substitutions)
 
     await this.confirmUnresolved(secretsResult.unresolved.size, 'secret placeholder', dryRun)
     await this.confirmUnresolved(substitutionsResult.unresolved.size, 'substitution value', dryRun)
+    await this.confirmUnused(unusedSecrets.size, 'secret placeholder', dryRun)
+    await this.confirmUnused(unusedSubstitutions.size, 'substitution value', dryRun)
 
     this.logReplacements(
       log,
@@ -324,7 +326,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       {
         replaced: secretsResult.replaced,
         unresolved: secretsResult.unresolved,
-        unused: finalUnusedSecrets,
+        unused: unusedSecrets,
       },
     )
 
@@ -334,7 +336,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       {
         replaced: substitutionsResult.replaced,
         unresolved: substitutionsResult.unresolved,
-        unused: finalUnusedSubstitutions,
+        unused: unusedSubstitutions,
       },
     )
 
@@ -494,6 +496,15 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
   private async confirmUnresolved(count: number, noun: string, dryRun: boolean = false): Promise<void> {
     if (count === 0 || dryRun) return
     const confirmed = await this.confirm(`${count} ${noun}(s) could not be replaced. Continue anyway?`)
+    if (!confirmed) {
+      return this.error('Aborted', {exit: 1})
+    }
+  }
+
+  /** Prompt the user to continue if any values could not be replaced; errors on refusal. */
+  private async confirmUnused(count: number, noun: string, dryRun: boolean = false): Promise<void> {
+    if (count === 0 || dryRun) return
+    const confirmed = await this.confirm(`${count} ${noun}(s) were not used. Continue anyway?`)
     if (!confirmed) {
       return this.error('Aborted', {exit: 1})
     }
