@@ -1,9 +1,9 @@
-import {input} from '@inquirer/prompts'
 import {Flags} from '@oclif/core'
 
 import type {WebhookListener} from '../../../types/webhooks.js'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
+import {input} from '../../../lib/prompts.js'
 import {renderWebhookListener} from './get.presenter.js'
 import {fetchWebhookListener} from './get.service.js'
 

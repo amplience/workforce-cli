@@ -1,13 +1,13 @@
-import {input} from '@inquirer/prompts'
 import {captureOutput} from '@oclif/test'
 import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import type {WebhookListener} from '../../../types/webhooks.js'
 
+import {input} from '../../../lib/prompts.js'
 import WebhooksGet from './get.command.js'
 
-vi.mock('@inquirer/prompts', () => ({
+vi.mock('../../../lib/prompts.js', () => ({
   input: vi.fn(),
 }))
 

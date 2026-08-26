@@ -1,8 +1,8 @@
-import {confirm, input} from '@inquirer/prompts'
 import {captureOutput} from '@oclif/test'
 import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {confirm, input} from '../../../../lib/prompts.js'
 import ExtensionsReleasesDelete from './delete.command.js'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
@@ -15,7 +15,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   }
 })
 
-vi.mock('@inquirer/prompts', () => ({
+vi.mock('../../../../lib/prompts.js', () => ({
   confirm: vi.fn(),
   input: vi.fn(),
 }))
