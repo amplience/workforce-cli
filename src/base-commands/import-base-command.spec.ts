@@ -246,9 +246,7 @@ describe('ImportBaseCommand secrets handling', () => {
       )
 
       const contents = readFileSync(logFile, 'utf8')
-      expect(contents).toContain(
-        `Replaced Secret "{{WORKFORCE_CLI:WEBHOOKS:Z:SECRET}}" in the provided contents`,
-      )
+      expect(contents).toContain(`Replaced Secret "{{WORKFORCE_CLI:WEBHOOKS:Z:SECRET}}" in the provided contents`)
     })
   })
 
@@ -390,9 +388,7 @@ describe('ImportBaseCommand secrets handling', () => {
       )
 
       const contents = readFileSync(logFile, 'utf8')
-      expect(contents).toContain(
-        `Substitution a in the provided contents was not replaced by --substitutions-file`,
-      )
+      expect(contents).toContain(`Substitution a in the provided contents was not replaced by --substitutions-file`)
     })
 
     it('logs replaced substitutions from a dependency file', async () => {

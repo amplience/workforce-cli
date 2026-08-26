@@ -154,25 +154,19 @@ describe('secrets-file', () => {
 
     it('excludes a "from" that was applied', () => {
       expect(
-        findUnusedMappings(
-          new Set(['a']),
-          [
-            {from: 'a', to: '1'},
-            {from: 'b', to: '2'},
-          ],
-        ),
+        findUnusedMappings(new Set(['a']), [
+          {from: 'a', to: '1'},
+          {from: 'b', to: '2'},
+        ]),
       ).toEqual(new Set(['b']))
     })
 
     it('de-duplicates repeated "from" values', () => {
       expect(
-        findUnusedMappings(
-          new Set(),
-          [
-            {from: 'a', to: '1'},
-            {from: 'a', to: '2'},
-          ],
-        ),
+        findUnusedMappings(new Set(), [
+          {from: 'a', to: '1'},
+          {from: 'a', to: '2'},
+        ]),
       ).toEqual(new Set(['a']))
     })
   })
@@ -182,7 +176,12 @@ describe('secrets-file', () => {
       const result = applyAndReport('{{A}} {{B}}', [{from: '{{A}}', to: '1'}], (r) =>
         r.includes('{{B}}') ? new Set(['{{B}}']) : new Set(),
       )
-      expect(result).toEqual({replaced: new Set(['{{A}}']), result: '1 {{B}}', unresolved: new Set(['{{B}}']), unused: new Set()})
+      expect(result).toEqual({
+        replaced: new Set(['{{A}}']),
+        result: '1 {{B}}',
+        unresolved: new Set(['{{B}}']),
+        unused: new Set(),
+      })
     })
 
     it('reports unused when a mapping never matched', () => {

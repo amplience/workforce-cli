@@ -74,7 +74,7 @@ describe('secret-placeholder', () => {
       ].join(' ')
 
       expect(findSecretPlaceholders(contents)).toEqual(
-        new Set(['{{WORKFORCE_CLI:WEBHOOKS:A:SECRET}}', '{{WORKFORCE_CLI:EXTENSIONS:Ext:Rel:Inst:KEY}}']),
+        new Set(['{{WORKFORCE_CLI:EXTENSIONS:Ext:Rel:Inst:KEY}}', '{{WORKFORCE_CLI:WEBHOOKS:A:SECRET}}']),
       )
     })
   })
