@@ -1,9 +1,6 @@
 /** One `{from, to}` find/replace mapping read from a mapping file (`--secrets-file` or `--substitutions-file`). */
 export type Mapping = {from: string; to: string}
 
-/** One `{from, to}` mapping read from a `--secrets-file`. */
-export type SecretMapping = Mapping
-
 /**
  * Parse a mapping file's contents: `{"<key>": [{"from": "...", "to": "..."}]}`. `fileLabel` names
  * the file in error messages (e.g. `"Secrets"` or `"Substitutions"`).
@@ -33,7 +30,7 @@ export function parseMappingFile(contents: string, key: string, fileLabel: strin
 }
 
 /** Parse a `--secrets-file`'s contents: `{"secrets": [{"from": "...", "to": "..."}]}`. */
-export function parseSecretsFile(contents: string): SecretMapping[] {
+export function parseSecretsFile(contents: string): Mapping[] {
   return parseMappingFile(contents, 'secrets', 'Secrets')
 }
 
