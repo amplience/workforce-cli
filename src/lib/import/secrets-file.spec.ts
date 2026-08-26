@@ -48,6 +48,12 @@ describe('secrets-file', () => {
         'Secrets file entry 1 must have "from" and "to" string properties',
       )
     })
+
+    it('throws when "from" is empty', () => {
+      expect(() => parseSecretsFile(JSON.stringify({secrets: [{from: '', to: 'real-value'}]}))).toThrow(
+        'Secrets file entry 1 must have a non-empty "from" property',
+      )
+    })
   })
 
   describe('applyMappings', () => {
@@ -119,6 +125,12 @@ describe('secrets-file', () => {
     it('throws when an entry is missing "from" or "to"', () => {
       expect(() => parseSubstitutionsFile(JSON.stringify({substitutions: [{from: 'a'}]}))).toThrow(
         'Substitutions file entry 1 must have "from" and "to" string properties',
+      )
+    })
+
+    it('throws when "from" is empty', () => {
+      expect(() => parseSubstitutionsFile(JSON.stringify({substitutions: [{from: '', to: 'b'}]}))).toThrow(
+        'Substitutions file entry 1 must have a non-empty "from" property',
       )
     })
   })

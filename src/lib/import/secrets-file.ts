@@ -25,6 +25,10 @@ export function parseMappingFile(contents: string, key: string, fileLabel: strin
       throw new TypeError(`${fileLabel} file entry ${index + 1} must have "from" and "to" string properties`)
     }
 
+    if (from === '') {
+      throw new TypeError(`${fileLabel} file entry ${index + 1} must have a non-empty "from" property`)
+    }
+
     return {from, to}
   })
 }
