@@ -285,15 +285,6 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       `${outcomeLinePrefix(dryRun)}import ${items.length} ${entityNoun}(s) and dependencies from ${source}`,
     )
 
-    for (const unresolved of unresolvedSecrets) {
-      this.logToStderr(
-        `${outcomeLinePrefix(dryRun)}Placeholder ${unresolved} in ${source} was not replaced by --secrets-file`,
-      )
-      log?.write([
-        `${outcomeLinePrefix(dryRun)}Placeholder ${unresolved} in ${source} was not replaced by --secrets-file`,
-      ])
-    }
-
     const seeds = items.flatMap(
       (item) => options.dependencyReferences?.(item) ?? collectReferences(item, def.sourceId(item)),
     )
@@ -472,15 +463,6 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
         unused: substitutionsResult.unused,
       },
     )
-
-    for (const unresolved of unresolvedSecrets) {
-      this.logToStderr(
-        `${outcomeLinePrefix(dryRun)}Placeholder ${unresolved} in ${source} was not replaced by --secrets-file`,
-      )
-      log?.write([
-        `${outcomeLinePrefix(dryRun)}Placeholder ${unresolved} in ${source} was not replaced by --secrets-file`,
-      ])
-    }
 
     const summary = await this.importParsed(def, items, {entityNoun, log})
 

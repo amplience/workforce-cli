@@ -191,7 +191,12 @@ describe('ImportBaseCommand secrets handling', () => {
     it('logs a placeholder left unresolved in a dependency file', async () => {
       buildDependencyStagesMock.mockImplementation(async (_token, _hubId, dir, options) => {
         options.onApplyReplacements?.(
-          {replaced: [], result: '', unresolved: ['{{WORKFORCE_CLI:WEBHOOKS:Y:SECRET}}'], unused: []},
+          {
+            replaced: new Set(),
+            result: '',
+            unresolved: new Set(['{{WORKFORCE_CLI:WEBHOOKS:Y:SECRET}}']),
+            unused: new Set(),
+          },
           path.join(dir, 'webhooks'),
           'secrets',
         )
@@ -220,7 +225,12 @@ describe('ImportBaseCommand secrets handling', () => {
     it('logs replaced secret placeholders from a dependency file', async () => {
       buildDependencyStagesMock.mockImplementation(async (_token, _hubId, dir, options) => {
         options.onApplyReplacements?.(
-          {replaced: ['{{WORKFORCE_CLI:WEBHOOKS:Z:SECRET}}'], result: '', unresolved: [], unused: []},
+          {
+            replaced: new Set(['{{WORKFORCE_CLI:WEBHOOKS:Z:SECRET}}']),
+            result: '',
+            unresolved: new Set(),
+            unused: new Set(),
+          },
           path.join(dir, 'webhooks'),
           'secrets',
         )
@@ -367,7 +377,7 @@ describe('ImportBaseCommand secrets handling', () => {
     it('logs a remaining substitution value from a dependency file', async () => {
       buildDependencyStagesMock.mockImplementation(async (_token, _hubId, dir, options) => {
         options.onApplyReplacements?.(
-          {replaced: [], result: '', unresolved: ['a'], unused: []},
+          {replaced: new Set(), result: '', unresolved: new Set(['a']), unused: new Set()},
           path.join(dir, 'webhooks'),
           'substitutions',
         )
@@ -394,7 +404,7 @@ describe('ImportBaseCommand secrets handling', () => {
     it('logs replaced substitutions from a dependency file', async () => {
       buildDependencyStagesMock.mockImplementation(async (_token, _hubId, dir, options) => {
         options.onApplyReplacements?.(
-          {replaced: ['old-hub'], result: '', unresolved: [], unused: []},
+          {replaced: new Set(['old-hub']), result: '', unresolved: new Set(), unused: new Set()},
           path.join(dir, 'webhooks'),
           'substitutions',
         )
