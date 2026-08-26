@@ -3,15 +3,17 @@ import {readFile, writeFile} from 'node:fs/promises'
 import {basename, join} from 'node:path'
 
 import type {EntityRef} from '../lib/dependencies/entity-kinds.js'
+import type {ContentSource, ContentTransform, ReplacementTracker} from '../lib/import/content-transform.js'
 import type {IdMap} from '../lib/import/id-map.js'
 import type {ImporterDefinition, ImportOutcome} from '../lib/import/importer.js'
-import type {Mapping, MappingApplyResult} from '../lib/import/substitution-files.js'
+import type {Mapping} from '../lib/import/substitution-files.js'
 import type {ImportActionCounts} from '../types/import.js'
 
 import {buildDependencyStages} from '../commands/shared/import-transports.service.js'
 import {prepareOutputDir} from '../lib/dependencies/dependency-writer.js'
 import {ENTITY_FILE_BASENAME} from '../lib/dependencies/entity-kinds.js'
 import {collectReferences} from '../lib/dependencies/extract-references.js'
+import {createMappingTransform, createReplacementTracker} from '../lib/import/content-transform.js'
 import {countsLine, emptyCounts} from '../lib/import/counts.js'
 import {buildExistingIndex, findAmbiguousImportKeys, importItem} from '../lib/import/engine.js'
 import {unresolvedId} from '../lib/import/id-map.js'
@@ -19,15 +21,8 @@ import {orchestrate} from '../lib/import/orchestrate.js'
 import {forEachWithProgress} from '../lib/import/progress-loop.js'
 import {ImportReporter} from '../lib/import/reporter.js'
 import {rewriteItemReferences} from '../lib/import/rewrite-references.js'
-import {
-  applyAndReport,
-  findRemainingMappings,
-  findUnusedMappings,
-  parseSecretsFile,
-  parseSubstitutionsFile,
-} from '../lib/import/substitution-files.js'
+import {findUnusedMappings, parseSecretsFile, parseSubstitutionsFile} from '../lib/import/substitution-files.js'
 import {input} from '../lib/prompts.js'
-import {findSecretPlaceholders} from '../lib/secret-placeholder.js'
 import {renderKeyValueTable} from '../lib/table.js'
 import {BaseCommandWithProfile} from './base-command-with-profile.js'
 
@@ -110,10 +105,10 @@ type ReplacementReports = {
 type PreparedImport<I> = {
   items: I[]
   secrets: Mapping[]
-  secretsResult: MappingApplyResult
   source: string
   substitutions: Mapping[]
-  substitutionsResult: MappingApplyResult
+  tracker: ReplacementTracker
+  transform: ContentTransform
 }
 
 /** A one-line counts summary cell for the dependency import table. */
@@ -263,10 +258,11 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     const {hubId, token} = this.profile
     const {dryRun} = this
 
-    const {items, secrets, secretsResult, source, substitutions, substitutionsResult} = await this.prepare(
-      def,
-      entityNoun,
-    )
+    const substitutionsOutdir = await this.prepareSubstitutionsOutput()
+
+    const {items, secrets, source, substitutions, tracker, transform} = await this.prepare(def, entityNoun, {
+      onSubstituted: this.substitutionsOutputWriter(substitutionsOutdir, entityNoun),
+    })
 
     if (!dryRun) {
       const confirmed = await this.confirm(
@@ -283,58 +279,15 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
 
     const reporter = this.openReporter(`import ${items.length} ${entityNoun}(s) and dependencies from ${source}`)
 
-    const substitutionsOutdir = await this.prepareSubstitutionsOutput()
-    if (substitutionsOutdir !== undefined) {
-      await this.writeSubstitutionOutputFile(
-        substitutionsOutdir,
-        deriveMainFilename(source, entityNoun),
-        substitutionsResult.result,
-      )
-    }
-
     const seeds = items.flatMap(
       (item) => options.dependencyReferences?.(item) ?? collectReferences(item, def.sourceId(item)),
     )
 
-    const stages = await buildDependencyStages(token, hubId, dir, {
-      onApplyReplacements(replacements, _filePath, type) {
-        const replaced = type === 'secrets' ? secretsResult.replaced : substitutionsResult.replaced
-        const unresolved = type === 'secrets' ? secretsResult.unresolved : substitutionsResult.unresolved
-        const multiple = type === 'secrets' ? secretsResult.multiple : substitutionsResult.multiple
-        for (const from of replacements.replaced) replaced.add(from)
-        for (const placeholder of replacements.unresolved) unresolved.add(placeholder)
-        for (const from of replacements.multiple) multiple.add(from)
-      },
-      onSubstitutedContents:
-        substitutionsOutdir === undefined
-          ? undefined
-          : (contents, kind, extension) =>
-              this.writeSubstitutionOutputFile(
-                substitutionsOutdir,
-                `${ENTITY_FILE_BASENAME[kind]}.${extension}`,
-                contents,
-              ),
-      secrets,
-      seeds,
-      substitutions,
-    })
+    const stages = await buildDependencyStages(token, hubId, dir, {seeds, transformContents: transform})
 
     // A mapping is only truly unused if it matched nothing in the main file or any
-    // dependency file, so derive it here from the union of everything replaced.
-    const reports: ReplacementReports = {
-      secrets: {
-        multiple: secretsResult.multiple,
-        replaced: secretsResult.replaced,
-        unresolved: secretsResult.unresolved,
-        unused: findUnusedMappings(secretsResult.replaced, secrets),
-      },
-      substitutions: {
-        multiple: substitutionsResult.multiple,
-        replaced: substitutionsResult.replaced,
-        unresolved: substitutionsResult.unresolved,
-        unused: findUnusedMappings(substitutionsResult.replaced, substitutions),
-      },
-    }
+    // dependency file, so derive it here now that every source has been processed.
+    const reports = this.buildReplacementReports(tracker, secrets, substitutions)
 
     await this.confirmReplacementIssues(reports)
 
@@ -424,26 +377,21 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     const {def, entityNoun} = options
     const {dryRun} = this
 
-    const {items, secretsResult, source, substitutionsResult} = await this.prepare(def, entityNoun)
+    const substitutionsOutdir = await this.prepareSubstitutionsOutput()
+
+    const {items, secrets, source, substitutions, tracker} = await this.prepare(def, entityNoun, {
+      onSubstituted: this.substitutionsOutputWriter(substitutionsOutdir, entityNoun),
+    })
 
     this.log(`${dryRun ? 'Previewing import of' : 'Importing'} ${items.length} ${entityNoun}(s) from ${source}...`)
     this.log('')
 
     const reporter = this.openReporter(`import ${items.length} ${entityNoun}(s)`)
 
-    const substitutionsOutdir = await this.prepareSubstitutionsOutput()
-    if (substitutionsOutdir !== undefined) {
-      await this.writeSubstitutionOutputFile(
-        substitutionsOutdir,
-        deriveMainFilename(source, entityNoun),
-        substitutionsResult.result,
-      )
-    }
+    await this.confirmMultiple(tracker.substitutions.multiple.size, 'substitution value')
+    await this.confirmMultiple(tracker.secrets.multiple.size, 'secret placeholder')
 
-    await this.confirmMultiple(substitutionsResult.multiple.size, 'substitution value')
-    await this.confirmMultiple(secretsResult.multiple.size, 'secret placeholder')
-
-    this.logAllReplacements(reporter, source, {secrets: secretsResult, substitutions: substitutionsResult})
+    this.logAllReplacements(reporter, source, this.buildReplacementReports(tracker, secrets, substitutions))
 
     const summary = await this.importParsed(def, items, {entityNoun, reporter})
 
@@ -453,6 +401,21 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     this.log(reporter.format(countsLine(summary.counts)))
 
     return summary
+  }
+
+  /** Derive final `unused` mappings now that every source (main file + dependencies) has run. */
+  private buildReplacementReports(
+    tracker: ReplacementTracker,
+    secrets: Mapping[],
+    substitutions: Mapping[],
+  ): ReplacementReports {
+    return {
+      secrets: {...tracker.secrets, unused: findUnusedMappings(tracker.secrets.replaced, secrets)},
+      substitutions: {
+        ...tracker.substitutions,
+        unused: findUnusedMappings(tracker.substitutions.replaced, substitutions),
+      },
+    }
   }
 
   /** Prompt the user to continue if any values matched more than once; errors on refusal. */
@@ -556,15 +519,18 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
   }
 
   /**
-   * Resolve `--file`, apply the mapping files to its contents and parse the
-   * result — the prologue every import path shares, before they diverge on how
-   * the items are imported and reported. Substitutions are applied before secrets
-   * so `--substitutions-output` can capture the substituted-but-not-secret-replaced
-   * contents.
+   * Resolve `--file`, apply the mapping-file transform to its contents and parse
+   * the result — the prologue every import path shares, before they diverge on
+   * how the items are imported and reported. Returns the same `transform` so a
+   * dependency-aware import can apply it to dependency files too, accumulating
+   * into the same `tracker`. Substitutions are applied before secrets so
+   * `onSubstituted` (used for `--substitutions-output`) sees content that is
+   * substituted but not yet secret-replaced.
    */
   private async prepare<I, E extends {id: string}, C, U>(
     def: ImporterDefinition<I, E, C, U>,
     entityNoun: string,
+    options?: {onSubstituted?: (contents: string, source: ContentSource) => Promise<void> | void},
   ): Promise<PreparedImport<I>> {
     const {source, value: rawContents} = await this.resolveFlagFile('file', {
       prompt: () => input({message: 'Path to a .json or .jsonl file to import, or the file contents'}),
@@ -573,13 +539,12 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
 
     const substitutions = await this.resolveSubstitutions()
     const secrets = await this.resolveSecrets()
+    const tracker = createReplacementTracker()
+    const transform = createMappingTransform(secrets, substitutions, tracker, options?.onSubstituted)
 
-    const substitutionsResult = applyAndReport(rawContents, substitutions, findRemainingMappings)
-    const secretsResult = applyAndReport(substitutionsResult.result, secrets, findSecretPlaceholders)
+    const items = this.parseItems(def, await transform(rawContents, {path: source}), source, entityNoun)
 
-    const items = this.parseItems(def, secretsResult.result, source, entityNoun)
-
-    return {items, secrets, secretsResult, source, substitutions, substitutionsResult}
+    return {items, secrets, source, substitutions, tracker, transform}
   }
 
   /**
@@ -642,6 +607,28 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
 
   private resolveSubstitutions(): Promise<Mapping[]> {
     return this.resolveMappingFile('substitutions-file', parseSubstitutionsFile)
+  }
+
+  /**
+   * Build the `onSubstituted` callback passed to `prepare()`/the transform, or `undefined` when
+   * `--substitutions-output` was not set. The same callback is used for the main file (via `prepare()`)
+   * and every dependency file (via `transformContents`), naming the output file from `source`.
+   */
+  private substitutionsOutputWriter(
+    outdir: string | undefined,
+    entityNoun: string,
+  ): ((contents: string, source: ContentSource) => Promise<void>) | undefined {
+    if (outdir === undefined) {
+      return undefined
+    }
+
+    return (contents, source) => {
+      const filename =
+        source.entityKind === undefined
+          ? deriveMainFilename(source.path, entityNoun)
+          : `${ENTITY_FILE_BASENAME[source.entityKind]}.${source.extension ?? 'json'}`
+      return this.writeSubstitutionOutputFile(outdir, filename, contents)
+    }
   }
 
   /** Write one `--substitutions-output` file and report it on stderr. */

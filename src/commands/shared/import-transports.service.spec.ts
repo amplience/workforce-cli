@@ -304,149 +304,43 @@ describe('import-transports service', () => {
       expect(decision.kind).toEqual('reuse')
     })
 
-    it('applies secrets to a dependency file before parsing it', async () => {
+    it('applies transformContents to a dependency file before parsing it', async () => {
       const toneId = Buffer.from('ContentGenerationTone:t1').toString('base64')
       readFileMock.mockImplementation(async (path) => {
         if (String(path).endsWith('tones.jsonl')) {
-          return JSON.stringify({id: toneId, label: '{{WORKFORCE_CLI:TONES:PLACEHOLDER}}'})
+          return JSON.stringify({id: toneId, label: '{{PLACEHOLDER}}'})
         }
 
         throw enoent()
       })
 
       const stages = await buildDependencyStages('tok', 'hub-1', '/test-dir', {
-        secrets: [{from: '{{WORKFORCE_CLI:TONES:PLACEHOLDER}}', to: 'Formal'}],
         seeds: [{id: toneId, kind: 'tone'}],
+        transformContents: (contents) => contents.replace('{{PLACEHOLDER}}', 'Formal'),
       })
 
       const [item] = stages[0].items as Array<{label: string}>
       expect(item.label).toEqual('Formal')
     })
 
-    it('reports any placeholder left unresolved in a dependency file after applying secrets', async () => {
+    it('calls transformContents with the entity kind and file path of each dependency file', async () => {
       const toneId = Buffer.from('ContentGenerationTone:t1').toString('base64')
       readFileMock.mockImplementation(async (path) => {
-        if (String(path).endsWith('tones.jsonl')) {
-          return JSON.stringify({id: toneId, label: '{{WORKFORCE_CLI:TONES:PLACEHOLDER}}'})
-        }
-
+        if (String(path).endsWith('tones.jsonl')) return JSON.stringify({id: toneId, label: 'Formal'})
         throw enoent()
       })
 
-      const onApplyReplacements = vi.fn()
+      const transformContents = vi.fn((contents: string) => contents)
       await buildDependencyStages('tok', 'hub-1', '/test-dir', {
-        onApplyReplacements,
-        secrets: [],
         seeds: [{id: toneId, kind: 'tone'}],
+        transformContents,
       })
 
-      expect(onApplyReplacements).toHaveBeenCalledWith(
-        expect.objectContaining({unresolved: new Set(['{{WORKFORCE_CLI:TONES:PLACEHOLDER}}'])}),
-        join('/', 'test-dir', 'tones'),
-        'secrets',
-      )
-    })
-
-    it('applies substitutions to a dependency file before secrets', async () => {
-      const toneId = Buffer.from('ContentGenerationTone:t1').toString('base64')
-      readFileMock.mockImplementation(async (path) => {
-        if (String(path).endsWith('tones.jsonl')) {
-          return JSON.stringify({id: toneId, label: 'old-label'})
-        }
-
-        throw enoent()
+      expect(transformContents).toHaveBeenCalledWith(JSON.stringify({id: toneId, label: 'Formal'}), {
+        entityKind: 'tone',
+        extension: 'jsonl',
+        path: join('/', 'test-dir', 'tones'),
       })
-
-      const onApplyReplacements = vi.fn()
-      const stages = await buildDependencyStages('tok', 'hub-1', '/test-dir', {
-        onApplyReplacements,
-        seeds: [{id: toneId, kind: 'tone'}],
-        substitutions: [{from: 'old-label', to: 'new-label'}],
-      })
-
-      const [item] = stages[0].items as Array<{label: string}>
-      expect(item.label).toEqual('new-label')
-      expect(onApplyReplacements).toHaveBeenCalledWith(
-        expect.objectContaining({replaced: new Set(['old-label'])}),
-        join('/', 'test-dir', 'tones'),
-        'substitutions',
-      )
-    })
-
-    it('reports remaining and unused substitutions in a dependency file', async () => {
-      const toneId = Buffer.from('ContentGenerationTone:t1').toString('base64')
-      readFileMock.mockImplementation(async (path) => {
-        if (String(path).endsWith('tones.jsonl')) {
-          return JSON.stringify({id: toneId, label: 'tkn'})
-        }
-
-        throw enoent()
-      })
-
-      const onApplyReplacements = vi.fn()
-      await buildDependencyStages('tok', 'hub-1', '/test-dir', {
-        onApplyReplacements,
-        seeds: [{id: toneId, kind: 'tone'}],
-        substitutions: [
-          {from: 'tkn', to: 'tkntkn'},
-          {from: 'absent', to: 'x'},
-        ],
-      })
-
-      expect(onApplyReplacements).toHaveBeenCalledWith(
-        expect.objectContaining({unresolved: new Set(['tkn']), unused: new Set(['absent'])}),
-        join('/', 'test-dir', 'tones'),
-        'substitutions',
-      )
-    })
-
-    it('calls onSubstitutedContents with contents after substitutions but before secrets are applied', async () => {
-      const toneId = Buffer.from('ContentGenerationTone:t1').toString('base64')
-      readFileMock.mockImplementation(async (path) => {
-        if (String(path).endsWith('tones.jsonl')) {
-          return JSON.stringify({id: toneId, label: 'old-label {{WORKFORCE_CLI:TONES:PLACEHOLDER}}'})
-        }
-
-        throw enoent()
-      })
-
-      const onSubstitutedContents = vi.fn()
-      await buildDependencyStages('tok', 'hub-1', '/test-dir', {
-        onSubstitutedContents,
-        secrets: [{from: '{{WORKFORCE_CLI:TONES:PLACEHOLDER}}', to: 'Formal'}],
-        seeds: [{id: toneId, kind: 'tone'}],
-        substitutions: [{from: 'old-label', to: 'new-label'}],
-      })
-
-      expect(onSubstitutedContents).toHaveBeenCalledWith(
-        expect.stringContaining('new-label {{WORKFORCE_CLI:TONES:PLACEHOLDER}}'),
-        'tone',
-        'jsonl',
-      )
-    })
-
-    it('calls onSubstitutedContents with the raw contents when no substitutions are given', async () => {
-      const toneId = Buffer.from('ContentGenerationTone:t1').toString('base64')
-      readFileMock.mockImplementation(async (path) => {
-        if (String(path).endsWith('tones.json')) {
-          return JSON.stringify([{id: toneId, label: '{{WORKFORCE_CLI:TONES:PLACEHOLDER}}'}])
-        }
-
-        throw enoent()
-      })
-
-      const onSubstitutedContents = vi.fn()
-      await buildDependencyStages('tok', 'hub-1', '/test-dir', {
-        onSubstitutedContents,
-        secrets: [{from: '{{WORKFORCE_CLI:TONES:PLACEHOLDER}}', to: 'Formal'}],
-        seeds: [{id: toneId, kind: 'tone'}],
-      })
-
-      expect(onSubstitutedContents).toHaveBeenCalledWith(
-        expect.stringContaining('{{WORKFORCE_CLI:TONES:PLACEHOLDER}}'),
-        'tone',
-        'json',
-      )
     })
   })
 })

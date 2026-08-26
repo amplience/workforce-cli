@@ -288,6 +288,8 @@ Each phase ships independently. `main` stays green throughout; no phase requires
 
 **Acceptance:** the `'secrets' | 'substitutions'` union no longer exists anywhere in the codebase; `buildDependencyStages` takes no feature-specific options.
 
+**Status: done.** Implemented as [`src/lib/import/content-transform.ts`](src/lib/import/content-transform.ts): a `ContentTransform` (`(contents, source) => string`, where `source` is `{entityKind?, path}`) replaces the `'secrets' | 'substitutions'` discriminator, and `createMappingTransform(secrets, substitutions, tracker)` builds the one transform `prepare()` applies to the main file and `buildDependencyStages` applies to every dependency file — the same function, the same accumulating `ReplacementTracker`, so "unused" is only ever derived once, across every source. `buildDependencyStages` now takes `{seeds, transformContents?}`; `import-transports.service.ts` no longer imports anything from `secret-placeholder.ts` or `substitution-files.ts`.
+
 ### Phase 3 — `ImportFeature` and the registry
 
 **Change:** introduce the full contract and registry (R5). Fold each feature's flags, preflight confirmations and summary rows into its own module under `src/lib/import/features/`.
