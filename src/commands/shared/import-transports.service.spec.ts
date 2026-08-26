@@ -333,15 +333,70 @@ describe('import-transports service', () => {
         throw enoent()
       })
 
-      const onUnresolvedPlaceholders = vi.fn()
+      const onApplyReplacements = vi.fn()
       await buildDependencyStages('tok', 'hub-1', '/test-dir', {
-        onUnresolvedPlaceholders,
+        onApplyReplacements,
+        secrets: [],
         seeds: [{id: toneId, kind: 'tone'}],
       })
 
-      expect(onUnresolvedPlaceholders).toHaveBeenCalledWith(
-        ['{{WORKFORCE_CLI:TONES:PLACEHOLDER}}'],
+      expect(onApplyReplacements).toHaveBeenCalledWith(
+        expect.objectContaining({unresolved: new Set(['{{WORKFORCE_CLI:TONES:PLACEHOLDER}}'])}),
         join('/', 'test-dir', 'tones'),
+        'secrets',
+      )
+    })
+
+    it('applies substitutions to a dependency file after secrets', async () => {
+      const toneId = Buffer.from('ContentGenerationTone:t1').toString('base64')
+      readFileMock.mockImplementation(async (path) => {
+        if (String(path).endsWith('tones.jsonl')) {
+          return JSON.stringify({id: toneId, label: 'old-label'})
+        }
+
+        throw enoent()
+      })
+
+      const onApplyReplacements = vi.fn()
+      const stages = await buildDependencyStages('tok', 'hub-1', '/test-dir', {
+        onApplyReplacements,
+        seeds: [{id: toneId, kind: 'tone'}],
+        substitutions: [{from: 'old-label', to: 'new-label'}],
+      })
+
+      const [item] = stages[0].items as Array<{label: string}>
+      expect(item.label).toEqual('new-label')
+      expect(onApplyReplacements).toHaveBeenCalledWith(
+        expect.objectContaining({replaced: new Set(['old-label'])}),
+        join('/', 'test-dir', 'tones'),
+        'substitutions',
+      )
+    })
+
+    it('reports remaining and unused substitutions in a dependency file', async () => {
+      const toneId = Buffer.from('ContentGenerationTone:t1').toString('base64')
+      readFileMock.mockImplementation(async (path) => {
+        if (String(path).endsWith('tones.jsonl')) {
+          return JSON.stringify({id: toneId, label: 'tkn'})
+        }
+
+        throw enoent()
+      })
+
+      const onApplyReplacements = vi.fn()
+      await buildDependencyStages('tok', 'hub-1', '/test-dir', {
+        onApplyReplacements,
+        seeds: [{id: toneId, kind: 'tone'}],
+        substitutions: [
+          {from: 'tkn', to: 'tkntkn'},
+          {from: 'absent', to: 'x'},
+        ],
+      })
+
+      expect(onApplyReplacements).toHaveBeenCalledWith(
+        expect.objectContaining({unresolved: new Set(['tkn']), unused: new Set(['absent'])}),
+        join('/', 'test-dir', 'tones'),
+        'substitutions',
       )
     })
   })

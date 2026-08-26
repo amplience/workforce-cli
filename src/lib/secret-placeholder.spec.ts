@@ -56,14 +56,14 @@ describe('secret-placeholder', () => {
   })
 
   describe('findSecretPlaceholders', () => {
-    it('returns an empty array when there are no placeholders', () => {
-      expect(findSecretPlaceholders('{"a":"real-value"}')).toEqual([])
+    it('returns an empty set when there are no placeholders', () => {
+      expect(findSecretPlaceholders('{"a":"real-value"}')).toEqual(new Set())
     })
 
     it('finds a single placeholder embedded in other text', () => {
-      expect(findSecretPlaceholders('{"secret":"{{WORKFORCE_CLI:WEBHOOKS:My Webhook:SECRET}}"}')).toEqual([
-        '{{WORKFORCE_CLI:WEBHOOKS:My Webhook:SECRET}}',
-      ])
+      expect(findSecretPlaceholders('{"secret":"{{WORKFORCE_CLI:WEBHOOKS:My Webhook:SECRET}}"}')).toEqual(
+        new Set(['{{WORKFORCE_CLI:WEBHOOKS:My Webhook:SECRET}}']),
+      )
     })
 
     it('finds every distinct placeholder without duplicates', () => {
@@ -73,10 +73,9 @@ describe('secret-placeholder', () => {
         '{{WORKFORCE_CLI:EXTENSIONS:Ext:Rel:Inst:KEY}}',
       ].join(' ')
 
-      expect(findSecretPlaceholders(contents)).toEqual([
-        '{{WORKFORCE_CLI:WEBHOOKS:A:SECRET}}',
-        '{{WORKFORCE_CLI:EXTENSIONS:Ext:Rel:Inst:KEY}}',
-      ])
+      expect(findSecretPlaceholders(contents)).toEqual(
+        new Set(['{{WORKFORCE_CLI:WEBHOOKS:A:SECRET}}', '{{WORKFORCE_CLI:EXTENSIONS:Ext:Rel:Inst:KEY}}']),
+      )
     })
   })
 })

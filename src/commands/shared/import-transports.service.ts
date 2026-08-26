@@ -3,7 +3,7 @@ import {join} from 'node:path'
 
 import type {EntityKind, EntityRef} from '../../lib/dependencies/entity-kinds.js'
 import type {Stage} from '../../lib/import/orchestrate.js'
-import type {SecretMapping} from '../../lib/import/secrets-file.js'
+import type {Mapping, MappingApplyResult} from '../../lib/import/secrets-file.js'
 import type {AIModel} from '../../types/ai-models.js'
 import type {Flow} from '../../types/flows.js'
 
@@ -24,7 +24,7 @@ import {createToneImporter, toToneItem} from '../../lib/import/importers/tone.js
 import {createWebhookImporter, toWebhookItem} from '../../lib/import/importers/webhook.js'
 import {parseImportFile} from '../../lib/import/parse-import-file.js'
 import {pruneDependencyStages} from '../../lib/import/prune-dependencies.js'
-import {applySecrets} from '../../lib/import/secrets-file.js'
+import {applyAndReport, findRemainingMappings} from '../../lib/import/secrets-file.js'
 import {findSecretPlaceholders} from '../../lib/secret-placeholder.js'
 import {
   disableContentGenerationModel,
@@ -354,18 +354,21 @@ const STAGE_ORDER: EntityKind[] = [
  * that the imported flows do not use are never imported.
  *
  * When `secrets` is given, every mapping is applied to each dependency file's raw
- * contents before it is parsed; `onUnresolvedPlaceholders` is called with any
- * `{{WORKFORCE_CLI:...}}` placeholder still present afterwards, so the caller can warn.
+ * contents before it is parsed; `onUnresolvedSecrets` is called with any
+ * `{{WORKFORCE_CLI:...}}` placeholder still present afterwards, so the caller can warn;
+ * `onUnusedSecrets` is called with any `from` values that never matched.
+ * `substitutions` are applied after secrets: `onUnresolvedSubstitutions` reports any `from`
+ * still present afterwards and `onUnusedSubstitutions` any `from` that never matched.
  */
 export async function buildDependencyStages(
   token: string,
   hubId: string,
   dir: string,
   options: {
-    onReplacedSecrets?: (secrets: string[], filePath: string) => void
-    onUnresolvedPlaceholders?: (placeholders: string[], filePath: string) => void
-    secrets?: SecretMapping[]
+    onApplyReplacements?: (result: MappingApplyResult, filePath: string, type: 'secrets' | 'substitutions') => void
+    secrets?: Mapping[]
     seeds: EntityRef[]
+    substitutions?: Mapping[]
   },
 ): Promise<Stage[]> {
   const globalExtensionIds = await computeGlobalExtensionIds(dir)
@@ -379,16 +382,21 @@ export async function buildDependencyStages(
       continue
     }
 
+    const filePath = join(dir, ENTITY_FILE_BASENAME[kind])
     let contents = rawContents
+
     if (options.secrets) {
-      const {replaced, result} = applySecrets(rawContents, options.secrets)
-      contents = result
-      if (replaced.length > 0) options.onReplacedSecrets?.(replaced, join(dir, ENTITY_FILE_BASENAME[kind]))
+      const {secrets} = options
+      const applyResult = applyAndReport(rawContents, secrets, findSecretPlaceholders)
+      contents = applyResult.result
+      if (options.onApplyReplacements) options.onApplyReplacements(applyResult, filePath, 'secrets')
     }
 
-    const unresolved = findSecretPlaceholders(contents)
-    if (unresolved.length > 0) {
-      options.onUnresolvedPlaceholders?.(unresolved, join(dir, ENTITY_FILE_BASENAME[kind]))
+    if (options.substitutions) {
+      const {substitutions} = options
+      const applyResult = applyAndReport(contents, substitutions, findRemainingMappings)
+      contents = applyResult.result
+      if (options.onApplyReplacements) options.onApplyReplacements(applyResult, filePath, 'substitutions')
     }
 
     const items = importer.parse(contents)

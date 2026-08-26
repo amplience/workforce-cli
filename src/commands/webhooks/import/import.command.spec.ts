@@ -299,7 +299,7 @@ describe('webhooks import', () => {
 
     const {stderr} = await captureOutput(async () => WebhooksImport.run(['--file', './export.jsonl', '--dry-run']))
 
-    expect(stderr).to.contain('[dry-run] Placeholder {{WORKFORCE_CLI:WEBHOOKS:New secured')
+    expect(stderr).to.contain('[dry-run] Secret {{WORKFORCE_CLI:WEBHOOKS:New secured')
     expect(stderr).to.contain('was not replaced by --secrets-file')
   })
 

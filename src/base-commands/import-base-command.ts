@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises'
 import type {EntityRef} from '../lib/dependencies/entity-kinds.js'
 import type {IdMap} from '../lib/import/id-map.js'
 import type {ImporterDefinition, ImportOutcome} from '../lib/import/importer.js'
-import type {SecretMapping} from '../lib/import/secrets-file.js'
+import type {Mapping} from '../lib/import/secrets-file.js'
 import type {ImportActionCounts} from '../types/import.js'
 
 import {buildDependencyStages} from '../commands/shared/import-transports.service.js'
@@ -17,7 +17,13 @@ import {unresolvedId} from '../lib/import/id-map.js'
 import {orchestrate} from '../lib/import/orchestrate.js'
 import {forEachWithProgress} from '../lib/import/progress-loop.js'
 import {rewriteItemReferences} from '../lib/import/rewrite-references.js'
-import {applySecrets, parseSecretsFile} from '../lib/import/secrets-file.js'
+import {
+  applyAndReport,
+  findRemainingMappings,
+  findUnusedMappings,
+  parseSecretsFile,
+  parseSubstitutionsFile,
+} from '../lib/import/secrets-file.js'
 import {input} from '../lib/prompts.js'
 import {findSecretPlaceholders} from '../lib/secret-placeholder.js'
 import {renderKeyValueTable} from '../lib/table.js'
@@ -47,6 +53,10 @@ export const importFlags = {
     description: 'Path to a JSON file mapping placeholder tokens to real secret values',
     required: false,
   }),
+  'substitutions-file': Flags.string({
+    description: 'Path to a JSON file mapping arbitrary strings to their replacement values',
+    required: false,
+  }),
 }
 
 type ImportFlagValues = {
@@ -55,6 +65,7 @@ type ImportFlagValues = {
   force?: boolean
   'log-file'?: string
   'secrets-file'?: string
+  'substitutions-file'?: string
 }
 
 /** A generic single-entity import summary. */
@@ -249,13 +260,12 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       required: true,
     })
     const secrets = await this.resolveSecrets()
-    const {contents, replacedSecrets, unresolvedSecrets} = this.applySecretsAndWarn(
-      rawContents,
-      secrets,
-      source,
-      dryRun,
-    )
-    const items = this.parseItems(def, contents, source, entityNoun)
+    const substitutions = await this.resolveSubstitutions()
+
+    const secretsResult = applyAndReport(rawContents, secrets, findSecretPlaceholders)
+    const substitutionsResult = applyAndReport(secretsResult.result, substitutions, findRemainingMappings)
+
+    const items = this.parseItems(def, substitutionsResult.result, source, entityNoun)
 
     if (!dryRun) {
       const confirmed = await this.confirm(
@@ -274,9 +284,6 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       flags['log-file'],
       `${outcomeLinePrefix(dryRun)}import ${items.length} ${entityNoun}(s) and dependencies from ${source}`,
     )
-    log?.write(
-      replacedSecrets.map((s) => `${outcomeLinePrefix(dryRun)}Replaced secret placeholder "${s}" in ${source}`),
-    )
 
     for (const unresolved of unresolvedSecrets) {
       this.logToStderr(
@@ -291,30 +298,45 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       (item) => options.dependencyReferences?.(item) ?? collectReferences(item, def.sourceId(item)),
     )
 
-    const allUnresolvedSecrets = [...unresolvedSecrets]
-
     const stages = await buildDependencyStages(token, hubId, dir, {
-      onReplacedSecrets(placeholders, filePath) {
-        log?.write(
-          placeholders.map((s) => `${outcomeLinePrefix(dryRun)}Replaced secret placeholder "${s}" in ${filePath}`),
-        )
-      },
-      onUnresolvedPlaceholders: (placeholders, filePath) => {
-        allUnresolvedSecrets.push(...placeholders)
-        for (const placeholder of placeholders) {
-          this.logToStderr(
-            `${outcomeLinePrefix(dryRun)}Placeholder ${placeholder} in ${filePath} was not replaced by --secrets-file`,
-          )
-          log?.write([
-            `${outcomeLinePrefix(dryRun)}Placeholder ${placeholder} in ${filePath} was not replaced by --secrets-file`,
-          ])
-        }
+      onApplyReplacements(replacements, _filePath, type) {
+        const replaced = type === 'secrets' ? secretsResult.replaced : substitutionsResult.replaced
+        const unresolved = type === 'secrets' ? secretsResult.unresolved : substitutionsResult.unresolved
+        for (const from of replacements.replaced) replaced.add(from)
+        for (const placeholder of replacements.unresolved) unresolved.add(placeholder)
       },
       secrets,
       seeds,
+      substitutions,
     })
 
-    await this.confirmUnresolvedSecrets(allUnresolvedSecrets, dryRun)
+    // A mapping is only truly unused if it matched nothing in the main file or any
+    // dependency file, so derive it here from the union of everything replaced.
+    const finalUnusedSecrets = findUnusedMappings(secretsResult.replaced, secrets)
+    const finalUnusedSubstitutions = findUnusedMappings(substitutionsResult.replaced, substitutions)
+
+    await this.confirmUnresolved(secretsResult.unresolved.size, 'secret placeholder', dryRun)
+    await this.confirmUnresolved(substitutionsResult.unresolved.size, 'substitution value', dryRun)
+
+    this.logReplacements(
+      log,
+      {dryRun, source, type: 'secrets'},
+      {
+        replaced: secretsResult.replaced,
+        unresolved: secretsResult.unresolved,
+        unused: finalUnusedSecrets,
+      },
+    )
+
+    this.logReplacements(
+      log,
+      {dryRun, source, type: 'substitutions'},
+      {
+        replaced: substitutionsResult.replaced,
+        unresolved: substitutionsResult.unresolved,
+        unused: finalUnusedSubstitutions,
+      },
+    )
 
     const {
       idMap,
@@ -414,14 +436,12 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     })
 
     const secrets = await this.resolveSecrets()
-    const {contents, replacedSecrets, unresolvedSecrets} = this.applySecretsAndWarn(
-      rawContents,
-      secrets,
-      source,
-      dryRun,
-    )
-    await this.confirmUnresolvedSecrets(unresolvedSecrets, dryRun)
-    const items = this.parseItems(def, contents, source, entityNoun)
+    const substitutions = await this.resolveSubstitutions()
+
+    const secretsResult = applyAndReport(rawContents, secrets, findSecretPlaceholders)
+    const substitutionsResult = applyAndReport(secretsResult.result, substitutions, findRemainingMappings)
+
+    const items = this.parseItems(def, substitutionsResult.result, source, entityNoun)
 
     this.log(`${dryRun ? 'Previewing import of' : 'Importing'} ${items.length} ${entityNoun}(s) from ${source}...`)
     this.log('')
@@ -430,8 +450,25 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       flags['log-file'],
       `${outcomeLinePrefix(dryRun)}import ${items.length} ${entityNoun}(s)`,
     )
-    log?.write(
-      replacedSecrets.map((s) => `${outcomeLinePrefix(dryRun)}Replaced secret placeholder "${s}" in ${source}`),
+
+    this.logReplacements(
+      log,
+      {dryRun, source, type: 'secrets'},
+      {
+        replaced: secretsResult.replaced,
+        unresolved: secretsResult.unresolved,
+        unused: secretsResult.unused,
+      },
+    )
+
+    this.logReplacements(
+      log,
+      {dryRun, source, type: 'substitutions'},
+      {
+        replaced: substitutionsResult.replaced,
+        unresolved: substitutionsResult.unresolved,
+        unused: substitutionsResult.unused,
+      },
     )
 
     for (const unresolved of unresolvedSecrets) {
@@ -445,39 +482,54 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
 
     const summary = await this.importParsed(def, items, {entityNoun, log})
 
+    await log?.close()
+
     this.log('')
     this.log(`${outcomeLinePrefix(dryRun)}${countsLine(summary.counts)}`)
 
     return summary
   }
 
-  /** Replace secrets in `contents` and warn about any placeholder left unresolved. */
-  private applySecretsAndWarn(
-    contents: string,
-    secrets: SecretMapping[],
-    source: string,
-    dryRun: boolean = false,
-  ): {contents: string; replacedSecrets: string[]; unresolvedSecrets: string[]} {
-    const {replaced: replacedSecrets, result} = applySecrets(contents, secrets)
-    const unresolvedSecrets = findSecretPlaceholders(result)
-    for (const placeholder of unresolvedSecrets) {
-      this.logToStderr(
-        `${outcomeLinePrefix(dryRun)}Placeholder ${placeholder} in ${source} was not replaced by --secrets-file`,
-      )
-    }
-
-    return {contents: result, replacedSecrets, unresolvedSecrets}
-  }
-
-  /** Prompt the user to continue if any secret placeholders remain unresolved; errors on refusal. */
-  private async confirmUnresolvedSecrets(unresolvedSecrets: string[], dryRun: boolean = false): Promise<void> {
-    if (unresolvedSecrets.length === 0 || dryRun) return
-    const confirmed = await this.confirm(
-      `${unresolvedSecrets.length} secret placeholder(s) could not be replaced. Continue anyway?`,
-    )
+  /** Prompt the user to continue if any values could not be replaced; errors on refusal. */
+  private async confirmUnresolved(count: number, noun: string, dryRun: boolean = false): Promise<void> {
+    if (count === 0 || dryRun) return
+    const confirmed = await this.confirm(`${count} ${noun}(s) could not be replaced. Continue anyway?`)
     if (!confirmed) {
       return this.error('Aborted', {exit: 1})
     }
+  }
+
+  /** Apply secrets then substitutions to `contents` and warn about anything left unreplaced or unused. */
+  private logReplacements(
+    log: FileLogger | undefined,
+    options: {
+      dryRun: boolean
+      source: string
+      type: 'secrets' | 'substitutions'
+    },
+    replacements: {
+      replaced: Set<string>
+      unresolved: Set<string>
+      unused: Set<string>
+    },
+  ) {
+    const {replaced, unresolved, unused} = replacements
+    const {dryRun, source, type} = options
+    const prefix = outcomeLinePrefix(dryRun)
+
+    const noun = type === 'secrets' ? 'Secret' : 'Substitution'
+
+    for (const placeholder of unresolved) {
+      this.logToStderr(`${prefix}${noun} ${placeholder} in ${source} was not replaced by --${type}-file`)
+      log?.write([`${prefix}${noun} ${placeholder} in ${source} was not replaced by --${type}-file`])
+    }
+
+    for (const from of unused) {
+      this.logToStderr(`${prefix}${noun} "${from}" in ${source} did not match anything`)
+      log?.write([`${prefix}${noun} "${from}" in ${source} did not match anything`])
+    }
+
+    log?.write([...replaced].map((from) => `${prefix}Replaced ${noun} "${from}" in ${source}`))
   }
 
   private parseItems<I, E extends {id: string}, C, U>(
@@ -503,12 +555,15 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
   }
 
   /**
-   * Resolve the optional `--secrets-file` flag into its parsed `{from, to}` mappings.
+   * Resolve an optional mapping-file flag into its parsed `{from, to}` mappings.
    * Read as a plain file path (never prompted, and never required just because
-   * `--force` is set) since a secrets file is optional either way.
+   * `--force` is set) since a mapping file is optional either way.
    */
-  private async resolveSecrets(): Promise<SecretMapping[]> {
-    const path = (this.flags as ImportFlagValues)['secrets-file']
+  private async resolveMappingFile(
+    flagName: 'secrets-file' | 'substitutions-file',
+    parse: (contents: string) => Mapping[],
+  ): Promise<Mapping[]> {
+    const path = (this.flags as ImportFlagValues)[flagName]
     if (path === undefined) {
       return []
     }
@@ -521,9 +576,17 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     }
 
     try {
-      return parseSecretsFile(contents)
+      return parse(contents)
     } catch (error) {
-      return this.error(error instanceof Error ? error.message : 'Could not parse the secrets file')
+      return this.error(error instanceof Error ? error.message : `Could not parse the ${flagName}`)
     }
+  }
+
+  private resolveSecrets(): Promise<Mapping[]> {
+    return this.resolveMappingFile('secrets-file', parseSecretsFile)
+  }
+
+  private resolveSubstitutions(): Promise<Mapping[]> {
+    return this.resolveMappingFile('substitutions-file', parseSubstitutionsFile)
   }
 }

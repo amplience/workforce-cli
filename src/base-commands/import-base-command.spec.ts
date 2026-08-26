@@ -184,13 +184,17 @@ describe('ImportBaseCommand secrets handling', () => {
       )
 
       // The warning line-wraps at the terminal width, so assert on shorter fragments either side of it.
-      expect(stderr).to.contain('Placeholder {{WORKFORCE_CLI:WEBHOOKS:X:SECRET}} in the provided')
+      expect(stderr).to.contain('Secret {{WORKFORCE_CLI:WEBHOOKS:X:SECRET}} in the provided')
       expect(stderr).to.contain('was not replaced by --secrets-file')
     })
 
     it('logs a placeholder left unresolved in a dependency file', async () => {
       buildDependencyStagesMock.mockImplementation(async (_token, _hubId, dir, options) => {
-        options.onUnresolvedPlaceholders?.(['{{WORKFORCE_CLI:WEBHOOKS:Y:SECRET}}'], path.join(dir, 'webhooks'))
+        options.onApplyReplacements?.(
+          {replaced: [], result: '', unresolved: ['{{WORKFORCE_CLI:WEBHOOKS:Y:SECRET}}'], unused: []},
+          path.join(dir, 'webhooks'),
+          'secrets',
+        )
         return []
       })
 
@@ -209,13 +213,17 @@ describe('ImportBaseCommand secrets handling', () => {
 
       const contents = readFileSync(logFile, 'utf8')
       expect(contents).toContain(
-        `Placeholder {{WORKFORCE_CLI:WEBHOOKS:Y:SECRET}} in ${path.join('./deps', 'webhooks')} was not replaced by --secrets-file`,
+        `Secret {{WORKFORCE_CLI:WEBHOOKS:Y:SECRET}} in the provided contents was not replaced by --secrets-file`,
       )
     })
 
     it('logs replaced secret placeholders from a dependency file', async () => {
       buildDependencyStagesMock.mockImplementation(async (_token, _hubId, dir, options) => {
-        options.onReplacedSecrets?.(['{{WORKFORCE_CLI:WEBHOOKS:Z:SECRET}}'], path.join(dir, 'webhooks'))
+        options.onApplyReplacements?.(
+          {replaced: ['{{WORKFORCE_CLI:WEBHOOKS:Z:SECRET}}'], result: '', unresolved: [], unused: []},
+          path.join(dir, 'webhooks'),
+          'secrets',
+        )
         return []
       })
       readFileMock.mockResolvedValue(
@@ -239,8 +247,182 @@ describe('ImportBaseCommand secrets handling', () => {
 
       const contents = readFileSync(logFile, 'utf8')
       expect(contents).toContain(
-        `Replaced secret placeholder "{{WORKFORCE_CLI:WEBHOOKS:Z:SECRET}}" in ${path.join('./deps', 'webhooks')}`,
+        `Replaced Secret "{{WORKFORCE_CLI:WEBHOOKS:Z:SECRET}}" in the provided contents`,
       )
+    })
+  })
+
+  describe('--substitutions-file resolution', () => {
+    it('errors when the substitutions file cannot be read', async () => {
+      readFileMock.mockRejectedValue(enoent())
+
+      const {error} = await captureOutput(async () =>
+        TestImportCommand.run([
+          '--file',
+          JSON.stringify([{label: 'Item 1'}]),
+          '--substitutions-file',
+          './missing-substitutions.json',
+          '--force',
+          '--log-file',
+          logFile,
+        ]),
+      )
+
+      expect(error?.message).to.contain('Could not read file at "./missing-substitutions.json"')
+    })
+
+    it('errors when the substitutions file is not valid JSON', async () => {
+      readFileMock.mockResolvedValue('not json')
+
+      const {error} = await captureOutput(async () =>
+        TestImportCommand.run([
+          '--file',
+          JSON.stringify([{label: 'Item 1'}]),
+          '--substitutions-file',
+          './substitutions.json',
+          '--force',
+          '--log-file',
+          logFile,
+        ]),
+      )
+
+      expect(error?.message).to.contain('Substitutions file is not valid JSON')
+    })
+
+    it('errors when the substitutions file has no "substitutions" array', async () => {
+      readFileMock.mockResolvedValue('{}')
+
+      const {error} = await captureOutput(async () =>
+        TestImportCommand.run([
+          '--file',
+          JSON.stringify([{label: 'Item 1'}]),
+          '--substitutions-file',
+          './substitutions.json',
+          '--force',
+          '--log-file',
+          logFile,
+        ]),
+      )
+
+      expect(error?.message).to.contain('Substitutions file must contain a "substitutions" array')
+    })
+  })
+
+  describe('substitutions handling', () => {
+    it('replaces values from a substitutions file and logs them', async () => {
+      readFileMock.mockResolvedValue(JSON.stringify({substitutions: [{from: 'old-hub', to: 'new-hub'}]}))
+
+      await captureOutput(async () =>
+        TestImportCommand.run([
+          '--file',
+          JSON.stringify([{label: 'old-hub'}]),
+          '--substitutions-file',
+          './substitutions.json',
+          '--force',
+          '--log-file',
+          logFile,
+        ]),
+      )
+
+      const contents = readFileSync(logFile, 'utf8')
+      expect(contents).toContain('Replaced Substitution "old-hub" in the provided')
+    })
+
+    it('warns when a substitution value never matches anything', async () => {
+      readFileMock.mockResolvedValue(JSON.stringify({substitutions: [{from: 'absent', to: 'x'}]}))
+
+      const {stderr} = await captureOutput(async () =>
+        TestImportCommand.run([
+          '--file',
+          JSON.stringify([{label: 'Item 1'}]),
+          '--substitutions-file',
+          './substitutions.json',
+          '--force',
+          '--log-file',
+          logFile,
+        ]),
+      )
+
+      expect(stderr).to.contain('Substitution "absent" in the provided')
+      expect(stderr).to.contain('did not match anything')
+    })
+
+    it('warns when a substitution value remains after replacement', async () => {
+      readFileMock.mockResolvedValue(JSON.stringify({substitutions: [{from: 'tkn', to: 'tkntkn'}]}))
+
+      const {stderr} = await captureOutput(async () =>
+        TestImportCommand.run([
+          '--file',
+          JSON.stringify([{label: 'tkn'}]),
+          '--substitutions-file',
+          './substitutions.json',
+          '--force',
+          '--log-file',
+          logFile,
+        ]),
+      )
+
+      expect(stderr).to.contain('Substitution tkn in the provided')
+      expect(stderr).to.contain('was not replaced by --substitutions-file')
+    })
+
+    it('logs a remaining substitution value from a dependency file', async () => {
+      buildDependencyStagesMock.mockImplementation(async (_token, _hubId, dir, options) => {
+        options.onApplyReplacements?.(
+          {replaced: [], result: '', unresolved: ['a'], unused: []},
+          path.join(dir, 'webhooks'),
+          'substitutions',
+        )
+        return []
+      })
+
+      await captureOutput(async () =>
+        TestImportCommand.run([
+          '--file',
+          JSON.stringify([{label: 'Item 1'}]),
+          '--with-dependencies',
+          '--dependencies-dir',
+          './deps',
+          '--force',
+          '--log-file',
+          logFile,
+        ]),
+      )
+
+      const contents = readFileSync(logFile, 'utf8')
+      expect(contents).toContain(
+        `Substitution a in the provided contents was not replaced by --substitutions-file`,
+      )
+    })
+
+    it('logs replaced substitutions from a dependency file', async () => {
+      buildDependencyStagesMock.mockImplementation(async (_token, _hubId, dir, options) => {
+        options.onApplyReplacements?.(
+          {replaced: ['old-hub'], result: '', unresolved: [], unused: []},
+          path.join(dir, 'webhooks'),
+          'substitutions',
+        )
+        return []
+      })
+      readFileMock.mockResolvedValue(JSON.stringify({substitutions: [{from: 'old-hub', to: 'new-hub'}]}))
+
+      await captureOutput(async () =>
+        TestImportCommand.run([
+          '--file',
+          JSON.stringify([{label: 'Item 1'}]),
+          '--with-dependencies',
+          '--dependencies-dir',
+          './deps',
+          '--substitutions-file',
+          './substitutions.json',
+          '--force',
+          '--log-file',
+          logFile,
+        ]),
+      )
+
+      const contents = readFileSync(logFile, 'utf8')
+      expect(contents).toContain(`Replaced Substitution "old-hub" in the provided contents`)
     })
   })
 })
