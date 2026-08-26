@@ -1,8 +1,10 @@
 import {Command, Flags} from '@oclif/core'
+import {readFile} from 'node:fs/promises'
 
 import type {EntityRef} from '../lib/dependencies/entity-kinds.js'
 import type {IdMap} from '../lib/import/id-map.js'
 import type {ImporterDefinition, ImportOutcome} from '../lib/import/importer.js'
+import type {SecretMapping} from '../lib/import/secrets-file.js'
 import type {ImportActionCounts} from '../types/import.js'
 
 import {buildDependencyStages} from '../commands/shared/import-transports.service.js'
@@ -15,7 +17,9 @@ import {unresolvedId} from '../lib/import/id-map.js'
 import {orchestrate} from '../lib/import/orchestrate.js'
 import {forEachWithProgress} from '../lib/import/progress-loop.js'
 import {rewriteItemReferences} from '../lib/import/rewrite-references.js'
+import {applySecrets, parseSecretsFile} from '../lib/import/secrets-file.js'
 import {input} from '../lib/prompts.js'
+import {findSecretPlaceholders} from '../lib/secret-placeholder.js'
 import {renderKeyValueTable} from '../lib/table.js'
 import {BaseCommandWithProfile} from './base-command-with-profile.js'
 
@@ -39,9 +43,19 @@ export const importFlags = {
     description: 'Append the action log to this file, in addition to writing it to stderr',
     required: true,
   }),
+  'secrets-file': Flags.string({
+    description: 'Path to a JSON file mapping placeholder tokens to real secret values',
+    required: false,
+  }),
 }
 
-type ImportFlagValues = {'dry-run'?: boolean; file?: string; force?: boolean; 'log-file'?: string}
+type ImportFlagValues = {
+  'dry-run'?: boolean
+  file?: string
+  force?: boolean
+  'log-file'?: string
+  'secrets-file'?: string
+}
 
 /** A generic single-entity import summary. */
 export type GenericImportSummary = {
@@ -230,10 +244,17 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     const flags = this.flags as ImportFlagValues
     const dryRun = flags['dry-run'] ?? false
 
-    const {source, value: contents} = await this.resolveFlagFile('file', {
+    const {source, value: rawContents} = await this.resolveFlagFile('file', {
       prompt: () => input({message: 'Path to a .json or .jsonl file to import, or the file contents'}),
       required: true,
     })
+    const secrets = await this.resolveSecrets()
+    const {contents, replacedSecrets, unresolvedSecrets} = this.applySecretsAndWarn(
+      rawContents,
+      secrets,
+      source,
+      dryRun,
+    )
     const items = this.parseItems(def, contents, source, entityNoun)
 
     if (!dryRun) {
@@ -253,11 +274,48 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       flags['log-file'],
       `${outcomeLinePrefix(dryRun)}import ${items.length} ${entityNoun}(s) and dependencies from ${source}`,
     )
+    log?.write(
+      replacedSecrets.map((s) => `${outcomeLinePrefix(dryRun)}Replaced secret placeholder "${s}" in ${source}`),
+    )
+
+    for (const unresolved of unresolvedSecrets) {
+      this.logToStderr(
+        `${outcomeLinePrefix(dryRun)}Placeholder ${unresolved} in ${source} was not replaced by --secrets-file`,
+      )
+      log?.write([
+        `${outcomeLinePrefix(dryRun)}Placeholder ${unresolved} in ${source} was not replaced by --secrets-file`,
+      ])
+    }
 
     const seeds = items.flatMap(
       (item) => options.dependencyReferences?.(item) ?? collectReferences(item, def.sourceId(item)),
     )
-    const stages = await buildDependencyStages(token, hubId, dir, seeds)
+
+    const allUnresolvedSecrets = [...unresolvedSecrets]
+
+    const stages = await buildDependencyStages(token, hubId, dir, {
+      onReplacedSecrets(placeholders, filePath) {
+        log?.write(
+          placeholders.map((s) => `${outcomeLinePrefix(dryRun)}Replaced secret placeholder "${s}" in ${filePath}`),
+        )
+      },
+      onUnresolvedPlaceholders: (placeholders, filePath) => {
+        allUnresolvedSecrets.push(...placeholders)
+        for (const placeholder of placeholders) {
+          this.logToStderr(
+            `${outcomeLinePrefix(dryRun)}Placeholder ${placeholder} in ${filePath} was not replaced by --secrets-file`,
+          )
+          log?.write([
+            `${outcomeLinePrefix(dryRun)}Placeholder ${placeholder} in ${filePath} was not replaced by --secrets-file`,
+          ])
+        }
+      },
+      secrets,
+      seeds,
+    })
+
+    await this.confirmUnresolvedSecrets(allUnresolvedSecrets, dryRun)
+
     const {
       idMap,
       outcomeBySourceId,
@@ -350,22 +408,76 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     const flags = this.flags as ImportFlagValues
     const dryRun = flags['dry-run'] ?? false
 
-    const {source, value: contents} = await this.resolveFlagFile('file', {
+    const {source, value: rawContents} = await this.resolveFlagFile('file', {
       prompt: () => input({message: 'Path to a .json or .jsonl file to import, or the file contents'}),
       required: true,
     })
 
+    const secrets = await this.resolveSecrets()
+    const {contents, replacedSecrets, unresolvedSecrets} = this.applySecretsAndWarn(
+      rawContents,
+      secrets,
+      source,
+      dryRun,
+    )
+    await this.confirmUnresolvedSecrets(unresolvedSecrets, dryRun)
     const items = this.parseItems(def, contents, source, entityNoun)
 
     this.log(`${dryRun ? 'Previewing import of' : 'Importing'} ${items.length} ${entityNoun}(s) from ${source}...`)
     this.log('')
 
-    const summary = await this.importParsed(def, items, {entityNoun})
+    const log = FileLogger.open(
+      flags['log-file'],
+      `${outcomeLinePrefix(dryRun)}import ${items.length} ${entityNoun}(s)`,
+    )
+    log?.write(
+      replacedSecrets.map((s) => `${outcomeLinePrefix(dryRun)}Replaced secret placeholder "${s}" in ${source}`),
+    )
+
+    for (const unresolved of unresolvedSecrets) {
+      this.logToStderr(
+        `${outcomeLinePrefix(dryRun)}Placeholder ${unresolved} in ${source} was not replaced by --secrets-file`,
+      )
+      log?.write([
+        `${outcomeLinePrefix(dryRun)}Placeholder ${unresolved} in ${source} was not replaced by --secrets-file`,
+      ])
+    }
+
+    const summary = await this.importParsed(def, items, {entityNoun, log})
 
     this.log('')
     this.log(`${outcomeLinePrefix(dryRun)}${countsLine(summary.counts)}`)
 
     return summary
+  }
+
+  /** Replace secrets in `contents` and warn about any placeholder left unresolved. */
+  private applySecretsAndWarn(
+    contents: string,
+    secrets: SecretMapping[],
+    source: string,
+    dryRun: boolean = false,
+  ): {contents: string; replacedSecrets: string[]; unresolvedSecrets: string[]} {
+    const {replaced: replacedSecrets, result} = applySecrets(contents, secrets)
+    const unresolvedSecrets = findSecretPlaceholders(result)
+    for (const placeholder of unresolvedSecrets) {
+      this.logToStderr(
+        `${outcomeLinePrefix(dryRun)}Placeholder ${placeholder} in ${source} was not replaced by --secrets-file`,
+      )
+    }
+
+    return {contents: result, replacedSecrets, unresolvedSecrets}
+  }
+
+  /** Prompt the user to continue if any secret placeholders remain unresolved; errors on refusal. */
+  private async confirmUnresolvedSecrets(unresolvedSecrets: string[], dryRun: boolean = false): Promise<void> {
+    if (unresolvedSecrets.length === 0 || dryRun) return
+    const confirmed = await this.confirm(
+      `${unresolvedSecrets.length} secret placeholder(s) could not be replaced. Continue anyway?`,
+    )
+    if (!confirmed) {
+      return this.error('Aborted', {exit: 1})
+    }
   }
 
   private parseItems<I, E extends {id: string}, C, U>(
@@ -388,5 +500,30 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     }
 
     return items
+  }
+
+  /**
+   * Resolve the optional `--secrets-file` flag into its parsed `{from, to}` mappings.
+   * Read as a plain file path (never prompted, and never required just because
+   * `--force` is set) since a secrets file is optional either way.
+   */
+  private async resolveSecrets(): Promise<SecretMapping[]> {
+    const path = (this.flags as ImportFlagValues)['secrets-file']
+    if (path === undefined) {
+      return []
+    }
+
+    let contents: string
+    try {
+      contents = await readFile(path, 'utf8')
+    } catch {
+      return this.error(`Could not read file at "${path}"`)
+    }
+
+    try {
+      return parseSecretsFile(contents)
+    } catch (error) {
+      return this.error(error instanceof Error ? error.message : 'Could not parse the secrets file')
+    }
   }
 }

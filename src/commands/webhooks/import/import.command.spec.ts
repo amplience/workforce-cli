@@ -275,6 +275,77 @@ describe('webhooks import', () => {
     expect(bodies.some((body) => body.includes('UpdateWebhookListener'))).toBe(false)
   })
 
+  it('warns when a placeholder is left unresolved without --secrets-file', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockFetch([])
+
+    readFileMock.mockImplementation(async (filePath) => {
+      if (!String(filePath).endsWith('credentials.json')) {
+        return JSON.stringify({
+          label: 'New secured webhook',
+          schema: '{"type":"object"}',
+          security: {
+            algorithm: 'SHA256',
+            encoding: 'HEX',
+            header: 'X-Signature',
+            secret: '{{WORKFORCE_CLI:WEBHOOKS:New secured webhook:SECRET}}',
+            type: 'hmac',
+          },
+        })
+      }
+
+      return storedProfiles as string
+    })
+
+    const {stderr} = await captureOutput(async () => WebhooksImport.run(['--file', './export.jsonl', '--dry-run']))
+
+    expect(stderr).to.contain('[dry-run] Placeholder {{WORKFORCE_CLI:WEBHOOKS:New secured')
+    expect(stderr).to.contain('was not replaced by --secrets-file')
+  })
+
+  it('replaces a secret placeholder using --secrets-file before importing', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockFetch([])
+
+    readFileMock.mockImplementation(async (filePath) => {
+      const p = String(filePath)
+      if (p.endsWith('credentials.json')) {
+        return storedProfiles as string
+      }
+
+      if (p.endsWith('secrets.json')) {
+        return JSON.stringify({
+          secrets: [{from: '{{WORKFORCE_CLI:WEBHOOKS:New secured webhook:SECRET}}', to: 'real-secret'}],
+        })
+      }
+
+      return JSON.stringify({
+        label: 'New secured webhook',
+        schema: '{"type":"object"}',
+        security: {
+          algorithm: 'SHA256',
+          encoding: 'HEX',
+          header: 'X-Signature',
+          secret: '{{WORKFORCE_CLI:WEBHOOKS:New secured webhook:SECRET}}',
+          type: 'hmac',
+        },
+      })
+    })
+
+    const {result, stderr} = await captureOutput<GenericImportSummary>(async () =>
+      WebhooksImport.run(['--file', './export.jsonl', '--secrets-file', './secrets.json', '--force']),
+    )
+
+    expect(result?.counts.created).to.equal(1)
+    expect(result?.counts.skipped).to.equal(0)
+    expect(stderr).not.to.contain('was not replaced by --secrets-file')
+
+    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+    const calls = fetchMock.mock.calls as FetchCall[]
+    const createCall = calls.find(([, init]) => init.body.includes('CreateWebhookListener'))
+    expect(createCall![1].body).to.contain('real-secret')
+  })
+
   it('errors when the file contains no webhooks', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockFetch()
