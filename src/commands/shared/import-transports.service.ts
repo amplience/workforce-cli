@@ -3,7 +3,7 @@ import {join} from 'node:path'
 
 import type {EntityKind, EntityRef} from '../../lib/dependencies/entity-kinds.js'
 import type {Stage} from '../../lib/import/orchestrate.js'
-import type {Mapping, MappingApplyResult} from '../../lib/import/secrets-file.js'
+import type {Mapping, MappingApplyResult} from '../../lib/import/substitution-files.js'
 import type {AIModel} from '../../types/ai-models.js'
 import type {Flow} from '../../types/flows.js'
 
@@ -24,7 +24,7 @@ import {createToneImporter, toToneItem} from '../../lib/import/importers/tone.js
 import {createWebhookImporter, toWebhookItem} from '../../lib/import/importers/webhook.js'
 import {parseImportFile} from '../../lib/import/parse-import-file.js'
 import {pruneDependencyStages} from '../../lib/import/prune-dependencies.js'
-import {applyAndReport, findRemainingMappings} from '../../lib/import/secrets-file.js'
+import {applyAndReport, findRemainingMappings} from '../../lib/import/substitution-files.js'
 import {findSecretPlaceholders} from '../../lib/secret-placeholder.js'
 import {
   disableContentGenerationModel,

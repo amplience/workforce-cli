@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises'
 import type {EntityRef} from '../lib/dependencies/entity-kinds.js'
 import type {IdMap} from '../lib/import/id-map.js'
 import type {ImporterDefinition, ImportOutcome} from '../lib/import/importer.js'
-import type {Mapping} from '../lib/import/secrets-file.js'
+import type {Mapping} from '../lib/import/substitution-files.js'
 import type {ImportActionCounts} from '../types/import.js'
 
 import {buildDependencyStages} from '../commands/shared/import-transports.service.js'
@@ -23,7 +23,7 @@ import {
   findUnusedMappings,
   parseSecretsFile,
   parseSubstitutionsFile,
-} from '../lib/import/secrets-file.js'
+} from '../lib/import/substitution-files.js'
 import {input} from '../lib/prompts.js'
 import {findSecretPlaceholders} from '../lib/secret-placeholder.js'
 import {renderKeyValueTable} from '../lib/table.js'

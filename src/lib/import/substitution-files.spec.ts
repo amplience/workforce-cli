@@ -7,9 +7,9 @@ import {
   findUnusedMappings,
   parseSecretsFile,
   parseSubstitutionsFile,
-} from './secrets-file.js'
+} from './substitution-files.js'
 
-describe('secrets-file', () => {
+describe('substitution-files', () => {
   describe('parseSecretsFile', () => {
     it('parses a secrets file into mappings', () => {
       const contents = JSON.stringify({secrets: [{from: '{{PLACEHOLDER}}', to: 'real-value'}]})
