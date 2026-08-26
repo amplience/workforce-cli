@@ -1,4 +1,4 @@
-import {afterEach, beforeEach, describe, expect, it} from 'vitest'
+import {afterEach, describe, expect, it, vi} from 'vitest'
 
 import {renderKeyValueTable, renderTable} from './table.js'
 
@@ -24,18 +24,12 @@ describe('table', () => {
   const rowMapper = (r: typeof row) => [r.id, r.label, r.status, r.created, r.updated]
 
   describe('renderTable', () => {
-    let savedColumns: string | undefined
-
-    beforeEach(() => {
-      savedColumns = process.env.COLUMNS
-    })
-
     afterEach(() => {
-      process.env.COLUMNS = savedColumns
+      vi.unstubAllEnvs()
     })
 
     it('shows all columns on a wide terminal', () => {
-      process.env.COLUMNS = '200'
+      vi.stubEnv('COLUMNS', '200')
       expect(renderTable(columns, [row], rowMapper)).toMatchInlineSnapshot(`
         "
           ┌──────────────────────────────────────────────────────────────────┬─────────┬──────────────┬──────────────────────────┬──────────────────────────┐
@@ -47,7 +41,7 @@ describe('table', () => {
     })
 
     it('drops non-keep columns right-to-left on a medium terminal', () => {
-      process.env.COLUMNS = '120'
+      vi.stubEnv('COLUMNS', '120')
       const output = renderTable(columns, [row], rowMapper)
       expect(output).toContain('Label')
       expect(output).toContain(LONG_ID)
@@ -62,7 +56,7 @@ describe('table', () => {
     })
 
     it('drops all droppable columns and shrinks Label on a narrow terminal', () => {
-      process.env.COLUMNS = '80'
+      vi.stubEnv('COLUMNS', '80')
       const output = renderTable(columns, [row], rowMapper)
       expect(output).not.toContain('Status')
       expect(output).not.toContain('Created')
@@ -71,7 +65,7 @@ describe('table', () => {
     })
 
     it('shrinks ID column to fit on an extremely narrow terminal', () => {
-      process.env.COLUMNS = '40'
+      vi.stubEnv('COLUMNS', '40')
       const output = renderTable(columns, [row], rowMapper)
       expect(output).toMatchInlineSnapshot(`
         "
@@ -86,7 +80,7 @@ describe('table', () => {
     })
 
     it('renders an empty table when there are no rows', () => {
-      process.env.COLUMNS = '200'
+      vi.stubEnv('COLUMNS', '200')
       expect(renderTable(columns, [], rowMapper)).toMatchInlineSnapshot(`
         "
           ┌────┬───────┬──────────────┬──────────────────────────┬──────────────────────────┐
@@ -98,18 +92,12 @@ describe('table', () => {
   })
 
   describe('renderKeyValueTable', () => {
-    let savedColumns: string | undefined
-
-    beforeEach(() => {
-      savedColumns = process.env.COLUMNS
-    })
-
     afterEach(() => {
-      process.env.COLUMNS = savedColumns
+      vi.unstubAllEnvs()
     })
 
     it('wraps ID to fit table within narrow terminal', () => {
-      process.env.COLUMNS = '80'
+      vi.stubEnv('COLUMNS', '80')
       const rows: Array<[string, string]> = [
         ['ID', LONG_ID],
         ['Label', 'My Item'],
@@ -132,7 +120,7 @@ describe('table', () => {
     })
 
     it('wraps both ID and long values to fit within narrow terminal', () => {
-      process.env.COLUMNS = '80'
+      vi.stubEnv('COLUMNS', '80')
       const longDescription = 'A'.repeat(120)
       const rows: Array<[string, string]> = [
         ['ID', LONG_ID],
@@ -155,7 +143,7 @@ describe('table', () => {
     })
 
     it('wraps long values to fit within narrow terminal', () => {
-      process.env.COLUMNS = '80'
+      vi.stubEnv('COLUMNS', '80')
       const rows: Array<[string, string]> = [
         ['ID', 'short-id'],
         ['Token', LONG_ID],

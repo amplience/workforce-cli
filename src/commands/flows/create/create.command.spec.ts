@@ -60,7 +60,6 @@ const rawFlow = '{"nodes":[]}'
 const escapedFlow = JSON.stringify(rawFlow)
 
 describe('flows create', () => {
-  let originalColumns: string | undefined
   let storedProfiles: string | undefined
   let exportedFileContent: string
 
@@ -80,9 +79,8 @@ describe('flows create', () => {
       return {isFile: () => true} as Awaited<ReturnType<typeof stat>>
     })
 
-    originalColumns = process.env.COLUMNS
     // Render the table wide enough that cell values are not wrapped.
-    process.env.COLUMNS = '200'
+    vi.stubEnv('COLUMNS', '200')
     exportedFileContent = JSON.stringify({
       description: 'File description',
       flow: '{"nodes":[]}',
@@ -110,7 +108,7 @@ describe('flows create', () => {
   })
 
   afterEach(() => {
-    process.env.COLUMNS = originalColumns
+    vi.unstubAllEnvs()
     vi.clearAllMocks()
     vi.unstubAllGlobals()
     storedProfiles = undefined

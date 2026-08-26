@@ -1,4 +1,4 @@
-import {beforeEach, describe, expect, it} from 'vitest'
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import type {CustomTemplate} from '../../../types/custom-templates.js'
 
@@ -29,14 +29,12 @@ const globalTemplate: CustomTemplate = {
 }
 
 describe('renderCustomTemplates', () => {
-  let originalColumns: string | undefined
-
   beforeEach(() => {
-    originalColumns = process.env.COLUMNS
-    process.env.COLUMNS = '200'
-    return () => {
-      process.env.COLUMNS = originalColumns
-    }
+    vi.stubEnv('COLUMNS', '200')
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
   })
 
   it('renders a message when there are no templates', () => {
