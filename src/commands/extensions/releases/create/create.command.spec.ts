@@ -232,11 +232,12 @@ describe('extensions releases create', () => {
     mockCreatedRelease(sampleRelease)
     confirmMock.mockResolvedValue(false)
 
-    const {error} = await captureOutput(async () =>
+    const {error, stderr} = await captureOutput(async () =>
       ExtensionsReleasesCreate.run(['--extension-id', 'ext-1', '--label', '1.0.0', '--source-files', sourceFilesJson]),
     )
 
-    expect(error?.message).to.contain('Aborted')
+    expect(stderr).to.contain('Aborted')
+    expect(error?.oclif?.exit).to.equal(130)
     expect(globalThis.fetch).not.toHaveBeenCalled()
   })
 

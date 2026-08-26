@@ -223,7 +223,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
         `You are about to create ${toCreate}, update ${toUpdate} and skip ${toSkip} ${entityNoun}(s). Are you sure?`,
       )
       if (!confirmed) {
-        return this.error('Aborted', {exit: 1})
+        return this.abort()
       }
     }
 
@@ -296,7 +296,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
         `You are about to import ${items.length} ${entityNoun}(s) and their dependencies. Are you sure?`,
       )
       if (!confirmed) {
-        return this.error('Aborted', {exit: 1})
+        return this.abort()
       }
     }
 

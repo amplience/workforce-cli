@@ -216,7 +216,7 @@ describe('audiences create', () => {
     mockCreatedAudience(created)
     confirmMock.mockResolvedValue(false)
 
-    const {error} = await captureOutput(async () =>
+    const {error, stderr} = await captureOutput(async () =>
       AudiencesCreate.run([
         '--label',
         'Young adults',
@@ -229,7 +229,8 @@ describe('audiences create', () => {
       ]),
     )
 
-    expect(error?.message).to.contain('Aborted')
+    expect(stderr).to.contain('Aborted')
+    expect(error?.oclif?.exit).to.equal(130)
     expect(globalThis.fetch).not.toHaveBeenCalled()
   })
 

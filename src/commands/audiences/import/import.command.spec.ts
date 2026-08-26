@@ -197,11 +197,12 @@ describe('audiences import', () => {
     mockRoutedFetch({existing: []})
     confirmMock.mockResolvedValue(false)
 
-    const {error} = await captureOutput(async () =>
+    const {error, stderr} = await captureOutput(async () =>
       AudiencesImport.run(['--file', JSON.stringify([exportedAudience()])]),
     )
 
-    expect(error?.message).to.contain('Aborted')
+    expect(stderr).to.contain('Aborted')
+    expect(error?.oclif?.exit).to.equal(130)
     expect(fetchCallsMatching('createContentGenerationAudience')).to.have.length(0)
   })
 

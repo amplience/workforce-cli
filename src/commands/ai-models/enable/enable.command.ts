@@ -27,7 +27,7 @@ export default class AIModelsEnable extends BaseCommandWithProfile<typeof AIMode
     const confirmed = await this.confirm(`Are you sure you want to enable model "${id}"?`)
 
     if (!confirmed) {
-      return this.error('Aborted', {exit: 1})
+      return this.abort()
     }
 
     const enabled = await this.withProgress('Enabling AI model...', () =>

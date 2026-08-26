@@ -55,7 +55,7 @@ export default class ExtensionsInstancesUpdate extends BaseCommandWithProfile<ty
     const confirmed = await this.confirm(`Are you sure you want to update instance "${fields.id}"?`)
 
     if (!confirmed) {
-      return this.error('Aborted', {exit: 1})
+      return this.abort()
     }
 
     const updated = await this.withProgress('Updating extension instance...', () =>

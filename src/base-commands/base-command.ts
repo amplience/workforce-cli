@@ -57,7 +57,22 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
   private stdinCache?: string
   private terminalStdin?: tty.ReadStream
 
+  /**
+   * Print `message` to stderr and exit with a distinct, non-error code. Used for
+   * deliberate user aborts (declining a confirmation, Ctrl-C at a prompt) so they
+   * don't render as a red `Error:` or get treated as an unexpected failure.
+   */
+  protected abort(message = 'Aborted'): never {
+    this.logToStderr(message)
+    this.exit(130)
+  }
+
   protected async catch(err: Error & {exitCode?: number}): Promise<unknown> {
+    // Ctrl-C while answering a prompt: exit quietly rather than reporting it as a crash.
+    if (isExitPromptError(err)) {
+      return this.abort()
+    }
+
     // A CLIError is one we raised deliberately via `this.error()`; it already
     // carries a user-facing message, so let oclif render it as-is. We still
     // persist a report so every failure is captured in the log.
@@ -437,4 +452,13 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
  */
 function isCliError(err: unknown): boolean {
   return err instanceof Error && 'oclif' in err
+}
+
+/**
+ * Whether the error is `@inquirer/prompts`' `ExitPromptError`, thrown when the user
+ * presses Ctrl-C while answering a prompt. Checked by name rather than `instanceof`
+ * since `@inquirer/core` (where it's defined) isn't a direct dependency.
+ */
+function isExitPromptError(err: unknown): boolean {
+  return err instanceof Error && err.name === 'ExitPromptError'
 }

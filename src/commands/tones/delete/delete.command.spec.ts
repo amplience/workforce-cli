@@ -92,7 +92,8 @@ describe('tones delete', () => {
     mockDelete(true)
     confirmMock.mockResolvedValue(false)
 
-    const {error} = await captureOutput(async () => TonesDelete.run(['--id', 'tone-1']))
-    expect(error?.message).to.contain('Aborted')
+    const {error, stderr} = await captureOutput(async () => TonesDelete.run(['--id', 'tone-1']))
+    expect(stderr).to.contain('Aborted')
+    expect(error?.oclif?.exit).to.equal(130)
   })
 })

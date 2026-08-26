@@ -53,7 +53,7 @@ export default class ExtensionsUpdate extends BaseCommandWithProfile<typeof Exte
     const confirmed = await this.confirm(`Are you sure you want to update extension "${fields.id}"?`)
 
     if (!confirmed) {
-      return this.error('Aborted', {exit: 1})
+      return this.abort()
     }
 
     const updated = await this.withProgress('Updating extension...', () =>

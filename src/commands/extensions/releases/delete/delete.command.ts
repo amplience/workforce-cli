@@ -25,7 +25,7 @@ export default class ExtensionsReleasesDelete extends BaseCommandWithProfile<typ
     const confirmed = await this.confirm(`Are you sure you want to delete release "${id}"?`)
 
     if (!confirmed) {
-      return this.error('Aborted', {exit: 1})
+      return this.abort()
     }
 
     const deleted = await this.withProgress('Deleting extension release...', () =>

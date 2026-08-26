@@ -92,7 +92,8 @@ describe('ai-models enable', () => {
     mockEnable(true)
     confirmMock.mockResolvedValue(false)
 
-    const {error} = await captureOutput(async () => AIModelsEnable.run(['--id', 'model-1']))
-    expect(error?.message).to.contain('Aborted')
+    const {error, stderr} = await captureOutput(async () => AIModelsEnable.run(['--id', 'model-1']))
+    expect(stderr).to.contain('Aborted')
+    expect(error?.oclif?.exit).to.equal(130)
   })
 })

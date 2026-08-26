@@ -116,7 +116,7 @@ export default class ExtensionsCreate extends BaseCommandWithProfile<typeof Exte
     const confirmed = await this.confirm(`Are you sure you want to create extension "${label}"?`)
 
     if (!confirmed) {
-      return this.error('Aborted', {exit: 1})
+      return this.abort()
     }
 
     const created = await this.withProgress('Creating extension...', () =>

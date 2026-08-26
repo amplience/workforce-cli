@@ -52,7 +52,7 @@ export default class CustomTemplatesUpdate extends BaseCommandWithProfile<typeof
     const confirmed = await this.confirm(`Are you sure you want to update custom template "${fields.id}"?`)
 
     if (!confirmed) {
-      return this.error('Aborted', {exit: 1})
+      return this.abort()
     }
 
     const updated = await this.withProgress('Updating custom template...', () =>

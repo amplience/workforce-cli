@@ -39,7 +39,7 @@ export default class FlowsUpdate extends BaseCommandWithProfile<typeof FlowsUpda
     const confirmed = await this.confirm(`Are you sure you want to update flow "${fields.id}"?`)
 
     if (!confirmed) {
-      return this.error('Aborted', {exit: 1})
+      return this.abort()
     }
 
     const updated = await this.withProgress('Updating flow...', () => updateContentFlow(this.profile.token, fields))

@@ -181,10 +181,11 @@ describe('tones create', () => {
     mockCreatedTone(sampleTone)
     confirmMock.mockResolvedValue(false)
 
-    const {error} = await captureOutput(async () =>
+    const {error, stderr} = await captureOutput(async () =>
       TonesCreate.run(['--label', 'Created label', '--description', 'Created description']),
     )
 
-    expect(error?.message).to.contain('Aborted')
+    expect(stderr).to.contain('Aborted')
+    expect(error?.oclif?.exit).to.equal(130)
   })
 })
