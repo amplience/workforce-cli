@@ -68,7 +68,7 @@ pnpm build
     - [`workforce extensions instances list`](#workforce-extensions-instances-list)
     - [`workforce extensions instances export`](#workforce-extensions-instances-export)
       - [Secret env var placeholders](#secret-env-var-placeholders)
-      - [Automating placeholder replacement with `--secrets-file`](#automating-placeholder-replacement-with---secrets-file)
+      - [Automating replacements before importing](#automating-replacements-before-importing)
     - [`workforce extensions instances import`](#workforce-extensions-instances-import)
     - [`workforce custom-templates`](#workforce-custom-templates)
     - [`workforce custom-templates list`](#workforce-custom-templates-list)
@@ -472,7 +472,7 @@ Flows are matched by **label**: when a flow with the same label already exists o
 
 Pass `--with-dependencies` together with `--dependencies-dir <dir>` to also import the entities each flow depends on — the folder produced by `workforce flows export --with-dependencies`. Each dependency type (extensions, extension instances, extension releases, custom templates, brands, tones, AI models, audiences, webhooks) is imported first, matched by label (AI models by their global id), then every hub-specific id inside each flow is rewritten from the source hub's id to the target hub's id before the flow is imported. Dependencies are de-duplicated so each unique entity is imported once, even when referenced by several flows. A referenced dependency that is missing from the folder is left unresolved with a warning, and the flow is still imported.
 
-Secret placeholders written by the exporter (`{{WORKFORCE_CLI:EXTENSIONS:…}}`, `{{WORKFORCE_CLI:WEBHOOKS:…}}`) can be replaced automatically with `--secrets-file` (see [Automating placeholder replacement with `--secrets-file`](#automating-placeholder-replacement-with---secrets-file)); any left unresolved are imported as-is and printed as a warning.
+Secret placeholders written by the exporter (`{{WORKFORCE_CLI:EXTENSIONS:…}}`, `{{WORKFORCE_CLI:WEBHOOKS:…}}`) can be replaced automatically with `--secrets-file`, and any other value with `--substitutions-file` (see [Automating replacements before importing](#automating-replacements-before-importing)); anything left unresolved is imported as-is and printed as a warning.
 
 Omit `--file` to be prompted for the path. Pass `--dry-run` to preview every planned action (per dependency and per flow) without making any changes. Before importing, you are asked to confirm; pass `--force` to skip this confirmation. Supports `--json` for machine-readable output of the import summary.
 
@@ -499,16 +499,18 @@ workforce flows import --file ./export.jsonl --force --log-file ./import.log
 workforce flows import --log-file ./import.log
 ```
 
-| Flag                  | Alias | Description                                                                    |
-| --------------------- | ----- | ------------------------------------------------------------------------------ |
-| `--file`              | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import           |
-| `--with-dependencies` |       | Also import the entities each flow depends on, from `--dependencies-dir`       |
-| `--dependencies-dir`  |       | Directory to read flow dependencies from (required with `--with-dependencies`) |
-| `--dry-run`           |       | Preview the changes without applying them                                      |
-| `--log-file`          |       | Append the action log to this file, in addition to stderr (required)           |
-| `--secrets-file`      |       | Path to a JSON file mapping placeholder tokens to real secret values           |
-| `--force`             | `-f`  | Skip the confirmation prompt                                                   |
-| `--profile`           |       | Profile to use instead of the default profile                                  |
+| Flag                     | Alias | Description                                                                                          |
+| ------------------------ | ----- | ---------------------------------------------------------------------------------------------------- |
+| `--file`                 | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import                                 |
+| `--with-dependencies`    |       | Also import the entities each flow depends on, from `--dependencies-dir`                             |
+| `--dependencies-dir`     |       | Directory to read flow dependencies from (required with `--with-dependencies`)                       |
+| `--dry-run`              |       | Preview the changes without applying them                                                            |
+| `--log-file`             |       | Append the action log to this file, in addition to stderr (required)                                 |
+| `--secrets-file`         |       | Path to a JSON file mapping placeholder tokens to real secret values                                 |
+| `--substitutions-file`   |       | Path to a JSON file mapping arbitrary strings to their replacement values                            |
+| `--substitutions-output` |       | Write the substituted (not secret-replaced) import contents to this directory (requires `--dry-run`) |
+| `--force`                | `-f`  | Skip the confirmation prompt                                                                         |
+| `--profile`              |       | Profile to use instead of the default profile                                                        |
 
 ### `workforce flows runs list`
 
@@ -1023,7 +1025,7 @@ For example, an instance labelled "Production" of release `v1.0.0` of the "Ampli
 
 Before importing the export into another hub (or restoring it to the same hub), placeholders must be replaced with the real secret values. You can do this in several ways:
 
-- **Automatically with `--secrets-file`** — every import command accepts a `--secrets-file` mapping placeholders to real values, applied before importing (see [Automating placeholder replacement with `--secrets-file`](#automating-placeholder-replacement-with---secrets-file) below).
+- **Automatically with `--secrets-file`** (or `--substitutions-file` for any other value) — every import command accepts these, applied before importing (see [Automating replacements before importing](#automating-replacements-before-importing) below).
 - **Manually** — find and replace all `{{WORKFORCE_CLI:EXTENSIONS:...}}` occurrences in the exported file before importing.
 - **Programmatically** — the format is designed to be easy to target with standard tools:
 
@@ -1042,9 +1044,11 @@ Before importing the export into another hub (or restoring it to the same hub), 
 
 Fields that already have a value (non-`writeOnly`, or `writeOnly` fields that were set and returned by the API) are exported as-is and do not require replacement.
 
-#### Automating placeholder replacement with `--secrets-file`
+#### Automating replacements before importing
 
-Every import command accepts `--secrets-file <path>`, a path to a JSON file that maps placeholders to their real values:
+Every import command accepts `--secrets-file` and `--substitutions-file`, two independent find/replace passes applied to the `--file` contents (and, with `--with-dependencies`, every file under `--dependencies-dir`) before parsing. Substitutions run first, then secrets are applied to the substituted result.
+
+**`--secrets-file <path>`** maps the `{{WORKFORCE_CLI:...}}` placeholders written by the exporter to their real secret values:
 
 ```json
 {
@@ -1058,7 +1062,27 @@ Every import command accepts `--secrets-file <path>`, a path to a JSON file that
 }
 ```
 
-Before doing anything else, the import command loads the `--file` (and, with `--with-dependencies`, every file under `--dependencies-dir`) and replaces every occurrence of each `from` with its `to`. This runs whether or not `--dry-run` is set, so a dry run still reports accurately on the data that would actually be imported. Any `{{WORKFORCE_CLI:...}}` placeholder still present afterwards is printed as a warning (naming the placeholder, never a secret value) and imported as-is — `--secrets-file` is optional, so omitting it (or a mapping within it) is not an error, but the warning gives you a chance to catch a forgotten secret before importing.
+**`--substitutions-file <path>`** is the same shape, but for any other string that needs to change between hubs (a hostname, an environment id, and so on) rather than just the exporter's secret placeholders:
+
+```json
+{
+  "substitutions": [{"from": "https://staging.example.com", "to": "https://production.example.com"}]
+}
+```
+
+Both `--secrets-file` and `--substitutions-file` perform a **literal, character-for-character find/replace on the raw `--file` (and `--dependencies-dir`) text**, before that text is parsed as JSON — the same as a plain text find/replace, with no understanding of JSON structure. It is your responsibility to make sure every `from`/`to` pair is correct: a `from` that also happens to match inside a key name or an unrelated value will be replaced too, and a `to` that is not valid JSON-escaped text (an unescaped `"` or `\`, a literal newline, and so on) will produce output that fails to parse as JSON, breaking the import. Always write `from`/`to` in the **same JSON-escaped form they take inside the imported file**, not the "logical" value after JSON decoding — for example, replacing a value containing a literal backslash such as `C:\path` means matching its escaped form `C:\\path` as it appears in the file. Since the substitutions/secrets file is itself JSON, each backslash you want to end up in `from`/`to` must be written twice there: once to survive the substitutions file's own JSON decoding, and once because the target file's JSON encoding represents a literal `\` as `\\`:
+
+```json
+{
+  "substitutions": [{"from": "C:\\\\path\\\\old", "to": "C:\\\\path\\\\new"}]
+}
+```
+
+When in doubt, generate `from`/`to` with `JSON.stringify()` (or an equivalent) rather than typing escapes by hand, and use `--dry-run` with `--substitutions-output` (see below) to inspect the substituted result and confirm it still parses before importing for real.
+
+Both files run whether or not `--dry-run` is set, so a dry run still reports accurately on the data that would actually be imported. Anything left unreplaced afterwards is printed as a warning (naming the placeholder or value, never a secret) and imported as-is; a mapping that never matched anything is likewise warned about as unused. Either file is optional, so omitting it (or a mapping within it) is not an error — the warnings just give you a chance to catch a forgotten value before importing. When importing `--with-dependencies`, you are additionally asked to confirm before continuing if anything was left unresolved or unused (skipped automatically under `--dry-run`, and skippable with `--force`).
+
+Pass **`--substitutions-output <dir>`** (requires `--dry-run`) to write the substituted-but-not-secret-replaced contents to a directory instead of importing them, so you can inspect exactly what the substitution step produced without ever writing a real secret value to disk.
 
 ### `workforce extensions instances import`
 
@@ -1102,15 +1126,17 @@ workforce extensions instances import --file ./export.jsonl 2> import.log
 workforce extensions instances import --file ./export.jsonl --force --json
 ```
 
-| Flag                  | Description                                                                                                    |
-| --------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `--file`              | Path to a `.json`/`.jsonl` file, or the raw file contents, to import                                           |
-| `--with-dependencies` | Also create or update each instance's extension and release, from `--dependencies-dir`                         |
-| `--dependencies-dir`  | Directory to read the instances' extension and release dependencies from (required with `--with-dependencies`) |
-| `--dry-run`           | Preview the changes without applying them                                                                      |
-| `--force`             | Skip the confirmation prompt                                                                                   |
-| `--log-file`          | Append the action log to this file, in addition to writing it to stderr                                        |
-| `--secrets-file`      | Path to a JSON file mapping placeholder tokens to real secret values                                           |
+| Flag                     | Description                                                                                                    |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `--file`                 | Path to a `.json`/`.jsonl` file, or the raw file contents, to import                                           |
+| `--with-dependencies`    | Also create or update each instance's extension and release, from `--dependencies-dir`                         |
+| `--dependencies-dir`     | Directory to read the instances' extension and release dependencies from (required with `--with-dependencies`) |
+| `--dry-run`              | Preview the changes without applying them                                                                      |
+| `--force`                | Skip the confirmation prompt                                                                                   |
+| `--log-file`             | Append the action log to this file, in addition to writing it to stderr                                        |
+| `--secrets-file`         | Path to a JSON file mapping placeholder tokens to real secret values                                           |
+| `--substitutions-file`   | Path to a JSON file mapping arbitrary strings to their replacement values                                      |
+| `--substitutions-output` | Write the substituted (not secret-replaced) import contents to this directory (requires `--dry-run`)           |
 
 > **Before importing:** ensure any `{{WORKFORCE_CLI:EXTENSIONS:...}}` placeholders in the export file have been replaced with real secret values. See [Secret env var placeholders](#secret-env-var-placeholders) above.
 
@@ -1318,16 +1344,18 @@ workforce custom-templates import --file ./export.jsonl --force --log-file ./imp
 workforce custom-templates import --log-file ./import.log
 ```
 
-| Flag                  | Alias | Description                                                                        |
-| --------------------- | ----- | ---------------------------------------------------------------------------------- |
-| `--file`              | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import               |
-| `--with-dependencies` |       | Apply the AI model configurations referenced by the templates on the target hub    |
-| `--dependencies-dir`  |       | Directory to read template dependencies from (required with `--with-dependencies`) |
-| `--dry-run`           |       | Preview the changes without applying them                                          |
-| `--log-file`          |       | Append the action log to this file, in addition to writing it to stderr            |
-| `--secrets-file`      |       | Path to a JSON file mapping placeholder tokens to real secret values               |
-| `--force`             | `-f`  | Skip the confirmation prompt                                                       |
-| `--profile`           |       | Profile to use instead of the default profile                                      |
+| Flag                     | Alias | Description                                                                                          |
+| ------------------------ | ----- | ---------------------------------------------------------------------------------------------------- |
+| `--file`                 | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import                                 |
+| `--with-dependencies`    |       | Apply the AI model configurations referenced by the templates on the target hub                      |
+| `--dependencies-dir`     |       | Directory to read template dependencies from (required with `--with-dependencies`)                   |
+| `--dry-run`              |       | Preview the changes without applying them                                                            |
+| `--log-file`             |       | Append the action log to this file, in addition to writing it to stderr                              |
+| `--secrets-file`         |       | Path to a JSON file mapping placeholder tokens to real secret values                                 |
+| `--substitutions-file`   |       | Path to a JSON file mapping arbitrary strings to their replacement values                            |
+| `--substitutions-output` |       | Write the substituted (not secret-replaced) import contents to this directory (requires `--dry-run`) |
+| `--force`                | `-f`  | Skip the confirmation prompt                                                                         |
+| `--profile`              |       | Profile to use instead of the default profile                                                        |
 
 ---
 
@@ -1492,14 +1520,16 @@ workforce tones import --file ./export.jsonl --force --log-file ./import.log
 workforce tones import --log-file ./import.log
 ```
 
-| Flag             | Alias | Description                                                             |
-| ---------------- | ----- | ----------------------------------------------------------------------- |
-| `--file`         | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents               |
-| `--dry-run`      |       | Preview the changes without applying them                               |
-| `--force`        | `-f`  | Skip the confirmation prompt                                            |
-| `--log-file`     |       | Append the action log to this file, in addition to writing it to stderr |
-| `--secrets-file` |       | Path to a JSON file mapping placeholder tokens to real secret values    |
-| `--profile`      |       | Profile to use instead of the default profile                           |
+| Flag                     | Alias | Description                                                                                          |
+| ------------------------ | ----- | ---------------------------------------------------------------------------------------------------- |
+| `--file`                 | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents                                            |
+| `--dry-run`              |       | Preview the changes without applying them                                                            |
+| `--force`                | `-f`  | Skip the confirmation prompt                                                                         |
+| `--log-file`             |       | Append the action log to this file, in addition to writing it to stderr                              |
+| `--secrets-file`         |       | Path to a JSON file mapping placeholder tokens to real secret values                                 |
+| `--substitutions-file`   |       | Path to a JSON file mapping arbitrary strings to their replacement values                            |
+| `--substitutions-output` |       | Write the substituted (not secret-replaced) import contents to this directory (requires `--dry-run`) |
+| `--profile`              |       | Profile to use instead of the default profile                                                        |
 
 ---
 
@@ -1689,16 +1719,18 @@ workforce brands import --file ./export.jsonl --force --log-file ./import.log
 workforce brands import --log-file ./import.log
 ```
 
-| Flag                  | Alias | Description                                                                     |
-| --------------------- | ----- | ------------------------------------------------------------------------------- |
-| `--file`              | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import            |
-| `--with-dependencies` |       | Create or update the tones of voice referenced by the brands on the target hub  |
-| `--dependencies-dir`  |       | Directory to read brand dependencies from (required with `--with-dependencies`) |
-| `--dry-run`           |       | Preview the changes without applying them                                       |
-| `--log-file`          |       | Append the action log to this file, in addition to writing it to stderr         |
-| `--secrets-file`      |       | Path to a JSON file mapping placeholder tokens to real secret values            |
-| `--force`             | `-f`  | Skip the confirmation prompt                                                    |
-| `--profile`           |       | Profile to use instead of the default profile                                   |
+| Flag                     | Alias | Description                                                                                          |
+| ------------------------ | ----- | ---------------------------------------------------------------------------------------------------- |
+| `--file`                 | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import                                 |
+| `--with-dependencies`    |       | Create or update the tones of voice referenced by the brands on the target hub                       |
+| `--dependencies-dir`     |       | Directory to read brand dependencies from (required with `--with-dependencies`)                      |
+| `--dry-run`              |       | Preview the changes without applying them                                                            |
+| `--log-file`             |       | Append the action log to this file, in addition to writing it to stderr                              |
+| `--secrets-file`         |       | Path to a JSON file mapping placeholder tokens to real secret values                                 |
+| `--substitutions-file`   |       | Path to a JSON file mapping arbitrary strings to their replacement values                            |
+| `--substitutions-output` |       | Write the substituted (not secret-replaced) import contents to this directory (requires `--dry-run`) |
+| `--force`                | `-f`  | Skip the confirmation prompt                                                                         |
+| `--profile`              |       | Profile to use instead of the default profile                                                        |
 
 ---
 
@@ -1793,13 +1825,15 @@ workforce ai-models import --file ./models.jsonl --force
 workforce ai-models export | workforce ai-models import --file -
 ```
 
-| Flag             | Description                                                             |
-| ---------------- | ----------------------------------------------------------------------- |
-| `--file`         | Path to a `.json` or `.jsonl` file, the raw contents, or `-` for stdin  |
-| `--dry-run`      | Preview the changes without applying them                               |
-| `--force`        | Skip the confirmation prompt                                            |
-| `--log-file`     | Append the action log to this file, in addition to writing it to stderr |
-| `--secrets-file` | Path to a JSON file mapping placeholder tokens to real secret values    |
+| Flag                     | Description                                                                                          |
+| ------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `--file`                 | Path to a `.json` or `.jsonl` file, the raw contents, or `-` for stdin                               |
+| `--dry-run`              | Preview the changes without applying them                                                            |
+| `--force`                | Skip the confirmation prompt                                                                         |
+| `--log-file`             | Append the action log to this file, in addition to writing it to stderr                              |
+| `--secrets-file`         | Path to a JSON file mapping placeholder tokens to real secret values                                 |
+| `--substitutions-file`   | Path to a JSON file mapping arbitrary strings to their replacement values                            |
+| `--substitutions-output` | Write the substituted (not secret-replaced) import contents to this directory (requires `--dry-run`) |
 
 ---
 
@@ -1980,14 +2014,16 @@ workforce audiences import --file ./export.jsonl --force --json --log-file ./imp
 workforce audiences import --log-file ./import.log
 ```
 
-| Flag             | Alias | Description                                                             |
-| ---------------- | ----- | ----------------------------------------------------------------------- |
-| `--file`         | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import    |
-| `--dry-run`      |       | Preview the changes without applying them                               |
-| `--force`        | `-f`  | Skip the confirmation prompt                                            |
-| `--log-file`     |       | Append the action log to this file, in addition to writing it to stderr |
-| `--secrets-file` |       | Path to a JSON file mapping placeholder tokens to real secret values    |
-| `--profile`      |       | Profile to use instead of the default profile                           |
+| Flag                     | Alias | Description                                                                                          |
+| ------------------------ | ----- | ---------------------------------------------------------------------------------------------------- |
+| `--file`                 | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import                                 |
+| `--dry-run`              |       | Preview the changes without applying them                                                            |
+| `--force`                | `-f`  | Skip the confirmation prompt                                                                         |
+| `--log-file`             |       | Append the action log to this file, in addition to writing it to stderr                              |
+| `--secrets-file`         |       | Path to a JSON file mapping placeholder tokens to real secret values                                 |
+| `--substitutions-file`   |       | Path to a JSON file mapping arbitrary strings to their replacement values                            |
+| `--substitutions-output` |       | Write the substituted (not secret-replaced) import contents to this directory (requires `--dry-run`) |
+| `--profile`              |       | Profile to use instead of the default profile                                                        |
 
 ---
 
@@ -2205,13 +2241,15 @@ workforce webhooks import --file ./export.jsonl --log-file ./import.log
 workforce webhooks import
 ```
 
-| Flag             | Alias | Description                                                          |
-| ---------------- | ----- | -------------------------------------------------------------------- |
-| `--file`         | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import |
-| `--dry-run`      |       | Preview the changes without applying them                            |
-| `--force`        | `-f`  | Skip the confirmation prompt                                         |
-| `--log-file`     |       | Append the action log to this file, in addition to stderr            |
-| `--secrets-file` |       | Path to a JSON file mapping placeholder tokens to real secret values |
+| Flag                     | Alias | Description                                                                                          |
+| ------------------------ | ----- | ---------------------------------------------------------------------------------------------------- |
+| `--file`                 | `-F`  | Path to a `.json`/`.jsonl` file, or the raw file contents, to import                                 |
+| `--dry-run`              |       | Preview the changes without applying them                                                            |
+| `--force`                | `-f`  | Skip the confirmation prompt                                                                         |
+| `--log-file`             |       | Append the action log to this file, in addition to stderr                                            |
+| `--secrets-file`         |       | Path to a JSON file mapping placeholder tokens to real secret values                                 |
+| `--substitutions-file`   |       | Path to a JSON file mapping arbitrary strings to their replacement values                            |
+| `--substitutions-output` |       | Write the substituted (not secret-replaced) import contents to this directory (requires `--dry-run`) |
 
 ---
 
