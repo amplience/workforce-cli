@@ -14,11 +14,6 @@ import {buildBackupDir, getBackupRoot} from './backup-dir.js'
 import {JOURNAL_FILENAME, RunJournal} from './journal.js'
 import {MANIFEST_VERSION, writeManifest} from './manifest.js'
 
-/** Resolves a fixed set of entity refs to their current (pre-change) state. */
-export type Snapshotter = (
-  refs: EntityRef[],
-) => Promise<{collection: Map<EntityKind, Map<string, unknown>>; missing: EntityRef[]}>
-
 export type ImportRecordOptions = {
   /** The redacted argv the command was invoked with. */
   argv: string[]
@@ -49,6 +44,19 @@ export type SnapshotOutcome = {
   missing: EntityRef[]
   written: WrittenFile[]
 }
+
+export type SnapshotProgress = {
+  index: number
+  label?: string
+  ref: EntityRef
+  total: number
+}
+
+/** Resolves a fixed set of entity refs to their current (pre-change) state. */
+export type Snapshotter = (
+  refs: EntityRef[],
+  onProgress?: (progress: Omit<SnapshotProgress, 'label'>) => void,
+) => Promise<{collection: Map<EntityKind, Map<string, unknown>>; missing: EntityRef[]}>
 
 const NO_SNAPSHOT: SnapshotOutcome = {missing: [], written: []}
 
@@ -141,7 +149,11 @@ export class ImportRecord {
    * stage (e.g. a flow imported both as a top-level item and as another
    * flow's dependency) is never clobbered by a narrower, later write.
    */
-  async snapshot(kind: EntityKind, entities: ReadonlyArray<{id: string}>): Promise<SnapshotOutcome> {
+  async snapshot(
+    kind: EntityKind,
+    entities: ReadonlyArray<{id: string; label?: string}>,
+    onProgress?: (progress: SnapshotProgress) => void,
+  ): Promise<SnapshotOutcome> {
     if (this.dir === undefined || this.options === undefined) {
       return NO_SNAPSHOT
     }
@@ -157,7 +169,10 @@ export class ImportRecord {
       this.seen.add(ref.id)
     }
 
-    const {collection, missing} = await this.options.snapshot(refs)
+    const labels = new Map(entities.map((entity) => [entity.id, entity.label]))
+    const {collection, missing} = await this.options.snapshot(refs, (progress) => {
+      onProgress?.({...progress, label: labels.get(progress.ref.id)})
+    })
 
     for (const [entityKind, entitiesById] of collection) {
       const merged = this.collection.get(entityKind) ?? new Map<string, unknown>()

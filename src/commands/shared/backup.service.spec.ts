@@ -56,4 +56,31 @@ describe('createSnapshotter', () => {
     expect(flowResolver).toHaveBeenCalledOnce()
     expect(flowResolver).toHaveBeenCalledWith('flow-1')
   })
+
+  it('reports progress before resolving each requested ref in order', async () => {
+    createResolversMock.mockReturnValue({
+      'ai-model': vi.fn(),
+      audience: vi.fn(),
+      brand: vi.fn(),
+      'custom-template': vi.fn(),
+      extension: vi.fn(),
+      'extension-instance': vi.fn(),
+      'extension-release': vi.fn(),
+      flow: vi.fn(async (id: string) => ({id, label: 'Flow'})),
+      tone: vi.fn(),
+      webhook: vi.fn(),
+    })
+    const onProgress = vi.fn()
+
+    await createSnapshotter('token', 'hub-1')(
+      [
+        {id: 'flow-1', kind: 'flow'},
+        {id: 'flow-2', kind: 'flow'},
+      ],
+      onProgress,
+    )
+
+    expect(onProgress).toHaveBeenNthCalledWith(1, {index: 0, ref: {id: 'flow-1', kind: 'flow'}, total: 2})
+    expect(onProgress).toHaveBeenNthCalledWith(2, {index: 1, ref: {id: 'flow-2', kind: 'flow'}, total: 2})
+  })
 })

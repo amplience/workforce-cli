@@ -27,6 +27,7 @@ import {forEachWithProgress} from '../lib/import/progress-loop.js'
 import {ImportReporter} from '../lib/import/reporter.js'
 import {rewriteItemReferences} from '../lib/import/rewrite-references.js'
 import {findUnusedMappings, parseSecretsFile, parseSubstitutionsFile} from '../lib/import/substitution-files.js'
+import {Spinner} from '../lib/progress.js'
 import {input} from '../lib/prompts.js'
 import {renderKeyValueTable} from '../lib/table.js'
 import {backupFlags} from './backup-flags.js'
@@ -328,8 +329,16 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
           spinner,
         })
       },
-      onStagePlanned: (kind, overwritten) => this.snapshotStagePlanned(record, reporter, kind, overwritten),
-      onStageStart: (kind, total) => reporter.toTerminalAndLog(`Importing ${total} ${kind}(s)...`),
+      onStageEnd(kind, total, counts) {
+        reporter.attachSpinner()
+        reporter.toTerminalAndLog(`Imported ${total} ${kind}(s): ${countsLine(counts)}`)
+      },
+      onStagePlanned: (kind, existingEntities, spinner) =>
+        this.snapshotPlanned({existingEntities, kind, record, reporter, spinner}),
+      onStageStart(kind, total, spinner) {
+        reporter.attachSpinner(spinner)
+        reporter.toTerminalAndLog(`Importing ${total} ${kind}(s)...`)
+      },
     })
 
     for (const stage of stageResults) {
@@ -363,7 +372,11 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       return value
     })
 
+    reporter.toTerminalAndLog(`Importing ${rewritten.length} ${entityNoun}(s)...`)
+
     const summary = await this.importParsed(def, rewritten, {confirm: false, entityNoun, record, reporter})
+
+    reporter.toTerminalAndLog(`Imported ${summary.total} ${entityNoun}(s): ${countsLine(summary.counts)}`)
 
     await reporter.close()
 
@@ -710,19 +723,41 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     const {def, importAmbiguous, index, items, record, reporter} = options
     const overwrites = planOverwrites(def, items, index, importAmbiguous)
     const reuses = planReuses(def, items, index, importAmbiguous)
-    const outcome = await record.snapshot(def.kind as EntityKind, [...overwrites, ...reuses])
-    this.reportSnapshot(reporter, outcome)
+    await this.snapshotPlanned({existingEntities: [...overwrites, ...reuses], kind: def.kind, record, reporter})
   }
 
-  /** Report a stage's snapshot outcome — used directly by `onStagePlanned` in `orchestrate`. */
-  private async snapshotStagePlanned(
-    record: ImportRecord,
-    reporter: ImportReporter,
-    kind: string,
-    existingEntities: Array<{id: string}>,
-  ): Promise<void> {
-    const outcome = await record.snapshot(kind as EntityKind, existingEntities)
-    this.reportSnapshot(reporter, outcome)
+  /**
+   * Snapshot the existing entities a stage is about to overwrite or reuse, showing progress on the
+   * stage's spinner (or one of its own when the caller has none) and reporting what was captured.
+   */
+  private async snapshotPlanned(options: {
+    existingEntities: Array<{id: string}>
+    kind: string
+    record: ImportRecord
+    reporter: ImportReporter
+    spinner?: Spinner
+  }): Promise<void> {
+    const {existingEntities, kind, record, reporter, spinner} = options
+    const backingUp = record.dir !== undefined && existingEntities.length > 0
+    const ownSpinner = backingUp && spinner === undefined ? new Spinner('').start() : undefined
+    const active = spinner ?? ownSpinner
+
+    reporter.attachSpinner(active)
+    if (backingUp) {
+      active?.update(`Backing up ${existingEntities.length} existing ${kind}(s)...`)
+    }
+
+    try {
+      const outcome = await record.snapshot(kind as EntityKind, existingEntities, ({index, label, ref, total}) => {
+        const percent = Math.round(((index + 1) / total) * 100)
+        const progress = `[${percent}%]`.padStart(6)
+        active?.update(`${progress} Backing up ${kind} "${label ?? ref.id}"`)
+      })
+      this.reportSnapshot(reporter, outcome)
+    } finally {
+      ownSpinner?.stop()
+      reporter.attachSpinner(spinner)
+    }
   }
 
   /**

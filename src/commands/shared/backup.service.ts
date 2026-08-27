@@ -10,8 +10,17 @@ export type SnapshotResult = {
   missing: EntityRef[]
 }
 
+export type SnapshotProgress = {
+  index: number
+  ref: EntityRef
+  total: number
+}
+
 /** Resolves a fixed list of entity refs to their current state. */
-export type Snapshotter = (refs: EntityRef[]) => Promise<SnapshotResult>
+export type Snapshotter = (
+  refs: EntityRef[],
+  onProgress?: (progress: SnapshotProgress) => void,
+) => Promise<SnapshotResult>
 
 /**
  * Build a snapshotter that captures the *current* (pre-change) state of
@@ -23,11 +32,13 @@ export type Snapshotter = (refs: EntityRef[]) => Promise<SnapshotResult>
 export function createSnapshotter(token: string, hubId: string): Snapshotter {
   const resolvers = createResolvers(token, hubId)
 
-  return async (refs) => {
+  return async (refs, onProgress) => {
     const collection: DependencyCollection = new Map()
     const missing: EntityRef[] = []
 
-    for (const ref of refs) {
+    for (const [index, ref] of refs.entries()) {
+      onProgress?.({index, ref, total: refs.length})
+
       // eslint-disable-next-line no-await-in-loop
       const data = await resolvers[ref.kind](ref.id)
 

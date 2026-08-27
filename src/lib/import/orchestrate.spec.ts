@@ -2,6 +2,7 @@ import {describe, expect, it, vi} from 'vitest'
 
 import type {ImporterDefinition, ImporterTransport} from './importer.js'
 
+import {Spinner} from '../progress.js'
 import {orchestrate, Stage} from './orchestrate.js'
 
 vi.mock('../progress.js', () => ({
@@ -251,7 +252,7 @@ describe('orchestrate', () => {
     await orchestrate(stages, {dryRun: false, onStageStart})
 
     expect(onStageStart).toHaveBeenCalledTimes(1)
-    expect(onStageStart).toHaveBeenCalledWith('thing', 2)
+    expect(onStageStart).toHaveBeenCalledWith('thing', 2, expect.any(Spinner))
   })
 
   it('calls onStagePlanned with entities that will be overwritten and entities that will be reused as-is', async () => {
@@ -275,10 +276,14 @@ describe('orchestrate', () => {
     const onStagePlanned = vi.fn(async () => {})
     await orchestrate(stages, {dryRun: false, onStagePlanned})
 
-    expect(onStagePlanned).toHaveBeenCalledWith('thing', [
-      {id: 'existing-update', label: 'update-me'},
-      {id: 'existing-reuse', label: 'reuse-me'},
-    ])
+    expect(onStagePlanned).toHaveBeenCalledWith(
+      'thing',
+      [
+        {id: 'existing-update', label: 'update-me'},
+        {id: 'existing-reuse', label: 'reuse-me'},
+      ],
+      expect.any(Spinner),
+    )
   })
 
   it('calls onResult once per item with its stage kind and outcome', async () => {

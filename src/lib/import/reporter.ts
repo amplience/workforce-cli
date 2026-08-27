@@ -25,6 +25,8 @@ function linePrefix(mode: RunMode): string {
  * because a call site picks the two independently.
  */
 export class ImportReporter {
+  private spinner: Spinner | undefined
+
   private constructor(
     readonly prefix: string,
     private readonly log: FileLogger | undefined,
@@ -34,6 +36,14 @@ export class ImportReporter {
   static open({header, logFile, mode, stderr}: ImportReporterOptions): ImportReporter {
     const prefix = linePrefix(mode)
     return new ImportReporter(prefix, FileLogger.open(logFile, `${prefix}${header}`), stderr)
+  }
+
+  /**
+   * Route terminal output through a running spinner (or back to plain stderr when
+   * passed `undefined`) so a message never collides with the spinner's frame.
+   */
+  attachSpinner(spinner?: Spinner): void {
+    this.spinner = spinner
   }
 
   /** Flush and close the action log. Safe to call when no log file was requested. */
@@ -83,13 +93,23 @@ export class ImportReporter {
 
   /** Emit to the terminal only. */
   toTerminal(message: string): void {
-    this.stderr(this.format(message))
+    this.writeTerminal(this.format(message))
   }
 
   /** Emit to the terminal and the action log. */
   toTerminalAndLog(message: string): void {
     const line = this.format(message)
-    this.stderr(line)
+    this.writeTerminal(line)
     this.log?.write([line])
+  }
+
+  private writeTerminal(line: string): void {
+    // On a non-TTY the spinner writes plain lines itself, so only the animated case needs it.
+    if (this.spinner !== undefined && process.stderr.isTTY) {
+      this.spinner.persist(line)
+      return
+    }
+
+    this.stderr(line)
   }
 }
