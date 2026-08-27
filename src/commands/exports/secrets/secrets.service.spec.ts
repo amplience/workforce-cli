@@ -1,4 +1,5 @@
 import {readdir, readFile} from 'node:fs/promises'
+import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {collectExportSecrets, hasSecretSource} from './secrets.service.js'
@@ -67,7 +68,7 @@ describe('secrets.service', () => {
 
       expect(secrets).toEqual(['{{WORKFORCE_CLI:WEBHOOKS:A:SECRET}}', '{{WORKFORCE_CLI:WEBHOOKS:B:SECRET}}'])
       expect(readdirMock).toHaveBeenCalledWith('deps', {recursive: true})
-      expect(readFileMock).not.toHaveBeenCalledWith('deps/notes.txt', 'utf8')
+      expect(readFileMock).not.toHaveBeenCalledWith(join('deps', 'notes.txt'), 'utf8')
     })
 
     it('errors when --dependencies does not exist', async () => {
