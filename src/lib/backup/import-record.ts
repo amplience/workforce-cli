@@ -216,7 +216,7 @@ export class ImportRecord {
       return {
         lines: [
           `Some referenced entities were backed up to ${dir}.`,
-          `Restore an individual file with its own "<entity> import --file <path>" command if needed.`,
+          `Restore them by importing the relevant snapshot file(s) with the appropriate CLI import command(s) (some kinds are only imported as dependencies and may not have a standalone import command).`,
         ],
         restoreCommand: '',
       }

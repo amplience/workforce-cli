@@ -78,6 +78,7 @@ pnpm build
     - [`workforce custom-templates update`](#workforce-custom-templates-update)
     - [`workforce custom-templates delete`](#workforce-custom-templates-delete)
     - [`workforce custom-templates export`](#workforce-custom-templates-export)
+      - [Exporting custom template dependencies](#exporting-custom-template-dependencies)
     - [`workforce custom-templates import`](#workforce-custom-templates-import)
     - [`workforce tones`](#workforce-tones)
     - [`workforce tones list`](#workforce-tones-list)
@@ -92,6 +93,7 @@ pnpm build
     - [`workforce brands update`](#workforce-brands-update)
     - [`workforce brands delete`](#workforce-brands-delete)
     - [`workforce brands export`](#workforce-brands-export)
+      - [Exporting brand dependencies](#exporting-brand-dependencies)
     - [`workforce brands import`](#workforce-brands-import)
     - [`workforce ai-models`](#workforce-ai-models)
     - [`workforce ai-models list`](#workforce-ai-models-list)
@@ -473,7 +475,7 @@ Every import command backs up, by default, the existing entities it is about to 
 - `journal.jsonl` — one line per entity created, updated, skipped or failed, in the order it happened.
 - `manifest.json` — a summary of the run (profile, hub, counts, and the exact command to restore from the backup).
 
-Only entities that are actually **updated** are backed up (a create has nothing to restore to). If nothing existing was overwritten, only the journal and manifest are written.
+Only entities that are actually **updated** are backed up (a create has nothing to restore to), plus any existing entities that are **reused** unchanged as dependencies so a dependency-aware restore has a complete snapshot. If nothing existing was overwritten, only the journal and manifest are written.
 
 After the import summary, the command prints the exact command to restore the backed-up entities, e.g.:
 
@@ -1160,7 +1162,7 @@ workforce extensions instances import --file ./export.jsonl --force --json
 ```
 
 | Flag                     | Description                                                                                                    |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------- |
 | `--file`                 | Path to a `.json`/`.jsonl` file, or the raw file contents, to import                                           |
 | `--with-dependencies`    | Also create or update each instance's extension and release, from `--dependencies-dir`                         |
 | `--dependencies-dir`     | Directory to read the instances' extension and release dependencies from (required with `--with-dependencies`) |
