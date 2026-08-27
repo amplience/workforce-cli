@@ -54,11 +54,15 @@ import {
 import {createWebhookListener, fetchAllWebhookListeners, updateWebhookListener} from '../webhooks/webhooks.service.js'
 
 /** Read a dependency file for a type, trying the ndjson then json extension. */
-async function readTypeFile(dir: string, basename: string): Promise<string | undefined> {
-  for (const extension of ['jsonl', 'json']) {
+async function readTypeFile(
+  dir: string,
+  basename: string,
+): Promise<undefined | {contents: string; extension: 'json' | 'jsonl'}> {
+  for (const extension of ['jsonl', 'json'] as const) {
     try {
       // eslint-disable-next-line no-await-in-loop
-      return await readFile(join(dir, `${basename}.${extension}`), 'utf8')
+      const contents = await readFile(join(dir, `${basename}.${extension}`), 'utf8')
+      return {contents, extension}
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
         throw error
@@ -76,13 +80,13 @@ async function readTypeFile(dir: string, basename: string): Promise<string | und
  * other-hub extensions, so the extension-release stage skips their releases too.
  */
 async function computeGlobalExtensionIds(dir: string): Promise<Set<string>> {
-  const contents = await readTypeFile(dir, ENTITY_FILE_BASENAME['extension-instance'])
-  if (contents === undefined) {
+  const file = await readTypeFile(dir, ENTITY_FILE_BASENAME['extension-instance'])
+  if (file === undefined) {
     return new Set()
   }
 
   return collectGlobalExtensionIds(
-    parseImportFile(contents, toInstanceItem, {
+    parseImportFile(file.contents, toInstanceItem, {
       arrayTypeError: 'File must contain a JSON array of extension instances',
     }),
   )
@@ -353,12 +357,11 @@ const STAGE_ORDER: EntityKind[] = [
  * contributes no stage. Pruning always applies: dependencies in the directory
  * that the imported flows do not use are never imported.
  *
- * When `secrets` is given, every mapping is applied to each dependency file's raw
- * contents before it is parsed; `onUnresolvedSecrets` is called with any
- * `{{WORKFORCE_CLI:...}}` placeholder still present afterwards, so the caller can warn;
- * `onUnusedSecrets` is called with any `from` values that never matched.
- * `substitutions` are applied after secrets: `onUnresolvedSubstitutions` reports any `from`
- * still present afterwards and `onUnusedSubstitutions` any `from` that never matched.
+ * `substitutions` are applied first to each dependency file's raw contents
+ * (mirroring the main import file's order); `onSubstitutedContents` (if given) is
+ * then called with the result, before `secrets` are applied on top.
+ * `onApplyReplacements` is called once per replacement pass so the caller can
+ * warn about unresolved or unused mappings.
  */
 export async function buildDependencyStages(
   token: string,
@@ -366,6 +369,7 @@ export async function buildDependencyStages(
   dir: string,
   options: {
     onApplyReplacements?: (result: MappingApplyResult, filePath: string, type: 'secrets' | 'substitutions') => void
+    onSubstitutedContents?: (contents: string, kind: EntityKind, extension: 'json' | 'jsonl') => Promise<void> | void
     secrets?: Mapping[]
     seeds: EntityRef[]
     substitutions?: Mapping[]
@@ -377,26 +381,29 @@ export async function buildDependencyStages(
   for (const kind of STAGE_ORDER) {
     const importer = buildImporter(kind, token, hubId, globalExtensionIds)
     // eslint-disable-next-line no-await-in-loop
-    const rawContents = await readTypeFile(dir, ENTITY_FILE_BASENAME[kind])
-    if (rawContents === undefined) {
+    const file = await readTypeFile(dir, ENTITY_FILE_BASENAME[kind])
+    if (file === undefined) {
       continue
     }
 
     const filePath = join(dir, ENTITY_FILE_BASENAME[kind])
-    let contents = rawContents
-
-    if (options.secrets) {
-      const {secrets} = options
-      const applyResult = applyAndReport(contents, secrets, findSecretPlaceholders)
-      contents = applyResult.result
-      if (options.onApplyReplacements) options.onApplyReplacements(applyResult, filePath, 'secrets')
-    }
+    let {contents} = file
 
     if (options.substitutions) {
       const {substitutions} = options
       const applyResult = applyAndReport(contents, substitutions, findRemainingMappings)
       contents = applyResult.result
       if (options.onApplyReplacements) options.onApplyReplacements(applyResult, filePath, 'substitutions')
+    }
+
+    // eslint-disable-next-line no-await-in-loop
+    await options.onSubstitutedContents?.(contents, kind, file.extension)
+
+    if (options.secrets) {
+      const {secrets} = options
+      const applyResult = applyAndReport(contents, secrets, findSecretPlaceholders)
+      contents = applyResult.result
+      if (options.onApplyReplacements) options.onApplyReplacements(applyResult, filePath, 'secrets')
     }
 
     const items = importer.parse(contents)

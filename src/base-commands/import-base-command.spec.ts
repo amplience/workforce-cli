@@ -1,7 +1,7 @@
 import {Flags} from '@oclif/core'
 import {captureOutput} from '@oclif/test'
 import {readFileSync} from 'node:fs'
-import {mkdtemp, readFile, rm, stat} from 'node:fs/promises'
+import {mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
@@ -17,8 +17,11 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
   return {
     ...actual,
+    mkdir: vi.fn(),
+    readdir: vi.fn(),
     readFile: vi.fn(),
     stat: vi.fn(),
+    writeFile: vi.fn(),
   }
 })
 
@@ -31,8 +34,11 @@ vi.mock('../commands/shared/import-transports.service.js', () => ({
   buildDependencyStages: vi.fn(),
 }))
 
+const mkdirMock = vi.mocked(mkdir)
+const readdirMock = vi.mocked(readdir)
 const readFileMock = vi.mocked(readFile)
 const statMock = vi.mocked(stat)
+const writeFileMock = vi.mocked(writeFile)
 const confirmMock = vi.mocked(confirm)
 const buildDependencyStagesMock = vi.mocked(buildDependencyStages)
 
@@ -102,6 +108,8 @@ describe('ImportBaseCommand secrets handling', () => {
     // Every --file value in these tests is raw JSON, never a real path.
     statMock.mockRejectedValue(enoent())
     buildDependencyStagesMock.mockResolvedValue([])
+    // --substitutions-output's directory is treated as already existing and empty by default.
+    readdirMock.mockResolvedValue([])
   })
 
   afterEach(async () => {
@@ -429,6 +437,182 @@ describe('ImportBaseCommand secrets handling', () => {
 
       const contents = readFileSync(logFile, 'utf8')
       expect(contents).toContain(`Replaced Substitution "old-hub" in the provided contents`)
+    })
+  })
+
+  describe('--substitutions-output', () => {
+    it('errors when used without --dry-run', async () => {
+      const {error} = await captureOutput(async () =>
+        TestImportCommand.run([
+          '--file',
+          JSON.stringify([{label: 'Item 1'}]),
+          '--substitutions-output',
+          './out',
+          '--force',
+          '--log-file',
+          logFile,
+        ]),
+      )
+
+      expect(error?.message).to.contain('The --substitutions-output flag can only be used with --dry-run')
+      expect(writeFileMock).not.toHaveBeenCalled()
+    })
+
+    it('errors when used with --with-dependencies but without --dry-run', async () => {
+      const {error} = await captureOutput(async () =>
+        TestImportCommand.run([
+          '--file',
+          JSON.stringify([{label: 'Item 1'}]),
+          '--with-dependencies',
+          '--dependencies-dir',
+          './deps',
+          '--substitutions-output',
+          './out',
+          '--force',
+          '--log-file',
+          logFile,
+        ]),
+      )
+
+      expect(error?.message).to.contain('The --substitutions-output flag can only be used with --dry-run')
+      expect(writeFileMock).not.toHaveBeenCalled()
+    })
+
+    it('creates the output directory when it does not exist', async () => {
+      readdirMock.mockRejectedValue(enoent())
+
+      await captureOutput(async () =>
+        TestImportCommand.run([
+          '--file',
+          JSON.stringify([{label: 'Item 1'}]),
+          '--dry-run',
+          '--substitutions-output',
+          './out',
+          '--force',
+          '--log-file',
+          logFile,
+        ]),
+      )
+
+      expect(mkdirMock).toHaveBeenCalledWith('./out', {recursive: true})
+    })
+
+    it('propagates an error when the output directory is not empty', async () => {
+      readdirMock.mockResolvedValue(['existing.json'])
+
+      const {error} = await captureOutput(async () =>
+        TestImportCommand.run([
+          '--file',
+          JSON.stringify([{label: 'Item 1'}]),
+          '--dry-run',
+          '--substitutions-output',
+          './out',
+          '--force',
+          '--log-file',
+          logFile,
+        ]),
+      )
+
+      expect(error?.message).to.contain('is not empty')
+    })
+
+    it('writes the main file with substitutions applied but secrets left as placeholders', async () => {
+      readFileMock.mockResolvedValue(JSON.stringify({substitutions: [{from: 'old', to: 'new'}]}))
+
+      await captureOutput(async () =>
+        TestImportCommand.run([
+          '--file',
+          JSON.stringify([{label: 'old {{WORKFORCE_CLI:WEBHOOKS:X:SECRET}}'}]),
+          '--substitutions-file',
+          './substitutions.json',
+          '--dry-run',
+          '--substitutions-output',
+          './out',
+          '--force',
+          '--log-file',
+          logFile,
+        ]),
+      )
+
+      expect(writeFileMock).toHaveBeenCalledWith(
+        path.join('./out', 'thing.json'),
+        expect.stringContaining('new {{WORKFORCE_CLI:WEBHOOKS:X:SECRET}}'),
+        'utf8',
+      )
+    })
+
+    it('preserves the original file basename when --file resolves to a real path', async () => {
+      statMock.mockImplementation(async (value) =>
+        String(value) === './import.json'
+          ? ({isFile: () => true} as Awaited<ReturnType<typeof stat>>)
+          : Promise.reject(enoent()),
+      )
+      readFileMock.mockImplementation(async (value) => {
+        if (String(value) === './import.json') return JSON.stringify([{label: 'Item 1'}])
+        throw enoent()
+      })
+
+      await captureOutput(async () =>
+        TestImportCommand.run([
+          '--file',
+          './import.json',
+          '--dry-run',
+          '--substitutions-output',
+          './out',
+          '--force',
+          '--log-file',
+          logFile,
+        ]),
+      )
+
+      expect(writeFileMock).toHaveBeenCalledWith(path.join('./out', 'import.json'), expect.any(String), 'utf8')
+    })
+
+    it('still runs the normal dry-run pipeline after writing', async () => {
+      const {stdout} = await captureOutput(async () =>
+        TestImportCommand.run([
+          '--file',
+          JSON.stringify([{label: 'Item 1'}]),
+          '--dry-run',
+          '--substitutions-output',
+          './out',
+          '--force',
+          '--log-file',
+          logFile,
+        ]),
+      )
+
+      expect(stdout).to.contain('Previewing import of 1 thing(s)')
+      expect(stdout).to.contain('[dry-run]')
+    })
+
+    it('writes each referenced dependency kind to the same directory with --with-dependencies', async () => {
+      buildDependencyStagesMock.mockImplementation(async (_token, _hubId, _dir, options) => {
+        await options.onSubstitutedContents?.('{"id":"tone-1","label":"Formal"}', 'tone', 'jsonl')
+        return []
+      })
+
+      await captureOutput(async () =>
+        TestImportCommand.run([
+          '--file',
+          JSON.stringify([{label: 'Item 1'}]),
+          '--with-dependencies',
+          '--dependencies-dir',
+          './deps',
+          '--dry-run',
+          '--substitutions-output',
+          './out',
+          '--force',
+          '--log-file',
+          logFile,
+        ]),
+      )
+
+      expect(writeFileMock).toHaveBeenCalledWith(
+        path.join('./out', 'tones.jsonl'),
+        '{"id":"tone-1","label":"Formal"}',
+        'utf8',
+      )
     })
   })
 })

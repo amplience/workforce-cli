@@ -1,5 +1,6 @@
 import {Command, Flags} from '@oclif/core'
-import {readFile} from 'node:fs/promises'
+import {readFile, writeFile} from 'node:fs/promises'
+import {basename, join} from 'node:path'
 
 import type {EntityRef} from '../lib/dependencies/entity-kinds.js'
 import type {IdMap} from '../lib/import/id-map.js'
@@ -8,6 +9,8 @@ import type {Mapping} from '../lib/import/substitution-files.js'
 import type {ImportActionCounts} from '../types/import.js'
 
 import {buildDependencyStages} from '../commands/shared/import-transports.service.js'
+import {prepareOutputDir} from '../lib/dependencies/dependency-writer.js'
+import {ENTITY_FILE_BASENAME} from '../lib/dependencies/entity-kinds.js'
 import {collectReferences} from '../lib/dependencies/extract-references.js'
 import {FileLogger} from '../lib/file-logger.js'
 import {emitActionLog} from '../lib/import/action-log.js'
@@ -57,6 +60,11 @@ export const importFlags = {
     description: 'Path to a JSON file mapping arbitrary strings to their replacement values',
     required: false,
   }),
+  'substitutions-output': Flags.string({
+    description:
+      'Write the substituted (but not secret-replaced) import contents to this directory, including any --dependencies-dir files when --with-dependencies is used. Requires --dry-run',
+    required: false,
+  }),
 }
 
 type ImportFlagValues = {
@@ -66,6 +74,7 @@ type ImportFlagValues = {
   'log-file'?: string
   'secrets-file'?: string
   'substitutions-file'?: string
+  'substitutions-output'?: string
 }
 
 /** A generic single-entity import summary. */
@@ -163,6 +172,12 @@ function markMissingDependencies<I, E extends {id: string}, C, U>(
       }
     }
   }
+}
+
+/** The filename for the main entity's `--substitutions-output` copy: the original basename when `--file` was a path, else `<entityNoun>.json`. */
+function deriveMainFilename(source: string, entityNoun: string): string {
+  const match = /^"(.+)"$/.exec(source)
+  return match ? basename(match[1]) : `${entityNoun}.json`
 }
 
 /**
@@ -285,6 +300,15 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       `${outcomeLinePrefix(dryRun)}import ${items.length} ${entityNoun}(s) and dependencies from ${source}`,
     )
 
+    const substitutionsOutdir = await this.prepareSubstitutionsOutput()
+    if (substitutionsOutdir !== undefined) {
+      await this.writeSubstitutionOutputFile(
+        substitutionsOutdir,
+        deriveMainFilename(source, entityNoun),
+        substitutionsResult.result,
+      )
+    }
+
     const seeds = items.flatMap(
       (item) => options.dependencyReferences?.(item) ?? collectReferences(item, def.sourceId(item)),
     )
@@ -296,6 +320,15 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
         for (const from of replacements.replaced) replaced.add(from)
         for (const placeholder of replacements.unresolved) unresolved.add(placeholder)
       },
+      onSubstitutedContents:
+        substitutionsOutdir === undefined
+          ? undefined
+          : (contents, kind, extension) =>
+              this.writeSubstitutionOutputFile(
+                substitutionsOutdir,
+                `${ENTITY_FILE_BASENAME[kind]}.${extension}`,
+                contents,
+              ),
       secrets,
       seeds,
       substitutions,
@@ -444,6 +477,15 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       `${outcomeLinePrefix(dryRun)}import ${items.length} ${entityNoun}(s)`,
     )
 
+    const substitutionsOutdir = await this.prepareSubstitutionsOutput()
+    if (substitutionsOutdir !== undefined) {
+      await this.writeSubstitutionOutputFile(
+        substitutionsOutdir,
+        deriveMainFilename(source, entityNoun),
+        substitutionsResult.result,
+      )
+    }
+
     this.logReplacements(
       log,
       {dryRun, source, type: 'substitutions'},
@@ -548,6 +590,32 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
   }
 
   /**
+   * Resolve `--substitutions-output`, or `undefined` when it is not set. Errors when used without
+   * `--dry-run`, since it previews an intermediate replacement stage rather than running the
+   * import. Prepares the directory once up front so later writes (main file, then any dependency
+   * files) never re-validate an already-prepared, now non-empty directory.
+   */
+  private async prepareSubstitutionsOutput(): Promise<string | undefined> {
+    const flags = this.flags as ImportFlagValues
+    const outdir = flags['substitutions-output']
+    if (outdir === undefined) {
+      return undefined
+    }
+
+    if (!(flags['dry-run'] ?? false)) {
+      return this.error('The --substitutions-output flag can only be used with --dry-run')
+    }
+
+    try {
+      await prepareOutputDir(outdir)
+    } catch (error) {
+      return this.error(error instanceof Error ? error.message : 'Could not prepare the substitutions output directory')
+    }
+
+    return outdir
+  }
+
+  /**
    * Resolve an optional mapping-file flag into its parsed `{from, to}` mappings.
    * Read as a plain file path (never prompted, and never required just because
    * `--force` is set) since a mapping file is optional either way.
@@ -581,5 +649,12 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
 
   private resolveSubstitutions(): Promise<Mapping[]> {
     return this.resolveMappingFile('substitutions-file', parseSubstitutionsFile)
+  }
+
+  /** Write one `--substitutions-output` file and report it on stderr. */
+  private async writeSubstitutionOutputFile(outdir: string, filename: string, contents: string): Promise<void> {
+    const file = join(outdir, filename)
+    await writeFile(file, contents, 'utf8')
+    this.logToStderr(`${outcomeLinePrefix(true)}Wrote substituted contents to ${file}`)
   }
 }
