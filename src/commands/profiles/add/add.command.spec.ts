@@ -27,6 +27,25 @@ const inputMock = vi.mocked(input)
 const passwordMock = vi.mocked(password)
 const selectMock = vi.mocked(select)
 
+/**
+ * A minimal non-TTY stdin replacement that yields the given piped data once,
+ * mirroring how a real piped `process.stdin` is consumed to EOF (see
+ * `base-command-with-profile.stdin.spec.ts`).
+ */
+function fakeStdin(data: string): NodeJS.ReadStream {
+  return {
+    isTTY: false,
+    setEncoding: vi.fn(),
+    async *[Symbol.asyncIterator]() {
+      yield data
+    },
+  } as unknown as NodeJS.ReadStream
+}
+
+function setStdin(stream: NodeJS.ReadStream): void {
+  Object.defineProperty(process, 'stdin', {configurable: true, get: () => stream})
+}
+
 function mockHubsResponse(hubs: Array<{id: string; name: string}>): void {
   const fetchMock = vi.fn().mockResolvedValue({
     json: async () => ({
@@ -41,6 +60,7 @@ function mockHubsResponse(hubs: Array<{id: string; name: string}>): void {
 
 describe('profiles add', () => {
   let store: string | undefined
+  const originalStdinDescriptor = Object.getOwnPropertyDescriptor(process, 'stdin')
 
   beforeEach(() => {
     readFileMock.mockImplementation(async () => {
@@ -62,6 +82,10 @@ describe('profiles add', () => {
     vi.clearAllMocks()
     vi.unstubAllGlobals()
     store = undefined
+
+    if (originalStdinDescriptor) {
+      Object.defineProperty(process, 'stdin', originalStdinDescriptor)
+    }
   })
 
   it('adds a profile with flags', async () => {
@@ -242,5 +266,59 @@ describe('profiles add', () => {
 
     expect(inputMock).toHaveBeenCalledOnce()
     expect(stdout).toEqual(`Profile "dev" added\n`)
+  })
+
+  it('warns when the token value is passed inline', async () => {
+    const {stderr} = await captureOutput(async () => ProfilesAdd.run(['--name', 'dev', '--token', 'abc123']))
+
+    expect(stderr).to.contain('Passing --token directly exposes it')
+  })
+
+  it('reads the token from a file via --token-file, without warning or fetching hubs', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    readFileMock.mockImplementation(async (filePath) => {
+      if (filePath === './token.txt') {
+        return 'file-token-value'
+      }
+
+      const error = new Error('ENOENT') as Error & {code: string}
+      error.code = 'ENOENT'
+      throw error
+    })
+
+    const {stderr, stdout} = await captureOutput(async () =>
+      ProfilesAdd.run(['--name', 'dev', '--token-file', './token.txt']),
+    )
+
+    expect(stdout).toEqual(`Profile "dev" added\n`)
+    expect(stderr).toEqual('')
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(writeFileMock.mock.calls[0][1]).toContain('file-token-value')
+  })
+
+  it('errors when the --token-file path cannot be read', async () => {
+    readFileMock.mockImplementation(async () => {
+      const error = new Error('ENOENT') as Error & {code: string}
+      error.code = 'ENOENT'
+      throw error
+    })
+
+    const {error} = await captureOutput(async () => ProfilesAdd.run(['--name', 'dev', '--token-file', './missing.txt']))
+
+    expect(error?.message).to.contain('Could not read file at "./missing.txt"')
+  })
+
+  it('reads the token from stdin via --token -, without warning or fetching hubs', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    setStdin(fakeStdin('stdin-token-value'))
+
+    const {stderr, stdout} = await captureOutput(async () => ProfilesAdd.run(['--name', 'dev', '--token', '-']))
+
+    expect(stdout).toEqual(`Profile "dev" added\n`)
+    expect(stderr).toEqual('')
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(writeFileMock.mock.calls[0][1]).toContain('stdin-token-value')
   })
 })

@@ -18,7 +18,7 @@ export type CommandFlags<T extends typeof Command> = Interfaces.InferredFlags<
 >
 export type CommandArgs<T extends typeof Command> = Interfaces.InferredArgs<T['args']>
 
-interface ResolveFlagOptions<
+export interface ResolveFlagOptions<
   V extends boolean | number | string = string,
   D extends boolean | number | string | undefined = undefined,
   R extends boolean = false,
@@ -57,8 +57,8 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
   }
   protected args!: CommandArgs<T>
   protected flags!: CommandFlags<T>
-  private stdinCache?: string
-  private terminalStdin?: tty.ReadStream
+  protected stdinCache?: string
+  protected terminalStdin?: tty.ReadStream
 
   /**
    * Print `message` to stderr and exit with a distinct, non-error code. Used for
@@ -133,6 +133,45 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
    */
   protected isVerbose(): boolean {
     return Boolean(process.env.DEBUG) || this.argv.includes('--verbose')
+  }
+
+  protected looksLikeFilePath(value: string): boolean {
+    // Values starting with JSON delimiters (`"`, `{`, `[`) are always raw content.
+    if (/^["{[]/.test(value)) return false
+    // True when value looks like a file path rather than raw content:
+    // no whitespace, and either contains a path separator or has a file extension.
+    return !/\s/.test(value) && (/[/\\]/.test(value) || /^[.~]/.test(value) || /\.[a-z]{1,8}$/i.test(value))
+  }
+
+  /**
+   * Reads all data piped to stdin and returns it as a UTF-8 string.
+   *
+   * Reading piped stdin consumes it to EOF. If a later interactive prompt
+   * (e.g. `this.confirm()`) then read from the same stream it would receive
+   * EOF immediately and throw, so once the pipe is drained we re-point
+   * `process.stdin` at the controlling terminal (`/dev/tty` on POSIX,
+   * `\\.\CONIN$` on Windows) — which is a different source from the pipe —
+   * allowing prompts to keep working. When stdin is already an interactive
+   * terminal there is nothing to read, so we error rather than hang waiting
+   * for input that will never arrive.
+   */
+  protected async readStdin(): Promise<string> {
+    const {stdin} = process
+
+    if (stdin.isTTY) {
+      this.error('No input was piped to stdin. Provide a value or pipe data when using "-".')
+    }
+
+    stdin.setEncoding('utf8')
+
+    let data = ''
+    for await (const chunk of stdin) {
+      data += chunk
+    }
+
+    this.reattachTerminalStdin()
+
+    return data
   }
 
   /**
@@ -277,6 +316,15 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
     return {source: 'the provided contents', value}
   }
 
+  protected async resolvesToFile(value: string): Promise<boolean> {
+    try {
+      const stats = await stat(value)
+      return stats.isFile()
+    } catch {
+      return false
+    }
+  }
+
   /**
    * Run `fn` behind a spinner showing `message`, suppressed under `--json`.
    * `fn` receives an `update` callback so it can report incremental progress
@@ -302,14 +350,6 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
     }
   }
 
-  private looksLikeFilePath(value: string): boolean {
-    // Values starting with JSON delimiters (`"`, `{`, `[`) are always raw content.
-    if (/^["{[]/.test(value)) return false
-    // True when value looks like a file path rather than raw content:
-    // no whitespace, and either contains a path separator or has a file extension.
-    return !/\s/.test(value) && (/[/\\]/.test(value) || /^[.~]/.test(value) || /\.[a-z]{1,8}$/i.test(value))
-  }
-
   /**
    * Pre-reads stdin in init() if any flag uses the "-" sentinel, so the
    * terminal is re-attached before interactive prompts run in run(). This
@@ -321,37 +361,6 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
     if (hasStdinFlag) {
       this.stdinCache = await this.readStdin()
     }
-  }
-
-  /**
-   * Reads all data piped to stdin and returns it as a UTF-8 string.
-   *
-   * Reading piped stdin consumes it to EOF. If a later interactive prompt
-   * (e.g. `this.confirm()`) then read from the same stream it would receive
-   * EOF immediately and throw, so once the pipe is drained we re-point
-   * `process.stdin` at the controlling terminal (`/dev/tty` on POSIX,
-   * `\\.\CONIN$` on Windows) — which is a different source from the pipe —
-   * allowing prompts to keep working. When stdin is already an interactive
-   * terminal there is nothing to read, so we error rather than hang waiting
-   * for input that will never arrive.
-   */
-  private async readStdin(): Promise<string> {
-    const {stdin} = process
-
-    if (stdin.isTTY) {
-      this.error('No input was piped to stdin. Provide a value or pipe data when using "-".')
-    }
-
-    stdin.setEncoding('utf8')
-
-    let data = ''
-    for await (const chunk of stdin) {
-      data += chunk
-    }
-
-    this.reattachTerminalStdin()
-
-    return data
   }
 
   /**
@@ -422,15 +431,6 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
     }
 
     this.error(parts.join('\n\n'), {exit: 1})
-  }
-
-  private async resolvesToFile(value: string): Promise<boolean> {
-    try {
-      const stats = await stat(value)
-      return stats.isFile()
-    } catch {
-      return false
-    }
   }
 
   /**

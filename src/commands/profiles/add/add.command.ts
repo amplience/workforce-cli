@@ -1,4 +1,5 @@
 import {Flags} from '@oclif/core'
+import {readFile} from 'node:fs/promises'
 
 import {BaseCommand} from '../../../base-commands/base-command.js'
 import {ApiError, getApiErrorMessage} from '../../../lib/api-error.js'
@@ -6,22 +7,32 @@ import {addProfile, isValidProfileName, profileExists} from '../../../lib/creden
 import {input, password, select} from '../../../lib/prompts.js'
 import {fetchHubs} from '../profiles.service.js'
 
-export default class ProfilesAdd extends BaseCommand {
+export default class ProfilesAdd extends BaseCommand<typeof ProfilesAdd> {
   static args = {}
   static description = 'Add a profile to store credentials for later CLI use'
   static examples = [
-    `<%= config.bin %> <%= command.id %> --name dev --token <personal-access-token>`,
-    `<%= config.bin %> <%= command.id %> --name dev --token <personal-access-token> --hub <hub-id>`,
+    `<%= config.bin %> <%= command.id %> --name dev --token-file ./token.txt`,
+    `<%= config.bin %> <%= command.id %> --name dev --token-file ./token.txt --hub <hub-id>`,
     `<%= config.bin %> <%= command.id %>`,
   ]
   static flags = {
     hub: Flags.string({description: 'ID of the hub to assign to the profile', required: false}),
     name: Flags.string({char: 'n', description: 'Name of the profile', required: false}),
-    token: Flags.string({char: 't', description: 'Personal access token', required: false}),
+    token: Flags.string({
+      description:
+        'Personal access token, or "-" to read it from stdin. Passing the token value directly is discouraged — it leaks into shell history and process listings; prefer "-" or --token-file.',
+      exclusive: ['token-file'],
+      required: false,
+    }),
+    'token-file': Flags.string({
+      description: 'Path to a file containing the personal access token',
+      exclusive: ['token'],
+      required: false,
+    }),
   }
 
   async run(): Promise<void> {
-    const {flags} = await this.parse(ProfilesAdd)
+    const {flags} = this
 
     const name = (
       flags.name ??
@@ -46,7 +57,7 @@ export default class ProfilesAdd extends BaseCommand {
       this.error(`Profile "${name}" already exists`)
     }
 
-    const token = (flags.token ?? (await password({mask: true, message: 'Personal access token'}))).trim()
+    const token = (await this.resolveToken()).trim()
     if (!token) {
       this.error('A personal access token is required')
     }
@@ -55,7 +66,7 @@ export default class ProfilesAdd extends BaseCommand {
 
     // When the token was entered interactively, offer the available hubs so the
     // user can assign one as part of creating the profile.
-    if (hubId === undefined && flags.token === undefined) {
+    if (hubId === undefined && flags.token === undefined && flags['token-file'] === undefined) {
       let hubs
       try {
         hubs = await fetchHubs(token)
@@ -78,5 +89,31 @@ export default class ProfilesAdd extends BaseCommand {
     await addProfile(name, hubId === undefined ? {token} : {hubId, token})
 
     this.log(`Profile "${name}" added`)
+  }
+
+  private async resolveToken(): Promise<string> {
+    const {flags} = this
+
+    if (flags['token-file'] !== undefined) {
+      try {
+        return await readFile(flags['token-file'], 'utf8')
+      } catch {
+        return this.error(`Could not read file at "${flags['token-file']}"`)
+      }
+    }
+
+    if (flags.token === '-') {
+      // BaseCommand.init() pre-reads stdin for any "-" flag value into stdinCache.
+      return this.stdinCache ?? ''
+    }
+
+    if (flags.token !== undefined) {
+      this.warn(
+        'Passing --token directly exposes it in shell history and process listings. Prefer "--token -" (stdin) or --token-file.',
+      )
+      return flags.token
+    }
+
+    return password({mask: true, message: 'Personal access token'})
   }
 }
