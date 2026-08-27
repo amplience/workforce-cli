@@ -155,6 +155,27 @@ export async function importItem<I, E extends {id: string}, C, U>(
   return result
 }
 
+/**
+ * The pure decision for one item, without applying it: `undefined` when the
+ * item's key is ambiguous (either within the import data or against the
+ * existing entities), so callers can distinguish "no decision" from "skip".
+ * Shared by `resolveOutcome` and by planning code (e.g. backups) so the two
+ * can never disagree about which items would be updated.
+ */
+export function decideFor<I, E extends {id: string}, C, U>(
+  def: ImporterDefinition<I, E, C, U>,
+  item: I,
+  key: string,
+  ctx: Pick<ImportContext<E>, 'importAmbiguous' | 'index'>,
+): Decision<E> | undefined {
+  if (ctx.importAmbiguous.has(key) || ctx.index.isAmbiguous(key)) {
+    return undefined
+  }
+
+  const existing = ctx.index.get(key)
+  return def.decide ? def.decide(item, existing, ctx.index) : defaultDecide(existing)
+}
+
 async function resolveOutcome<I, E extends {id: string}, C, U>(
   def: ImporterDefinition<I, E, C, U>,
   item: I,
@@ -169,8 +190,7 @@ async function resolveOutcome<I, E extends {id: string}, C, U>(
     return {action: 'skipped', reason: `"${def.label(item)}" matches more than one existing ${def.kind} on the hub`}
   }
 
-  const existing = ctx.index.get(key)
-  const decision = def.decide ? def.decide(item, existing, ctx.index) : defaultDecide(existing)
+  const decision = decideFor(def, item, key, ctx) as Decision<E>
 
   try {
     return await apply(def, item, decision, ctx.dryRun)

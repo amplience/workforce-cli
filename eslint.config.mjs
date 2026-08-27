@@ -6,4 +6,15 @@ import {fileURLToPath} from 'node:url'
 
 const gitignorePath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '.gitignore')
 
-export default [includeIgnoreFile(gitignorePath), ...oclif, prettier]
+export default [
+  includeIgnoreFile(gitignorePath),
+  ...oclif,
+  prettier,
+  {
+    files: ['src/vitest.setup.ts'],
+    rules: {
+      // A global test setup file, not a test suite — its top-level `afterAll` is expected.
+      'mocha/no-top-level-hooks': 'off',
+    },
+  },
+]

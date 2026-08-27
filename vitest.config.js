@@ -6,6 +6,6 @@ export default defineConfig({
     env: {
       GRAPHQL_ENDPOINT: 'https://api.amplience.net/graphql',
     },
-    // setupFiles: ["./src/vitest.setup.ts"],
+    setupFiles: ['./src/vitest.setup.ts'],
   },
 })

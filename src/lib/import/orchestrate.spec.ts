@@ -254,6 +254,33 @@ describe('orchestrate', () => {
     expect(onStageStart).toHaveBeenCalledWith('thing', 2)
   })
 
+  it('calls onStagePlanned with entities that will be overwritten and entities that will be reused as-is', async () => {
+    const def: ImporterDefinition<Entity, Entity> = {
+      ...baseDefinition('thing', transport({list: vi.fn(async () => [{id: 'existing-update', label: 'update-me'}])})),
+      decide: (item, existing) =>
+        item.label === 'reuse-me'
+          ? {existing: {id: 'existing-reuse', label: 'reuse-me'}, kind: 'reuse', reason: 'managed externally'}
+          : {existing: existing as Entity, kind: 'update'},
+    }
+    const stages: Stage[] = [
+      {
+        def: def as unknown as Stage['def'],
+        items: [
+          {id: 'update-source', label: 'update-me'},
+          {id: 'reuse-source', label: 'reuse-me'},
+        ],
+      },
+    ]
+
+    const onStagePlanned = vi.fn(async () => {})
+    await orchestrate(stages, {dryRun: false, onStagePlanned})
+
+    expect(onStagePlanned).toHaveBeenCalledWith('thing', [
+      {id: 'existing-update', label: 'update-me'},
+      {id: 'existing-reuse', label: 'reuse-me'},
+    ])
+  })
+
   it('calls onResult once per item with its stage kind and outcome', async () => {
     const def = baseDefinition('thing', transport({create: vi.fn(async () => ({id: 't', label: 'a'}))}))
     const stages: Stage[] = [{def: def as unknown as Stage['def'], items: [{id: 's', label: 'a'}]}]

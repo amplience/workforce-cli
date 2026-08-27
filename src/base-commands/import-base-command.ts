@@ -2,32 +2,39 @@ import {Command, Flags} from '@oclif/core'
 import {readFile, writeFile} from 'node:fs/promises'
 import {basename, join} from 'node:path'
 
-import type {EntityRef} from '../lib/dependencies/entity-kinds.js'
+import type {ImportRecordSummary} from '../lib/backup/import-record.js'
+import type {EntityKind, EntityRef} from '../lib/dependencies/entity-kinds.js'
 import type {ContentSource, ContentTransform, ReplacementTracker} from '../lib/import/content-transform.js'
 import type {IdMap} from '../lib/import/id-map.js'
-import type {ImporterDefinition, ImportOutcome} from '../lib/import/importer.js'
+import type {ExistingIndex, ImporterDefinition, ImportOutcome} from '../lib/import/importer.js'
 import type {Mapping} from '../lib/import/substitution-files.js'
 import type {ImportActionCounts} from '../types/import.js'
 
+import {createSnapshotter} from '../commands/shared/backup.service.js'
 import {buildDependencyStages} from '../commands/shared/import-transports.service.js'
+import {ImportRecord} from '../lib/backup/import-record.js'
 import {prepareOutputDir} from '../lib/dependencies/dependency-writer.js'
 import {ENTITY_FILE_BASENAME} from '../lib/dependencies/entity-kinds.js'
 import {collectReferences} from '../lib/dependencies/extract-references.js'
+import {redactArgv} from '../lib/error-report.js'
 import {createMappingTransform, createReplacementTracker} from '../lib/import/content-transform.js'
 import {countsLine, emptyCounts} from '../lib/import/counts.js'
 import {buildExistingIndex, findAmbiguousImportKeys, importItem} from '../lib/import/engine.js'
 import {unresolvedId} from '../lib/import/id-map.js'
 import {orchestrate} from '../lib/import/orchestrate.js'
+import {planOverwrites, planReuses} from '../lib/import/plan.js'
 import {forEachWithProgress} from '../lib/import/progress-loop.js'
 import {ImportReporter} from '../lib/import/reporter.js'
 import {rewriteItemReferences} from '../lib/import/rewrite-references.js'
 import {findUnusedMappings, parseSecretsFile, parseSubstitutionsFile} from '../lib/import/substitution-files.js'
 import {input} from '../lib/prompts.js'
 import {renderKeyValueTable} from '../lib/table.js'
+import {backupFlags} from './backup-flags.js'
 import {BaseCommandWithProfile} from './base-command-with-profile.js'
 
 /** The flags shared by every import command. Spread into a subclass's `static flags`. */
 export const importFlags = {
+  ...backupFlags,
   'dry-run': Flags.boolean({
     description: 'Preview the changes without applying them',
     required: false,
@@ -62,6 +69,8 @@ export const importFlags = {
 }
 
 type ImportFlagValues = {
+  backup?: boolean
+  'backup-dir'?: string
   'dry-run'?: boolean
   file?: string
   force?: boolean
@@ -73,6 +82,7 @@ type ImportFlagValues = {
 
 /** A generic single-entity import summary. */
 export type GenericImportSummary = {
+  backup?: ImportRecordSummary
   counts: ImportActionCounts
   dryRun: boolean
   outcomes: ImportOutcome[]
@@ -81,6 +91,7 @@ export type GenericImportSummary = {
 
 /** A combined import summary: the entities plus any dependencies imported alongside them. */
 export type DependencyImportSummary = {
+  backup?: ImportRecordSummary
   counts: ImportActionCounts
   dependencies: Record<string, ImportActionCounts>
   dryRun: boolean
@@ -182,7 +193,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
   protected async importParsed<I, E extends {id: string}, C, U>(
     def: ImporterDefinition<I, E, C, U>,
     items: I[],
-    options: {confirm?: boolean; entityNoun: string; reporter?: ImportReporter},
+    options: {confirm?: boolean; entityNoun: string; record?: ImportRecord; reporter?: ImportReporter},
   ): Promise<GenericImportSummary> {
     const {entityNoun} = options
     const {dryRun} = this
@@ -212,6 +223,11 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     // A caller-supplied reporter is shared across multiple phases (e.g. dependencies then flows) and is
     // the caller's responsibility to close; otherwise this call owns its own header and lifecycle.
     const reporter = options.reporter ?? this.openReporter(`import ${total} ${entityNoun}(s)`)
+    // A caller-supplied record spans multiple phases too (dependencies then the main entities); this call
+    // only finishes (writes the manifest, closes the journal) the record it opened itself.
+    const record = options.record ?? (await this.openRecord(def.kind as EntityKind))
+    await this.snapshotOverwrites({def, importAmbiguous, index, items, record, reporter})
+
     const counts = emptyCounts()
     const ctx = {
       cache: new Map<string, ImportOutcome>(),
@@ -223,12 +239,14 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
 
     const outcomes = await forEachWithProgress<I, ImportOutcome>(items, {
       label: (item) => reporter.format(`Importing ${entityNoun} "${def.label(item)}"`),
-      onResult: (outcome, item, _index, spinner) =>
+      onResult(outcome, item, _index, spinner) {
+        record.record(def.kind, outcome)
         reporter.outcome({
           failed: outcome.action === 'failed',
           lines: reporter.outcomeLines(def.label(item), entityNoun, outcome),
           spinner,
-        }),
+        })
+      },
       process: (item) => importItem(def, item, ctx, counts),
     })
 
@@ -236,7 +254,9 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       await reporter.close()
     }
 
-    return {counts, dryRun, outcomes, total}
+    const backup = options.record === undefined ? await record.finish() : undefined
+
+    return {backup, counts, dryRun, outcomes, total}
   }
 
   /**
@@ -278,6 +298,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     )
 
     const reporter = this.openReporter(`import ${items.length} ${entityNoun}(s) and dependencies from ${source}`)
+    const record = await this.openRecord(def.kind as EntityKind)
 
     const seeds = items.flatMap(
       (item) => options.dependencyReferences?.(item) ?? collectReferences(item, def.sourceId(item)),
@@ -299,12 +320,15 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       stages: stageResults,
     } = await orchestrate(stages, {
       dryRun,
-      onResult: (kind, outcome, spinner) =>
+      onResult(kind, outcome, spinner) {
+        record.record(kind, outcome)
         reporter.outcome({
           failed: outcome.action === 'failed',
           lines: reporter.outcomeLines(outcome.label ?? '', kind, outcome),
           spinner,
-        }),
+        })
+      },
+      onStagePlanned: (kind, overwritten) => this.snapshotStagePlanned(record, reporter, kind, overwritten),
       onStageStart: (kind, total) => reporter.toTerminalAndLog(`Importing ${total} ${kind}(s)...`),
     })
 
@@ -339,19 +363,22 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       return value
     })
 
-    const summary = await this.importParsed(def, rewritten, {confirm: false, entityNoun, reporter})
+    const summary = await this.importParsed(def, rewritten, {confirm: false, entityNoun, record, reporter})
 
     await reporter.close()
+
+    const backup = await record.finish()
 
     const dependencies: Record<string, ImportActionCounts> = {}
     for (const stage of stageResults) {
       dependencies[stage.kind] = stage.counts
     }
 
-    const result: DependencyImportSummary = {counts: summary.counts, dependencies, dryRun, total: summary.total}
+    const result: DependencyImportSummary = {backup, counts: summary.counts, dependencies, dryRun, total: summary.total}
 
     this.log('')
     this.log(renderDependencyImportSummary(entityNoun, result))
+    this.logBackupHint(backup)
 
     return result
   }
@@ -399,6 +426,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
 
     this.log('')
     this.log(reporter.format(countsLine(summary.counts)))
+    this.logBackupHint(summary.backup)
 
     return summary
   }
@@ -462,6 +490,18 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     this.logReplacements(reporter, {source, type: 'substitutions'}, reports.substitutions)
   }
 
+  /** Print a backup's restore hint after the run's summary, if one was taken. */
+  private logBackupHint(backup: ImportRecordSummary | undefined): void {
+    if (backup === undefined) {
+      return
+    }
+
+    this.log('')
+    for (const line of backup.hint) {
+      this.log(line)
+    }
+  }
+
   /** Warn about anything one mapping file left unreplaced, unused or matched more than once. */
   private logReplacements(
     reporter: ImportReporter,
@@ -485,6 +525,40 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     }
 
     reporter.toLog([...replaced].map((from) => `Replaced ${noun} "${from}" in ${source}`))
+  }
+
+  /**
+   * Open this run's backup: disabled for `--dry-run` and `--no-backup`, otherwise
+   * prepares the backup directory and its journal before anything is imported. A
+   * failure here (e.g. a non-empty `--backup-dir`) aborts the command, so a
+   * backup is never silently skipped.
+   */
+  private async openRecord(entityKind: EntityKind): Promise<ImportRecord> {
+    const flags = this.flags as ImportFlagValues
+    if (this.dryRun || flags.backup === false) {
+      return ImportRecord.disabled()
+    }
+
+    const {hubId, name: profile, token} = this.profile
+
+    try {
+      return await ImportRecord.open({
+        argv: redactArgv(this.argv),
+        bin: this.config.bin,
+        cliVersion: this.config.version,
+        commandId: this.id ?? entityKind,
+        entityKind,
+        format: 'ndjson',
+        hubId,
+        overrideDir: flags['backup-dir'],
+        profile,
+        snapshot: createSnapshotter(token, hubId),
+      })
+    } catch (error) {
+      return this.error(
+        `Could not prepare the backup directory: ${error instanceof Error ? error.message : String(error)}. Re-run with --no-backup to import without one, or choose a different --backup-dir.`,
+      )
+    }
   }
 
   private openReporter(header: string): ImportReporter {
@@ -573,6 +647,21 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     return outdir
   }
 
+  /** Report what a single `ImportRecord.snapshot` call captured, or failed to. A no-op when disabled. */
+  private reportSnapshot(reporter: ImportReporter, outcome: Awaited<ReturnType<ImportRecord['snapshot']>>): void {
+    // Each written file is labelled with its own kind — a snapshot call can back up more than
+    // just the stage's own kind (e.g. a merged, previously-unreported kind growing in size).
+    for (const file of outcome.written) {
+      reporter.toTerminalAndLog(`Backed up ${file.count} ${file.kind}(s) that will be overwritten or reused`)
+    }
+
+    for (const ref of outcome.missing) {
+      reporter.toTerminalAndLog(
+        `Could not back up ${ref.kind} "${ref.id}" before overwriting it (it may already be gone)`,
+      )
+    }
+  }
+
   /**
    * Resolve an optional mapping-file flag into its parsed `{from, to}` mappings.
    * Read as a plain file path (never prompted, and never required just because
@@ -607,6 +696,33 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
 
   private resolveSubstitutions(): Promise<Mapping[]> {
     return this.resolveMappingFile('substitutions-file', parseSubstitutionsFile)
+  }
+
+  /** Plan and snapshot the existing entities a batch of items would overwrite or reuse, and report the outcome. */
+  private async snapshotOverwrites<I, E extends {id: string}, C, U>(options: {
+    def: ImporterDefinition<I, E, C, U>
+    importAmbiguous: Set<string>
+    index: ExistingIndex<E>
+    items: I[]
+    record: ImportRecord
+    reporter: ImportReporter
+  }): Promise<void> {
+    const {def, importAmbiguous, index, items, record, reporter} = options
+    const overwrites = planOverwrites(def, items, index, importAmbiguous)
+    const reuses = planReuses(def, items, index, importAmbiguous)
+    const outcome = await record.snapshot(def.kind as EntityKind, [...overwrites, ...reuses])
+    this.reportSnapshot(reporter, outcome)
+  }
+
+  /** Report a stage's snapshot outcome — used directly by `onStagePlanned` in `orchestrate`. */
+  private async snapshotStagePlanned(
+    record: ImportRecord,
+    reporter: ImportReporter,
+    kind: string,
+    existingEntities: Array<{id: string}>,
+  ): Promise<void> {
+    const outcome = await record.snapshot(kind as EntityKind, existingEntities)
+    this.reportSnapshot(reporter, outcome)
   }
 
   /**

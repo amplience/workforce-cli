@@ -29,7 +29,7 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends B
   }
   declare protected args: ProfileCommandArgs<T>
   declare protected flags: ProfileCommandFlags<T>
-  protected profile!: Profile & {hubId: string}
+  protected profile!: Profile & {hubId: string; name: string}
 
   protected async catch(err: Error & {exitCode?: number}): Promise<unknown> {
     if (isInvalidHubIdError(err, this.profile?.hubId)) {
@@ -56,7 +56,7 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends B
     this.profile = await this.resolveProfileContext()
   }
 
-  private async resolveProfileContext(): Promise<Profile & {hubId: string}> {
+  private async resolveProfileContext(): Promise<Profile & {hubId: string; name: string}> {
     const profileOverride = this.flags.profile
 
     const profileName = profileOverride ?? (await getDefaultProfile())
@@ -79,6 +79,6 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends B
       )
     }
 
-    return {...profile, hubId: profile.hubId}
+    return {...profile, hubId: profile.hubId, name: profileName}
   }
 }
