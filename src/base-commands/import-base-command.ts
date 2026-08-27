@@ -259,13 +259,13 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       prompt: () => input({message: 'Path to a .json or .jsonl file to import, or the file contents'}),
       required: true,
     })
-    const secrets = await this.resolveSecrets()
     const substitutions = await this.resolveSubstitutions()
+    const secrets = await this.resolveSecrets()
 
-    const secretsResult = applyAndReport(rawContents, secrets, findSecretPlaceholders)
-    const substitutionsResult = applyAndReport(secretsResult.result, substitutions, findRemainingMappings)
+    const substitutionsResult = applyAndReport(rawContents, substitutions, findRemainingMappings)
+    const secretsResult = applyAndReport(substitutionsResult.result, secrets, findSecretPlaceholders)
 
-    const items = this.parseItems(def, substitutionsResult.result, source, entityNoun)
+    const items = this.parseItems(def, secretsResult.result, source, entityNoun)
 
     if (!dryRun) {
       const confirmed = await this.confirm(
@@ -303,23 +303,13 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
 
     // A mapping is only truly unused if it matched nothing in the main file or any
     // dependency file, so derive it here from the union of everything replaced.
-    const unusedSecrets = findUnusedMappings(secretsResult.replaced, secrets)
     const unusedSubstitutions = findUnusedMappings(substitutionsResult.replaced, substitutions)
+    const unusedSecrets = findUnusedMappings(secretsResult.replaced, secrets)
 
-    await this.confirmUnresolved(secretsResult.unresolved.size, 'secret placeholder', dryRun)
     await this.confirmUnresolved(substitutionsResult.unresolved.size, 'substitution value', dryRun)
-    await this.confirmUnused(unusedSecrets.size, 'secret placeholder', dryRun)
+    await this.confirmUnresolved(secretsResult.unresolved.size, 'secret placeholder', dryRun)
     await this.confirmUnused(unusedSubstitutions.size, 'substitution value', dryRun)
-
-    this.logReplacements(
-      log,
-      {dryRun, source, type: 'secrets'},
-      {
-        replaced: secretsResult.replaced,
-        unresolved: secretsResult.unresolved,
-        unused: unusedSecrets,
-      },
-    )
+    await this.confirmUnused(unusedSecrets.size, 'secret placeholder', dryRun)
 
     this.logReplacements(
       log,
@@ -328,6 +318,16 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
         replaced: substitutionsResult.replaced,
         unresolved: substitutionsResult.unresolved,
         unused: unusedSubstitutions,
+      },
+    )
+
+    this.logReplacements(
+      log,
+      {dryRun, source, type: 'secrets'},
+      {
+        replaced: secretsResult.replaced,
+        unresolved: secretsResult.unresolved,
+        unused: unusedSecrets,
       },
     )
 
@@ -428,13 +428,13 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       required: true,
     })
 
-    const secrets = await this.resolveSecrets()
     const substitutions = await this.resolveSubstitutions()
+    const secrets = await this.resolveSecrets()
 
-    const secretsResult = applyAndReport(rawContents, secrets, findSecretPlaceholders)
-    const substitutionsResult = applyAndReport(secretsResult.result, substitutions, findRemainingMappings)
+    const substitutionsResult = applyAndReport(rawContents, substitutions, findRemainingMappings)
+    const secretsResult = applyAndReport(substitutionsResult.result, secrets, findSecretPlaceholders)
 
-    const items = this.parseItems(def, substitutionsResult.result, source, entityNoun)
+    const items = this.parseItems(def, secretsResult.result, source, entityNoun)
 
     this.log(`${dryRun ? 'Previewing import of' : 'Importing'} ${items.length} ${entityNoun}(s) from ${source}...`)
     this.log('')
@@ -446,21 +446,21 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
 
     this.logReplacements(
       log,
-      {dryRun, source, type: 'secrets'},
-      {
-        replaced: secretsResult.replaced,
-        unresolved: secretsResult.unresolved,
-        unused: secretsResult.unused,
-      },
-    )
-
-    this.logReplacements(
-      log,
       {dryRun, source, type: 'substitutions'},
       {
         replaced: substitutionsResult.replaced,
         unresolved: substitutionsResult.unresolved,
         unused: substitutionsResult.unused,
+      },
+    )
+
+    this.logReplacements(
+      log,
+      {dryRun, source, type: 'secrets'},
+      {
+        replaced: secretsResult.replaced,
+        unresolved: secretsResult.unresolved,
+        unused: secretsResult.unused,
       },
     )
 
