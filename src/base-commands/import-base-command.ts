@@ -317,8 +317,10 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       onApplyReplacements(replacements, _filePath, type) {
         const replaced = type === 'secrets' ? secretsResult.replaced : substitutionsResult.replaced
         const unresolved = type === 'secrets' ? secretsResult.unresolved : substitutionsResult.unresolved
+        const multiple = type === 'secrets' ? secretsResult.multiple : substitutionsResult.multiple
         for (const from of replacements.replaced) replaced.add(from)
         for (const placeholder of replacements.unresolved) unresolved.add(placeholder)
+        for (const from of replacements.multiple) multiple.add(from)
       },
       onSubstitutedContents:
         substitutionsOutdir === undefined
@@ -343,11 +345,14 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     await this.confirmUnresolved(secretsResult.unresolved.size, 'secret placeholder', dryRun)
     await this.confirmUnused(unusedSubstitutions.size, 'substitution value', dryRun)
     await this.confirmUnused(unusedSecrets.size, 'secret placeholder', dryRun)
+    await this.confirmMultiple(substitutionsResult.multiple.size, 'substitution value', dryRun)
+    await this.confirmMultiple(secretsResult.multiple.size, 'secret placeholder', dryRun)
 
     this.logReplacements(
       log,
       {dryRun, source, type: 'substitutions'},
       {
+        multiple: substitutionsResult.multiple,
         replaced: substitutionsResult.replaced,
         unresolved: substitutionsResult.unresolved,
         unused: unusedSubstitutions,
@@ -358,6 +363,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       log,
       {dryRun, source, type: 'secrets'},
       {
+        multiple: secretsResult.multiple,
         replaced: secretsResult.replaced,
         unresolved: secretsResult.unresolved,
         unused: unusedSecrets,
@@ -486,10 +492,14 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       )
     }
 
+    await this.confirmMultiple(substitutionsResult.multiple.size, 'substitution value', dryRun)
+    await this.confirmMultiple(secretsResult.multiple.size, 'secret placeholder', dryRun)
+
     this.logReplacements(
       log,
       {dryRun, source, type: 'substitutions'},
       {
+        multiple: substitutionsResult.multiple,
         replaced: substitutionsResult.replaced,
         unresolved: substitutionsResult.unresolved,
         unused: substitutionsResult.unused,
@@ -500,6 +510,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       log,
       {dryRun, source, type: 'secrets'},
       {
+        multiple: secretsResult.multiple,
         replaced: secretsResult.replaced,
         unresolved: secretsResult.unresolved,
         unused: secretsResult.unused,
@@ -514,6 +525,17 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     this.log(`${outcomeLinePrefix(dryRun)}${countsLine(summary.counts)}`)
 
     return summary
+  }
+
+  /** Prompt the user to continue if any values matched more than once; errors on refusal. */
+  private async confirmMultiple(count: number, noun: string, dryRun: boolean = false): Promise<void> {
+    if (count === 0 || dryRun) return
+    const confirmed = await this.confirm(
+      `${count} ${noun}(s) matched more than once in the import data and will all be replaced. Continue anyway?`,
+    )
+    if (!confirmed) {
+      return this.error('Aborted', {exit: 1})
+    }
   }
 
   /** Prompt the user to continue if any values could not be replaced; errors on refusal. */
@@ -534,7 +556,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     }
   }
 
-  /** Apply secrets then substitutions to `contents` and warn about anything left unreplaced or unused. */
+  /** Apply secrets then substitutions to `contents` and warn about anything left unreplaced, unused or matched more than once. */
   private logReplacements(
     log: FileLogger | undefined,
     options: {
@@ -543,12 +565,13 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       type: 'secrets' | 'substitutions'
     },
     replacements: {
+      multiple: Set<string>
       replaced: Set<string>
       unresolved: Set<string>
       unused: Set<string>
     },
   ) {
-    const {replaced, unresolved, unused} = replacements
+    const {multiple, replaced, unresolved, unused} = replacements
     const {dryRun, source, type} = options
     const prefix = outcomeLinePrefix(dryRun)
 
@@ -562,6 +585,11 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     for (const from of unused) {
       this.logToStderr(`${prefix}${noun} "${from}" in ${source} did not match anything`)
       log?.write([`${prefix}${noun} "${from}" in ${source} did not match anything`])
+    }
+
+    for (const from of multiple) {
+      this.logToStderr(`${prefix}${noun} "${from}" in ${source} matched more than once`)
+      log?.write([`${prefix}${noun} "${from}" in ${source} matched more than once`])
     }
 
     log?.write([...replaced].map((from) => `${prefix}Replaced ${noun} "${from}" in ${source}`))

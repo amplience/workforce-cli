@@ -60,6 +60,7 @@ describe('substitution-files', () => {
     it('replaces every occurrence of a placeholder', () => {
       const contents = '{"a":"{{SECRET}}","b":"{{SECRET}}"}'
       expect(applyMappings(contents, [{from: '{{SECRET}}', to: 'real-value'}])).toEqual({
+        multiple: new Set(['{{SECRET}}']),
         replaced: new Set(['{{SECRET}}']),
         result: '{"a":"real-value","b":"real-value"}',
       })
@@ -72,17 +73,34 @@ describe('substitution-files', () => {
           {from: '{{A}}', to: '1'},
           {from: '{{B}}', to: '2'},
         ]),
-      ).toEqual({replaced: new Set(['{{A}}', '{{B}}']), result: '1 2'})
+      ).toEqual({multiple: new Set(), replaced: new Set(['{{A}}', '{{B}}']), result: '1 2'})
     })
 
     it('returns the contents unchanged when there are no mappings', () => {
-      expect(applyMappings('{{A}}', [])).toEqual({replaced: new Set(), result: '{{A}}'})
+      expect(applyMappings('{{A}}', [])).toEqual({multiple: new Set(), replaced: new Set(), result: '{{A}}'})
     })
 
     it('leaves unmatched placeholders untouched', () => {
       expect(applyMappings('{{A}} {{B}}', [{from: '{{A}}', to: '1'}])).toEqual({
+        multiple: new Set(),
         replaced: new Set(['{{A}}']),
         result: '1 {{B}}',
+      })
+    })
+
+    it('reports a "from" matched more than once', () => {
+      expect(applyMappings('a a a', [{from: 'a', to: 'b'}])).toEqual({
+        multiple: new Set(['a']),
+        replaced: new Set(['a']),
+        result: 'b b b',
+      })
+    })
+
+    it('does not report a "from" matched exactly once', () => {
+      expect(applyMappings('a', [{from: 'a', to: 'b'}])).toEqual({
+        multiple: new Set(),
+        replaced: new Set(['a']),
+        result: 'b',
       })
     })
   })
@@ -189,6 +207,7 @@ describe('substitution-files', () => {
         r.includes('{{B}}') ? new Set(['{{B}}']) : new Set(),
       )
       expect(result).toEqual({
+        multiple: new Set(),
         replaced: new Set(['{{A}}']),
         result: '1 {{B}}',
         unresolved: new Set(['{{B}}']),
@@ -204,7 +223,18 @@ describe('substitution-files', () => {
 
     it('returns empty unresolved and unused when every mapping matched and nothing remains', () => {
       const result = applyAndReport('{{A}}', [{from: '{{A}}', to: '1'}], () => new Set())
-      expect(result).toEqual({replaced: new Set(['{{A}}']), result: '1', unresolved: new Set(), unused: new Set()})
+      expect(result).toEqual({
+        multiple: new Set(),
+        replaced: new Set(['{{A}}']),
+        result: '1',
+        unresolved: new Set(),
+        unused: new Set(),
+      })
+    })
+
+    it('reports a "from" matched more than once', () => {
+      const result = applyAndReport('{{A}} {{A}}', [{from: '{{A}}', to: '1'}], () => new Set())
+      expect(result.multiple).toEqual(new Set(['{{A}}']))
     })
   })
 })

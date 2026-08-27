@@ -43,20 +43,44 @@ export function parseSubstitutionsFile(contents: string): Mapping[] {
   return parseMappingFile(contents, 'substitutions', 'Substitutions')
 }
 
-/** Replace every occurrence of each mapping's `from` with its `to` across raw import file contents. */
-export function applyMappings(contents: string, mappings: Mapping[]): {replaced: Set<string>; result: string} {
+/** The number of non-overlapping occurrences of `needle` in `text`. */
+function countOccurrences(text: string, needle: string): number {
+  let count = 0
+  let index = text.indexOf(needle)
+  while (index !== -1) {
+    count += 1
+    index = text.indexOf(needle, index + needle.length)
+  }
+
+  return count
+}
+
+/**
+ * Replace every occurrence of each mapping's `from` with its `to` across raw import file
+ * contents. A `from` matched more than once (before its own replacement is applied) is reported
+ * in `multiple`, since a literal string match affecting several places in the data may be
+ * unintentional.
+ */
+export function applyMappings(
+  contents: string,
+  mappings: Mapping[],
+): {multiple: Set<string>; replaced: Set<string>; result: string} {
+  const multiple: Set<string> = new Set()
   const replaced: Set<string> = new Set()
   let result = contents
   for (const {from, to} of mappings) {
+    if (countOccurrences(result, from) > 1) multiple.add(from)
+
     const next = result.replaceAll(from, to)
     if (next !== result) replaced.add(from)
     result = next
   }
 
-  return {replaced, result}
+  return {multiple, replaced, result}
 }
 
 export type MappingApplyResult = {
+  multiple: Set<string>
   replaced: Set<string>
   result: string
   unresolved: Set<string>
@@ -73,10 +97,10 @@ export function applyAndReport(
   mappings: Mapping[],
   findUnresolved: (result: string, mappings: Mapping[]) => Set<string>,
 ): MappingApplyResult {
-  const {replaced, result} = applyMappings(contents, mappings)
+  const {multiple, replaced, result} = applyMappings(contents, mappings)
   const unresolved = findUnresolved(result, mappings)
   const unused = findUnusedMappings(replaced, mappings)
-  return {replaced, result, unresolved, unused}
+  return {multiple, replaced, result, unresolved, unused}
 }
 
 /**

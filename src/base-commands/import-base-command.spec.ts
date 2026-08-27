@@ -200,6 +200,7 @@ describe('ImportBaseCommand secrets handling', () => {
       buildDependencyStagesMock.mockImplementation(async (_token, _hubId, dir, options) => {
         options.onApplyReplacements?.(
           {
+            multiple: new Set(),
             replaced: new Set(),
             result: '',
             unresolved: new Set(['{{WORKFORCE_CLI:WEBHOOKS:Y:SECRET}}']),
@@ -234,6 +235,7 @@ describe('ImportBaseCommand secrets handling', () => {
       buildDependencyStagesMock.mockImplementation(async (_token, _hubId, dir, options) => {
         options.onApplyReplacements?.(
           {
+            multiple: new Set(),
             replaced: new Set(['{{WORKFORCE_CLI:WEBHOOKS:Z:SECRET}}']),
             result: '',
             unresolved: new Set(),
@@ -265,6 +267,47 @@ describe('ImportBaseCommand secrets handling', () => {
 
       const contents = readFileSync(logFile, 'utf8')
       expect(contents).toContain(`Replaced Secret "{{WORKFORCE_CLI:WEBHOOKS:Z:SECRET}}" in the provided contents`)
+    })
+
+    it('logs a secret placeholder matched more than once in a dependency file', async () => {
+      buildDependencyStagesMock.mockImplementation(async (_token, _hubId, dir, options) => {
+        options.onApplyReplacements?.(
+          {
+            multiple: new Set(['{{WORKFORCE_CLI:WEBHOOKS:Z:SECRET}}']),
+            replaced: new Set(['{{WORKFORCE_CLI:WEBHOOKS:Z:SECRET}}']),
+            result: '',
+            unresolved: new Set(),
+            unused: new Set(),
+          },
+          path.join(dir, 'webhooks'),
+          'secrets',
+        )
+        return []
+      })
+      readFileMock.mockResolvedValue(
+        JSON.stringify({secrets: [{from: '{{WORKFORCE_CLI:WEBHOOKS:Z:SECRET}}', to: 'real-secret'}]}),
+      )
+
+      const {stderr} = await captureOutput(async () =>
+        TestImportCommand.run([
+          '--file',
+          JSON.stringify([{label: 'Item 1'}]),
+          '--with-dependencies',
+          '--dependencies-dir',
+          './deps',
+          '--secrets-file',
+          './secrets.json',
+          '--force',
+          '--log-file',
+          logFile,
+        ]),
+      )
+
+      expect(stderr).to.contain('matched more than once')
+      const contents = readFileSync(logFile, 'utf8')
+      expect(contents).toContain(
+        `Secret "{{WORKFORCE_CLI:WEBHOOKS:Z:SECRET}}" in the provided contents matched more than once`,
+      )
     })
   })
 
@@ -382,10 +425,49 @@ describe('ImportBaseCommand secrets handling', () => {
       expect(stderr).to.contain('was not replaced by --substitutions-file')
     })
 
+    it('warns when a substitution value matches more than once', async () => {
+      readFileMock.mockResolvedValue(JSON.stringify({substitutions: [{from: 'old-hub', to: 'new-hub'}]}))
+
+      const {stderr} = await captureOutput(async () =>
+        TestImportCommand.run([
+          '--file',
+          JSON.stringify([{label: 'old-hub'}, {label: 'old-hub'}]),
+          '--substitutions-file',
+          './substitutions.json',
+          '--force',
+          '--log-file',
+          logFile,
+        ]),
+      )
+
+      expect(stderr).to.contain('Substitution "old-hub" in the provided')
+      expect(stderr).to.contain('matched more than once')
+      const contents = readFileSync(logFile, 'utf8')
+      expect(contents).toContain('Substitution "old-hub" in the provided contents matched more than once')
+    })
+
+    it('aborts when the user declines to continue after a substitution matches more than once', async () => {
+      readFileMock.mockResolvedValue(JSON.stringify({substitutions: [{from: 'old-hub', to: 'new-hub'}]}))
+      confirmMock.mockResolvedValue(false)
+
+      const {error} = await captureOutput(async () =>
+        TestImportCommand.run([
+          '--file',
+          JSON.stringify([{label: 'old-hub'}, {label: 'old-hub'}]),
+          '--substitutions-file',
+          './substitutions.json',
+          '--log-file',
+          logFile,
+        ]),
+      )
+
+      expect(error?.message).to.contain('Aborted')
+    })
+
     it('logs a remaining substitution value from a dependency file', async () => {
       buildDependencyStagesMock.mockImplementation(async (_token, _hubId, dir, options) => {
         options.onApplyReplacements?.(
-          {replaced: new Set(), result: '', unresolved: new Set(['a']), unused: new Set()},
+          {multiple: new Set(), replaced: new Set(), result: '', unresolved: new Set(['a']), unused: new Set()},
           path.join(dir, 'webhooks'),
           'substitutions',
         )
@@ -412,7 +494,7 @@ describe('ImportBaseCommand secrets handling', () => {
     it('logs replaced substitutions from a dependency file', async () => {
       buildDependencyStagesMock.mockImplementation(async (_token, _hubId, dir, options) => {
         options.onApplyReplacements?.(
-          {replaced: new Set(['old-hub']), result: '', unresolved: new Set(), unused: new Set()},
+          {multiple: new Set(), replaced: new Set(['old-hub']), result: '', unresolved: new Set(), unused: new Set()},
           path.join(dir, 'webhooks'),
           'substitutions',
         )
