@@ -30,6 +30,6 @@ export function isSecretPlaceholder(value: string, entity?: string): boolean {
 const PLACEHOLDER_PATTERN = new RegExp(`\\{\\{${PLACEHOLDER_PREFIX}:[^}]*\\}\\}`, 'g')
 
 /** Find every distinct `{{WORKFORCE_CLI:...}}` placeholder still present in a blob of text. */
-export function findSecretPlaceholders(contents: string): string[] {
-  return [...new Set(contents.match(PLACEHOLDER_PATTERN) ?? [])]
+export function findSecretPlaceholders(contents: string): Set<string> {
+  return new Set(contents.match(PLACEHOLDER_PATTERN) ?? [])
 }
