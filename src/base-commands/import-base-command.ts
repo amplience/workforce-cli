@@ -30,12 +30,18 @@ import {findUnusedMappings, parseSecretsFile, parseSubstitutionsFile} from '../l
 import {Spinner} from '../lib/progress.js'
 import {input} from '../lib/prompts.js'
 import {renderKeyValueTable} from '../lib/table.js'
-import {backupFlags} from './backup-flags.js'
 import {BaseCommandWithProfile} from './base-command-with-profile.js'
 
 /** The flags shared by every import command. Spread into a subclass's `static flags`. */
 export const importFlags = {
-  ...backupFlags,
+  backup: Flags.boolean({
+    allowNo: true,
+    default: true,
+    description: 'Back up the entities this import would overwrite, and record every applied change, before importing',
+  }),
+  'backup-dir': Flags.string({
+    description: 'Directory to write the backup to, instead of the default ~/.amplience/workforce/backups location',
+  }),
   'dry-run': Flags.boolean({
     description: 'Preview the changes without applying them',
     required: false,
