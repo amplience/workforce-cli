@@ -1070,7 +1070,17 @@ Every import command accepts `--secrets-file` and `--substitutions-file`, two in
 }
 ```
 
-Both run whether or not `--dry-run` is set, so a dry run still reports accurately on the data that would actually be imported. Anything left unreplaced afterwards is printed as a warning (naming the placeholder or value, never a secret) and imported as-is; a mapping that never matched anything is likewise warned about as unused. Either file is optional, so omitting it (or a mapping within it) is not an error — the warnings just give you a chance to catch a forgotten value before importing. When importing `--with-dependencies`, you are additionally asked to confirm before continuing if anything was left unresolved or unused (skipped automatically under `--dry-run`, and skippable with `--force`).
+Both `--secrets-file` and `--substitutions-file` perform a **literal, character-for-character find/replace on the raw `--file` (and `--dependencies-dir`) text**, before that text is parsed as JSON — the same as a plain text find/replace, with no understanding of JSON structure. It is your responsibility to make sure every `from`/`to` pair is correct: a `from` that also happens to match inside a key name or an unrelated value will be replaced too, and a `to` that is not valid JSON-escaped text (an unescaped `"` or `\`, a literal newline, and so on) will produce output that fails to parse as JSON, breaking the import. Always write `from`/`to` in the **same JSON-escaped form they take inside the imported file**, not the "logical" value after JSON decoding — for example, replacing a value containing a literal backslash such as `C:\path` means matching its escaped form `C:\\path` as it appears in the file. Since the substitutions/secrets file is itself JSON, each backslash you want to end up in `from`/`to` must be written twice there: once to survive the substitutions file's own JSON decoding, and once because the target file's JSON encoding represents a literal `\` as `\\`:
+
+```json
+{
+  "substitutions": [{"from": "C:\\\\path\\\\old", "to": "C:\\\\path\\\\new"}]
+}
+```
+
+When in doubt, generate `from`/`to` with `JSON.stringify()` (or an equivalent) rather than typing escapes by hand, and use `--dry-run` with `--substitutions-output` (see below) to inspect the substituted result and confirm it still parses before importing for real.
+
+Both files run whether or not `--dry-run` is set, so a dry run still reports accurately on the data that would actually be imported. Anything left unreplaced afterwards is printed as a warning (naming the placeholder or value, never a secret) and imported as-is; a mapping that never matched anything is likewise warned about as unused. Either file is optional, so omitting it (or a mapping within it) is not an error — the warnings just give you a chance to catch a forgotten value before importing. When importing `--with-dependencies`, you are additionally asked to confirm before continuing if anything was left unresolved or unused (skipped automatically under `--dry-run`, and skippable with `--force`).
 
 Pass **`--substitutions-output <dir>`** (requires `--dry-run`) to write the substituted-but-not-secret-replaced contents to a directory instead of importing them, so you can inspect exactly what the substitution step produced without ever writing a real secret value to disk.
 
