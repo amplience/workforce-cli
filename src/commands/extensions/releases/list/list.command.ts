@@ -1,9 +1,9 @@
-import {input} from '@inquirer/prompts'
 import {Flags} from '@oclif/core'
 
 import type {ExtensionReleasesPage} from '../../../../types/extensions.js'
 
 import {PaginatedListCommand, paginationFlags} from '../../../../base-commands/paginated-list-command.js'
+import {input} from '../../../../lib/prompts.js'
 import {fetchExtensionReleases} from '../releases.service.js'
 import {renderExtensionReleases} from './list.presenter.js'
 

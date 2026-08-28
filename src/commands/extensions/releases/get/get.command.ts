@@ -1,9 +1,9 @@
-import {input} from '@inquirer/prompts'
 import {Flags} from '@oclif/core'
 
 import type {ExtensionRelease} from '../../../../types/extensions.js'
 
 import {BaseCommandWithProfile} from '../../../../base-commands/base-command-with-profile.js'
+import {input} from '../../../../lib/prompts.js'
 import {renderExtensionRelease} from './get.presenter.js'
 import {fetchExtensionRelease} from './get.service.js'
 
