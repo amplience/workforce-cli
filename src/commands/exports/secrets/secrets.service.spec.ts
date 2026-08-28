@@ -58,9 +58,9 @@ describe('secrets.service', () => {
         'nested/tones.jsonl',
       ] as unknown as Awaited<ReturnType<typeof readdir>>)
       readFileMock.mockImplementation(async (path) => {
-        if (path === 'deps/webhooks.jsonl') return '{{WORKFORCE_CLI:WEBHOOKS:A:SECRET}}'
-        if (path === 'deps/brands.json') return '{{WORKFORCE_CLI:WEBHOOKS:A:SECRET}}'
-        if (path === 'deps/nested/tones.jsonl') return '{{WORKFORCE_CLI:WEBHOOKS:B:SECRET}}'
+        if (path === join('deps', 'webhooks.jsonl')) return '{{WORKFORCE_CLI:WEBHOOKS:A:SECRET}}'
+        if (path === join('deps', 'brands.json')) return '{{WORKFORCE_CLI:WEBHOOKS:A:SECRET}}'
+        if (path === join('deps', 'nested', 'tones.jsonl')) return '{{WORKFORCE_CLI:WEBHOOKS:B:SECRET}}'
         throw new Error(`unexpected read: ${String(path)}`)
       })
 
