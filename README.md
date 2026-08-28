@@ -113,6 +113,9 @@ pnpm build
     - [`workforce webhooks delete`](#workforce-webhooks-delete)
     - [`workforce webhooks export`](#workforce-webhooks-export)
     - [`workforce webhooks import`](#workforce-webhooks-import)
+    - [`workforce exports secrets`](#workforce-exports-secrets)
+    - [`workforce exports secrets list`](#workforce-exports-secrets-list)
+    - [`workforce exports secrets generate`](#workforce-exports-secrets-generate)
     - [`workforce plugins`](#workforce-plugins)
   - [Troubleshooting](#troubleshooting)
     - [Friendly error messages](#friendly-error-messages)
@@ -2250,6 +2253,49 @@ workforce webhooks import
 | `--secrets-file`         |       | Path to a JSON file mapping placeholder tokens to real secret values                                 |
 | `--substitutions-file`   |       | Path to a JSON file mapping arbitrary strings to their replacement values                            |
 | `--substitutions-output` |       | Write the substituted (not secret-replaced) import contents to this directory (requires `--dry-run`) |
+
+---
+
+### `workforce exports secrets`
+
+Work with the `{{WORKFORCE_CLI:...}}` secret placeholders left behind by export commands (see [Secret env var placeholders](#secret-env-var-placeholders)). These commands scan a `--file` (an exported `.json`/`.jsonl` file, its raw contents, or `-` for stdin) and/or a `--dependencies` directory (as written by `--dependencies-outdir` on export commands) and report every distinct placeholder found. At least one of `--file` or `--dependencies` must be provided.
+
+### `workforce exports secrets list`
+
+List every distinct secret placeholder present in an exported file and/or dependencies directory, as a table. Supports `--json` for machine-readable output.
+
+```sh
+# List placeholders left in an exported file
+workforce exports secrets list --file ./export.json
+
+# List placeholders left in a dependencies directory
+workforce exports secrets list --dependencies ./export-dependencies
+
+# Check both at once
+workforce exports secrets list --file ./export.json --dependencies ./export-dependencies --json
+```
+
+| Flag             | Description                                                                                |
+| ---------------- | ------------------------------------------------------------------------------------------ |
+| `--file`         | Path to an exported `.json`/`.jsonl` file, its raw contents, or `-` to read from stdin     |
+| `--dependencies` | Path to a dependencies directory, as written by `--dependencies-outdir` on export commands |
+
+### `workforce exports secrets generate`
+
+Generate a stub secrets file for every placeholder found in an exported file and/or dependencies directory, ready to populate with real values and pass to an import command's `--secrets-file` (see [Automating replacements before importing](#automating-replacements-before-importing)). Each placeholder is written with an empty `to` value; fill these in before using the file to import.
+
+```sh
+# Generate a stub secrets file from an exported file
+workforce exports secrets generate --file ./export.json > hubname.secrets.json
+
+# Generate a stub secrets file from a dependencies directory
+workforce exports secrets generate --dependencies ./export-dependencies > hubname.secrets.json
+```
+
+| Flag             | Description                                                                                |
+| ---------------- | ------------------------------------------------------------------------------------------ |
+| `--file`         | Path to an exported `.json`/`.jsonl` file, its raw contents, or `-` to read from stdin     |
+| `--dependencies` | Path to a dependencies directory, as written by `--dependencies-outdir` on export commands |
 
 ---
 
