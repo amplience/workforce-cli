@@ -300,11 +300,11 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       }
     }
 
-    this.logToStderr(
+    const reporter = this.openReporter(`import ${items.length} ${entityNoun}(s) and dependencies from ${source}`)
+    reporter.toTerminalAndLog(
       `${dryRun ? 'Previewing import of' : 'Importing'} ${items.length} ${entityNoun}(s) and their dependencies from ${source}...`,
     )
 
-    const reporter = this.openReporter(`import ${items.length} ${entityNoun}(s) and dependencies from ${source}`)
     const record = await this.openRecord(def.kind as EntityKind)
 
     const seeds = items.flatMap(
