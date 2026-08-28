@@ -68,6 +68,9 @@
       "ai-models": {
         "description": "Manage AI models available to content generation"
       },
+      "exports": {
+        "description": "Work with data produced by export commands, such as secret placeholders"
+      },
       "extensions": {
         "description": "Manage extensions that can be used in content flows"
       },
