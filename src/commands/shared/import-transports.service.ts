@@ -43,7 +43,12 @@ import {
   updateExtensionInstance,
 } from '../extensions/instances/instances.service.js'
 import {createExtensionRelease, listReleases, updateExtensionRelease} from '../extensions/releases/releases.service.js'
-import {createContentFlow, fetchAllContentFlows, updateContentFlow} from '../flows/flows.service.js'
+import {
+  createContentFlow,
+  fetchAllContentFlows,
+  setContentFlowStatus,
+  updateContentFlow,
+} from '../flows/flows.service.js'
 import {
   createContentGenerationTone,
   fetchAllContentGenerationTones,
@@ -297,9 +302,23 @@ export function buildImporter(
     case 'flow': {
       return createFlowImporter(
         {
-          create: (input) => createContentFlow(token, input) as Promise<Flow>,
+          async create(input) {
+            const created = (await createContentFlow(token, input)) as Flow
+            if (input.status !== undefined) {
+              await setContentFlowStatus(token, created.id, input.status)
+            }
+
+            return created
+          },
           list: () => fetchAllContentFlows(token, hubId),
-          update: (input) => updateContentFlow(token, input) as Promise<Flow>,
+          async update(input) {
+            const updated = (await updateContentFlow(token, input)) as Flow
+            if (input.status !== undefined) {
+              await setContentFlowStatus(token, updated.id, input.status)
+            }
+
+            return updated
+          },
         },
         hubId,
         (contents) => parseImportFile(contents, toFlow, {arrayTypeError: 'File must contain a JSON array of flows'}),

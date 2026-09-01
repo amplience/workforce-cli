@@ -32,6 +32,8 @@ export type FlowRunsPagination = {
   last?: number
 }
 
+export type FlowStatus = 'DISABLED' | 'ENABLED'
+
 export type Flow = {
   createdDate: string
   description: string

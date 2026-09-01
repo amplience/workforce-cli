@@ -495,11 +495,13 @@ A failure while preparing the backup (e.g. a non-empty `--backup-dir`) aborts th
 
 ### `workforce flows import`
 
-Import content flows into the hub assigned to the default profile from a file produced by `workforce flows export`. The file may be either a JSON array of flows (`--output json`) or newline-delimited JSON (`.jsonl`, the default export format). Each flow must be a JSON object containing `label`, `description` and `flow` string properties, plus an optional `id`.
+Import content flows into the hub assigned to the default profile from a file produced by `workforce flows export`. The file may be either a JSON array of flows (`--output json`) or newline-delimited JSON (`.jsonl`, the default export format). Each flow must be a JSON object containing `label`, `description` and `flow` string properties, plus an optional `id` and `status` (`ENABLED` or `DISABLED`).
 
 `--file` accepts either a path to a `.json`/`.jsonl` file or the raw file contents themselves. The value is treated as a path when it resolves to a file on disk; otherwise it is parsed directly as the file contents. This lets you pipe or paste an export inline without writing it to a file first.
 
 Flows are matched by **label**: when a flow with the same label already exists on the hub it is updated, otherwise it is created. (Ids are not stable across hubs, so labels are used to support moving flows between hubs.) Flows whose label appears more than once in the import file are skipped. Progress is reported per flow, followed by a summary of how many flows were created, updated, skipped and failed.
+
+When an imported flow has a `status` property, the flow is enabled or disabled on the target hub to match it after it is created or updated. A flow with no `status` property is left in whatever state it is created or updated with (no status change is made).
 
 Pass `--with-dependencies` together with `--dependencies-dir <dir>` to also import the entities each flow depends on — the folder produced by `workforce flows export --with-dependencies`. Each dependency type (extensions, extension instances, extension releases, custom templates, brands, tones, AI models, audiences, webhooks) is imported first, matched by label (AI models by their global id), then every hub-specific id inside each flow is rewritten from the source hub's id to the target hub's id before the flow is imported. Dependencies are de-duplicated so each unique entity is imported once, even when referenced by several flows. A referenced dependency that is missing from the folder is left unresolved with a warning, and the flow is still imported.
 
