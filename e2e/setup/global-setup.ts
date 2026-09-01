@@ -141,7 +141,7 @@ async function setupTarball(): Promise<{invoker: string[]; teardown: () => Promi
   // A minimal package.json lets npm install the tarball and its dependencies
   // into an isolated node_modules tree.
   await writeFile(path.join(workdir, 'package.json'), JSON.stringify({name: 'workforce-e2e', private: true}, null, 2))
-  run(npm, ['install', '--no-audit', '--no-fund', path.join(workdir, tarball)], workdir)
+  run(npm, ['install', '--ignore-scripts', '--no-audit', '--no-fund', path.join(workdir, tarball)], workdir)
 
   // Launch via the `workforce` bin shim npm installs into node_modules/.bin,
   // exactly as a user who ran `npm install -g workforce-cli` would type
