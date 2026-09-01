@@ -11,7 +11,14 @@ type LogLevel = 'error' | 'info'
  * optional persistent action log (imports, exports, and similar).
  */
 export class FileLogger {
-  private constructor(private readonly stream: WriteStream) {}
+  private ended: Promise<void> | undefined
+  private error: Error | undefined
+
+  private constructor(private readonly stream: WriteStream) {
+    stream.on('error', (error: Error) => {
+      this.error ??= error
+    })
+  }
 
   /**
    * Open a log for the given file, writing the run header. Returns `undefined`
@@ -29,12 +36,30 @@ export class FileLogger {
     return new FileLogger(stream)
   }
 
-  /** Flush and close the underlying stream. Resolves once the file is written. */
+  /** Flush and close the underlying file descriptor. */
   close(): Promise<void> {
-    return new Promise((resolve, reject) => {
-      this.stream.on('error', reject)
-      this.stream.end(resolve)
+    this.ended ??= new Promise((resolve, reject) => {
+      if (this.error !== undefined) {
+        reject(this.error)
+        return
+      }
+
+      const onClose = (): void => {
+        this.stream.off('error', onError)
+        resolve()
+      }
+
+      const onError = (error: Error): void => {
+        this.stream.off('close', onClose)
+        reject(error)
+      }
+
+      this.stream.once('close', onClose)
+      this.stream.once('error', onError)
+      this.stream.end()
     })
+
+    return this.ended
   }
 
   /** Write each line with the current timestamp and the given level tag. */
