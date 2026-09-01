@@ -7,7 +7,7 @@ import type {ExportFormat} from '../export.js'
 /** The manifest schema version. Bump when the shape changes incompatibly. */
 export const MANIFEST_VERSION = 1
 
-/** The record of a single import run's backup: what it captured and how to restore it. */
+/** The record of a single import run's backup: what it captured. */
 export type BackupManifest = {
   /** The redacted argv the command was invoked with. */
   argv: string[]
@@ -23,8 +23,6 @@ export type BackupManifest = {
   /** The journal file name, relative to this manifest's directory. */
   journal: string
   profile: string
-  /** The exact command that restores the entities this run overwrote. */
-  restore: string
   /** The number of pre-change entities snapshotted, per kind. */
   snapshots: Record<string, number>
   version: typeof MANIFEST_VERSION

@@ -473,17 +473,17 @@ workforce flows export --with-dependencies --dependencies-outdir ./deps --output
 Every import command backs up, by default, the existing entities it is about to overwrite — before making any changes — so a bad import can be undone. The backup is written to `~/.amplience/workforce/backups/<profile>/<timestamp>-<command>/`, in the same per-kind layout `--dependencies-outdir` produces, plus:
 
 - `journal.jsonl` — one line per entity created, updated, skipped or failed, in the order it happened.
-- `manifest.json` — a summary of the run (profile, hub, counts, and the exact command to restore from the backup).
+- `manifest.json` — a summary of the run (profile, hub, counts, and how many entities of each kind were backed up).
 
-Only entities that are actually **updated** are backed up (a create has nothing to restore to), plus any existing entities that are **reused** unchanged as dependencies so a dependency-aware restore has a complete snapshot. If nothing existing was overwritten, only the journal and manifest are written.
+Only entities that are actually **updated** are backed up (a create has nothing to restore to), plus any existing entities that are **reused** unchanged as dependencies. If nothing existing was overwritten, only the journal and manifest are written.
 
-After the import summary, the command prints the exact command to restore the backed-up entities, e.g.:
+After the import summary, the command prints where the backup was written, e.g.:
 
-```sh
-workforce flows import --profile dev --file ~/.amplience/workforce/backups/dev/2026-08-27T10-15-30-000Z-flows-import/flows.jsonl --with-dependencies --dependencies-dir ~/.amplience/workforce/backups/dev/2026-08-27T10-15-30-000Z-flows-import --log-file ~/.amplience/workforce/backups/dev/2026-08-27T10-15-30-000Z-flows-import/restore.log
+```
+Overwritten entities have been backed up to: ~/.amplience/workforce/backups/dev/2026-08-27T10-15-30-000Z-flows-import.
 ```
 
-Restoring only undoes updates — entities the original import _created_ are not deleted. Extension-instance and webhook secrets are backed up as placeholders (never real secret values), so restoring them requires `--secrets-file` just like a normal import.
+The CLI does not provide a command to restore from a backup — reverting a run is left to the user, using the per-kind snapshot files as reference. Extension-instance and webhook secrets are backed up as placeholders (never real secret values).
 
 | Flag           | Description                                                                                        |
 | -------------- | -------------------------------------------------------------------------------------------------- |

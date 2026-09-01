@@ -563,7 +563,6 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     try {
       return await ImportRecord.open({
         argv: redactArgv(this.argv),
-        bin: this.config.bin,
         cliVersion: this.config.version,
         commandId: this.id ?? entityKind,
         entityKind,

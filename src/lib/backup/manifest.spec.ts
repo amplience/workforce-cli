@@ -29,7 +29,6 @@ describe('manifest', () => {
       hubId: 'hub-1',
       journal: 'journal.jsonl',
       profile: 'dev',
-      restore: 'workforce flows import --file backup/flows.jsonl --with-dependencies --dependencies-dir backup',
       snapshots: {flow: 2},
       version: MANIFEST_VERSION,
     }

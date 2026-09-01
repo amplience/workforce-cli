@@ -11,7 +11,6 @@ import {readManifest} from './manifest.js'
 function baseOptions(dir: string, overrides: Partial<ImportRecordOptions> = {}): ImportRecordOptions {
   return {
     argv: ['flows', 'import', '--file', 'export.jsonl'],
-    bin: 'workforce',
     cliVersion: '1.2.3',
     commandId: 'flows import',
     entityKind: 'flow',
@@ -136,7 +135,7 @@ describe('ImportRecord', () => {
       expect(created.previous).toBeUndefined()
     })
 
-    it('writes a manifest with the restore command when the main entity kind was overwritten', async () => {
+    it('writes a manifest and reports the backup location when the main entity kind was overwritten', async () => {
       const record = await ImportRecord.open(baseOptions(dir, {snapshot: echoSnapshotter()}))
 
       await record.snapshot('flow', [{id: 'existing-flow'}])
@@ -144,30 +143,28 @@ describe('ImportRecord', () => {
       const summary = await record.finish()
 
       const manifest = await readManifest(dir)
-      expect(manifest.restore).toContain('workforce flows import')
-      expect(manifest.restore).toContain('--dependencies-dir')
       expect(manifest.snapshots).toEqual({flow: 1})
-      expect(summary?.hint.join('\n')).toContain(manifest.restore)
+      expect(summary?.hint.join('\n')).toContain(dir)
     })
 
-    it('reports nothing to restore when no existing entities were overwritten', async () => {
+    it('reports nothing was backed up when no existing entities were overwritten', async () => {
       const record = await ImportRecord.open(baseOptions(dir))
 
       record.record('flow', {action: 'created', targetId: 'new-flow'})
       const summary = await record.finish()
 
       expect(summary?.snapshots).toEqual({})
-      expect(summary?.hint.join('\n')).toContain('nothing to restore')
+      expect(summary?.hint.join('\n')).toContain('nothing was backed up')
     })
 
-    it('reports dependency-only backups without a single restore command', async () => {
+    it('reports dependency-only backups by location', async () => {
       const record = await ImportRecord.open(baseOptions(dir, {snapshot: echoSnapshotter()}))
 
       await record.snapshot('brand', [{id: 'existing-brand'}])
       const summary = await record.finish()
 
       expect(summary?.snapshots).toEqual({brand: 1})
-      expect(summary?.hint.join('\n')).toContain('Some referenced entities were backed up')
+      expect(summary?.hint.join('\n')).toContain(dir)
     })
   })
 })

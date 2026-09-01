@@ -364,7 +364,7 @@ describe('flows import', () => {
     expect(contents).toContain('Created flow "New label"')
   })
 
-  it('backs up the flow it overwrites and prints a restore command, by default', async () => {
+  it('backs up the flow it overwrites and reports the backup location, by default', async () => {
     setProfile()
     mockFetch()
 
@@ -372,10 +372,7 @@ describe('flows import', () => {
       FlowsImport.run(['--file', './export.jsonl', '--force', '--log-file', path.join(logDir, 'import.log')]),
     )
 
-    expect(stdout).toContain('Backed up entities that will be overwritten to')
-    expect(stdout).toContain('Restore them with:')
-    expect(stdout).toContain('--profile dev --file')
-    expect(stdout).toContain('--with-dependencies --dependencies-dir')
+    expect(stdout).toContain('Overwritten entities have been backed up to')
   })
 
   it('skips the backup entirely with --no-backup', async () => {
@@ -394,7 +391,6 @@ describe('flows import', () => {
     )
 
     expect(stdout).not.toContain('Backed up entities')
-    expect(stdout).not.toContain('Restore them with:')
   })
 
   it('takes no backup during a --dry-run preview', async () => {
@@ -406,6 +402,5 @@ describe('flows import', () => {
     )
 
     expect(stdout).not.toContain('Backed up entities')
-    expect(stdout).not.toContain('Restore them with:')
   })
 })

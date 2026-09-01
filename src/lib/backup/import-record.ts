@@ -1,5 +1,3 @@
-import path from 'node:path'
-
 import type {ImportActionCounts} from '../../types/import.js'
 import type {EntityKind, EntityRef} from '../dependencies/entity-kinds.js'
 import type {ExportFormat} from '../export.js'
@@ -17,11 +15,10 @@ import {MANIFEST_VERSION, writeManifest} from './manifest.js'
 export type ImportRecordOptions = {
   /** The redacted argv the command was invoked with. */
   argv: string[]
-  bin: string
   cliVersion: string
-  /** The oclif command id (e.g. "flows import"), used both for the manifest and the restore command. */
+  /** The oclif command id (e.g. "flows import"), recorded in the manifest. */
   commandId: string
-  /** The main entity kind this command imports, used to build the restore command's `--file`. */
+  /** The main entity kind this command imports. */
   entityKind: EntityKind
   format: ExportFormat
   hubId: string
@@ -34,7 +31,7 @@ export type ImportRecordOptions = {
 export type ImportRecordSummary = {
   counts: ImportActionCounts
   dir: string
-  /** Human-readable lines describing where the backup went and how to restore it. */
+  /** Human-readable lines describing where the backup went. */
   hint: string[]
   snapshots: Record<string, number>
 }
@@ -110,7 +107,7 @@ export class ImportRecord {
 
     const {dir, options} = this
     const snapshots: Record<string, number> = {...this.snapshotCounts}
-    const {lines, restoreCommand} = this.buildHint(dir, options, snapshots)
+    const lines = this.buildHint(dir, snapshots)
 
     const manifest: BackupManifest = {
       argv: options.argv,
@@ -122,7 +119,6 @@ export class ImportRecord {
       hubId: options.hubId,
       journal: JOURNAL_FILENAME,
       profile: options.profile,
-      restore: restoreCommand,
       snapshots,
       version: MANIFEST_VERSION,
     }
@@ -200,36 +196,12 @@ export class ImportRecord {
     return {missing, written: changed}
   }
 
-  private buildHint(
-    dir: string,
-    options: ImportRecordOptions,
-    snapshots: Record<string, number>,
-  ): {lines: string[]; restoreCommand: string} {
+  private buildHint(dir: string, snapshots: Record<string, number>): string[] {
     if (Object.keys(snapshots).length === 0) {
-      return {
-        lines: [`No existing entities were overwritten; nothing to restore. The run journal was saved to ${dir}.`],
-        restoreCommand: '',
-      }
+      return [`No existing entities were overwritten; nothing was backed up. The run journal was saved to: ${dir}.`]
     }
 
-    if (snapshots[options.entityKind] === undefined) {
-      return {
-        lines: [
-          `Some referenced entities were backed up to ${dir}.`,
-          `Restore them by importing the relevant snapshot file(s) with the appropriate CLI import command(s) (some kinds are only imported as dependencies and may not have a standalone import command).`,
-        ],
-        restoreCommand: '',
-      }
-    }
-
-    const file = path.join(dir, `${ENTITY_FILE_BASENAME[options.entityKind]}.${this.extension}`)
-    const logFile = path.join(dir, 'restore.log')
-    const restoreCommand = `${options.bin} ${options.commandId} --profile ${options.profile} --file ${file} --with-dependencies --dependencies-dir ${dir} --log-file ${logFile}`
-
-    return {
-      lines: [`Backed up entities that will be overwritten to ${dir}.`, 'Restore them with:', `  ${restoreCommand}`],
-      restoreCommand,
-    }
+    return [`Overwritten entities have been backed up to: ${dir}.`]
   }
 
   private previousFor(kind: string, outcome: ImportOutcome): JournalPrevious | undefined {
