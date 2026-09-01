@@ -60,15 +60,26 @@ export class RunJournal {
     return this.seq
   }
 
-  /** Flush and close the underlying stream. Safe to call on a disabled journal. */
+  /** Flush, close the underlying file descriptor, and surface any stream error. */
   close(): Promise<void> {
     if (this.stream === undefined) {
       return Promise.resolve()
     }
 
     this.ended ??= new Promise((resolve, reject) => {
-      this.stream?.on('error', reject)
-      this.stream?.end(resolve)
+      const onClose = (): void => {
+        this.stream?.off('error', onError)
+        resolve()
+      }
+
+      const onError = (error: Error): void => {
+        this.stream?.off('close', onClose)
+        reject(error)
+      }
+
+      this.stream?.once('close', onClose)
+      this.stream?.once('error', onError)
+      this.stream?.end()
     })
 
     return this.ended
