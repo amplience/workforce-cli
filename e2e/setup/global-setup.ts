@@ -23,7 +23,7 @@
  * native-build approval prompt and fail non-interactively; the build/pack
  * scripts themselves are runner-agnostic.
  */
-import {execFileSync} from 'node:child_process'
+import spawn from 'cross-spawn'
 // eslint-disable-next-line n/no-unsupported-features/node-builtins
 import {cpSync, readdirSync, rmSync, symlinkSync, unlinkSync} from 'node:fs'
 import {mkdtemp, rm, writeFile} from 'node:fs/promises'
@@ -33,9 +33,8 @@ import {fileURLToPath} from 'node:url'
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 
-// On Windows `npm` is a `.cmd` batch file and cannot be launched by execFileSync
-// without shell:true. Using `npm.cmd` directly avoids spawning a shell.
-const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
+// cross-spawn resolves the npm.cmd/npm.bat shim itself, so 'npm' works on every platform.
+const npm = 'npm'
 
 // The command tests use to launch the CLI, e.g. ['node', '/abs/bin/run.js'].
 declare module 'vitest' {
@@ -56,10 +55,14 @@ function run(command: string, args: string[], cwd: string): void {
   // generates the manifest (via prepack), recording `src/...` command paths that
   // do not exist in the packaged output. NODE_ENV=production makes oclif emit
   // the compiled `dist/` paths, matching the real published package.
-  // .cmd batch files (e.g. npm.cmd on Windows) require shell:true — Node
-  // refuses to spawn them directly since the CVE-2024-27980 security fix.
-  const shell = command.endsWith('.cmd') || command.endsWith('.bat')
-  execFileSync(command, args, {cwd, env: {...process.env, NODE_ENV: 'production'}, shell, stdio: 'inherit'})
+  const result = spawn.sync(command, args, {cwd, env: {...process.env, NODE_ENV: 'production'}, stdio: 'inherit'})
+  if (result.error) {
+    throw result.error
+  }
+
+  if (result.status !== 0) {
+    throw new Error(`${command} ${args.join(' ')} exited with code ${result.status}`)
+  }
 }
 
 /** Compile the CLI to `dist/` and generate its command manifest. */
@@ -144,7 +147,7 @@ async function setupTarball(): Promise<{invoker: string[]; teardown: () => Promi
   // exactly as a user who ran `npm install -g workforce-cli` would type
   // `workforce ...` in their terminal. On POSIX the shim is an executable
   // symlink to bin/run.js (node shebang); on Windows npm generates
-  // `workforce.cmd`, which the harness runs through a shell.
+  // `workforce.cmd`, which the harness's cross-spawn resolves without a shell.
   const shim = process.platform === 'win32' ? 'workforce.cmd' : 'workforce'
 
   return {

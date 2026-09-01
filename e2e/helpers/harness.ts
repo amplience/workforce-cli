@@ -5,7 +5,7 @@
  * lives under a temporary directory that is removed afterwards, so scenarios
  * leave no profiles or files behind on the machine.
  */
-import {spawn} from 'node:child_process'
+import {spawn} from 'cross-spawn'
 import {mkdir, mkdtemp, rm, writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
@@ -110,10 +110,8 @@ function runCli(
     const commandArgs = scenario.command.split(' ').filter(Boolean)
     const args = [...baseArgs, ...commandArgs, ...(scenario.args ?? [])]
 
-    // Windows batch shims (e.g. workforce.cmd) can only be launched through a
-    // shell; POSIX shims and `node` are spawned directly.
-    const useShell = command.endsWith('.cmd') || command.endsWith('.bat')
-    const child = spawn(command, args, {env, shell: useShell, stdio: ['pipe', 'pipe', 'pipe']})
+    // cross-spawn resolves Windows .cmd/.bat shims itself, so we never need shell: true.
+    const child = spawn(command, args, {env, stdio: ['pipe', 'pipe', 'pipe']})
 
     let stdout = ''
     let stderr = ''
