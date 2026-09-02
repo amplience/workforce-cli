@@ -15,7 +15,7 @@ const MAX_LOG_BYTES = 1_000_000
 // unrelated flags on other commands (e.g. `--tone` on `brands create`), so
 // matching it globally would redact non-secret values on those commands.
 /** Flag names whose values are secrets and must never be written to the log. */
-const SECRET_FLAG_PATTERN = /^(--token|--password|--authorization|--secret)$/i
+const SECRET_FLAG_PATTERN = /^(--token|--token-file|--password|--authorization|--secret)$/i
 
 /** Matches "Bearer <token>" so any leaked access token can be scrubbed. */
 const BEARER_PATTERN = /Bearer\s+[\w.\-~+/]+=*/gi

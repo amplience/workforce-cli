@@ -15,21 +15,22 @@ Add a profile to store credentials for later CLI use
 
 ```
 USAGE
-  $ workforce profiles add [--verbose] [--hub <value>] [-n <value>] [-t <value>]
+  $ workforce profiles add [--verbose] [--hub <value>] [-n <value>] [--token <value> | --token-file <value>]
 
 FLAGS
-  -n, --name=<value>   Name of the profile
-  -t, --token=<value>  Personal access token
-      --hub=<value>    ID of the hub to assign to the profile
-      --verbose        Print the full stack trace when an unexpected error occurs
+  -n, --name=<value>        Name of the profile
+      --hub=<value>         ID of the hub to assign to the profile
+      --token=<value>       Personal access token but cannot be provided directly; use --token-file instead
+      --token-file=<value>  Path to a file containing the personal access token, or "-" to read it from stdin
+      --verbose             Print the full stack trace when an unexpected error occurs
 
 DESCRIPTION
   Add a profile to store credentials for later CLI use
 
 EXAMPLES
-  $ workforce profiles add --name dev --token <personal-access-token>
+  $ workforce profiles add --name dev --token-file ./token.txt
 
-  $ workforce profiles add --name dev --token <personal-access-token> --hub <hub-id>
+  $ workforce profiles add --name dev --token-file ./token.txt --hub <hub-id>
 
   $ workforce profiles add
 ```

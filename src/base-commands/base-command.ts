@@ -18,7 +18,7 @@ export type CommandFlags<T extends typeof Command> = Interfaces.InferredFlags<
 >
 export type CommandArgs<T extends typeof Command> = Interfaces.InferredArgs<T['args']>
 
-export interface ResolveFlagOptions<
+interface ResolveFlagOptions<
   V extends boolean | number | string = string,
   D extends boolean | number | string | undefined = undefined,
   R extends boolean = false,
@@ -57,7 +57,7 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
   }
   protected args!: CommandArgs<T>
   protected flags!: CommandFlags<T>
-  protected stdinCache?: string
+  private stdinCache?: string
   private terminalStdin?: tty.ReadStream
 
   /**

@@ -1,5 +1,4 @@
 import {Flags} from '@oclif/core'
-import {readFile} from 'node:fs/promises'
 
 import {BaseCommand} from '../../../base-commands/base-command.js'
 import {ApiError, getApiErrorMessage} from '../../../lib/api-error.js'
@@ -19,13 +18,12 @@ export default class ProfilesAdd extends BaseCommand<typeof ProfilesAdd> {
     hub: Flags.string({description: 'ID of the hub to assign to the profile', required: false}),
     name: Flags.string({char: 'n', description: 'Name of the profile', required: false}),
     token: Flags.string({
-      description:
-        'Personal access token, or "-" to read it from stdin. Passing the token value directly is discouraged — it leaks into shell history and process listings; prefer "-" or --token-file.',
+      description: 'Personal access token but cannot be provided directly; use --token-file instead',
       exclusive: ['token-file'],
       required: false,
     }),
     'token-file': Flags.string({
-      description: 'Path to a file containing the personal access token',
+      description: 'Path to a file containing the personal access token, or "-" to read it from stdin',
       exclusive: ['token'],
       required: false,
     }),
@@ -94,24 +92,16 @@ export default class ProfilesAdd extends BaseCommand<typeof ProfilesAdd> {
   private async resolveToken(): Promise<string> {
     const {flags} = this
 
-    if (flags['token-file'] !== undefined) {
-      try {
-        return await readFile(flags['token-file'], 'utf8')
-      } catch {
-        return this.error(`Could not read file at "${flags['token-file']}"`)
-      }
-    }
+    const {value: tokenFromFile} = await this.resolveFlagFile('token-file')
 
-    if (flags.token === '-') {
-      // BaseCommand.init() pre-reads stdin for any "-" flag value into stdinCache.
-      return this.stdinCache ?? ''
+    if (tokenFromFile !== undefined) {
+      return tokenFromFile
     }
 
     if (flags.token !== undefined) {
-      this.warn(
-        'Passing --token directly exposes it in shell history and process listings. Prefer "--token -" (stdin) or --token-file.',
+      this.error(
+        'Passing --token directly exposes it in shell history and process listings. Use --token-file instead (accepts a file path or "-" for stdin).',
       )
-      return flags.token
     }
 
     return password({mask: true, message: 'Personal access token'})
