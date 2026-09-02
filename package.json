@@ -101,10 +101,10 @@
   "scripts": {
     "build": "shx rm -rf dist && tsc -b ./tsconfig.build.json",
     "lint": "eslint",
-    "prepack": "oclif manifest && oclif readme --multi --dir docs/commands",
+    "prepack": "oclif manifest && pnpm docs:build",
     "test": "vitest run",
-    "version": "oclif readme --multi --dir docs/commands && git add README.md docs/commands",
     "commitlint": "commitlint --edit",
+    "docs:build": "oclif readme --multi --dir docs/commands",
     "prepare": "husky",
     "workforce": "./bin/dev.js"
   },
