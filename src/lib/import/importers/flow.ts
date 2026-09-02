@@ -1,11 +1,17 @@
-import type {Flow} from '../../../types/flows.js'
+import type {Flow, FlowStatus} from '../../../types/flows.js'
 import type {ImporterDefinition, ImporterTransport} from '../importer.js'
 
 /** A flow as read from an import file (after its ids have been rewritten). */
-export type FlowImportItem = {description: string; flow: string; id?: string; label: string}
+export type FlowImportItem = {
+  description: string
+  flow: string
+  id?: string
+  label: string
+  status?: FlowStatus
+}
 
-export type FlowCreateInput = {cmsHubId: string; description: string; flow: string; label: string}
-export type FlowUpdateInput = {description: string; flow: string; id: string; label: string}
+export type FlowCreateInput = {cmsHubId: string; description: string; flow: string; label: string; status?: FlowStatus}
+export type FlowUpdateInput = {description: string; flow: string; id: string; label: string; status?: FlowStatus}
 export type FlowTransport = ImporterTransport<Flow, FlowCreateInput, FlowUpdateInput>
 
 /**
@@ -14,7 +20,7 @@ export type FlowTransport = ImporterTransport<Flow, FlowCreateInput, FlowUpdateI
  * array index) and is used in error messages.
  */
 export function toFlow(parsed: unknown, location: string): FlowImportItem {
-  const data = parsed as {description?: unknown; flow?: unknown; id?: unknown; label?: unknown}
+  const data = parsed as {description?: unknown; flow?: unknown; id?: unknown; label?: unknown; status?: unknown}
 
   if (typeof data?.label !== 'string' || typeof data?.description !== 'string' || typeof data?.flow !== 'string') {
     throw new TypeError(`${location} must contain "label", "description" and "flow" string properties`)
@@ -24,6 +30,10 @@ export function toFlow(parsed: unknown, location: string): FlowImportItem {
 
   if (typeof data.id === 'string') {
     flow.id = data.id
+  }
+
+  if (data.status === 'ENABLED' || data.status === 'DISABLED') {
+    flow.status = data.status
   }
 
   return flow
@@ -36,12 +46,19 @@ export function createFlowImporter(
   parse: (contents: string) => FlowImportItem[],
 ): ImporterDefinition<FlowImportItem, Flow, FlowCreateInput, FlowUpdateInput> {
   return {
-    buildCreate: (item) => ({cmsHubId: hubId, description: item.description, flow: item.flow, label: item.label}),
+    buildCreate: (item) => ({
+      cmsHubId: hubId,
+      description: item.description,
+      flow: item.flow,
+      label: item.label,
+      status: item.status,
+    }),
     buildUpdate: (item, existing) => ({
       description: item.description,
       flow: item.flow,
       id: existing.id,
       label: item.label,
+      status: item.status,
     }),
     existingKey: (entity) => entity.label,
     kind: 'flow',

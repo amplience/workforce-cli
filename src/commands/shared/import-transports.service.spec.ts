@@ -8,6 +8,7 @@ import {
   fetchContentGenerationModels,
 } from '../ai-models/ai-models.service.js'
 import {createAudience, fetchAllAudiences} from '../audiences/audiences.service.js'
+import {createContentFlow, setContentFlowStatus, updateContentFlow} from '../flows/flows.service.js'
 import {buildDependencyStages, buildImporter} from './import-transports.service.js'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
@@ -74,6 +75,7 @@ vi.mock('../extensions/releases/releases.service.js', () => ({
 vi.mock('../flows/flows.service.js', () => ({
   createContentFlow: vi.fn(async () => ({flow: '{}', id: 'flow-1', label: 'F'})),
   fetchAllContentFlows: vi.fn(async () => []),
+  setContentFlowStatus: vi.fn(async () => true),
   updateContentFlow: vi.fn(async () => ({flow: '{}', id: 'flow-1', label: 'F'})),
 }))
 
@@ -95,6 +97,9 @@ const disableModelMock = vi.mocked(disableContentGenerationModel)
 const fetchModelsMock = vi.mocked(fetchContentGenerationModels)
 const fetchAudiencesMock = vi.mocked(fetchAllAudiences)
 const createAudienceMock = vi.mocked(createAudience)
+const createContentFlowMock = vi.mocked(createContentFlow)
+const updateContentFlowMock = vi.mocked(updateContentFlow)
+const setContentFlowStatusMock = vi.mocked(setContentFlowStatus)
 
 function enoent(): NodeJS.ErrnoException {
   return Object.assign(new Error('ENOENT: no such file'), {code: 'ENOENT'})
@@ -167,6 +172,27 @@ describe('import-transports service', () => {
       const {transport} = buildImporter('extension-release', 'tok', 'hub-1')
       const result = await transport.list()
       expect(result).toEqual([])
+    })
+
+    it('flow: sets the status after create() when a status is provided', async () => {
+      createContentFlowMock.mockResolvedValueOnce({flow: '{}', id: 'flow-new', label: 'F'} as never)
+      const {transport} = buildImporter('flow', 'tok', 'hub-1')
+      await transport.create({cmsHubId: 'hub-1', description: 'd', flow: '{}', label: 'F', status: 'ENABLED'})
+      expect(setContentFlowStatusMock).toHaveBeenCalledWith('tok', 'flow-new', 'ENABLED')
+    })
+
+    it('flow: sets the status after update() when a status is provided', async () => {
+      updateContentFlowMock.mockResolvedValueOnce({flow: '{}', id: 'flow-1', label: 'F'} as never)
+      const {transport} = buildImporter('flow', 'tok', 'hub-1')
+      await transport.update({description: 'd', flow: '{}', id: 'flow-1', label: 'F', status: 'DISABLED'})
+      expect(setContentFlowStatusMock).toHaveBeenCalledWith('tok', 'flow-1', 'DISABLED')
+    })
+
+    it('flow: does not set the status when none is provided', async () => {
+      const {transport} = buildImporter('flow', 'tok', 'hub-1')
+      await transport.create({cmsHubId: 'hub-1', description: 'd', flow: '{}', label: 'F'})
+      await transport.update({description: 'd', flow: '{}', id: 'flow-1', label: 'F'})
+      expect(setContentFlowStatusMock).not.toHaveBeenCalled()
     })
   })
 

@@ -1,4 +1,4 @@
-import type {Flow, FlowRunsPagination, FlowsPage, PageInfo} from '../../types/flows.js'
+import type {Flow, FlowRunsPagination, FlowsPage, FlowStatus, PageInfo} from '../../types/flows.js'
 
 import {ApiError} from '../../lib/api-error.js'
 import {graphqlRequest} from '../../lib/graphql.js'
@@ -206,6 +206,28 @@ export async function updateContentFlow(token: string, input: UpdateFlowInput): 
   )
 
   return data.updateContentFlow as UpdatedFlow
+}
+
+type SetContentFlowStatusResponse = {
+  setContentFlowStatus?: boolean
+}
+
+const SET_CONTENT_FLOW_STATUS_MUTATION = `
+  mutation ($input: SetContentFlowStatusInput!) {
+    setContentFlowStatus(input: $input)
+  }
+`
+
+/** Enable or disable a content flow via the Amplience GraphQL API. */
+export async function setContentFlowStatus(token: string, id: string, status: FlowStatus): Promise<boolean> {
+  const data = await graphqlRequest<SetContentFlowStatusResponse>(
+    token,
+    SET_CONTENT_FLOW_STATUS_MUTATION,
+    'set flow status',
+    {input: {id, status}},
+  )
+
+  return data.setContentFlowStatus ?? false
 }
 
 const EXPORT_PAGE_SIZE = 50

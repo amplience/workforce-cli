@@ -40,9 +40,14 @@ export const JOURNAL_FILENAME = JOURNAL_FILE
  */
 export class RunJournal {
   private ended: Promise<void> | undefined
+  private error: Error | undefined
   private seq = 0
 
-  private constructor(private readonly stream: undefined | WriteStream) {}
+  private constructor(private readonly stream: undefined | WriteStream) {
+    stream?.on('error', (error: Error) => {
+      this.error ??= error
+    })
+  }
 
   /** A no-op journal for `--no-backup` and `--dry-run` runs. */
   static disabled(): RunJournal {
@@ -60,15 +65,31 @@ export class RunJournal {
     return this.seq
   }
 
-  /** Flush and close the underlying stream. Safe to call on a disabled journal. */
+  /** Flush, close the underlying file descriptor, and surface any stream error. */
   close(): Promise<void> {
     if (this.stream === undefined) {
       return Promise.resolve()
     }
 
     this.ended ??= new Promise((resolve, reject) => {
-      this.stream?.on('error', reject)
-      this.stream?.end(resolve)
+      if (this.error !== undefined) {
+        reject(this.error)
+        return
+      }
+
+      const onClose = (): void => {
+        this.stream?.off('error', onError)
+        resolve()
+      }
+
+      const onError = (error: Error): void => {
+        this.stream?.off('close', onClose)
+        reject(error)
+      }
+
+      this.stream?.once('close', onClose)
+      this.stream?.once('error', onError)
+      this.stream?.end()
     })
 
     return this.ended

@@ -227,6 +227,62 @@ describe('flows import', () => {
     expect(confirm).not.toHaveBeenCalled()
   })
 
+  it('enables a newly created flow whose exported status is ENABLED', async () => {
+    setProfile()
+    const fetchMock = mockFetch()
+    importFileContent = JSON.stringify({
+      description: 'New description',
+      flow: '{"nodes":[]}',
+      id: 'src-new',
+      label: 'New label',
+      status: 'ENABLED',
+    })
+
+    await captureOutput(async () =>
+      FlowsImport.run(['--file', './export.jsonl', '--force', '--log-file', path.join(logDir, 'import.log')]),
+    )
+
+    const [, statusRequest] = fetchMock.mock.calls.find(([, init]) =>
+      JSON.parse((init as {body: string}).body).query.includes('setContentFlowStatus'),
+    ) as [unknown, {body: string}]
+    const {variables} = JSON.parse(statusRequest.body) as {variables: {input: {id: string; status: string}}}
+    expect(variables.input).toEqual({id: 'flow-new', status: 'ENABLED'})
+  })
+
+  it('disables an updated flow whose exported status is DISABLED', async () => {
+    setProfile()
+    const fetchMock = mockFetch()
+    importFileContent = JSON.stringify({
+      description: 'Existing description',
+      flow: '{"nodes":[]}',
+      id: 'src-existing',
+      label: 'Existing label',
+      status: 'DISABLED',
+    })
+
+    await captureOutput(async () =>
+      FlowsImport.run(['--file', './export.jsonl', '--force', '--log-file', path.join(logDir, 'import.log')]),
+    )
+
+    const [, statusRequest] = fetchMock.mock.calls.find(([, init]) =>
+      JSON.parse((init as {body: string}).body).query.includes('setContentFlowStatus'),
+    ) as [unknown, {body: string}]
+    const {variables} = JSON.parse(statusRequest.body) as {variables: {input: {id: string; status: string}}}
+    expect(variables.input).toEqual({id: existingFlowId, status: 'DISABLED'})
+  })
+
+  it('does not call setContentFlowStatus when the import item has no status', async () => {
+    setProfile()
+    const fetchMock = mockFetch()
+
+    await captureOutput(async () =>
+      FlowsImport.run(['--file', './export.jsonl', '--force', '--log-file', path.join(logDir, 'import.log')]),
+    )
+
+    const mutations = fetchMock.mock.calls.map(([, init]) => JSON.parse((init as {body: string}).body).query as string)
+    expect(mutations.some((q) => q.includes('setContentFlowStatus'))).toEqual(false)
+  })
+
   it('errors when --with-dependencies is used without --dependencies-dir non-interactively', async () => {
     setProfile()
     mockFetch()

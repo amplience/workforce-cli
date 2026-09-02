@@ -7,6 +7,7 @@ import {
   fetchAllContentFlows,
   fetchContentFlow,
   fetchContentFlows,
+  setContentFlowStatus,
   updateContentFlow,
 } from './flows.service.js'
 
@@ -262,6 +263,32 @@ describe('flows service', () => {
       await updateContentFlow('token', {id: 'flow-1'})
 
       expect(requestVariables(fetchMock)).to.deep.equal({id: 'flow-1'})
+    })
+  })
+
+  describe('setContentFlowStatus', () => {
+    it('returns true when the mutation succeeds', async () => {
+      stubFetch({data: {setContentFlowStatus: true}})
+
+      const result = await setContentFlowStatus('token', 'flow-1', 'ENABLED')
+
+      expect(result).toBe(true)
+    })
+
+    it('sends the id and status as the mutation input', async () => {
+      const fetchMock = stubFetch({data: {setContentFlowStatus: true}})
+
+      await setContentFlowStatus('token', 'flow-1', 'DISABLED')
+
+      expect(requestVariables(fetchMock)).to.deep.equal({input: {id: 'flow-1', status: 'DISABLED'}})
+    })
+
+    it('returns false when the mutation reports no result', async () => {
+      stubFetch({data: {}})
+
+      const result = await setContentFlowStatus('token', 'flow-1', 'ENABLED')
+
+      expect(result).toBe(false)
     })
   })
 
