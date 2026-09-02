@@ -178,7 +178,7 @@ _See code: [src/commands/extensions/instances/delete/index.ts](https://github.co
 
 ## `workforce extensions instances export`
 
-Export all installed extension instances on the hub assigned to the default profile. Pass --with-dependencies to also export the extensions and releases each instance depends on.
+Export all installed extension instances on the hub assigned to the default profile. Pass --with-dependencies to also export the extensions and releases each instance depends on. Write-only env vars are replaced with placeholders — see docs/paradigms/secrets.md.
 
 ```
 USAGE
@@ -198,7 +198,8 @@ GLOBAL FLAGS
 
 DESCRIPTION
   Export all installed extension instances on the hub assigned to the default profile. Pass --with-dependencies to also
-  export the extensions and releases each instance depends on.
+  export the extensions and releases each instance depends on. Write-only env vars are replaced with placeholders — see
+  docs/paradigms/secrets.md.
 
 EXAMPLES
   $ workforce extensions instances export
@@ -241,17 +242,21 @@ _See code: [src/commands/extensions/instances/get/index.ts](https://github.com/a
 
 ## `workforce extensions instances import`
 
-Import extension instances from a .json or .jsonl file into the hub assigned to the default profile
+Import extension instances from a .json or .jsonl file into the hub assigned to the default profile. See docs/paradigms/import-export.md, docs/paradigms/secrets.md and docs/paradigms/substitutions.md for details.
 
 ```
 USAGE
-  $ workforce extensions instances import --log-file <value> [--json] [--verbose] [--profile <value>] [--dry-run] [-F <value>]
-    [-f] [--secrets-file <value>] [--substitutions-file <value>] [--substitutions-output <value>] [--dependencies-dir
-    <value>] [--with-dependencies]
+  $ workforce extensions instances import --log-file <value> [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir
+    <value>] [--dry-run] [-F <value>] [-f] [--secrets-file <value>] [--substitutions-file <value>]
+    [--substitutions-output <value>] [--dependencies-dir <value>] [--with-dependencies]
 
 FLAGS
   -F, --file=<value>                  Path to a .json or .jsonl file, or the raw file contents, to import
   -f, --force                         Skip the confirmation prompt
+      --[no-]backup                   Back up the entities this import would overwrite, and record every applied change,
+                                      before importing
+      --backup-dir=<value>            Directory to write the backup to, instead of the default
+                                      ~/.amplience/workforce/backups location
       --dependencies-dir=<value>      Directory to read the instances’ extension and release dependencies from (required
                                       with --with-dependencies)
       --dry-run                       Preview the changes without applying them
@@ -270,7 +275,8 @@ GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  Import extension instances from a .json or .jsonl file into the hub assigned to the default profile
+  Import extension instances from a .json or .jsonl file into the hub assigned to the default profile. See
+  docs/paradigms/import-export.md, docs/paradigms/secrets.md and docs/paradigms/substitutions.md for details.
 
 EXAMPLES
   $ workforce extensions instances import --file ./export.jsonl

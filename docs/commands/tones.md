@@ -104,16 +104,21 @@ _See code: [src/commands/tones/export/index.ts](https://github.com/amplience/wor
 
 ## `workforce tones import`
 
-Import tones of voice from a .json or .jsonl file into the hub assigned to the default profile
+Import tones of voice from a .json or .jsonl file into the hub assigned to the default profile. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.
 
 ```
 USAGE
-  $ workforce tones import --log-file <value> [--json] [--verbose] [--profile <value>] [--dry-run] [-F <value>]
-    [-f] [--secrets-file <value>] [--substitutions-file <value>] [--substitutions-output <value>]
+  $ workforce tones import --log-file <value> [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir
+    <value>] [--dry-run] [-F <value>] [-f] [--secrets-file <value>] [--substitutions-file <value>]
+    [--substitutions-output <value>]
 
 FLAGS
   -F, --file=<value>                  Path to a .json or .jsonl file, or the raw file contents, to import
   -f, --force                         Skip the confirmation prompt
+      --[no-]backup                   Back up the entities this import would overwrite, and record every applied change,
+                                      before importing
+      --backup-dir=<value>            Directory to write the backup to, instead of the default
+                                      ~/.amplience/workforce/backups location
       --dry-run                       Preview the changes without applying them
       --log-file=<value>              (required) Append the action log to this file, in addition to writing it to stderr
       --profile=<value>               Profile to use instead of the default profile
@@ -128,7 +133,8 @@ GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  Import tones of voice from a .json or .jsonl file into the hub assigned to the default profile
+  Import tones of voice from a .json or .jsonl file into the hub assigned to the default profile. See
+  docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.
 
 EXAMPLES
   $ workforce tones import --file ./export.jsonl

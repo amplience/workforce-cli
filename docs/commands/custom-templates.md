@@ -77,7 +77,7 @@ _See code: [src/commands/custom-templates/delete/index.ts](https://github.com/am
 
 ## `workforce custom-templates export`
 
-Export all hub-specific custom templates on the hub assigned to the default profile. Pass --with-dependencies to also export the AI models each template depends on.
+Export all hub-specific custom templates on the hub assigned to the default profile. Pass --with-dependencies to also export the AI models each template depends on. See docs/paradigms/import-export.md for details.
 
 ```
 USAGE
@@ -97,7 +97,7 @@ GLOBAL FLAGS
 
 DESCRIPTION
   Export all hub-specific custom templates on the hub assigned to the default profile. Pass --with-dependencies to also
-  export the AI models each template depends on.
+  export the AI models each template depends on. See docs/paradigms/import-export.md for details.
 
 EXAMPLES
   $ workforce custom-templates export
@@ -140,17 +140,21 @@ _See code: [src/commands/custom-templates/get/index.ts](https://github.com/ampli
 
 ## `workforce custom-templates import`
 
-Import custom templates from a .json or .jsonl file into the hub assigned to the default profile. Pass --with-dependencies to also import the AI models each template depends on.
+Import custom templates from a .json or .jsonl file into the hub assigned to the default profile. Pass --with-dependencies to also import the AI models each template depends on. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.
 
 ```
 USAGE
-  $ workforce custom-templates import --log-file <value> [--json] [--verbose] [--profile <value>] [--dry-run] [-F <value>]
-    [-f] [--secrets-file <value>] [--substitutions-file <value>] [--substitutions-output <value>] [--dependencies-dir
-    <value>] [--with-dependencies]
+  $ workforce custom-templates import --log-file <value> [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir
+    <value>] [--dry-run] [-F <value>] [-f] [--secrets-file <value>] [--substitutions-file <value>]
+    [--substitutions-output <value>] [--dependencies-dir <value>] [--with-dependencies]
 
 FLAGS
   -F, --file=<value>                  Path to a .json or .jsonl file, or the raw file contents, to import
   -f, --force                         Skip the confirmation prompt
+      --[no-]backup                   Back up the entities this import would overwrite, and record every applied change,
+                                      before importing
+      --backup-dir=<value>            Directory to write the backup to, instead of the default
+                                      ~/.amplience/workforce/backups location
       --dependencies-dir=<value>      Directory to read custom template dependencies from (required with
                                       --with-dependencies)
       --dry-run                       Preview the changes without applying them
@@ -169,7 +173,8 @@ GLOBAL FLAGS
 
 DESCRIPTION
   Import custom templates from a .json or .jsonl file into the hub assigned to the default profile. Pass
-  --with-dependencies to also import the AI models each template depends on.
+  --with-dependencies to also import the AI models each template depends on. See docs/paradigms/import-export.md and
+  docs/paradigms/substitutions.md for details.
 
 EXAMPLES
   $ workforce custom-templates import --file ./export.jsonl

@@ -1,7 +1,7 @@
 `workforce profiles`
 ====================
 
-Manage profiles that store credentials for CLI use
+Manage profiles that store credentials for CLI use — see docs/paradigms/profiles.md
 
 * [`workforce profiles add`](#workforce-profiles-add)
 * [`workforce profiles list`](#workforce-profiles-list)

@@ -9,7 +9,7 @@ import {buildImporter} from '../../shared/import-transports.service.js'
 
 export default class FlowsImport extends ImportBaseCommand<typeof FlowsImport> {
   static description =
-    'Import content flows from a .json or .jsonl file into the hub assigned to the default profile. Pass --with-dependencies to also import the entities each flow depends on.'
+    'Import content flows from a .json or .jsonl file into the hub assigned to the default profile. Pass --with-dependencies to also import the entities each flow depends on. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl --log-file ./import.log`,

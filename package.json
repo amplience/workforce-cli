@@ -87,7 +87,7 @@
         "description": "Inspect content flows and their runs"
       },
       "profiles": {
-        "description": "Manage profiles that store credentials for CLI use"
+        "description": "Manage profiles that store credentials for CLI use — see docs/paradigms/profiles.md"
       },
       "tones": {
         "description": "Manage tones of voice"

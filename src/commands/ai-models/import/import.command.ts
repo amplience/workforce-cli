@@ -5,7 +5,7 @@ import {buildImporter} from '../../shared/import-transports.service.js'
 
 export default class AIModelsImport extends ImportBaseCommand<typeof AIModelsImport> {
   static description =
-    'Import AI model configurations into the hub assigned to the default profile. Only the enabled state of each model is applied; models are never created or removed.'
+    'Import AI model configurations into the hub assigned to the default profile. Only the enabled state of each model is applied; models are never created or removed. See docs/paradigms/import-export.md for details.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --file ./models.jsonl`,

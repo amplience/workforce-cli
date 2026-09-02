@@ -75,7 +75,7 @@ _See code: [src/commands/brands/delete/index.ts](https://github.com/amplience/wo
 
 ## `workforce brands export`
 
-Export all brands on the hub assigned to the default profile. Pass --with-dependencies to also export the tones of voice each brand depends on.
+Export all brands on the hub assigned to the default profile. Pass --with-dependencies to also export the tones of voice each brand depends on. See docs/paradigms/import-export.md for details.
 
 ```
 USAGE
@@ -95,7 +95,7 @@ GLOBAL FLAGS
 
 DESCRIPTION
   Export all brands on the hub assigned to the default profile. Pass --with-dependencies to also export the tones of
-  voice each brand depends on.
+  voice each brand depends on. See docs/paradigms/import-export.md for details.
 
 EXAMPLES
   $ workforce brands export
@@ -111,17 +111,21 @@ _See code: [src/commands/brands/export/index.ts](https://github.com/amplience/wo
 
 ## `workforce brands import`
 
-Import brands from a .json or .jsonl file into the hub assigned to the default profile. Pass --with-dependencies to also import the tones of voice each brand depends on.
+Import brands from a .json or .jsonl file into the hub assigned to the default profile. Pass --with-dependencies to also import the tones of voice each brand depends on. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.
 
 ```
 USAGE
-  $ workforce brands import --log-file <value> [--json] [--verbose] [--profile <value>] [--dry-run] [-F <value>]
-    [-f] [--secrets-file <value>] [--substitutions-file <value>] [--substitutions-output <value>] [--dependencies-dir
-    <value>] [--with-dependencies]
+  $ workforce brands import --log-file <value> [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir
+    <value>] [--dry-run] [-F <value>] [-f] [--secrets-file <value>] [--substitutions-file <value>]
+    [--substitutions-output <value>] [--dependencies-dir <value>] [--with-dependencies]
 
 FLAGS
   -F, --file=<value>                  Path to a .json or .jsonl file, or the raw file contents, to import
   -f, --force                         Skip the confirmation prompt
+      --[no-]backup                   Back up the entities this import would overwrite, and record every applied change,
+                                      before importing
+      --backup-dir=<value>            Directory to write the backup to, instead of the default
+                                      ~/.amplience/workforce/backups location
       --dependencies-dir=<value>      Directory to read brand dependencies from (required with --with-dependencies)
       --dry-run                       Preview the changes without applying them
       --log-file=<value>              (required) Append the action log to this file, in addition to writing it to stderr
@@ -139,7 +143,8 @@ GLOBAL FLAGS
 
 DESCRIPTION
   Import brands from a .json or .jsonl file into the hub assigned to the default profile. Pass --with-dependencies to
-  also import the tones of voice each brand depends on.
+  also import the tones of voice each brand depends on. See docs/paradigms/import-export.md and
+  docs/paradigms/substitutions.md for details.
 
 EXAMPLES
   $ workforce brands import --file ./export.jsonl

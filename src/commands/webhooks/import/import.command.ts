@@ -4,7 +4,8 @@ import {ImportBaseCommand, importFlags} from '../../../base-commands/import-base
 import {buildImporter} from '../../shared/import-transports.service.js'
 
 export default class WebhooksImport extends ImportBaseCommand<typeof WebhooksImport> {
-  static description = 'Import webhooks from a .json or .jsonl file into the hub assigned to the default profile'
+  static description =
+    'Import webhooks from a .json or .jsonl file into the hub assigned to the default profile. See docs/paradigms/import-export.md, docs/paradigms/secrets.md and docs/paradigms/substitutions.md for details.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl --log-file ./import.log`,

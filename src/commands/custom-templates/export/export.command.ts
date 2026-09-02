@@ -9,7 +9,7 @@ import {fetchCustomTemplatesForExport} from './export.service.js'
 
 export default class CustomTemplatesExport extends ExportBaseCommand<typeof CustomTemplatesExport> {
   static description =
-    'Export all hub-specific custom templates on the hub assigned to the default profile. Pass --with-dependencies to also export the AI models each template depends on.'
+    'Export all hub-specific custom templates on the hub assigned to the default profile. Pass --with-dependencies to also export the AI models each template depends on. See docs/paradigms/import-export.md for details.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %>`,

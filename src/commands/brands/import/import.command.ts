@@ -7,7 +7,7 @@ import {buildImporter} from '../../shared/import-transports.service.js'
 
 export default class BrandsImport extends ImportBaseCommand<typeof BrandsImport> {
   static description =
-    'Import brands from a .json or .jsonl file into the hub assigned to the default profile. Pass --with-dependencies to also import the tones of voice each brand depends on.'
+    'Import brands from a .json or .jsonl file into the hub assigned to the default profile. Pass --with-dependencies to also import the tones of voice each brand depends on. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl`,

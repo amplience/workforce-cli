@@ -99,16 +99,21 @@ _See code: [src/commands/ai-models/export/index.ts](https://github.com/amplience
 
 ## `workforce ai-models import`
 
-Import AI model configurations into the hub assigned to the default profile. Only the enabled state of each model is applied; models are never created or removed.
+Import AI model configurations into the hub assigned to the default profile. Only the enabled state of each model is applied; models are never created or removed. See docs/paradigms/import-export.md for details.
 
 ```
 USAGE
-  $ workforce ai-models import --log-file <value> [--json] [--verbose] [--profile <value>] [--dry-run] [-F <value>]
-    [-f] [--secrets-file <value>] [--substitutions-file <value>] [--substitutions-output <value>]
+  $ workforce ai-models import --log-file <value> [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir
+    <value>] [--dry-run] [-F <value>] [-f] [--secrets-file <value>] [--substitutions-file <value>]
+    [--substitutions-output <value>]
 
 FLAGS
   -F, --file=<value>                  Path to a .json or .jsonl file, or the raw file contents, to import
   -f, --force                         Skip the confirmation prompt
+      --[no-]backup                   Back up the entities this import would overwrite, and record every applied change,
+                                      before importing
+      --backup-dir=<value>            Directory to write the backup to, instead of the default
+                                      ~/.amplience/workforce/backups location
       --dry-run                       Preview the changes without applying them
       --log-file=<value>              (required) Append the action log to this file, in addition to writing it to stderr
       --profile=<value>               Profile to use instead of the default profile
@@ -124,7 +129,7 @@ GLOBAL FLAGS
 
 DESCRIPTION
   Import AI model configurations into the hub assigned to the default profile. Only the enabled state of each model is
-  applied; models are never created or removed.
+  applied; models are never created or removed. See docs/paradigms/import-export.md for details.
 
 EXAMPLES
   $ workforce ai-models import --file ./models.jsonl

@@ -75,7 +75,7 @@ _See code: [src/commands/flows/delete/index.ts](https://github.com/amplience/wor
 
 ## `workforce flows export`
 
-Export all content flows on the hub assigned to the default profile. Pass --with-dependencies to also export the entities each flow depends on.
+Export all content flows on the hub assigned to the default profile. Pass --with-dependencies to also export the entities each flow depends on. See docs/paradigms/import-export.md for details.
 
 ```
 USAGE
@@ -96,7 +96,7 @@ GLOBAL FLAGS
 
 DESCRIPTION
   Export all content flows on the hub assigned to the default profile. Pass --with-dependencies to also export the
-  entities each flow depends on.
+  entities each flow depends on. See docs/paradigms/import-export.md for details.
 
 EXAMPLES
   $ workforce flows export
@@ -141,17 +141,21 @@ _See code: [src/commands/flows/get/index.ts](https://github.com/amplience/workfo
 
 ## `workforce flows import`
 
-Import content flows from a .json or .jsonl file into the hub assigned to the default profile. Pass --with-dependencies to also import the entities each flow depends on.
+Import content flows from a .json or .jsonl file into the hub assigned to the default profile. Pass --with-dependencies to also import the entities each flow depends on. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.
 
 ```
 USAGE
-  $ workforce flows import --log-file <value> [--json] [--verbose] [--profile <value>] [--dry-run] [-F <value>]
-    [-f] [--secrets-file <value>] [--substitutions-file <value>] [--substitutions-output <value>] [--dependencies-dir
-    <value>] [--with-dependencies]
+  $ workforce flows import --log-file <value> [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir
+    <value>] [--dry-run] [-F <value>] [-f] [--secrets-file <value>] [--substitutions-file <value>]
+    [--substitutions-output <value>] [--dependencies-dir <value>] [--with-dependencies]
 
 FLAGS
   -F, --file=<value>                  Path to a .json or .jsonl file, or the raw file contents, to import
   -f, --force                         Skip the confirmation prompt
+      --[no-]backup                   Back up the entities this import would overwrite, and record every applied change,
+                                      before importing
+      --backup-dir=<value>            Directory to write the backup to, instead of the default
+                                      ~/.amplience/workforce/backups location
       --dependencies-dir=<value>      Directory to read flow dependencies from (required with --with-dependencies)
       --dry-run                       Preview the changes without applying them
       --log-file=<value>              (required) Append the action log to this file, in addition to writing it to stderr
@@ -169,7 +173,8 @@ GLOBAL FLAGS
 
 DESCRIPTION
   Import content flows from a .json or .jsonl file into the hub assigned to the default profile. Pass
-  --with-dependencies to also import the entities each flow depends on.
+  --with-dependencies to also import the entities each flow depends on. See docs/paradigms/import-export.md and
+  docs/paradigms/substitutions.md for details.
 
 EXAMPLES
   $ workforce flows import --file ./export.jsonl --log-file ./import.log
