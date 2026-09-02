@@ -423,7 +423,7 @@ describe('ImportBaseCommand secrets handling', () => {
       readFileMock.mockResolvedValue(JSON.stringify({substitutions: [{from: 'old-hub', to: 'new-hub'}]}))
       confirmMock.mockResolvedValue(false)
 
-      const {error} = await captureOutput(async () =>
+      const {stderr} = await captureOutput(async () =>
         TestImportCommand.run([
           '--file',
           JSON.stringify([{label: 'old-hub'}, {label: 'old-hub'}]),
@@ -434,7 +434,7 @@ describe('ImportBaseCommand secrets handling', () => {
         ]),
       )
 
-      expect(error?.message).to.contain('Aborted')
+      expect(stderr).to.contain('Aborted')
     })
 
     it('logs a remaining substitution value from a dependency file', async () => {

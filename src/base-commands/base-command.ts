@@ -10,6 +10,9 @@ import {describeRateLimitWait, setRateLimitListener} from '../lib/rate-limiter.j
 
 const ISSUES_URL = 'https://github.com/amplience/workforce-cli/issues'
 
+/** Exit code used for deliberate user aborts (declining a confirmation, Ctrl-C at a prompt). */
+const ABORT_EXIT_CODE = 130
+
 export type CommandFlags<T extends typeof Command> = Interfaces.InferredFlags<
   (typeof BaseCommand)['baseFlags'] & T['flags']
 >
@@ -64,13 +67,19 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
    */
   protected abort(message = 'Aborted'): never {
     this.logToStderr(message)
-    this.exit(130)
+    this.exit(ABORT_EXIT_CODE)
   }
 
   protected async catch(err: Error & {exitCode?: number}): Promise<unknown> {
     // Ctrl-C while answering a prompt: exit quietly rather than reporting it as a crash.
     if (isExitPromptError(err)) {
       return this.abort()
+    }
+
+    // A deliberate abort (e.g. declining a confirmation prompt) raised via `abort()`
+    // — already told the user, nothing unexpected to report.
+    if (isAbortError(err)) {
+      return super.catch(err)
     }
 
     // A CLIError is one we raised deliberately via `this.error()`; it already
@@ -452,6 +461,11 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
  */
 function isCliError(err: unknown): boolean {
   return err instanceof Error && 'oclif' in err
+}
+
+/** Whether the error is the `ExitError` thrown by `abort()`, as opposed to any other CLIError. */
+function isAbortError(err: unknown): boolean {
+  return isCliError(err) && (err as Error & {oclif?: {exit?: number}}).oclif?.exit === ABORT_EXIT_CODE
 }
 
 /**
