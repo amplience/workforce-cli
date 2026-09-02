@@ -19,6 +19,7 @@ export class Spinner {
   private countdownTimer?: NodeJS.Timeout
   private frameIndex = 0
   private message: string
+  private stopped = true
   private timer?: NodeJS.Timeout
 
   constructor(message: string) {
@@ -68,6 +69,7 @@ export class Spinner {
    */
   fail(finalMessage?: string): void {
     this.pause()
+    this.stopped = true
 
     if (finalMessage) {
       process.stderr.write(`✗ ${finalMessage}\n`)
@@ -80,7 +82,7 @@ export class Spinner {
    * spinner. On a non-TTY: just prints the message.
    */
   persist(message: string): void {
-    if (this.isLive()) {
+    if (this.isLive() && !this.stopped) {
       this.pause()
       process.stderr.write(`${message}\n`)
       this.render()
@@ -95,6 +97,7 @@ export class Spinner {
    * On a TTY the spinner animates; on a non-TTY the initial message is printed.
    */
   start(): this {
+    this.stopped = false
     if (this.isLive()) {
       this.render()
       this.timer = setInterval(() => this.render(), INTERVAL_MS)
@@ -110,6 +113,7 @@ export class Spinner {
    */
   stop(finalMessage?: string): void {
     this.pause()
+    this.stopped = true
 
     if (finalMessage) {
       process.stderr.write(`${finalMessage}\n`)

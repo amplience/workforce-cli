@@ -65,6 +65,29 @@ function mockFetch(): ReturnType<typeof vi.fn> {
       }
     }
 
+    // The pre-import backup snapshots the existing flow by id before it is overwritten.
+    if (query.includes('GetContentFlow')) {
+      return {
+        json: async () => ({
+          data: {
+            node: {
+              createdDate: '2026-01-01T00:00:00.000Z',
+              description: 'Existing description',
+              flow: '{"nodes":[]}',
+              id: existingFlowId,
+              label: 'Existing label',
+              lastRunDate: null,
+              status: 'ACTIVE',
+              updatedDate: '2026-01-01T00:00:00.000Z',
+            },
+          },
+        }),
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+      }
+    }
+
     if (query.includes('UpdateContentFlow')) {
       return {
         json: async () => ({data: {updateContentFlow: {id: existingFlowId}}}),
@@ -319,6 +342,7 @@ describe('flows import', () => {
         '--log-file',
         logFile,
         '--force',
+        '--no-backup',
       ]),
     )
 
@@ -338,5 +362,45 @@ describe('flows import', () => {
     `)
     expect(contents).toContain('Updated flow "Existing label"')
     expect(contents).toContain('Created flow "New label"')
+  })
+
+  it('backs up the flow it overwrites and reports the backup location, by default', async () => {
+    setProfile()
+    mockFetch()
+
+    const {stdout} = await captureOutput(async () =>
+      FlowsImport.run(['--file', './export.jsonl', '--force', '--log-file', path.join(logDir, 'import.log')]),
+    )
+
+    expect(stdout).toContain('Overwritten entities have been backed up to')
+  })
+
+  it('skips the backup entirely with --no-backup', async () => {
+    setProfile()
+    mockFetch()
+
+    const {stdout} = await captureOutput(async () =>
+      FlowsImport.run([
+        '--file',
+        './export.jsonl',
+        '--force',
+        '--no-backup',
+        '--log-file',
+        path.join(logDir, 'import.log'),
+      ]),
+    )
+
+    expect(stdout).not.toContain('Backed up entities')
+  })
+
+  it('takes no backup during a --dry-run preview', async () => {
+    setProfile()
+    mockFetch()
+
+    const {stdout} = await captureOutput(async () =>
+      FlowsImport.run(['--file', './export.jsonl', '--dry-run', '--log-file', path.join(logDir, 'import.log')]),
+    )
+
+    expect(stdout).not.toContain('Backed up entities')
   })
 })

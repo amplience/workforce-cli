@@ -271,6 +271,78 @@ Wires importers together with existing services:
   - Returns stages in dependency order (dependencies before dependants)
   - Handles global extension ids (extensions other hubs own, not to be created)
 
+## Backups (pre-import snapshot + journal)
+
+Every import command backs up, by default, the existing entities it is about to overwrite, plus an
+append-only journal of every operation actually applied. This is on by default (`--backup`/`--no-backup`,
+`--backup-dir`) and is threaded through `ImportBaseCommand`, not duplicated per command.
+
+### src/lib/import/plan.ts
+
+`planOverwrites(def, items, index, importAmbiguous)` — a pure, read-only pass over the same
+`ImporterDefinition`/index/ambiguity-set the engine uses, returning the existing entities whose decision would
+be `update`. It shares `decideFor()` (extracted from `engine.ts`'s `resolveOutcome`) with the real import path,
+so planning and applying can never disagree about what will be overwritten.
+
+`orchestrate()` calls this once per stage via an `onStagePlanned(kind, overwritten)` hook, fired after a
+stage's existing-entity index is loaded but before any of its items are applied — so a caller that snapshots
+those entities and throws on failure aborts before that stage mutates anything. (Earlier stages in the same
+run have already been applied by that point, which is why the backup happens per-stage rather than once
+up front: a later stage's existing-entity index depends on ids remapped by earlier stages, e.g.
+extension-release lookups are scoped by the target-hub's already-created parent extension.)
+
+### src/lib/backup/ - Snapshot + journal primitives
+
+1. **backup-dir.ts** - Path helpers
+   - `getBackupRoot()` - `~/.amplience/workforce/backups`
+   - `buildBackupDir(root, profile, commandId, now)` - one timestamped directory per run
+
+2. **journal.ts** - `RunJournal`
+   - Append-only `journal.jsonl`, one line per applied operation (`created`/`updated`/`skipped`/`failed`),
+     in the order it happened, flushed as each item completes
+   - `updated` entries carry a `previous: {file, id}` pointer into that run's snapshot files
+   - `RunJournal.disabled()` is a no-op null object for `--dry-run` / `--no-backup`
+   - This is the contract a future `revert` command will replay in reverse: delete what was created,
+     restore each update's `previous` snapshot
+
+3. **manifest.ts** - `manifest.json`
+   - One JSON file per run: profile, hub, redacted argv, per-kind snapshot counts, and the exact
+     command to restore from the backup
+   - Versioned (`MANIFEST_VERSION`) so a future consumer can reject an incompatible shape
+
+4. **import-record.ts** - `ImportRecord`
+   - The single object threaded through `ImportBaseCommand`: owns the run's backup directory, its
+     accumulated snapshot collection (merged across every `snapshot()` call so a kind snapshotted from more
+     than one stage is never clobbered by a narrower, later write), and the journal
+   - `snapshot(kind, entities)` re-fetches the _current_ server state of the given existing entities (via a
+     `Snapshotter`, not the import transport's `list()`, which is import-shaped and sometimes has no by-id
+     fetch) and writes them into the same per-kind `<dependencies-dir>` layout `dependency-writer.ts` produces
+   - `record(kind, outcome)` appends to the journal
+   - `finish()` writes `manifest.json`, closes the journal, and returns a summary (including the restore
+     command and hint lines) — `undefined` when disabled
+   - `ImportRecord.disabled()` / `ImportRecord.open(options)` mirror the dry-run/no-op pattern used
+     elsewhere in this codebase (e.g. `RunJournal`, `FileLogger`)
+
+### src/commands/shared/backup.service.ts
+
+`createSnapshotter(token, hubId)` wraps `createResolvers()` (the same per-kind resolvers export dependency
+resolution uses) but, unlike `resolveDependencies()`, never follows transitive references — the entities about
+to be overwritten are already fully known, so only those need capturing.
+
+### Wiring in `ImportBaseCommand`
+
+- `importParsed()` — after building its existing-entity index, calls `planOverwrites()` +
+  `record.snapshot()` before the mutate loop, and calls `record.record()` from its existing per-item
+  `onResult` hook.
+- `importWithDependencies()` — opens one `ImportRecord` for the whole run, passes `record.snapshot` as
+  `orchestrate()`'s `onStagePlanned`, records outcomes from `orchestrate()`'s `onResult`, then passes the
+  same record into its trailing `importParsed()` call so the main entities land in the same backup directory
+  and journal as their dependencies.
+- Both entry points print the run's restore hint (if anything was backed up) after the summary.
+
+A failure opening the backup directory (e.g. a non-empty `--backup-dir`) throws before `ImportRecord.open()`
+returns, so it is never possible to import without a backup unless `--no-backup` was explicitly passed.
+
 ## Core Export Infrastructure
 
 ### src/lib/export.ts

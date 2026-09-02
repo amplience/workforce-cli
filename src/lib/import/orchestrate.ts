@@ -9,6 +9,7 @@ import {describeRateLimitWait, setRateLimitListener} from '../rate-limiter.js'
 import {emptyCounts} from './counts.js'
 import {buildExistingIndex, findAmbiguousImportKeys, importItem} from './engine.js'
 import {isUnresolvedId} from './id-map.js'
+import {planOverwrites, planReuses} from './plan.js'
 import {forEachWithProgress} from './progress-loop.js'
 import {rewriteReferences} from './rewrite-references.js'
 
@@ -38,10 +39,19 @@ export type OrchestrateOptions = {
   dryRun: boolean
   /** Called after each item resolves, e.g. to log or persist a result line. */
   onResult?: (kind: string, outcome: ImportOutcome, spinner: Spinner) => void
-  /** Called once per stage, after all its items have been processed. */
-  onStageEnd?: (kind: string, total: number) => void
-  /** Called once per stage, before its items are processed. */
-  onStageStart?: (kind: string, total: number) => void
+  /** Called once per stage, after all its items have been processed and its spinner has stopped. */
+  onStageEnd?: (kind: string, total: number, counts: ImportActionCounts) => void
+  /**
+   * Called once per stage with the existing entities it would overwrite or
+   * reuse as-is, after the stage's existing-entity index is built but before
+   * any of its items are applied. Awaited before the stage mutates, so a
+   * caller that snapshots these entities (e.g. for a pre-import backup) and
+   * throws on failure aborts the run before this stage's entities are touched
+   * — earlier stages have already been applied by this point, though.
+   */
+  onStagePlanned?: (kind: string, existingEntities: Array<{id: string}>, spinner: Spinner) => Promise<void>
+  /** Called once per stage, before its items are processed, with the stage's spinner. */
+  onStageStart?: (kind: string, total: number, spinner: Spinner) => void
 }
 
 /**
@@ -67,16 +77,26 @@ export async function orchestrate(stages: Stage[], options: OrchestrateOptions):
     const importAmbiguous = findAmbiguousImportKeys(items, def.matchKey, def.sourceId)
     const counts = emptyCounts()
 
-    options.onStageStart?.(def.kind, items.length)
-
     // One spinner spans loadIndex and item processing so a rate-limit wait during
     // either phase is still shown, instead of the terminal going silent.
-    const spinner = new Spinner('').start()
+    const spinner = new Spinner(`Importing ${items.length} ${def.kind}(s)`).start()
     const previousListener = setRateLimitListener((wait) => spinner.countdown(wait.waitMs, describeRateLimitWait(wait)))
     let outcomes: ImportOutcome[]
     try {
+      options.onStageStart?.(def.kind, items.length, spinner)
+
       // eslint-disable-next-line no-await-in-loop
       const index = await loadIndex(def, items)
+
+      // A reused entity (e.g. a globally-managed custom template) is never overwritten,
+      // but a restore built from this stage's snapshot still needs it on record, or a
+      // reference to it is reported as an unresolved dependency during that restore.
+      // eslint-disable-next-line no-await-in-loop
+      await options.onStagePlanned?.(
+        def.kind,
+        [...planOverwrites(def, items, index, importAmbiguous), ...planReuses(def, items, index, importAmbiguous)],
+        spinner,
+      )
 
       // eslint-disable-next-line no-await-in-loop
       outcomes = await forEachWithProgress<unknown, ImportOutcome>(items, {
@@ -91,7 +111,7 @@ export async function orchestrate(stages: Stage[], options: OrchestrateOptions):
       setRateLimitListener(previousListener)
     }
 
-    options.onStageEnd?.(def.kind, items.length)
+    options.onStageEnd?.(def.kind, items.length, counts)
 
     for (const outcome of outcomes) {
       if (outcome.sourceId !== undefined) {

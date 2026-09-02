@@ -2,8 +2,8 @@ import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 
 import type {EntityKind, EntityRef} from '../../lib/dependencies/entity-kinds.js'
+import type {ContentTransform} from '../../lib/import/content-transform.js'
 import type {Stage} from '../../lib/import/orchestrate.js'
-import type {Mapping, MappingApplyResult} from '../../lib/import/substitution-files.js'
 import type {AIModel} from '../../types/ai-models.js'
 import type {Flow} from '../../types/flows.js'
 
@@ -24,8 +24,6 @@ import {createToneImporter, toToneItem} from '../../lib/import/importers/tone.js
 import {createWebhookImporter, toWebhookItem} from '../../lib/import/importers/webhook.js'
 import {parseImportFile} from '../../lib/import/parse-import-file.js'
 import {pruneDependencyStages} from '../../lib/import/prune-dependencies.js'
-import {applyAndReport, findRemainingMappings} from '../../lib/import/substitution-files.js'
-import {findSecretPlaceholders} from '../../lib/secret-placeholder.js'
 import {
   disableContentGenerationModel,
   enableContentGenerationModel,
@@ -357,22 +355,18 @@ const STAGE_ORDER: EntityKind[] = [
  * contributes no stage. Pruning always applies: dependencies in the directory
  * that the imported flows do not use are never imported.
  *
- * `substitutions` are applied first to each dependency file's raw contents
- * (mirroring the main import file's order); `onSubstitutedContents` (if given) is
- * then called with the result, before `secrets` are applied on top.
- * `onApplyReplacements` is called once per replacement pass so the caller can
- * warn about unresolved or unused mappings.
+ * When given, `transformContents` is applied to each dependency file's raw
+ * contents before it is parsed — the same transform the caller applies to the
+ * main import file, so a feature (e.g. secrets, substitutions) behaves
+ * identically regardless of which file it sees.
  */
 export async function buildDependencyStages(
   token: string,
   hubId: string,
   dir: string,
   options: {
-    onApplyReplacements?: (result: MappingApplyResult, filePath: string, type: 'secrets' | 'substitutions') => void
-    onSubstitutedContents?: (contents: string, kind: EntityKind, extension: 'json' | 'jsonl') => Promise<void> | void
-    secrets?: Mapping[]
     seeds: EntityRef[]
-    substitutions?: Mapping[]
+    transformContents?: ContentTransform
   },
 ): Promise<Stage[]> {
   const globalExtensionIds = await computeGlobalExtensionIds(dir)
@@ -387,24 +381,13 @@ export async function buildDependencyStages(
     }
 
     const filePath = join(dir, ENTITY_FILE_BASENAME[kind])
-    let {contents} = file
-
-    if (options.substitutions) {
-      const {substitutions} = options
-      const applyResult = applyAndReport(contents, substitutions, findRemainingMappings)
-      contents = applyResult.result
-      if (options.onApplyReplacements) options.onApplyReplacements(applyResult, filePath, 'substitutions')
-    }
-
     // eslint-disable-next-line no-await-in-loop
-    await options.onSubstitutedContents?.(contents, kind, file.extension)
-
-    if (options.secrets) {
-      const {secrets} = options
-      const applyResult = applyAndReport(contents, secrets, findSecretPlaceholders)
-      contents = applyResult.result
-      if (options.onApplyReplacements) options.onApplyReplacements(applyResult, filePath, 'secrets')
-    }
+    const transformed = await options.transformContents?.(file.contents, {
+      entityKind: kind,
+      extension: file.extension,
+      path: filePath,
+    })
+    const contents = transformed ?? file.contents
 
     const items = importer.parse(contents)
     stages.push({def: importer as unknown as Stage['def'], items: items as unknown[]})

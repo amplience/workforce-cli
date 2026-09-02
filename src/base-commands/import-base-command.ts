@@ -2,38 +2,46 @@ import {Command, Flags} from '@oclif/core'
 import {readFile, writeFile} from 'node:fs/promises'
 import {basename, join} from 'node:path'
 
-import type {EntityRef} from '../lib/dependencies/entity-kinds.js'
+import type {ImportRecordSummary} from '../lib/backup/import-record.js'
+import type {EntityKind, EntityRef} from '../lib/dependencies/entity-kinds.js'
+import type {ContentSource, ContentTransform, ReplacementTracker} from '../lib/import/content-transform.js'
 import type {IdMap} from '../lib/import/id-map.js'
-import type {ImporterDefinition, ImportOutcome} from '../lib/import/importer.js'
+import type {ExistingIndex, ImporterDefinition, ImportOutcome} from '../lib/import/importer.js'
 import type {Mapping} from '../lib/import/substitution-files.js'
 import type {ImportActionCounts} from '../types/import.js'
 
+import {createSnapshotter} from '../commands/shared/backup.service.js'
 import {buildDependencyStages} from '../commands/shared/import-transports.service.js'
+import {ImportRecord} from '../lib/backup/import-record.js'
 import {prepareOutputDir} from '../lib/dependencies/dependency-writer.js'
 import {ENTITY_FILE_BASENAME} from '../lib/dependencies/entity-kinds.js'
 import {collectReferences} from '../lib/dependencies/extract-references.js'
-import {FileLogger} from '../lib/file-logger.js'
-import {emitActionLog} from '../lib/import/action-log.js'
+import {redactArgv} from '../lib/error-report.js'
+import {createMappingTransform, createReplacementTracker} from '../lib/import/content-transform.js'
 import {countsLine, emptyCounts} from '../lib/import/counts.js'
 import {buildExistingIndex, findAmbiguousImportKeys, importItem} from '../lib/import/engine.js'
 import {unresolvedId} from '../lib/import/id-map.js'
 import {orchestrate} from '../lib/import/orchestrate.js'
+import {planOverwrites, planReuses} from '../lib/import/plan.js'
 import {forEachWithProgress} from '../lib/import/progress-loop.js'
+import {ImportReporter} from '../lib/import/reporter.js'
 import {rewriteItemReferences} from '../lib/import/rewrite-references.js'
-import {
-  applyAndReport,
-  findRemainingMappings,
-  findUnusedMappings,
-  parseSecretsFile,
-  parseSubstitutionsFile,
-} from '../lib/import/substitution-files.js'
+import {findUnusedMappings, parseSecretsFile, parseSubstitutionsFile} from '../lib/import/substitution-files.js'
+import {Spinner} from '../lib/progress.js'
 import {input} from '../lib/prompts.js'
-import {findSecretPlaceholders} from '../lib/secret-placeholder.js'
 import {renderKeyValueTable} from '../lib/table.js'
 import {BaseCommandWithProfile} from './base-command-with-profile.js'
 
 /** The flags shared by every import command. Spread into a subclass's `static flags`. */
 export const importFlags = {
+  backup: Flags.boolean({
+    allowNo: true,
+    default: true,
+    description: 'Back up the entities this import would overwrite, and record every applied change, before importing',
+  }),
+  'backup-dir': Flags.string({
+    description: 'Directory to write the backup to, instead of the default ~/.amplience/workforce/backups location',
+  }),
   'dry-run': Flags.boolean({
     description: 'Preview the changes without applying them',
     required: false,
@@ -68,6 +76,8 @@ export const importFlags = {
 }
 
 type ImportFlagValues = {
+  backup?: boolean
+  'backup-dir'?: string
   'dry-run'?: boolean
   file?: string
   force?: boolean
@@ -79,6 +89,7 @@ type ImportFlagValues = {
 
 /** A generic single-entity import summary. */
 export type GenericImportSummary = {
+  backup?: ImportRecordSummary
   counts: ImportActionCounts
   dryRun: boolean
   outcomes: ImportOutcome[]
@@ -87,40 +98,35 @@ export type GenericImportSummary = {
 
 /** A combined import summary: the entities plus any dependencies imported alongside them. */
 export type DependencyImportSummary = {
+  backup?: ImportRecordSummary
   counts: ImportActionCounts
   dependencies: Record<string, ImportActionCounts>
   dryRun: boolean
   total: number
 }
 
-export function outcomeLinePrefix(dryRun: boolean): string {
-  return dryRun ? '[dry-run] ' : ''
+/** What one mapping file replaced, left unreplaced, matched more than once, and never matched. */
+type ReplacementReport = {
+  multiple: Set<string>
+  replaced: Set<string>
+  unresolved: Set<string>
+  unused: Set<string>
 }
 
-/** Human-readable result lines for a single processed item. */
-export function formatOutcomeLines(label: string, kind: string, outcome: ImportOutcome, dryRun: boolean): string[] {
-  const prefix = outcomeLinePrefix(dryRun)
-  switch (outcome.action) {
-    case 'created': {
-      return [`${prefix}Created ${kind} "${label}"`]
-    }
+/** The per-mapping-file reports for a single import run. */
+type ReplacementReports = {
+  secrets: ReplacementReport
+  substitutions: ReplacementReport
+}
 
-    case 'failed': {
-      return [`${prefix}Failed to import ${kind} "${label}": ${outcome.error ?? 'unknown error'}`]
-    }
-
-    case 'none': {
-      return [`${prefix}Reused existing ${kind} "${label}"`]
-    }
-
-    case 'skipped': {
-      return [`${prefix}Skipped ${kind} "${label}"${outcome.reason ? ` (${outcome.reason})` : ''}`]
-    }
-
-    case 'updated': {
-      return [`${prefix}Updated ${kind} "${label}"`]
-    }
-  }
+/** The resolved input every import path starts from, before it diverges. */
+type PreparedImport<I> = {
+  items: I[]
+  secrets: Mapping[]
+  source: string
+  substitutions: Mapping[]
+  tracker: ReplacementTracker
+  transform: ContentTransform
 }
 
 /** A one-line counts summary cell for the dependency import table. */
@@ -187,14 +193,17 @@ function deriveMainFilename(source: string, entityNoun: string): string {
  * importer definition never threads `dryRun` or the run state itself.
  */
 export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCommandWithProfile<T> {
+  protected get dryRun(): boolean {
+    return (this.flags as ImportFlagValues)['dry-run'] ?? false
+  }
+
   protected async importParsed<I, E extends {id: string}, C, U>(
     def: ImporterDefinition<I, E, C, U>,
     items: I[],
-    options: {confirm?: boolean; entityNoun: string; log?: FileLogger},
+    options: {confirm?: boolean; entityNoun: string; record?: ImportRecord; reporter?: ImportReporter},
   ): Promise<GenericImportSummary> {
     const {entityNoun} = options
-    const flags = this.flags as ImportFlagValues
-    const dryRun = flags['dry-run'] ?? false
+    const {dryRun} = this
     const total = items.length
 
     const entities = await def.transport.list()
@@ -218,10 +227,14 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       }
     }
 
-    // A caller-supplied logger is shared across multiple phases (e.g. dependencies then flows) and is
+    // A caller-supplied reporter is shared across multiple phases (e.g. dependencies then flows) and is
     // the caller's responsibility to close; otherwise this call owns its own header and lifecycle.
-    const log =
-      options.log ?? FileLogger.open(flags['log-file'], `${outcomeLinePrefix(dryRun)}import ${total} ${entityNoun}(s)`)
+    const reporter = options.reporter ?? this.openReporter(`import ${total} ${entityNoun}(s)`)
+    // A caller-supplied record spans multiple phases too (dependencies then the main entities); this call
+    // only finishes (writes the manifest, closes the journal) the record it opened itself.
+    const record = options.record ?? (await this.openRecord(def.kind as EntityKind))
+    await this.snapshotOverwrites({def, importAmbiguous, index, items, record, reporter})
+
     const counts = emptyCounts()
     const ctx = {
       cache: new Map<string, ImportOutcome>(),
@@ -232,22 +245,25 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     }
 
     const outcomes = await forEachWithProgress<I, ImportOutcome>(items, {
-      label: (item) => `${outcomeLinePrefix(dryRun)}Importing ${entityNoun} "${def.label(item)}"`,
-      onResult: (outcome, item, _index, spinner) =>
-        emitActionLog({
+      label: (item) => reporter.format(`Importing ${entityNoun} "${def.label(item)}"`),
+      onResult(outcome, item, _index, spinner) {
+        record.record(def.kind, outcome)
+        reporter.outcome({
           failed: outcome.action === 'failed',
-          lines: formatOutcomeLines(def.label(item), entityNoun, outcome, dryRun),
-          log,
+          lines: reporter.outcomeLines(def.label(item), entityNoun, outcome),
           spinner,
-        }),
+        })
+      },
       process: (item) => importItem(def, item, ctx, counts),
     })
 
-    if (options.log === undefined) {
-      await log?.close()
+    if (options.reporter === undefined) {
+      await reporter.close()
     }
 
-    return {counts, dryRun, outcomes, total}
+    const backup = options.record === undefined ? await record.finish() : undefined
+
+    return {backup, counts, dryRun, outcomes, total}
   }
 
   /**
@@ -267,20 +283,13 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
   }): Promise<DependencyImportSummary> {
     const {def, dir, entityNoun} = options
     const {hubId, token} = this.profile
-    const flags = this.flags as ImportFlagValues
-    const dryRun = flags['dry-run'] ?? false
+    const {dryRun} = this
 
-    const {source, value: rawContents} = await this.resolveFlagFile('file', {
-      prompt: () => input({message: 'Path to a .json or .jsonl file to import, or the file contents'}),
-      required: true,
+    const substitutionsOutdir = await this.prepareSubstitutionsOutput()
+
+    const {items, secrets, source, substitutions, tracker, transform} = await this.prepare(def, entityNoun, {
+      onSubstituted: this.substitutionsOutputWriter(substitutionsOutdir, entityNoun),
     })
-    const substitutions = await this.resolveSubstitutions()
-    const secrets = await this.resolveSecrets()
-
-    const substitutionsResult = applyAndReport(rawContents, substitutions, findRemainingMappings)
-    const secretsResult = applyAndReport(substitutionsResult.result, secrets, findSecretPlaceholders)
-
-    const items = this.parseItems(def, secretsResult.result, source, entityNoun)
 
     if (!dryRun) {
       const confirmed = await this.confirm(
@@ -291,84 +300,26 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       }
     }
 
-    this.logToStderr(
+    const reporter = this.openReporter(`import ${items.length} ${entityNoun}(s) and dependencies from ${source}`)
+    reporter.toTerminalAndLog(
       `${dryRun ? 'Previewing import of' : 'Importing'} ${items.length} ${entityNoun}(s) and their dependencies from ${source}...`,
     )
 
-    const log = FileLogger.open(
-      flags['log-file'],
-      `${outcomeLinePrefix(dryRun)}import ${items.length} ${entityNoun}(s) and dependencies from ${source}`,
-    )
-
-    const substitutionsOutdir = await this.prepareSubstitutionsOutput()
-    if (substitutionsOutdir !== undefined) {
-      await this.writeSubstitutionOutputFile(
-        substitutionsOutdir,
-        deriveMainFilename(source, entityNoun),
-        substitutionsResult.result,
-      )
-    }
+    const record = await this.openRecord(def.kind as EntityKind)
 
     const seeds = items.flatMap(
       (item) => options.dependencyReferences?.(item) ?? collectReferences(item, def.sourceId(item)),
     )
 
-    const stages = await buildDependencyStages(token, hubId, dir, {
-      onApplyReplacements(replacements, _filePath, type) {
-        const replaced = type === 'secrets' ? secretsResult.replaced : substitutionsResult.replaced
-        const unresolved = type === 'secrets' ? secretsResult.unresolved : substitutionsResult.unresolved
-        const multiple = type === 'secrets' ? secretsResult.multiple : substitutionsResult.multiple
-        for (const from of replacements.replaced) replaced.add(from)
-        for (const placeholder of replacements.unresolved) unresolved.add(placeholder)
-        for (const from of replacements.multiple) multiple.add(from)
-      },
-      onSubstitutedContents:
-        substitutionsOutdir === undefined
-          ? undefined
-          : (contents, kind, extension) =>
-              this.writeSubstitutionOutputFile(
-                substitutionsOutdir,
-                `${ENTITY_FILE_BASENAME[kind]}.${extension}`,
-                contents,
-              ),
-      secrets,
-      seeds,
-      substitutions,
-    })
+    const stages = await buildDependencyStages(token, hubId, dir, {seeds, transformContents: transform})
 
     // A mapping is only truly unused if it matched nothing in the main file or any
-    // dependency file, so derive it here from the union of everything replaced.
-    const unusedSubstitutions = findUnusedMappings(substitutionsResult.replaced, substitutions)
-    const unusedSecrets = findUnusedMappings(secretsResult.replaced, secrets)
+    // dependency file, so derive it here now that every source has been processed.
+    const reports = this.buildReplacementReports(tracker, secrets, substitutions)
 
-    await this.confirmUnresolved(substitutionsResult.unresolved.size, 'substitution value', dryRun)
-    await this.confirmUnresolved(secretsResult.unresolved.size, 'secret placeholder', dryRun)
-    await this.confirmUnused(unusedSubstitutions.size, 'substitution value', dryRun)
-    await this.confirmUnused(unusedSecrets.size, 'secret placeholder', dryRun)
-    await this.confirmMultiple(substitutionsResult.multiple.size, 'substitution value', dryRun)
-    await this.confirmMultiple(secretsResult.multiple.size, 'secret placeholder', dryRun)
+    await this.confirmReplacementIssues(reports)
 
-    this.logReplacements(
-      log,
-      {dryRun, source, type: 'substitutions'},
-      {
-        multiple: substitutionsResult.multiple,
-        replaced: substitutionsResult.replaced,
-        unresolved: substitutionsResult.unresolved,
-        unused: unusedSubstitutions,
-      },
-    )
-
-    this.logReplacements(
-      log,
-      {dryRun, source, type: 'secrets'},
-      {
-        multiple: secretsResult.multiple,
-        replaced: secretsResult.replaced,
-        unresolved: secretsResult.unresolved,
-        unused: unusedSecrets,
-      },
-    )
+    this.logAllReplacements(reporter, source, reports)
 
     const {
       idMap,
@@ -376,17 +327,23 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       stages: stageResults,
     } = await orchestrate(stages, {
       dryRun,
-      onResult: (kind, outcome, spinner) =>
-        emitActionLog({
+      onResult(kind, outcome, spinner) {
+        record.record(kind, outcome)
+        reporter.outcome({
           failed: outcome.action === 'failed',
-          lines: formatOutcomeLines(outcome.label ?? '', kind, outcome, dryRun),
-          log,
+          lines: reporter.outcomeLines(outcome.label ?? '', kind, outcome),
           spinner,
-        }),
-      onStageStart: (kind, total) => {
-        const message = `${outcomeLinePrefix(dryRun)}Importing ${total} ${kind}(s)...`
-        this.logToStderr(message)
-        log?.write([message])
+        })
+      },
+      onStageEnd(kind, total, counts) {
+        reporter.attachSpinner()
+        reporter.toTerminalAndLog(`Imported ${total} ${kind}(s): ${countsLine(counts)}`)
+      },
+      onStagePlanned: (kind, existingEntities, spinner) =>
+        this.snapshotPlanned({existingEntities, kind, record, reporter, spinner}),
+      onStageStart(kind, total, spinner) {
+        reporter.attachSpinner(spinner)
+        reporter.toTerminalAndLog(`Importing ${total} ${kind}(s)...`)
       },
     })
 
@@ -394,17 +351,15 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       for (const outcome of stage.outcomes) {
         const label = outcome.label ?? outcome.sourceId ?? ''
         if (outcome.action === 'skipped' && outcome.reason !== undefined) {
-          this.logToStderr(`${outcomeLinePrefix(dryRun)}Skipped ${stage.kind} "${label}" - ${outcome.reason}`)
+          reporter.toTerminal(`Skipped ${stage.kind} "${label}" - ${outcome.reason}`)
         } else if (outcome.action === 'failed' && outcome.error !== undefined) {
-          this.logToStderr(`${outcomeLinePrefix(dryRun)}Failed to import ${stage.kind} "${label}" - ${outcome.error}`)
+          reporter.toTerminal(`Failed to import ${stage.kind} "${label}" - ${outcome.error}`)
         }
       }
 
       for (const ref of stage.unresolved) {
         const reason = unresolvedReason(outcomeBySourceId.get(ref.id))
-        this.logToStderr(
-          `${outcomeLinePrefix(dryRun)}Unresolved ${ref.kind} dependency "${ref.id}" in ${stage.kind} "${ref.from}" - ${reason}`,
-        )
+        reporter.toTerminal(`Unresolved ${ref.kind} dependency "${ref.id}" in ${stage.kind} "${ref.from}" - ${reason}`)
       }
     }
 
@@ -415,27 +370,34 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
         options.rewriteDependencies?.(item, idMap) ?? rewriteItemReferences(item, idMap, def.sourceId(item))
       for (const ref of unmapped) {
         const reason = unresolvedReason(outcomeBySourceId.get(ref.id))
-        this.logToStderr(
-          `${outcomeLinePrefix(dryRun)}Unresolved ${ref.kind} dependency "${ref.id}" in ${entityNoun} "${def.label(value)}" - ${reason}`,
+        reporter.toTerminal(
+          `Unresolved ${ref.kind} dependency "${ref.id}" in ${entityNoun} "${def.label(value)}" - ${reason}`,
         )
       }
 
       return value
     })
 
-    const summary = await this.importParsed(def, rewritten, {confirm: false, entityNoun, log})
+    reporter.toTerminalAndLog(`Importing ${rewritten.length} ${entityNoun}(s)...`)
 
-    await log?.close()
+    const summary = await this.importParsed(def, rewritten, {confirm: false, entityNoun, record, reporter})
+
+    reporter.toTerminalAndLog(`Imported ${summary.total} ${entityNoun}(s): ${countsLine(summary.counts)}`)
+
+    await reporter.close()
+
+    const backup = await record.finish()
 
     const dependencies: Record<string, ImportActionCounts> = {}
     for (const stage of stageResults) {
       dependencies[stage.kind] = stage.counts
     }
 
-    const result: DependencyImportSummary = {counts: summary.counts, dependencies, dryRun, total: summary.total}
+    const result: DependencyImportSummary = {backup, counts: summary.counts, dependencies, dryRun, total: summary.total}
 
     this.log('')
     this.log(renderDependencyImportSummary(entityNoun, result))
+    this.logBackupHint(backup)
 
     return result
   }
@@ -459,77 +421,53 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     entityNoun: string
   }): Promise<GenericImportSummary> {
     const {def, entityNoun} = options
-    const flags = this.flags as ImportFlagValues
-    const dryRun = flags['dry-run'] ?? false
+    const {dryRun} = this
 
-    const {source, value: rawContents} = await this.resolveFlagFile('file', {
-      prompt: () => input({message: 'Path to a .json or .jsonl file to import, or the file contents'}),
-      required: true,
+    const substitutionsOutdir = await this.prepareSubstitutionsOutput()
+
+    const {items, secrets, source, substitutions, tracker} = await this.prepare(def, entityNoun, {
+      onSubstituted: this.substitutionsOutputWriter(substitutionsOutdir, entityNoun),
     })
-
-    const substitutions = await this.resolveSubstitutions()
-    const secrets = await this.resolveSecrets()
-
-    const substitutionsResult = applyAndReport(rawContents, substitutions, findRemainingMappings)
-    const secretsResult = applyAndReport(substitutionsResult.result, secrets, findSecretPlaceholders)
-
-    const items = this.parseItems(def, secretsResult.result, source, entityNoun)
 
     this.log(`${dryRun ? 'Previewing import of' : 'Importing'} ${items.length} ${entityNoun}(s) from ${source}...`)
     this.log('')
 
-    const log = FileLogger.open(
-      flags['log-file'],
-      `${outcomeLinePrefix(dryRun)}import ${items.length} ${entityNoun}(s)`,
-    )
+    const reporter = this.openReporter(`import ${items.length} ${entityNoun}(s)`)
 
-    const substitutionsOutdir = await this.prepareSubstitutionsOutput()
-    if (substitutionsOutdir !== undefined) {
-      await this.writeSubstitutionOutputFile(
-        substitutionsOutdir,
-        deriveMainFilename(source, entityNoun),
-        substitutionsResult.result,
-      )
-    }
+    await this.confirmMultiple(tracker.substitutions.multiple.size, 'substitution value')
+    await this.confirmMultiple(tracker.secrets.multiple.size, 'secret placeholder')
 
-    await this.confirmMultiple(substitutionsResult.multiple.size, 'substitution value', dryRun)
-    await this.confirmMultiple(secretsResult.multiple.size, 'secret placeholder', dryRun)
+    this.logAllReplacements(reporter, source, this.buildReplacementReports(tracker, secrets, substitutions))
 
-    this.logReplacements(
-      log,
-      {dryRun, source, type: 'substitutions'},
-      {
-        multiple: substitutionsResult.multiple,
-        replaced: substitutionsResult.replaced,
-        unresolved: substitutionsResult.unresolved,
-        unused: substitutionsResult.unused,
-      },
-    )
+    const summary = await this.importParsed(def, items, {entityNoun, reporter})
 
-    this.logReplacements(
-      log,
-      {dryRun, source, type: 'secrets'},
-      {
-        multiple: secretsResult.multiple,
-        replaced: secretsResult.replaced,
-        unresolved: secretsResult.unresolved,
-        unused: secretsResult.unused,
-      },
-    )
-
-    const summary = await this.importParsed(def, items, {entityNoun, log})
-
-    await log?.close()
+    await reporter.close()
 
     this.log('')
-    this.log(`${outcomeLinePrefix(dryRun)}${countsLine(summary.counts)}`)
+    this.log(reporter.format(countsLine(summary.counts)))
+    this.logBackupHint(summary.backup)
 
     return summary
   }
 
+  /** Derive final `unused` mappings now that every source (main file + dependencies) has run. */
+  private buildReplacementReports(
+    tracker: ReplacementTracker,
+    secrets: Mapping[],
+    substitutions: Mapping[],
+  ): ReplacementReports {
+    return {
+      secrets: {...tracker.secrets, unused: findUnusedMappings(tracker.secrets.replaced, secrets)},
+      substitutions: {
+        ...tracker.substitutions,
+        unused: findUnusedMappings(tracker.substitutions.replaced, substitutions),
+      },
+    }
+  }
+
   /** Prompt the user to continue if any values matched more than once; errors on refusal. */
-  private async confirmMultiple(count: number, noun: string, dryRun: boolean = false): Promise<void> {
-    if (count === 0 || dryRun) return
+  private async confirmMultiple(count: number, noun: string): Promise<void> {
+    if (count === 0 || this.dryRun) return
     const confirmed = await this.confirm(
       `${count} ${noun}(s) matched more than once in the import data and will all be replaced. Continue anyway?`,
     )
@@ -538,9 +476,19 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     }
   }
 
+  /** Prompt the user to continue for each mapping file that left something unreplaced, unused or matched more than once. */
+  private async confirmReplacementIssues(reports: ReplacementReports): Promise<void> {
+    await this.confirmUnresolved(reports.secrets.unresolved.size, 'secret placeholder')
+    await this.confirmUnresolved(reports.substitutions.unresolved.size, 'substitution value')
+    await this.confirmUnused(reports.secrets.unused.size, 'secret placeholder')
+    await this.confirmUnused(reports.substitutions.unused.size, 'substitution value')
+    await this.confirmMultiple(reports.secrets.multiple.size, 'secret placeholder')
+    await this.confirmMultiple(reports.substitutions.multiple.size, 'substitution value')
+  }
+
   /** Prompt the user to continue if any values could not be replaced; errors on refusal. */
-  private async confirmUnresolved(count: number, noun: string, dryRun: boolean = false): Promise<void> {
-    if (count === 0 || dryRun) return
+  private async confirmUnresolved(count: number, noun: string): Promise<void> {
+    if (count === 0 || this.dryRun) return
     const confirmed = await this.confirm(`${count} ${noun}(s) could not be replaced. Continue anyway?`)
     if (!confirmed) {
       return this.error('Aborted', {exit: 1})
@@ -548,51 +496,96 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
   }
 
   /** Prompt the user to continue if any values could not be replaced; errors on refusal. */
-  private async confirmUnused(count: number, noun: string, dryRun: boolean = false): Promise<void> {
-    if (count === 0 || dryRun) return
+  private async confirmUnused(count: number, noun: string): Promise<void> {
+    if (count === 0 || this.dryRun) return
     const confirmed = await this.confirm(`${count} ${noun}(s) were not used. Continue anyway?`)
     if (!confirmed) {
       return this.error('Aborted', {exit: 1})
     }
   }
 
-  /** Apply secrets then substitutions to `contents` and warn about anything left unreplaced, unused or matched more than once. */
-  private logReplacements(
-    log: FileLogger | undefined,
-    options: {
-      dryRun: boolean
-      source: string
-      type: 'secrets' | 'substitutions'
-    },
-    replacements: {
-      multiple: Set<string>
-      replaced: Set<string>
-      unresolved: Set<string>
-      unused: Set<string>
-    },
-  ) {
-    const {multiple, replaced, unresolved, unused} = replacements
-    const {dryRun, source, type} = options
-    const prefix = outcomeLinePrefix(dryRun)
+  private logAllReplacements(reporter: ImportReporter, source: string, reports: ReplacementReports): void {
+    this.logReplacements(reporter, {source, type: 'secrets'}, reports.secrets)
+    this.logReplacements(reporter, {source, type: 'substitutions'}, reports.substitutions)
+  }
 
+  /** Print a backup's restore hint after the run's summary, if one was taken. */
+  private logBackupHint(backup: ImportRecordSummary | undefined): void {
+    if (backup === undefined) {
+      return
+    }
+
+    this.log('')
+    for (const line of backup.hint) {
+      this.log(line)
+    }
+  }
+
+  /** Warn about anything one mapping file left unreplaced, unused or matched more than once. */
+  private logReplacements(
+    reporter: ImportReporter,
+    options: {source: string; type: 'secrets' | 'substitutions'},
+    report: ReplacementReport,
+  ) {
+    const {multiple, replaced, unresolved, unused} = report
+    const {source, type} = options
     const noun = type === 'secrets' ? 'Secret' : 'Substitution'
 
     for (const placeholder of unresolved) {
-      this.logToStderr(`${prefix}${noun} ${placeholder} in ${source} was not replaced by --${type}-file`)
-      log?.write([`${prefix}${noun} ${placeholder} in ${source} was not replaced by --${type}-file`])
+      reporter.toTerminalAndLog(`${noun} ${placeholder} in ${source} was not replaced by --${type}-file`)
     }
 
     for (const from of unused) {
-      this.logToStderr(`${prefix}${noun} "${from}" in ${source} did not match anything`)
-      log?.write([`${prefix}${noun} "${from}" in ${source} did not match anything`])
+      reporter.toTerminalAndLog(`${noun} "${from}" in ${source} did not match anything`)
     }
 
     for (const from of multiple) {
-      this.logToStderr(`${prefix}${noun} "${from}" in ${source} matched more than once`)
-      log?.write([`${prefix}${noun} "${from}" in ${source} matched more than once`])
+      reporter.toTerminalAndLog(`${noun} "${from}" in ${source} matched more than once`)
     }
 
-    log?.write([...replaced].map((from) => `${prefix}Replaced ${noun} "${from}" in ${source}`))
+    reporter.toLog([...replaced].map((from) => `Replaced ${noun} "${from}" in ${source}`))
+  }
+
+  /**
+   * Open this run's backup: disabled for `--dry-run` and `--no-backup`, otherwise
+   * prepares the backup directory and its journal before anything is imported. A
+   * failure here (e.g. a non-empty `--backup-dir`) aborts the command, so a
+   * backup is never silently skipped.
+   */
+  private async openRecord(entityKind: EntityKind): Promise<ImportRecord> {
+    const flags = this.flags as ImportFlagValues
+    if (this.dryRun || flags.backup === false) {
+      return ImportRecord.disabled()
+    }
+
+    const {hubId, name: profile, token} = this.profile
+
+    try {
+      return await ImportRecord.open({
+        argv: redactArgv(this.argv),
+        cliVersion: this.config.version,
+        commandId: this.id ?? entityKind,
+        entityKind,
+        format: 'ndjson',
+        hubId,
+        overrideDir: flags['backup-dir'],
+        profile,
+        snapshot: createSnapshotter(token, hubId),
+      })
+    } catch (error) {
+      return this.error(
+        `Could not prepare the backup directory: ${error instanceof Error ? error.message : String(error)}. Re-run with --no-backup to import without one, or choose a different --backup-dir.`,
+      )
+    }
+  }
+
+  private openReporter(header: string): ImportReporter {
+    return ImportReporter.open({
+      header,
+      logFile: (this.flags as ImportFlagValues)['log-file'],
+      mode: this.dryRun ? 'dry-run' : 'live',
+      stderr: (message) => this.logToStderr(message),
+    })
   }
 
   private parseItems<I, E extends {id: string}, C, U>(
@@ -615,6 +608,35 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     }
 
     return items
+  }
+
+  /**
+   * Resolve `--file`, apply the mapping-file transform to its contents and parse
+   * the result — the prologue every import path shares, before they diverge on
+   * how the items are imported and reported. Returns the same `transform` so a
+   * dependency-aware import can apply it to dependency files too, accumulating
+   * into the same `tracker`. Substitutions are applied before secrets so
+   * `onSubstituted` (used for `--substitutions-output`) sees content that is
+   * substituted but not yet secret-replaced.
+   */
+  private async prepare<I, E extends {id: string}, C, U>(
+    def: ImporterDefinition<I, E, C, U>,
+    entityNoun: string,
+    options?: {onSubstituted?: (contents: string, source: ContentSource) => Promise<void> | void},
+  ): Promise<PreparedImport<I>> {
+    const {source, value: rawContents} = await this.resolveFlagFile('file', {
+      prompt: () => input({message: 'Path to a .json or .jsonl file to import, or the file contents'}),
+      required: true,
+    })
+
+    const substitutions = await this.resolveSubstitutions()
+    const secrets = await this.resolveSecrets()
+    const tracker = createReplacementTracker()
+    const transform = createMappingTransform(secrets, substitutions, tracker, options?.onSubstituted)
+
+    const items = this.parseItems(def, await transform(rawContents, {path: source}), source, entityNoun)
+
+    return {items, secrets, source, substitutions, tracker, transform}
   }
 
   /**
@@ -641,6 +663,21 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     }
 
     return outdir
+  }
+
+  /** Report what a single `ImportRecord.snapshot` call captured, or failed to. A no-op when disabled. */
+  private reportSnapshot(reporter: ImportReporter, outcome: Awaited<ReturnType<ImportRecord['snapshot']>>): void {
+    // Each written file is labelled with its own kind — a snapshot call can back up more than
+    // just the stage's own kind (e.g. a merged, previously-unreported kind growing in size).
+    for (const file of outcome.written) {
+      reporter.toTerminalAndLog(`Backed up ${file.count} ${file.kind}(s) that will be overwritten or reused`)
+    }
+
+    for (const ref of outcome.missing) {
+      reporter.toTerminalAndLog(
+        `Could not back up ${ref.kind} "${ref.id}" before overwriting it (it may already be gone)`,
+      )
+    }
   }
 
   /**
@@ -679,10 +716,81 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     return this.resolveMappingFile('substitutions-file', parseSubstitutionsFile)
   }
 
+  /** Plan and snapshot the existing entities a batch of items would overwrite or reuse, and report the outcome. */
+  private async snapshotOverwrites<I, E extends {id: string}, C, U>(options: {
+    def: ImporterDefinition<I, E, C, U>
+    importAmbiguous: Set<string>
+    index: ExistingIndex<E>
+    items: I[]
+    record: ImportRecord
+    reporter: ImportReporter
+  }): Promise<void> {
+    const {def, importAmbiguous, index, items, record, reporter} = options
+    const overwrites = planOverwrites(def, items, index, importAmbiguous)
+    const reuses = planReuses(def, items, index, importAmbiguous)
+    await this.snapshotPlanned({existingEntities: [...overwrites, ...reuses], kind: def.kind, record, reporter})
+  }
+
+  /**
+   * Snapshot the existing entities a stage is about to overwrite or reuse, showing progress on the
+   * stage's spinner (or one of its own when the caller has none) and reporting what was captured.
+   */
+  private async snapshotPlanned(options: {
+    existingEntities: Array<{id: string}>
+    kind: string
+    record: ImportRecord
+    reporter: ImportReporter
+    spinner?: Spinner
+  }): Promise<void> {
+    const {existingEntities, kind, record, reporter, spinner} = options
+    const backingUp = record.dir !== undefined && existingEntities.length > 0
+    const ownSpinner = backingUp && spinner === undefined ? new Spinner('').start() : undefined
+    const active = spinner ?? ownSpinner
+
+    reporter.attachSpinner(active)
+    if (backingUp) {
+      active?.update(`Backing up ${existingEntities.length} existing ${kind}(s)...`)
+    }
+
+    try {
+      const outcome = await record.snapshot(kind as EntityKind, existingEntities, ({index, label, ref, total}) => {
+        const percent = Math.round(((index + 1) / total) * 100)
+        const progress = `[${percent}%]`.padStart(6)
+        active?.update(`${progress} Backing up ${kind} "${label ?? ref.id}"`)
+      })
+      this.reportSnapshot(reporter, outcome)
+    } finally {
+      ownSpinner?.stop()
+      reporter.attachSpinner(spinner)
+    }
+  }
+
+  /**
+   * Build the `onSubstituted` callback passed to `prepare()`/the transform, or `undefined` when
+   * `--substitutions-output` was not set. The same callback is used for the main file (via `prepare()`)
+   * and every dependency file (via `transformContents`), naming the output file from `source`.
+   */
+  private substitutionsOutputWriter(
+    outdir: string | undefined,
+    entityNoun: string,
+  ): ((contents: string, source: ContentSource) => Promise<void>) | undefined {
+    if (outdir === undefined) {
+      return undefined
+    }
+
+    return (contents, source) => {
+      const filename =
+        source.entityKind === undefined
+          ? deriveMainFilename(source.path, entityNoun)
+          : `${ENTITY_FILE_BASENAME[source.entityKind]}.${source.extension ?? 'json'}`
+      return this.writeSubstitutionOutputFile(outdir, filename, contents)
+    }
+  }
+
   /** Write one `--substitutions-output` file and report it on stderr. */
   private async writeSubstitutionOutputFile(outdir: string, filename: string, contents: string): Promise<void> {
     const file = join(outdir, filename)
     await writeFile(file, contents, 'utf8')
-    this.logToStderr(`${outcomeLinePrefix(true)}Wrote substituted contents to ${file}`)
+    this.logToStderr(`[dry-run] Wrote substituted contents to ${file}`)
   }
 }
