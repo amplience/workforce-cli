@@ -1,10 +1,9 @@
 import {Command, Flags, type Interfaces} from '@oclif/core'
-import {readFile} from 'node:fs/promises'
 
 import {ApiError} from '../lib/api-error.js'
 import {getDefaultProfile, getProfile, type Profile} from '../lib/credentials.js'
 import {confirm} from '../lib/prompts.js'
-import {BaseCommand, ResolveFlagOptions} from './base-command.js'
+import {BaseCommand} from './base-command.js'
 
 function isInvalidHubIdError(error: unknown, hubId: string | undefined): boolean {
   return (
@@ -55,148 +54,6 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends B
     // chain) and pre-reads stdin, so only the profile needs resolving here.
     await super.init()
     this.profile = await this.resolveProfileContext()
-  }
-
-  /**
-   * Resolves a boolean flag value, optionally prompting the user for a value if the flag is not provided.
-   */
-  protected async resolveFlagBoolean(
-    flagName: string,
-    options?: ResolveFlagOptions<boolean, boolean, boolean>,
-  ): Promise<boolean> {
-    const flagValue = this.flags[flagName] as boolean | undefined
-
-    if (flagValue !== undefined) {
-      return flagValue
-    }
-
-    if (this.flags.force) {
-      return options?.default ?? true
-    }
-
-    if (options?.required) {
-      this.error(`The --${flagName} flag is required`)
-    }
-
-    if (options?.prompt) {
-      const promptValue = await options.prompt()
-      return promptValue ?? false
-    }
-
-    return options?.default ?? false
-  }
-
-  /**
-   * These are to specify the overloads for the resolveFlagFile method. The
-   * value type defaults to `string` but can be `number` for integer flags.
-   * If options.required is true, the return value will be {source: string; value: V}.
-   * If options.required is false or undefined, the return value will be {source: string; value: undefined | V}.
-   */
-  protected async resolveFlagFile<V extends number | string = string>(
-    flagName: string,
-    options: ResolveFlagOptions<V, undefined, true>,
-  ): Promise<{source: string; value: V}>
-  protected async resolveFlagFile<V extends number | string = string>(
-    flagName: string,
-    options?: ResolveFlagOptions<V, undefined, boolean>,
-  ): Promise<{source: string; value: undefined | V}>
-  /**
-   * Resolves a flag value, optionally checking if it is a path to a file and reading the file contents if so.
-   * If the flag is not provided, it will prompt the user for a value if a prompt function is provided.
-   */
-  protected async resolveFlagFile<V extends number | string = string>(
-    flagName: string,
-    options?: ResolveFlagOptions<V, undefined, boolean>,
-  ): Promise<{source: string; value: undefined | V}> {
-    let value = this.flags[flagName] as undefined | V
-
-    if (value === '-') {
-      value = (this.stdinCache ?? (await this.readStdin())) as V
-      if (value === undefined && this.flags.force) {
-        return this.error(`The --${flagName} flag is required when using --force`)
-      }
-
-      return {source: 'stdin', value}
-    }
-
-    if (value === undefined) {
-      if (this.flags.force) {
-        return this.error(`The --${flagName} flag is required when using --force`)
-      }
-
-      if (options?.prompt) {
-        value = await options.prompt()
-      }
-    }
-
-    if (value === undefined) {
-      if (options?.required) {
-        return this.error(`The --${flagName} flag is required`)
-      }
-
-      return {source: 'the provided contents', value: undefined}
-    }
-
-    // File resolution only applies to string values (a path)
-    if (typeof value === 'string' && (await this.resolvesToFile(value))) {
-      try {
-        const contents = await readFile(value, 'utf8')
-        return {source: `"${value}"`, value: contents as V}
-      } catch {
-        return this.error(`Could not read file at "${value}"`)
-      }
-    }
-
-    if (typeof value === 'string' && this.looksLikeFilePath(value)) {
-      return this.error(`File not found: "${value}"`)
-    }
-
-    return {source: 'the provided contents', value}
-  }
-
-  /**
-   * These are to specify the overloads for the resolveFlagValue method. The
-   * value type defaults to `string` but can be `number` for integer flags.
-   * If options.required is true, the return value will be {source: string; value: V}.
-   * If options.required is false or undefined, the return value will be {source: string; value: undefined | V}.
-   */
-  protected async resolveFlagValue<V extends number | string = string>(
-    flagName: string,
-    options: ResolveFlagOptions<V, undefined, true>,
-  ): Promise<{source: string; value: V}>
-  protected async resolveFlagValue<V extends number | string = string>(
-    flagName: string,
-    options?: ResolveFlagOptions<V, undefined, boolean>,
-  ): Promise<{source: string; value: undefined | V}>
-  /**
-   * Resolves a flag value, optionally checking if it is a path to a file and reading the file contents if so.
-   * If the flag is not provided, it will prompt the user for a value if a prompt function is provided.
-   */
-  protected async resolveFlagValue<V extends number | string = string>(
-    flagName: string,
-    options?: ResolveFlagOptions<V, undefined, boolean>,
-  ): Promise<{source: string; value: undefined | V}> {
-    let value = this.flags[flagName] as undefined | V
-
-    if (value === undefined) {
-      if (this.flags.force) {
-        return this.error(`The --${flagName} flag is required when using --force`)
-      }
-
-      if (options?.prompt) {
-        value = await options.prompt()
-      }
-    }
-
-    if (value === undefined) {
-      if (options?.required) {
-        return this.error(`The --${flagName} flag is required`)
-      }
-
-      return {source: 'the provided contents', value: undefined}
-    }
-
-    return {source: 'the provided contents', value}
   }
 
   private async resolveProfileContext(): Promise<Profile & {hubId: string; name: string}> {
