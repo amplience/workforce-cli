@@ -1,6 +1,36 @@
-# Piping & stdin
+# Chaining commands, stdout & stdin
 
 Commands are designed to compose with each other and with standard shell tools, so you rarely need to hand-write a file to move data around.
+
+## Capturing command output
+
+Command results are written to **stdout**, so you can save or pipe them with standard shell tools. Prompts, progress messages and errors are written to **stderr** and do not pollute captured JSON or NDJSON output.
+
+```sh
+# Save a single JSON result
+workforce flows get --id <flow-id> --json > flow.json
+
+# Save an NDJSON export (the default export format)
+workforce flows export > flows.jsonl
+
+# Save a JSON array instead
+workforce flows export --output json > flows.json
+
+# Pipe command output into another command
+workforce flows get --id <flow-id> --json | jq '.label'
+```
+
+To capture progress and errors as well, redirect **stderr** separately or combine it with stdout:
+
+```sh
+# Capture the result and messages in separate files
+workforce flows export > flows.jsonl 2> export.log
+
+# Capture both streams in one file
+workforce flows export > export.log 2>&1
+```
+
+See [Piping & stdin](docs/paradigms/piping-and-stdin.md) and [Interactive prompts](docs/paradigms/interactive-prompts.md) for details about composing commands and using prompts with redirected output.
 
 ## `--file` accepts a path, raw contents, or `-`
 
@@ -35,6 +65,8 @@ Commands send their actual output (tables, JSON, NDJSON) to **stdout** and progr
 # Only the exported flows land in export.jsonl; progress still prints to the terminal
 workforce flows export --with-dependencies --dependencies-outdir ./deps > export.jsonl
 ```
+
+See [Interactive prompts](interactive-prompts.md) for commands that can ask for omitted values and how to use them in scripts.
 
 ## Why NDJSON by default
 

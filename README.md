@@ -2,26 +2,25 @@
 
 A CLI for [Amplience Workforce](https://github.com/amplience/workforce-cli), built with [oclif](https://oclif.io).
 
+`workforce` manages the entities behind Amplience Workforce content generation — profiles, flows, extensions, brands, tones, audiences, custom templates, webhooks and AI models — from the terminal or a CI pipeline. Every entity type supports listing and inspection, most support create/update/delete, and most support NDJSON-based export/import so you can back up a hub, move content between hubs, or script bulk changes.
+
 - [Amplience Workforce CLI](#amplience-workforce-cli)
-  - [What is this?](#what-is-this)
   - [CLI Paradigms](#cli-paradigms)
   - [Requirements](#requirements)
   - [Installation](#installation)
+  - [Local installation, development and validation](#local-installation-development-and-validation)
   - [Command Topics](#command-topics)
   - [Guides](#guides)
   - [Development](#development)
   - [Troubleshooting](#troubleshooting)
-
-## What is this?
-
-`workforce` manages the entities behind Amplience Workforce content generation — profiles, flows, extensions, brands, tones, audiences, custom templates, webhooks and AI models — from the terminal or a CI pipeline. Every entity type supports listing and inspection, most support create/update/delete, and most support NDJSON-based export/import so you can back up a hub, move content between hubs, or script bulk changes.
 
 ## CLI Paradigms
 
 A handful of concepts recur across commands. Read these once and most flags across the CLI will make sense:
 
 - [Profiles](docs/paradigms/profiles.md) — how credentials and the default hub are resolved
-- [Piping & stdin](docs/paradigms/piping-and-stdin.md) — passing files, `-`, or piped output between commands
+- [Interactive prompts](docs/paradigms/interactive-prompts.md) — entering omitted values, confirmations and automated usage
+- [Chaining commands, stdout & stdin](docs/paradigms/chaining-stdout-and-stdin.md) — capturing command outputs to a file, passing files, `-`, or piped output between commands
 - [Import & export](docs/paradigms/import-export.md) — NDJSON vs `--output json`, and exporting/importing an entity together with its dependencies
 - [Secrets](docs/paradigms/secrets.md) — why secret values are never exported, and how placeholders are resolved on import
 - [Substitutions](docs/paradigms/substitutions.md) — rewriting values across an import with `--substitutions-file`
@@ -48,6 +47,10 @@ USAGE
 ```
 
 <!-- usagestop -->
+
+## Local installation, development and validation
+
+For [local installation](docs/development.md#development), [package validation](docs/development.md#packaging) and general developer guidance please refere to [`docs/development.md`](docs/development.md)
 
 <!-- commands -->
 

@@ -33,6 +33,8 @@ workforce profiles remove --name dev --force
 
 Every flag can be omitted to be prompted for interactively — the token is masked as you type, and `set-hub` fetches the hubs available to the profile's token so you can pick one from a list instead of typing an id.
 
+See [Interactive prompts](interactive-prompts.md) for the prompt types, confirmation behavior and guidance for automation.
+
 ## Overriding per-command
 
 Every command that resolves a profile accepts `--profile <name>` to use a different one for a single invocation, without changing the default:

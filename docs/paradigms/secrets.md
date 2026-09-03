@@ -57,3 +57,37 @@ Every import command accepts `--secrets-file <path>`, applied to the `--file` co
 This is a **literal, character-for-character find/replace on the raw file text**, before it's parsed as JSON — the same as a plain text find/replace, with no understanding of JSON structure. It's your responsibility to make sure every `from`/`to` pair is correct: a `from` that also happens to match inside a key name or unrelated value gets replaced too, and a `to` that isn't valid JSON-escaped text produces output that fails to parse, breaking the import. Write `from`/`to` in the same JSON-escaped form they take inside the imported file — when in doubt, generate them with `JSON.stringify()` rather than typing escapes by hand.
 
 Anything left unreplaced afterwards is printed as a warning (naming the placeholder, never a secret) and imported as-is; a mapping that never matched anything is likewise warned about as unused. `--secrets-file` is optional — the warnings just give you a chance to catch a forgotten value before importing.
+
+## Injecting secrets without saving them
+
+The exported JSON can keep its placeholders while the real values are supplied at import time. To avoid writing a populated secrets file to disk, generate the mapping from environment variables or a secret manager using shell process substitution. The CLI receives a temporary file path, reads it, and applies the mappings before importing:
+
+```sh
+# WORKFORCE_WEBHOOK_SECRET was supplied by your environment or secret manager
+workforce webhooks import \
+  --file ./export.jsonl \
+  --secrets-file <(jq -n \
+    --arg placeholder '{{WORKFORCE_CLI:WEBHOOKS:My Webhook:SECRET}}' \
+    --arg value "$WORKFORCE_WEBHOOK_SECRET" \
+    '{secrets: [{from: $placeholder, to: $value}]}') \
+  --log-file ./import.log \
+  --force
+```
+
+Use one `--arg` pair for each secret mapping. `jq --arg` is important here because it JSON-escapes values safely, including quotes, backslashes and newlines:
+
+```sh
+workforce extensions instances import \
+  --file ./instances.jsonl \
+  --secrets-file <(jq -n \
+    --arg extensionSecret "$EXTENSION_CLIENT_SECRET" \
+    --arg webhookSecret "$WORKFORCE_WEBHOOK_SECRET" \
+    '{secrets: [
+      {from: "{{WORKFORCE_CLI:EXTENSIONS:My Extension:v1.0.0:Production:CLIENT_SECRET}}", to: $extensionSecret},
+      {from: "{{WORKFORCE_CLI:WEBHOOKS:My Webhook:SECRET}}", to: $webhookSecret}
+    ]}') \
+  --log-file ./import.log \
+  --force
+```
+
+Process substitution is supported by shells such as `zsh` and `bash`. In other environments, have the CI or secret-management system create a short-lived, access-restricted secrets file and remove it after the import. Do not put real secret values directly in the exported JSON, shell history, command arguments or source control.
