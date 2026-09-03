@@ -30,8 +30,6 @@ workforce flows export > flows.jsonl 2> export.log
 workforce flows export > export.log 2>&1
 ```
 
-See [Piping & stdin](docs/paradigms/piping-and-stdin.md) and [Interactive prompts](docs/paradigms/interactive-prompts.md) for details about composing commands and using prompts with redirected output.
-
 ## `--file` accepts a path, raw contents, or `-`
 
 Every command that reads input data (`import` commands, `create`/`update` commands that accept `--file`) resolves the flag the same way: the value is treated as a path when it resolves to a file on disk; otherwise it's parsed directly as the file's contents. Passing `-` reads the contents from stdin instead:

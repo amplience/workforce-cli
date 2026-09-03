@@ -10,7 +10,7 @@ Profiles are saved to `~/.amplience/workforce/credentials.json`. Profile names m
 
 One profile is marked as the default (`workforce profiles use`). Commands that need credentials resolve, in order:
 
-1. The profile named by an explicit `--profile <name>` flag, if given.
+1. The profile is named by an explicit `--profile <name>` flag, if given.
 2. Otherwise, the default profile.
 
 If neither is set, the command errors and tells you to run `workforce profiles add` or `workforce profiles use`. If the resolved profile has no hub assigned, the command errors and tells you to run `workforce profiles set-hub`.

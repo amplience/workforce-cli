@@ -25,7 +25,11 @@ Provides shared functionality for all import commands:
 - `--dry-run` - Preview changes without applying them
 - `--force/-f` - Skip the confirmation prompt
 - `--log-file` (required) - Append action log to this file in addition to stderr
+- `--backup`/`--no-backup` (default: on) - Back up entities this import would overwrite, and record every applied change, before importing
+- `--backup-dir` - Directory to write the backup to, instead of the default `~/.amplience/workforce/backups` location
 - `--secrets-file` - Path to a JSON file mapping placeholder tokens to real secret values, applied to the main file (and, with `--with-dependencies`, every dependency file) before parsing; any placeholder left unresolved afterwards is warned about
+- `--substitutions-file` - Path to a JSON file mapping arbitrary strings to their replacement values, applied the same way (and before `--secrets-file`)
+- `--substitutions-output` - Write the substituted-but-not-secret-replaced contents to this directory instead of importing; requires `--dry-run`
 
 **Core Methods:**
 
@@ -68,16 +72,16 @@ Provides shared functionality for exports that can optionally export dependencie
 
 Currently **8 import commands**, all following the same pattern:
 
-| Command                       | Location                                    | Supports Dependencies                              |
-| ----------------------------- | ------------------------------------------- | -------------------------------------------------- |
-| `ai-models import`            | `src/commands/ai-models/import/`            | No (ai-models are not remappable)                  |
-| `audiences import`            | `src/commands/audiences/import/`            | No                                                 |
-| `brands import`               | `src/commands/brands/import/`               | No                                                 |
-| `custom-templates import`     | `src/commands/custom-templates/import/`     | Yes (via `--with-dependencies --dependencies-dir`) |
-| `extensions instances import` | `src/commands/extensions/instances/import/` | Yes                                                |
-| `flows import`                | `src/commands/flows/import/`                | Yes                                                |
-| `tones import`                | `src/commands/tones/import/`                | No                                                 |
-| `webhooks import`             | `src/commands/webhooks/import/`             | No                                                 |
+| Command                       | Location                                    | Supports Dependencies             |
+| ----------------------------- | ------------------------------------------- | --------------------------------- |
+| `ai-models import`            | `src/commands/ai-models/import/`            | No (ai-models are not remappable) |
+| `audiences import`            | `src/commands/audiences/import/`            | No                                |
+| `brands import`               | `src/commands/brands/import/`               | No                                |
+| `custom-templates import`     | `src/commands/custom-templates/import/`     | Yes                               |
+| `extensions instances import` | `src/commands/extensions/instances/import/` | Yes                               |
+| `flows import`                | `src/commands/flows/import/`                | Yes                               |
+| `tones import`                | `src/commands/tones/import/`                | No                                |
+| `webhooks import`             | `src/commands/webhooks/import/`             | No                                |
 
 ### Example: Simple Import (audiences)
 
@@ -226,7 +230,19 @@ private flowSeeds(flows: Flow[]): EntityRef[] {
    - Prunes dependency-resolved graph to only what is referenced
 
 10. **action-log.ts** - Logging to file + stderr
-    - `emitActionLog()` - Write result lines to file logger and stderr (respecting TTY)
+    - `emitActionLog()` - Write result lines to file logger and stderr (respecting TTY); called internally by `ImportReporter` rather than directly by commands
+
+11. **reporter.ts** - `ImportReporter` class wrapping `emitActionLog()` across a run
+
+12. **substitution-files.ts** - Parsing and applying `--secrets-file`/`--substitutions-file`
+    - `parseSecretsFile()` / `parseSubstitutionsFile()` - Parse a mapping file's `{"from": "...", "to": "..."}` entries
+    - `applyAndReport()` - Apply a set of mappings to a string, tracking what replaced/matched-multiple/stayed unresolved
+    - `findRemainingMappings()` - Mappings that never matched anything, across every source in the run
+
+13. **content-transform.ts** - Wires substitutions + secrets into a single per-file transform
+    - `createMappingTransform()` - Builds a `ContentTransform` that applies substitutions then secrets to a source's contents, accumulating progress into a shared `ReplacementTracker`
+    - `createReplacementTracker()` - Fresh tracker for a run
+    - Applied identically to the main file and every dependency file when `--with-dependencies` is used
 
 ### src/lib/import/importers/ - Entity-Specific Implementations
 
@@ -284,6 +300,11 @@ append-only journal of every operation actually applied. This is on by default (
 be `update`. It shares `decideFor()` (extracted from `engine.ts`'s `resolveOutcome`) with the real import path,
 so planning and applying can never disagree about what will be overwritten.
 
+`planReuses(def, items, index, importAmbiguous)` — same shape, but returns entities whose decision is `reuse`
+(e.g. a globally-managed custom template or public extension). These are never overwritten, but still need a
+pre-import snapshot: otherwise a later `--with-dependencies` restore has no record of them and reports them as
+an unresolved dependency, even though the original import never touched them.
+
 `orchestrate()` calls this once per stage via an `onStagePlanned(kind, overwritten)` hook, fired after a
 stage's existing-entity index is loaded but before any of its items are applied — so a caller that snapshots
 those entities and throws on failure aborts before that stage mutates anything. (Earlier stages in the same
@@ -325,9 +346,10 @@ extension-release lookups are scoped by the target-hub's already-created parent 
 
 ### src/commands/shared/backup.service.ts
 
-`createSnapshotter(token, hubId)` wraps `createResolvers()` (the same per-kind resolvers export dependency
-resolution uses) but, unlike `resolveDependencies()`, never follows transitive references — the entities about
-to be overwritten are already fully known, so only those need capturing.
+`createSnapshotter(token, hubId)` wraps `createResolvers()` (from [src/commands/shared/dependencies.service.ts](src/commands/shared/dependencies.service.ts),
+the same per-kind resolvers export dependency resolution uses) but, unlike `resolveDependencies()`, never
+follows transitive references — the entities about to be overwritten are already fully known, so only those
+need capturing.
 
 ### Wiring in `ImportBaseCommand`
 
@@ -453,6 +475,14 @@ For entities with dependencies:
 - Dependencies → `--dependencies-outdir` in per-type layout
 - Both support NDJSON/JSON formatting
 
+### exports secrets — auditing placeholders in exported files
+
+`src/commands/exports/secrets/` (`generate`, `list`) scans an exported `.json`/`.jsonl` file (`--file`) and/or
+a `--dependencies-outdir`-produced directory (`--dependencies`) for `{{WORKFORCE_CLI:...}}` secret
+placeholders, via `collectExportSecrets()` in [src/commands/exports/secrets/secrets.service.ts](src/commands/exports/secrets/secrets.service.ts).
+This is the read side of the `--secrets-file` import flag: `list` reports which placeholders are present,
+`generate` scaffolds a `--secrets-file`-shaped mapping file for them to fill in.
+
 ## Recent Structural Patterns
 
 ### 1. **Dependency Management (New Pattern)**
@@ -534,38 +564,3 @@ All commands use these instead of reading `this.flags` directly.
 2. Spread `dependencyExportFlags` into static flags
 3. Add logic to extract entity seeds (using `entitySeeds()` or custom extraction)
 4. Call `exportDependencies()` when `--with-dependencies` is set
-
-## Files to Review
-
-**High-Level Architecture:**
-
-- [src/base-commands/import-base-command.ts](src/base-commands/import-base-command.ts) - Import command framework
-- [src/base-commands/export-base-command.ts](src/base-commands/export-base-command.ts) - Export command framework
-- [src/commands/shared/import-transports.service.ts](src/commands/shared/import-transports.service.ts) - Importer factory
-
-**Engine & Orchestration:**
-
-- [src/lib/import/importer.ts](src/lib/import/importer.ts) - Type system
-- [src/lib/import/engine.ts](src/lib/import/engine.ts) - Decision and apply logic
-- [src/lib/import/orchestrate.ts](src/lib/import/orchestrate.ts) - Multi-stage orchestration
-
-**Dependency System:**
-
-- [src/lib/dependencies/entity-kinds.ts](src/lib/dependencies/entity-kinds.ts) - Kind resolution
-- [src/lib/dependencies/extract-references.ts](src/lib/dependencies/extract-references.ts) - Reference extraction
-- [src/lib/dependencies/resolve-dependencies.ts](src/lib/dependencies/resolve-dependencies.ts) - Fetching
-- [src/lib/dependencies/dependency-writer.ts](src/lib/dependencies/dependency-writer.ts) - Writing to disk
-
-**Example Commands:**
-
-- [src/commands/flows/import/import.command.ts](src/commands/flows/import/import.command.ts) - Complex import with deps
-- [src/commands/audiences/import/import.command.ts](src/commands/audiences/import/import.command.ts) - Simple import
-- [src/commands/flows/export/export.command.ts](src/commands/flows/export/export.command.ts) - Export with deps
-- [src/commands/brands/export/export.command.ts](src/commands/brands/export/export.command.ts) - Simpler export with deps
-
-**Utilities:**
-
-- [src/lib/import/progress-loop.ts](src/lib/import/progress-loop.ts) - Progress tracking
-- [src/lib/import/id-map.ts](src/lib/import/id-map.ts) - ID remapping
-- [src/lib/import/rewrite-references.ts](src/lib/import/rewrite-references.ts) - Reference rewriting
-- [src/lib/export.ts](src/lib/export.ts) - Export formatting

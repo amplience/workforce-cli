@@ -1,11 +1,11 @@
 # Amplience Workforce CLI
 
-A CLI for [Amplience Workforce](https://github.com/amplience/workforce-cli), built with [oclif](https://oclif.io).
+A CLI for [Amplience Workforce](https://amplience.com/developers/docs/workforce/), built with [oclif](https://oclif.io).
 
-`workforce` manages the entities behind Amplience Workforce content generation — profiles, flows, extensions, brands, tones, audiences, custom templates, webhooks and AI models — from the terminal or a CI pipeline. Every entity type supports listing and inspection, most support create/update/delete, and most support NDJSON-based export/import so you can back up a hub, move content between hubs, or script bulk changes.
+`workforce` manages the entities behind Amplience Workforce content generation — profiles, flows, extensions, brands, tones, audiences, custom templates, webhooks and AI models — from the terminal or a CI pipeline. Every entity type supports listing and inspection, create/update/delete, NDJSON-based export/import so you can back up a hub, move content between hubs, or script bulk changes.
 
 - [Amplience Workforce CLI](#amplience-workforce-cli)
-  - [CLI Paradigms](#cli-paradigms)
+  - [Principles of operation](#principles-of-operation)
   - [Requirements](#requirements)
   - [Installation](#installation)
   - [Local installation, development and validation](#local-installation-development-and-validation)
@@ -14,14 +14,14 @@ A CLI for [Amplience Workforce](https://github.com/amplience/workforce-cli), bui
   - [Development](#development)
   - [Troubleshooting](#troubleshooting)
 
-## CLI Paradigms
+## Principles of operation
 
-A handful of concepts recur across commands. Read these once and most flags across the CLI will make sense:
+The command principles are common to most actions, of course there are some anomalies as not every action requires the same extent of commands. The same approach can be used regardless of which set of actions you want to use.
 
 - [Profiles](docs/paradigms/profiles.md) — how credentials and the default hub are resolved
 - [Interactive prompts](docs/paradigms/interactive-prompts.md) — entering omitted values, confirmations and automated usage
 - [Chaining commands, stdout & stdin](docs/paradigms/chaining-stdout-and-stdin.md) — capturing command outputs to a file, passing files, `-`, or piped output between commands
-- [Import & export](docs/paradigms/import-export.md) — NDJSON vs `--output json`, and exporting/importing an entity together with its dependencies
+- [Import & export](docs/paradigms/import-export.md) — exporting/importing an entity together with its dependencies
 - [Secrets](docs/paradigms/secrets.md) — why secret values are never exported, and how placeholders are resolved on import
 - [Substitutions](docs/paradigms/substitutions.md) — rewriting values across an import with `--substitutions-file`
 

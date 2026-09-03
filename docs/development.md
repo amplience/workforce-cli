@@ -1,6 +1,9 @@
 # Development
 
 ```sh
+# Install
+pnpm install
+
 # Run in development mode (uses ts-node, no build required)
 ./bin/dev.js <COMMAND>
 
@@ -19,6 +22,7 @@ pnpm build
 To try a production build the way it will be installed by end users, pack it into a tarball and install that globally instead of publishing:
 
 ```sh
+pnpm install
 pnpm build
 pnpm pack
 npm install -g ./workforce-cli-*.tgz

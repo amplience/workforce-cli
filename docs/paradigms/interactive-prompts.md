@@ -1,6 +1,6 @@
 # Interactive prompts
 
-Many `workforce` commands can be used interactively. When a supported flag is omitted, the command prompts for the value instead of requiring every option to be entered on the command line.
+`workforce` commands can be used interactively. When a supported flag is omitted, the command prompts for the value instead of requiring every option to be entered on the command line.
 
 ## Prompt types
 
@@ -46,8 +46,6 @@ workforce flows delete
 
 For an update, if no optional fields are supplied, the CLI prompts for each updateable field. Submit a blank answer to leave that field unchanged. Supplying one or more update flags limits the update to those fields; the id can still be prompted for when it is omitted.
 
-Webhook secrets are entered with a masked password prompt when they are not included in the input file. Profile tokens are also entered with a masked password prompt. A profile token entered interactively is used to fetch available hubs for selection when no hub is supplied.
-
 ## Automation and `--force`
 
 Interactive prompts are intended for terminal use. For CI, scripts and pipelines, provide every required value explicitly and use `--force` for commands that would otherwise ask for confirmation.
@@ -68,21 +66,6 @@ workforce flows import --file ./flows.jsonl --force
 
 ## Capturing command output
 
-Command results are written to **stdout**. Prompts, progress messages and errors are written to **stderr**. This keeps interactive questions visible without polluting JSON or NDJSON that is redirected or piped:
+Command results are written to **stdout**. Prompts, progress messages and errors are written to **stderr**. This keeps interactive questions visible without polluting JSON or NDJSON that is redirected or piped.
 
-```sh
-# The JSON result is written to flow.json; the id prompt remains visible in the terminal
-workforce flows get --json > flow.json
-```
-
-You can redirect the two streams separately, or combine them when you want one log file:
-
-```sh
-# Save the command result and messages separately
-workforce flows export > flows.jsonl 2> export.log
-
-# Combine stdout and stderr in one file
-workforce flows export > export.log 2>&1
-```
-
-See [Piping & stdin](piping-and-stdin.md) for combining prompts with files, stdin and pipelines.
+See [Chaining, stdout & stdin](chaining-stdout-and-stdin.md#) for combining prompts with files, stdin and pipelines.
