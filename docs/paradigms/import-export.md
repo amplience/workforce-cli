@@ -73,7 +73,7 @@ When importing `--with-dependencies` under `--dry-run`, entities that would be c
 
 ### Unresolved reference reporting
 
-> Do not import with unresolved references to avoid importing broken entities. Always use `--dry-run` to confirm all references have been resolved
+> To avoid importing broken entities, run with `--dry-run` first and resolve any warnings about unresolved dependencies, secrets, or substitutions before importing for real.
 
 Anything an import can't resolve — a missing dependency, an unreplaced [secret](secrets.md) or [substitution](substitutions.md) placeholder — is never a silent failure. It's printed as a warning and the entity is still imported/created with the unresolved value left as-is, so you can find and fix it afterwards rather than have the whole run abort partway through. When importing `--with-dependencies`, you're additionally asked to confirm before continuing if anything was left unresolved or unused (skipped automatically under `--dry-run`, and skippable with `--force`).
 

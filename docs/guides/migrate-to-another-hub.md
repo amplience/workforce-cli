@@ -1,6 +1,6 @@
 # Guide: migrate content to another hub
 
-Move a flows — and everything it depend on — from one hub to another using two profiles, one for each hub.
+Move a flow — and everything it depends on — from one hub to another using two profiles, one for each hub.
 
 ## 1. Set up a profile for each hub
 
@@ -15,9 +15,8 @@ See [Profiles](../paradigms/profiles.md) for details.
 
 ```sh
 workforce flows export --profile source-hub \
-  --flow-id <flow-id>
+  --flow-id <flow-id> \
   --with-dependencies --dependencies-outdir ./deps > flows.jsonl
-```
 
 See [Import & export](../paradigms/import-export.md) for what ends up in `./deps`.
 
@@ -42,7 +41,7 @@ workforce flows import --profile target-hub \
   --secrets-file ./secrets.json --dry-run --log-file ./import.log
 ```
 
-Review the summary — anything left unresolved is called out as a warning as should be resolved. Re-run with `--substitutions-output` (requires `--dry-run`) first if you want to inspect the substituted file contents before secrets are applied.
+Review the summary — anything left unresolved is called out as a warning and should be resolved. Re-run with `--substitutions-output` (requires `--dry-run`) first if you want to inspect the substituted file contents before secrets are applied.
 
 ## 6. Import for real
 

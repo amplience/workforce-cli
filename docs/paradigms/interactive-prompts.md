@@ -68,4 +68,4 @@ workforce flows import --file ./flows.jsonl --force
 
 Command results are written to **stdout**. Prompts, progress messages and errors are written to **stderr**. This keeps interactive questions visible without polluting JSON or NDJSON that is redirected or piped.
 
-See [Chaining, stdout & stdin](chaining-stdout-and-stdin.md#) for combining prompts with files, stdin and pipelines.
+See [Chaining, stdout & stdin](chaining-stdout-and-stdin.md) for combining prompts with files, stdin and pipelines.
