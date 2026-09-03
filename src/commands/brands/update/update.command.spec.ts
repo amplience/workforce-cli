@@ -204,9 +204,10 @@ describe('brands update', () => {
     mockBrands([existing])
     confirmMock.mockResolvedValue(false)
 
-    const {error} = await captureOutput(async () => BrandsUpdate.run(['--id', 'brand-1', '--label', 'New']))
+    const {error, stderr} = await captureOutput(async () => BrandsUpdate.run(['--id', 'brand-1', '--label', 'New']))
 
-    expect(error?.message).to.contain('Aborted')
+    expect(stderr).to.contain('Aborted')
+    expect(error?.oclif?.exit).to.equal(130)
     expect(updateInputWasSent()).to.equal(false)
   })
 

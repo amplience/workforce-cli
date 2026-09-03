@@ -220,11 +220,12 @@ describe('extensions instances create', () => {
     mockCreatedInstance(sampleInstance)
     confirmMock.mockResolvedValue(false)
 
-    const {error} = await captureOutput(async () =>
+    const {error, stderr} = await captureOutput(async () =>
       ExtensionsInstancesCreate.run(['--extension-id', 'ext-1', '--label', 'My instance', '--env', envJson]),
     )
 
-    expect(error?.message).to.contain('Aborted')
+    expect(stderr).to.contain('Aborted')
+    expect(error?.oclif?.exit).to.equal(130)
     expect(globalThis.fetch).not.toHaveBeenCalled()
   })
 

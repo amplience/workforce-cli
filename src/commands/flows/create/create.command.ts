@@ -110,7 +110,7 @@ export default class FlowsCreate extends BaseCommandWithProfile<typeof FlowsCrea
     const confirmed = await this.confirm(`Are you sure you want to create flow "${label}"?`)
 
     if (!confirmed) {
-      return this.error('Aborted', {exit: 1})
+      return this.abort()
     }
 
     const created = await this.withProgress('Creating flow...', () =>

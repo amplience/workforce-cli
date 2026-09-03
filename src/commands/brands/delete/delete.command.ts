@@ -25,7 +25,7 @@ export default class BrandsDelete extends BaseCommandWithProfile<typeof BrandsDe
     const confirmed = await this.confirm(`Are you sure you want to delete brand "${id}"?`)
 
     if (!confirmed) {
-      return this.error('Aborted', {exit: 1})
+      return this.abort()
     }
 
     const deleted = await this.withProgress('Deleting brand...', () => deleteBrand(this.profile.token, id))

@@ -109,9 +109,10 @@ describe('extensions releases delete', () => {
     mockDeleteRelease(true)
     confirmMock.mockResolvedValue(false)
 
-    const {error} = await captureOutput(async () => ExtensionsReleasesDelete.run(['--id', 'rel-1']))
+    const {error, stderr} = await captureOutput(async () => ExtensionsReleasesDelete.run(['--id', 'rel-1']))
 
-    expect(error?.message).to.contain('Aborted')
+    expect(stderr).to.contain('Aborted')
+    expect(error?.oclif?.exit).to.equal(130)
     expect(globalThis.fetch).not.toHaveBeenCalled()
   })
 

@@ -235,11 +235,12 @@ describe('webhooks create', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     confirmMock.mockResolvedValue(false)
 
-    const {error} = await captureOutput(async () =>
+    const {error, stderr} = await captureOutput(async () =>
       WebhooksCreate.run(['--label', 'Order created', '--schema', '{"type":"object"}', '--security-type', 'none']),
     )
 
-    expect(error?.message).to.contain('Aborted')
+    expect(stderr).to.contain('Aborted')
+    expect(error?.oclif?.exit).to.equal(130)
   })
 
   it('returns the created webhook as JSON', async () => {

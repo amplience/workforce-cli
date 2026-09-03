@@ -25,7 +25,7 @@ export default class CustomTemplatesDelete extends BaseCommandWithProfile<typeof
     const confirmed = await this.confirm(`Are you sure you want to delete custom template "${id}"?`)
 
     if (!confirmed) {
-      return this.error('Aborted', {exit: 1})
+      return this.abort()
     }
 
     const deleted = await this.withProgress('Deleting custom template...', () =>

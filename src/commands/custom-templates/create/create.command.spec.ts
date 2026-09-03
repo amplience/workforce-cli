@@ -236,7 +236,7 @@ describe('custom-templates create', () => {
     mockCreatedTemplate(created)
     confirmMock.mockResolvedValue(false)
 
-    const {error} = await captureOutput(async () =>
+    const {error, stderr} = await captureOutput(async () =>
       CustomTemplatesCreate.run([
         '--label',
         'File Template',
@@ -251,7 +251,8 @@ describe('custom-templates create', () => {
       ]),
     )
 
-    expect(error?.message).to.contain('Aborted')
+    expect(stderr).to.contain('Aborted')
+    expect(error?.oclif?.exit).to.equal(130)
     expect(globalThis.fetch).not.toHaveBeenCalled()
   })
 

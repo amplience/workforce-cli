@@ -43,7 +43,7 @@ export default class AudiencesCreate extends BaseCommandWithProfile<typeof Audie
     const confirmed = await this.confirm(`Are you sure you want to create audience "${fields.label}"?`)
 
     if (!confirmed) {
-      return this.error('Aborted', {exit: 1})
+      return this.abort()
     }
 
     const created = await this.withProgress('Creating audience...', () =>

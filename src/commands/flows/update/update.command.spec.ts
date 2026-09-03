@@ -380,9 +380,12 @@ describe('flows update', () => {
     mockUpdatedFlow(sampleFlow)
     confirmMock.mockResolvedValue(false)
 
-    const {error} = await captureOutput(async () => FlowsUpdate.run(['--id', 'flow-1', '--label', 'Updated label']))
+    const {error, stderr} = await captureOutput(async () =>
+      FlowsUpdate.run(['--id', 'flow-1', '--label', 'Updated label']),
+    )
 
-    expect(error?.message).to.contain('Aborted')
+    expect(stderr).to.contain('Aborted')
+    expect(error?.oclif?.exit).to.equal(130)
     expect(globalThis.fetch).not.toHaveBeenCalled()
   })
 

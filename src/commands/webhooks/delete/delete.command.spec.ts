@@ -109,9 +109,10 @@ describe('webhooks delete', () => {
     mockDeleteWebhook(true)
     confirmMock.mockResolvedValue(false)
 
-    const {error} = await captureOutput(async () => WebhooksDelete.run(['--id', 'wh-1']))
+    const {error, stderr} = await captureOutput(async () => WebhooksDelete.run(['--id', 'wh-1']))
 
-    expect(error?.message).to.contain('Aborted')
+    expect(stderr).to.contain('Aborted')
+    expect(error?.oclif?.exit).to.equal(130)
     expect(globalThis.fetch).not.toHaveBeenCalled()
   })
 

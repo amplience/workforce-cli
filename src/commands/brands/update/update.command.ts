@@ -67,7 +67,7 @@ export default class BrandsUpdate extends BaseCommandWithProfile<typeof BrandsUp
     const confirmed = await this.confirm(`Are you sure you want to update brand "${existing.label}"?`)
 
     if (!confirmed) {
-      return this.error('Aborted', {exit: 1})
+      return this.abort()
     }
 
     // The API requires every field, so merge the overrides onto the existing brand.

@@ -223,9 +223,10 @@ describe('extensions releases update', () => {
     mockUpdatedRelease(sampleRelease)
     confirmMock.mockResolvedValue(false)
 
-    const {error} = await captureOutput(async () => ExtensionsReleasesUpdate.run(['--id', 'rel-1', '--latest']))
+    const {error, stderr} = await captureOutput(async () => ExtensionsReleasesUpdate.run(['--id', 'rel-1', '--latest']))
 
-    expect(error?.message).to.contain('Aborted')
+    expect(stderr).to.contain('Aborted')
+    expect(error?.oclif?.exit).to.equal(130)
     expect(globalThis.fetch).not.toHaveBeenCalled()
   })
 

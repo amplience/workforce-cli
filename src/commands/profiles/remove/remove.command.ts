@@ -46,8 +46,7 @@ export default class ProfilesRemove extends BaseCommand {
       })
 
       if (!confirmed) {
-        this.log('Aborted')
-        return
+        return this.abort()
       }
     }
 

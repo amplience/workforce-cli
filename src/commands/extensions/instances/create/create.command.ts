@@ -114,7 +114,7 @@ export default class ExtensionsInstancesCreate extends BaseCommandWithProfile<ty
     const confirmed = await this.confirm(`Are you sure you want to create instance "${label}"?`)
 
     if (!confirmed) {
-      return this.error('Aborted', {exit: 1})
+      return this.abort()
     }
 
     const created = await this.withProgress('Creating extension instance...', () =>

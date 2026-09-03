@@ -130,7 +130,7 @@ export default class ExtensionsReleasesCreate extends BaseCommandWithProfile<typ
     const confirmed = await this.confirm(`Are you sure you want to create release "${label}"?`)
 
     if (!confirmed) {
-      return this.error('Aborted', {exit: 1})
+      return this.abort()
     }
 
     const created = await this.withProgress('Creating extension release...', () =>

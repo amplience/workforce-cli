@@ -26,6 +26,12 @@ class ExplicitErrorCommand extends BaseCommand {
   }
 }
 
+class AbortingCommand extends BaseCommand {
+  async run(): Promise<void> {
+    this.abort()
+  }
+}
+
 describe('BaseCommand error handling', () => {
   beforeEach(() => {
     errorToThrow = undefined
@@ -53,6 +59,13 @@ describe('BaseCommand error handling', () => {
 
     expect(error?.message).toBe('Something the user should fix')
     expect(writeErrorReportMock).toHaveBeenCalledOnce()
+  })
+
+  it('does not write a report for a deliberate abort()', async () => {
+    const {stderr} = await captureOutput(async () => AbortingCommand.run([]))
+
+    expect(stderr).toContain('Aborted')
+    expect(writeErrorReportMock).not.toHaveBeenCalled()
   })
 
   it('writes a report and points the user at it for an unexpected error', async () => {

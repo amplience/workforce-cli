@@ -230,7 +230,7 @@ describe('extensions create', () => {
     mockCreatedExtension(sampleExtension)
     confirmMock.mockResolvedValue(false)
 
-    const {error} = await captureOutput(async () =>
+    const {error, stderr} = await captureOutput(async () =>
       ExtensionsCreate.run([
         '--label',
         'Created label',
@@ -243,7 +243,8 @@ describe('extensions create', () => {
       ]),
     )
 
-    expect(error?.message).to.contain('Aborted')
+    expect(stderr).to.contain('Aborted')
+    expect(error?.oclif?.exit).to.equal(130)
     expect(globalThis.fetch).not.toHaveBeenCalled()
   })
 

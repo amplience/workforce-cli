@@ -230,9 +230,12 @@ describe('brands import', () => {
     mockRoutedFetch({existingBrands: []})
     confirmMock.mockResolvedValue(false)
 
-    const {error} = await captureOutput(async () => BrandsImport.run(['--file', JSON.stringify([exportedBrand()])]))
+    const {error, stderr} = await captureOutput(async () =>
+      BrandsImport.run(['--file', JSON.stringify([exportedBrand()])]),
+    )
 
-    expect(error?.message).to.contain('Aborted')
+    expect(stderr).to.contain('Aborted')
+    expect(error?.oclif?.exit).to.equal(130)
     expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
   })
 
