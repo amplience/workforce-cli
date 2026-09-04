@@ -1,0 +1,59 @@
+name: extensions instances create creates an instance from a file
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: CreateExtensionInstance
+    variables:
+      cmsHubId: hub-123
+      extensionId: RXh0ZW5zaW9uOjMwYzkyMTBm
+      label: Promo Banner
+      extensionReleaseId: UmVsZWFzZTox
+    response:
+      createExtensionInstance:
+        id: SW5zdGFuY2U6MQ
+        extension:
+          id: RXh0ZW5zaW9uOjMwYzkyMTBm
+        extensionRelease:
+          id: UmVsZWFzZTox
+        label: Promo Banner
+        description: A sample extension instance used in e2e tests
+        env: {}
+        createdBy:
+          id: user-123
+        cmsHub:
+          id: hub-123
+        organization:
+          id: org-123
+        createdDate: '2026-01-01T00:00:00.000Z'
+        updatedDate: '2026-01-01T00:00:00.000Z'
+
+command: extensions instances create
+
+# "--file -" reads the instance JSON from stdin, so the scenario needs no file on disk.
+args:
+  - --file
+  - '-'
+  - --force
+
+stdin: |
+  {
+    "extensionId": "RXh0ZW5zaW9uOjMwYzkyMTBm",
+    "extensionReleaseId": "UmVsZWFzZTox",
+    "label": "Promo Banner",
+    "description": "A sample extension instance used in e2e tests",
+    "env": {}
+  }
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - SW5zdGFuY2U6MQ
+      - RXh0ZW5zaW9uOjMwYzkyMTBm
+      - UmVsZWFzZTox
+      - Promo Banner

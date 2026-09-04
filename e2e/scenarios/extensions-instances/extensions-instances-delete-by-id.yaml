@@ -1,0 +1,27 @@
+name: extensions instances delete removes an instance by id
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: DeleteExtensionInstance
+    variables:
+      id: SW5zdGFuY2U6MQ
+    response:
+      deleteExtensionInstance: true
+
+command: extensions instances delete
+
+args:
+  - --id
+  - SW5zdGFuY2U6MQ
+  - --force
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Deleted instance "SW5zdGFuY2U6MQ"

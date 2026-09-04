@@ -1,0 +1,67 @@
+name: extensions instances import previews an import with dependencies
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+# Exported files the import reads from disk, written into the CLI's working directory.
+files:
+  ./instances.jsonl: |
+    {"id":"RXh0ZW5zaW9uSW5zdGFuY2U6aW5zdC0x","label":"Promo Banner","description":"A sample extension instance used in e2e tests","env":{},"extension":{"id":"RXh0ZW5zaW9uOmV4dC0x","cmsHub":{"id":"hub-source","userPermissions":["READ"]}},"extensionRelease":{"id":"RXh0ZW5zaW9uUmVsZWFzZTpyZWwtMQ=="}}
+  ./deps/extensions.jsonl: |
+    {"id":"RXh0ZW5zaW9uOmV4dC0x","label":"Promo Banner Extension","description":"A sample extension used in e2e tests","url":"https://example.com/extensions/promo-banner","icon":"https://example.com/extensions/icon.png","visibility":"PRIVATE","cmsHub":{"id":"hub-source"}}
+  ./deps/extension-releases.jsonl: |
+    {"id":"RXh0ZW5zaW9uUmVsZWFzZTpyZWwtMQ==","label":"v1.0.0","releaseNotes":"First release","draft":false,"latest":true,"sourceFiles":[{"path":"index.js","content":"export default {}"}],"extension":{"id":"RXh0ZW5zaW9uOmV4dC0x"}}
+
+mocks:
+  # The target hub is empty, so every item is previewed as a create.
+  - operation: ListExtensions
+    response:
+      node:
+        extensions:
+          pageInfo:
+            hasNextPage: false
+            hasPreviousPage: false
+            startCursor: null
+            endCursor: null
+          edges: []
+  - operation: ListExtensionReleases
+    response:
+      node:
+        releases:
+          pageInfo:
+            hasNextPage: false
+            hasPreviousPage: false
+            startCursor: null
+            endCursor: null
+          edges: []
+  - operation: ListExtensionInstances
+    variables:
+      hubId: hub-123
+    response:
+      node:
+        extensionInstances: []
+
+command: extensions instances import
+
+args:
+  - --file
+  - ./instances.jsonl
+  - --with-dependencies
+  - --dependencies-dir
+  - ./deps
+  - --dry-run
+  - --log-file
+  - ./import.log
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Import summary (dry run)
+      - extension
+      - extension-release
+      - extension instances
+      - 1 created, 0 updated, 0 skipped, 0 failed
