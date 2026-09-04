@@ -5,6 +5,7 @@
  * human-readable message pointing at the offending file rather than a cryptic
  * runtime error deep inside the harness.
  */
+import path from 'node:path'
 
 /** A mocked GraphQL response, matched against outgoing requests. */
 export type MockResponse = {
@@ -66,6 +67,13 @@ export type Scenario = {
   command: string
   /** What to assert about the run. */
   expect: ScenarioExpect
+  /**
+   * Files to write into the CLI's working directory before it runs, keyed by
+   * a relative path (e.g. `deps/audiences.jsonl`) with the file contents as
+   * the value. Use this alongside relative `args` (e.g. `--dependencies-dir
+   * ./deps`) for commands that read from the filesystem rather than the API.
+   */
+  files?: Record<string, string>
   /** Mocked GraphQL responses. */
   mocks?: MockResponse[]
   /** Human-readable scenario name, shown as the test title. */
@@ -165,16 +173,43 @@ export function validateScenario(raw: unknown, file: string): Scenario {
   const profiles = validateProfiles(file, raw.profiles)
   const mocks = validateMocks(file, raw.mocks)
   const expect = validateExpect(file, raw.expect)
+  const files = validateFiles(file, raw.files)
 
   return {
     args: raw.args as string[] | undefined,
     command: raw.command,
     expect,
+    files,
     mocks,
     name: raw.name,
     profiles,
     stdin: raw.stdin as string | undefined,
   }
+}
+
+function validateFiles(file: string, raw: unknown): Record<string, string> | undefined {
+  if (raw === undefined) {
+    return undefined
+  }
+
+  if (!isRecord(raw)) {
+    fail(file, '"files" must be a mapping of relative path to file contents')
+  }
+
+  for (const [key, value] of Object.entries(raw)) {
+    if (typeof value !== 'string') {
+      fail(file, `"files[${JSON.stringify(key)}]" must be a string`)
+    }
+
+    // Writing is confined to the isolated working directory (see harness.ts);
+    // reject any path that could escape it.
+    const segments = key.split('/')
+    if (path.isAbsolute(key) || segments.includes('..') || key.includes('\\')) {
+      fail(file, `"files[${JSON.stringify(key)}]" must be a relative path without ".." segments`)
+    }
+  }
+
+  return raw as Record<string, string>
 }
 
 function validateProfiles(file: string, raw: unknown): ScenarioProfile[] | undefined {

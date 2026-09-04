@@ -100,10 +100,30 @@ async function seedCredentials(home: string, profiles: ScenarioProfile[] | undef
   await writeFile(path.join(dir, 'credentials.json'), buildCredentials(profiles), {mode: 0o600})
 }
 
+/**
+ * Write a scenario's fixture files into `cwd` (validated as relative,
+ * traversal-free paths by `validateFiles`) so commands that read from the
+ * filesystem — e.g. `--dependencies-dir` — have something to read.
+ */
+async function seedFiles(cwd: string, files: Record<string, string> | undefined): Promise<void> {
+  if (files === undefined) {
+    return
+  }
+
+  for (const [relativePath, contents] of Object.entries(files)) {
+    const target = path.join(cwd, relativePath)
+    // eslint-disable-next-line no-await-in-loop
+    await mkdir(path.dirname(target), {recursive: true})
+    // eslint-disable-next-line no-await-in-loop
+    await writeFile(target, contents)
+  }
+}
+
 function runCli(
   invoker: string[],
   scenario: Scenario,
   env: NodeJS.ProcessEnv,
+  cwd: string,
 ): Promise<{exitCode: number; stderr: string; stdout: string}> {
   return new Promise((resolve, reject) => {
     const [command, ...baseArgs] = invoker
@@ -111,7 +131,7 @@ function runCli(
     const args = [...baseArgs, ...commandArgs, ...(scenario.args ?? [])]
 
     // cross-spawn resolves Windows .cmd/.bat shims itself, so we never need shell: true.
-    const child = spawn(command, args, {env, stdio: ['pipe', 'pipe', 'pipe']})
+    const child = spawn(command, args, {cwd, env, stdio: ['pipe', 'pipe', 'pipe']})
 
     let stdout = ''
     let stderr = ''
@@ -163,6 +183,7 @@ export async function runScenario(scenario: Scenario, invoker: string[]): Promis
 
   try {
     await seedCredentials(home, scenario.profiles)
+    await seedFiles(home, scenario.files)
     const server = await startMockServer(scenario.mocks ?? [])
 
     try {
@@ -181,7 +202,9 @@ export async function runScenario(scenario: Scenario, invoker: string[]): Promis
         USERPROFILE: home,
       }
 
-      const {exitCode, stderr, stdout} = await runCli(invoker, scenario, env)
+      // Relative paths in a scenario's args/files (e.g. --log-file, --dependencies-dir)
+      // resolve against this same throwaway directory, so nothing lands in the repo.
+      const {exitCode, stderr, stdout} = await runCli(invoker, scenario, env, home)
       return {calls: server.calls, exitCode, stderr, stdout}
     } finally {
       await server.close()

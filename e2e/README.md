@@ -43,6 +43,10 @@ command: whoami # the command to run (required)
 args: # extra flags (optional)
   - --json
 
+files: # fixture files to write before the CLI runs (optional)
+  deps/audiences.jsonl: |
+    {"id":"...","label":"..."}
+
 expect: # what to check (optional)
   exitCode: 0 # process exit code (default 0)
   stdout:
@@ -69,6 +73,15 @@ name that appears in the CLI. Common ones:
 
 If the CLI calls an operation you did not mock, the test fails with a message
 telling you which operation to add.
+
+### `files`
+
+The CLI runs with its working directory set to the same throwaway directory
+used for the isolated `HOME`. Use `files` to write fixtures there before the
+CLI runs, keyed by a relative path with the file contents as the value. This
+is for commands that read from the filesystem rather than the API, such as
+`--dependencies-dir` or `--file` (when not piping via `stdin`). Reference the
+same relative path in `args`, e.g. `--dependencies-dir ./deps`.
 
 ### `expect`
 
