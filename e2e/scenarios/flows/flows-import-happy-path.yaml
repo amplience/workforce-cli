@@ -34,6 +34,17 @@ mocks:
                 createdDate: '2026-01-01T00:00:00.000Z'
                 lastRunDate: null
                 updatedDate: '2026-01-01T00:00:00.000Z'
+  - operation: GetContentFlow
+    response:
+      node:
+        id: flow-existing
+        flow: '{"nodes":[]}'
+        status: ACTIVE
+        label: Existing label
+        description: Existing description
+        createdDate: '2026-01-01T00:00:00.000Z'
+        lastRunDate: null
+        updatedDate: '2026-01-01T00:00:00.000Z'
   - operation: ListContentGenerationAudiences
     response:
       node:
