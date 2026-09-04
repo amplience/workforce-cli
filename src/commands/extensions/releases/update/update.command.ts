@@ -66,7 +66,7 @@ export default class ExtensionsReleasesUpdate extends BaseCommandWithProfile<typ
     const confirmed = await this.confirm(`Are you sure you want to update release "${fields.id}"?`)
 
     if (!confirmed) {
-      return this.error('Aborted', {exit: 1})
+      return this.abort()
     }
 
     const updated = await this.withProgress('Updating extension release...', () =>

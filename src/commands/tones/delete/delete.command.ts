@@ -25,7 +25,7 @@ export default class TonesDelete extends BaseCommandWithProfile<typeof TonesDele
     const confirmed = await this.confirm(`Are you sure you want to delete tone "${id}"?`)
 
     if (!confirmed) {
-      return this.error('Aborted', {exit: 1})
+      return this.abort()
     }
 
     const deleted = await this.withProgress('Deleting tone of voice...', () =>

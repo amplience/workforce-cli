@@ -70,7 +70,7 @@ export default class TonesCreate extends BaseCommandWithProfile<typeof TonesCrea
     const confirmed = await this.confirm(`Are you sure you want to create tone "${label}"?`)
 
     if (!confirmed) {
-      return this.error('Aborted', {exit: 1})
+      return this.abort()
     }
 
     const created = await this.withProgress('Creating tone of voice...', () =>

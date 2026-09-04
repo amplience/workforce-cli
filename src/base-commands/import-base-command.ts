@@ -223,7 +223,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
         `You are about to create ${toCreate}, update ${toUpdate} and skip ${toSkip} ${entityNoun}(s). Are you sure?`,
       )
       if (!confirmed) {
-        return this.error('Aborted', {exit: 1})
+        return this.abort()
       }
     }
 
@@ -296,7 +296,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
         `You are about to import ${items.length} ${entityNoun}(s) and their dependencies. Are you sure?`,
       )
       if (!confirmed) {
-        return this.error('Aborted', {exit: 1})
+        return this.abort()
       }
     }
 
@@ -472,7 +472,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       `${count} ${noun}(s) matched more than once in the import data and will all be replaced. Continue anyway?`,
     )
     if (!confirmed) {
-      return this.error('Aborted', {exit: 1})
+      return this.abort()
     }
   }
 
@@ -491,7 +491,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     if (count === 0 || this.dryRun) return
     const confirmed = await this.confirm(`${count} ${noun}(s) could not be replaced. Continue anyway?`)
     if (!confirmed) {
-      return this.error('Aborted', {exit: 1})
+      return this.abort()
     }
   }
 
@@ -500,7 +500,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     if (count === 0 || this.dryRun) return
     const confirmed = await this.confirm(`${count} ${noun}(s) were not used. Continue anyway?`)
     if (!confirmed) {
-      return this.error('Aborted', {exit: 1})
+      return this.abort()
     }
   }
 

@@ -50,7 +50,7 @@ export default class CustomTemplatesCreate extends BaseCommandWithProfile<typeof
     const confirmed = await this.confirm(`Are you sure you want to create custom template "${fields.label}"?`)
 
     if (!confirmed) {
-      return this.error('Aborted', {exit: 1})
+      return this.abort()
     }
 
     const created = await this.withProgress('Creating custom template...', () =>

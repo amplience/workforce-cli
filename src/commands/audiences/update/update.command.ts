@@ -66,7 +66,7 @@ export default class AudiencesUpdate extends BaseCommandWithProfile<typeof Audie
     const confirmed = await this.confirm(`Are you sure you want to update audience "${existing.label}"?`)
 
     if (!confirmed) {
-      return this.error('Aborted', {exit: 1})
+      return this.abort()
     }
 
     // The API requires every field, so merge the overrides onto the existing audience.

@@ -25,7 +25,7 @@ export default class WebhooksDelete extends BaseCommandWithProfile<typeof Webhoo
     const confirmed = await this.confirm(`Are you sure you want to delete webhook "${id}"?`)
 
     if (!confirmed) {
-      return this.error('Aborted', {exit: 1})
+      return this.abort()
     }
 
     const deleted = await this.withProgress('Deleting webhook...', () => deleteWebhookListener(this.profile.token, id))

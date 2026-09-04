@@ -25,7 +25,7 @@ export default class AudiencesDelete extends BaseCommandWithProfile<typeof Audie
     const confirmed = await this.confirm(`Are you sure you want to delete audience "${id}"?`)
 
     if (!confirmed) {
-      return this.error('Aborted', {exit: 1})
+      return this.abort()
     }
 
     const deleted = await this.withProgress('Deleting audience...', () => deleteAudience(this.profile.token, id))

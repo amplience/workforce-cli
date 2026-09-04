@@ -27,7 +27,7 @@ export default class AIModelsDisable extends BaseCommandWithProfile<typeof AIMod
     const confirmed = await this.confirm(`Are you sure you want to disable model "${id}"?`)
 
     if (!confirmed) {
-      return this.error('Aborted', {exit: 1})
+      return this.abort()
     }
 
     const disabled = await this.withProgress('Disabling AI model...', () =>

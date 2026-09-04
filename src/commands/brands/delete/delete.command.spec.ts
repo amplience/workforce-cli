@@ -109,9 +109,10 @@ describe('brands delete', () => {
     mockDeleteBrand(true)
     confirmMock.mockResolvedValue(false)
 
-    const {error} = await captureOutput(async () => BrandsDelete.run(['--id', 'brand-1']))
+    const {error, stderr} = await captureOutput(async () => BrandsDelete.run(['--id', 'brand-1']))
 
-    expect(error?.message).to.contain('Aborted')
+    expect(stderr).to.contain('Aborted')
+    expect(error?.oclif?.exit).to.equal(130)
     expect(globalThis.fetch).not.toHaveBeenCalled()
   })
 

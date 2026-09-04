@@ -83,9 +83,10 @@ describe('profiles remove', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {token: 'abc123'}}})
     confirmMock.mockResolvedValue(false)
 
-    const {stdout} = await captureOutput(async () => ProfilesRemove.run(['--name', 'dev']))
+    const {error, stderr} = await captureOutput(async () => ProfilesRemove.run(['--name', 'dev']))
     expect(confirmMock).toHaveBeenCalledOnce()
-    expect(stdout).toEqual(`Aborted\n`)
+    expect(stderr).to.equal('Aborted\n')
+    expect(error?.oclif?.exit).to.equal(130)
     expect(writeFileMock).not.toHaveBeenCalled()
   })
 

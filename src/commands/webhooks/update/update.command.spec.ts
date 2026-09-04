@@ -237,9 +237,12 @@ describe('webhooks update', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     confirmMock.mockResolvedValue(false)
 
-    const {error} = await captureOutput(async () => WebhooksUpdate.run(['--id', 'wh-1', '--label', 'Updated label']))
+    const {error, stderr} = await captureOutput(async () =>
+      WebhooksUpdate.run(['--id', 'wh-1', '--label', 'Updated label']),
+    )
 
-    expect(error?.message).to.contain('Aborted')
+    expect(stderr).to.contain('Aborted')
+    expect(error?.oclif?.exit).to.equal(130)
   })
 
   it('returns the updated webhook as JSON', async () => {

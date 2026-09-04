@@ -202,9 +202,10 @@ describe('custom-templates import', () => {
     mockRoutedFetch({existing: []})
     confirmMock.mockResolvedValue(false)
 
-    const {error} = await captureOutput(async () => runImport(['--file', JSON.stringify([exportedTemplate()])]))
+    const {error, stderr} = await captureOutput(async () => runImport(['--file', JSON.stringify([exportedTemplate()])]))
 
-    expect(error?.message).to.contain('Aborted')
+    expect(stderr).to.contain('Aborted')
+    expect(error?.oclif?.exit).to.equal(130)
     expect(fetchCallsMatching('createContentGenerationBriefTemplate')).to.have.length(0)
   })
 
