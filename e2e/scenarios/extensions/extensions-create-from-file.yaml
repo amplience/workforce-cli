@@ -1,0 +1,55 @@
+name: extensions create creates an extension from a file
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: CreateExtension
+    variables:
+      cmsHubId: hub-123
+      label: Promo Banner
+      description: A sample extension used in e2e tests
+      url: https://example.com/extensions/promo-banner
+      icon: https://example.com/extensions/icon.png
+    response:
+      createExtension:
+        id: RXh0ZW5zaW9uOjMwYzkyMTBm
+        label: Promo Banner
+        description: A sample extension used in e2e tests
+        url: https://example.com/extensions/promo-banner
+        icon: https://example.com/extensions/icon.png
+        visibility: PRIVATE
+        createdDate: '2026-01-01T00:00:00.000Z'
+        updatedDate: '2026-01-01T00:00:00.000Z'
+        cmsHub:
+          id: hub-123
+        organization:
+          id: org-123
+
+command: extensions create
+
+# "--file -" reads the extension JSON from stdin, so the scenario needs no file on disk.
+args:
+  - --file
+  - '-'
+  - --force
+
+stdin: |
+  {
+    "label": "Promo Banner",
+    "description": "A sample extension used in e2e tests",
+    "url": "https://example.com/extensions/promo-banner",
+    "icon": "https://example.com/extensions/icon.png"
+  }
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - RXh0ZW5zaW9uOjMwYzkyMTBm
+      - Promo Banner
+      - PRIVATE
+      - hub-123

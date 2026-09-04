@@ -1,0 +1,53 @@
+name: extensions list pages forward with --first and --after
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  # Matching on variables proves the CLI forwards --first/--after to the API.
+  - operation: ListExtensions
+    variables:
+      hubId: hub-123
+      first: 10
+      after: Y3Vyc29yOjEw
+    response:
+      node:
+        extensions:
+          pageInfo:
+            hasNextPage: false
+            hasPreviousPage: true
+            startCursor: Y3Vyc29yOjEx
+            endCursor: Y3Vyc29yOjEy
+          edges:
+            - node:
+                id: ext-11
+                label: Second Page Extension
+                description: Returned only when paging past the first ten
+                url: https://example.com/extensions/second-page
+                icon: https://example.com/extensions/icon.png
+                visibility: PRIVATE
+                createdDate: '2026-01-01T00:00:00.000Z'
+                updatedDate: '2026-01-02T00:00:00.000Z'
+                cmsHub:
+                  id: hub-123
+                organization:
+                  id: org-123
+
+command: extensions list
+
+args:
+  - --first
+  - '10'
+  - --after
+  - Y3Vyc29yOjEw
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - ext-11
+      - Second Page Extension
+      - PRIVATE

@@ -1,0 +1,27 @@
+name: extensions delete removes an extension by id
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: DeleteExtension
+    variables:
+      id: RXh0ZW5zaW9uOjMwYzkyMTBm
+    response:
+      deleteExtension: true
+
+command: extensions delete
+
+args:
+  - --id
+  - RXh0ZW5zaW9uOjMwYzkyMTBm
+  - --force
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Deleted extension "RXh0ZW5zaW9uOjMwYzkyMTBm"
