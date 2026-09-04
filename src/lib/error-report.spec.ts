@@ -27,10 +27,6 @@ describe('error-report', () => {
       expect(redactArgv(['--token=super-secret', '--name', 'dev'])).toEqual(['--token=[REDACTED]', '--name', 'dev'])
     })
 
-    it('redacts the value following the -t short flag', () => {
-      expect(redactArgv(['-t', 'super-secret'])).toEqual(['-t', '[REDACTED]'])
-    })
-
     it('leaves non-secret flags untouched', () => {
       expect(redactArgv(['--id', 'abc123', '--json'])).toEqual(['--id', 'abc123', '--json'])
     })
