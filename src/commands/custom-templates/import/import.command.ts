@@ -7,7 +7,7 @@ import {buildImporter} from '../../shared/import-transports.service.js'
 
 export default class CustomTemplatesImport extends ImportBaseCommand<typeof CustomTemplatesImport> {
   static description =
-    'Import custom templates from a .json or .jsonl file into the hub assigned to the default profile. Pass --with-dependencies to also import the AI models each template depends on.'
+    'Import custom templates from a .json or .jsonl file into the hub assigned to the default profile. Pass --with-dependencies to also import the AI models each template depends on. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl`,

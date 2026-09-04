@@ -10,7 +10,7 @@ import {fetchAllContentFlows, fetchContentFlow} from '../flows.service.js'
 
 export default class FlowsExport extends ExportBaseCommand<typeof FlowsExport> {
   static description =
-    'Export all content flows on the hub assigned to the default profile. Pass --with-dependencies to also export the entities each flow depends on.'
+    'Export all content flows on the hub assigned to the default profile. Pass --with-dependencies to also export the entities each flow depends on. See docs/paradigms/import-export.md for details.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %>`,

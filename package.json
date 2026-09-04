@@ -68,6 +68,15 @@
       "ai-models": {
         "description": "Manage AI models available to content generation"
       },
+      "audiences": {
+        "description": "Manage content generation audiences"
+      },
+      "brands": {
+        "description": "Manage brands (content generation brand voices)"
+      },
+      "custom-templates": {
+        "description": "Manage custom templates (content generation brief templates)"
+      },
       "exports": {
         "description": "Work with data produced by export commands, such as secret placeholders"
       },
@@ -78,7 +87,10 @@
         "description": "Inspect content flows and their runs"
       },
       "profiles": {
-        "description": "Manage profiles that store credentials for CLI use"
+        "description": "Manage profiles that store credentials for CLI use — see docs/paradigms/profiles.md"
+      },
+      "tones": {
+        "description": "Manage tones of voice"
       },
       "webhooks": {
         "description": "Manage webhooks that notify external systems of hub events"
@@ -89,10 +101,10 @@
   "scripts": {
     "build": "shx rm -rf dist && tsc -b ./tsconfig.build.json",
     "lint": "eslint",
-    "prepack": "oclif manifest && oclif readme",
+    "prepack": "oclif manifest && pnpm docs:build",
     "test": "vitest run",
-    "version": "oclif readme && git add README.md",
     "commitlint": "commitlint --edit",
+    "docs:build": "oclif readme --multi --dir docs/commands",
     "prepare": "husky",
     "workforce": "./bin/dev.js"
   },

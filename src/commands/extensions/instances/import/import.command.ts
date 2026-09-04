@@ -7,7 +7,7 @@ import {buildImporter} from '../../../shared/import-transports.service.js'
 
 export default class ExtensionsInstancesImport extends ImportBaseCommand<typeof ExtensionsInstancesImport> {
   static description =
-    'Import extension instances from a .json or .jsonl file into the hub assigned to the default profile'
+    'Import extension instances from a .json or .jsonl file into the hub assigned to the default profile. See docs/paradigms/import-export.md, docs/paradigms/secrets.md and docs/paradigms/substitutions.md for details.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --file ./export.jsonl`,
