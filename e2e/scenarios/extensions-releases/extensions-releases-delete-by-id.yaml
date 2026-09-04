@@ -1,0 +1,27 @@
+name: extensions releases delete removes a release by id
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: DeleteExtensionRelease
+    variables:
+      id: UmVsZWFzZTox
+    response:
+      deleteExtensionRelease: true
+
+command: extensions releases delete
+
+args:
+  - --id
+  - UmVsZWFzZTox
+  - --force
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Deleted release "UmVsZWFzZTox"

@@ -1,0 +1,52 @@
+name: extensions releases create creates a release from a file
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: CreateExtensionRelease
+    variables:
+      extensionId: RXh0ZW5zaW9uOjMwYzkyMTBm
+      label: v1.0.0
+      releaseNotes: First release
+    response:
+      createExtensionRelease:
+        id: UmVsZWFzZTox
+        extension:
+          id: RXh0ZW5zaW9uOjMwYzkyMTBm
+        label: v1.0.0
+        releaseNotes: First release
+        draft: true
+        deprecated: false
+        latest: false
+        envSchema: null
+        createdDate: '2026-01-01T00:00:00.000Z'
+        updatedDate: '2026-01-01T00:00:00.000Z'
+        actions: []
+
+command: extensions releases create
+
+# "--file -" reads the release JSON from stdin, so the scenario needs no file on disk.
+args:
+  - --file
+  - '-'
+  - --force
+
+stdin: |
+  {
+    "extensionId": "RXh0ZW5zaW9uOjMwYzkyMTBm",
+    "label": "v1.0.0",
+    "releaseNotes": "First release",
+    "sourceFiles": [{ "path": "index.js", "content": "export default {}" }]
+  }
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - UmVsZWFzZTox
+      - v1.0.0
+      - First release

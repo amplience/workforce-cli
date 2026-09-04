@@ -1,0 +1,54 @@
+name: extensions releases list pages forward with --first and --after
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  # Matching on variables proves the CLI forwards --first/--after to the API.
+  - operation: ListExtensionReleases
+    variables:
+      extensionId: RXh0ZW5zaW9uOjMwYzkyMTBm
+      first: 1
+      after: UmVsZWFzZTox
+    response:
+      node:
+        releases:
+          pageInfo:
+            hasNextPage: false
+            hasPreviousPage: true
+            startCursor: UmVsZWFzZToy
+            endCursor: UmVsZWFzZToy
+          edges:
+            - node:
+                id: UmVsZWFzZToy
+                extension:
+                  id: RXh0ZW5zaW9uOjMwYzkyMTBm
+                label: v2.0.0
+                releaseNotes: Second release
+                draft: false
+                deprecated: false
+                latest: true
+                envSchema: null
+                createdDate: '2026-01-03T00:00:00.000Z'
+                updatedDate: '2026-01-04T00:00:00.000Z'
+                actions: []
+
+command: extensions releases list
+
+args:
+  - --extension-id
+  - RXh0ZW5zaW9uOjMwYzkyMTBm
+  - --first
+  - '1'
+  - --after
+  - UmVsZWFzZTox
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - UmVsZWFzZToy
+      - v2.0.0
