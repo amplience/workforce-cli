@@ -64,6 +64,7 @@ For [local installation](docs/development.md#development), [package validation](
 - [`workforce extensions`](docs/commands/extensions.md) - Manage extensions that can be used in content flows
 - [`workforce flows`](docs/commands/flows.md) - Inspect content flows and their runs
 - [`workforce help`](docs/commands/help.md) - Display help for workforce.
+- [`workforce hubs`](docs/commands/hubs.md) - Export and manage entire hubs
 - [`workforce plugins`](docs/commands/plugins.md) - List installed plugins.
 - [`workforce profiles`](docs/commands/profiles.md) - Manage profiles that store credentials for CLI use — see docs/paradigms/profiles.md
 - [`workforce tones`](docs/commands/tones.md) - Manage tones of voice
