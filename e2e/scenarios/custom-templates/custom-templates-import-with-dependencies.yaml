@@ -1,0 +1,92 @@
+name: custom-templates import creates templates with dependencies
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+files:
+  ./templates.jsonl: |
+    {"id":"QnJpZWZUZW1wbGF0ZTox","label":"Blog Brief","description":"A sample custom template used in e2e tests","category":"Marketing","imageUrl":"https://example.com/templates/blog.png","cmsHub":{"id":"hub-source"},"defaultModel":{"id":"Q29udGVudEdlbmVyYXRpb25Nb2RlbDptb2RlbC0x","label":"GPT 4"},"configuration":{"inputFields":[],"instructions":"Write a concise brief."},"createdDate":"2026-01-01T00:00:00.000Z"}
+  ./deps/ai-models.jsonl: |
+    {"id":"Q29udGVudEdlbmVyYXRpb25Nb2RlbDptb2RlbC0x","label":"GPT 4","enabled":true}
+
+mocks:
+  - operation: GetContentGenerationModels
+    variables:
+      hubId: hub-123
+    response:
+      node:
+        contentGenerationModels:
+          - enabled: true
+            model:
+              id: Q29udGVudEdlbmVyYXRpb25Nb2RlbDptb2RlbC0x
+              label: GPT 4
+              description: A sample AI model used in e2e tests
+              inputModalities:
+                image: false
+              outputModalities:
+                text:
+                  supported: true
+                structuredOutputs:
+                  supported: false
+              lifecycle:
+                stage: AVAILABLE
+                retirementDate: null
+              provider:
+                label: OpenAI
+                imageFile: https://example.com/provider.png
+
+  - operation: ListContentGenerationBriefTemplates
+    variables:
+      hubId: hub-123
+    response:
+      node:
+        contentGenerationBriefTemplates: []
+
+  - operation: CreateContentGenerationBriefTemplate
+    response:
+      createContentGenerationBriefTemplate:
+        id: QnJpZWZUZW1wbGF0ZTp0YXJnZXQ=
+        label: Blog Brief
+        description: A sample custom template used in e2e tests
+        category: Marketing
+        inputSchema: {}
+        outputSchema: {}
+        roles: []
+        status: ACTIVE
+        imageUrl: https://example.com/templates/blog.png
+        cmsHub:
+          id: hub-123
+          name: hub
+          label: Hub
+        defaultModel:
+          id: Q29udGVudEdlbmVyYXRpb25Nb2RlbDptb2RlbC0x
+          label: GPT 4
+        configuration:
+          inputFields: []
+          instructions: Write a concise brief.
+        createdDate: '2026-01-02T00:00:00.000Z'
+
+command: custom-templates import
+
+args:
+  - --file
+  - ./templates.jsonl
+  - --with-dependencies
+  - --dependencies-dir
+  - ./deps
+  - --log-file
+  - ./import.log
+  - --force
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Import summary
+      - ai-model
+      - custom templates
+      - 1 created, 0 updated, 0 skipped, 0 failed
+      - 0 created, 0 updated, 1 skipped, 0 failed

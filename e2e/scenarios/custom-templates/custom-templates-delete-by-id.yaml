@@ -1,0 +1,27 @@
+name: custom-templates delete removes a template by id
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: DeleteContentGenerationBriefTemplate
+    variables:
+      id: Q29udGVudEdlbmVyYXRpb25CcmllZlRlbXBsYXRlOjVhZTc4YjQ1
+    response:
+      deleteContentGenerationBriefTemplate: true
+
+command: custom-templates delete
+
+args:
+  - --id
+  - Q29udGVudEdlbmVyYXRpb25CcmllZlRlbXBsYXRlOjVhZTc4YjQ1
+  - --force
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Deleted custom template "Q29udGVudEdlbmVyYXRpb25CcmllZlRlbXBsYXRlOjVhZTc4YjQ1"
