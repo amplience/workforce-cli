@@ -1,0 +1,27 @@
+name: audiences delete removes an audience by id
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: DeleteContentGenerationAudience
+    variables:
+      id: Q29udGVudEdlbmVyYXRpb25BdWRpZW5jZTo1
+    response:
+      deleteContentGenerationAudience: true
+
+command: audiences delete
+
+args:
+  - --id
+  - Q29udGVudEdlbmVyYXRpb25BdWRpZW5jZTo1
+  - --force
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Deleted audience "Q29udGVudEdlbmVyYXRpb25BdWRpZW5jZTo1"

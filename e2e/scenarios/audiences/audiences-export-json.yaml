@@ -1,0 +1,57 @@
+name: audiences export writes JSON to stdout
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: ListContentGenerationAudiences
+    variables:
+      hubId: hub-123
+      first: 50
+    response:
+      node:
+        contentGenerationAudiences:
+          pageInfo:
+            hasNextPage: false
+            hasPreviousPage: false
+            startCursor: null
+            endCursor: null
+          edges:
+            - node:
+                id: Q29udGVudEdlbmVyYXRpb25BdWRpZW5jZTo1
+                label: Young adults
+                gender: female
+                ageRangeMin: 18
+                ageRangeMax: 30
+                description: Young adult audience
+            - node:
+                id: Q29udGVudEdlbmVyYXRpb25BdWRpZW5jZTo2
+                label: Parents
+                gender: ANY
+                ageRangeMin: 30
+                ageRangeMax: 55
+                description: Family audience
+
+command: audiences export
+
+args:
+  - --output
+  - json
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - '"id": "Q29udGVudEdlbmVyYXRpb25BdWRpZW5jZTo1"'
+      - '"label": "Young adults"'
+      - '"gender": "female"'
+      - '"ageRangeMin": 18'
+      - '"ageRangeMax": 30'
+      - '"description": "Young adult audience"'
+      - '"id": "Q29udGVudEdlbmVyYXRpb25BdWRpZW5jZTo2"'
+      - '"label": "Parents"'
+      - '"gender": "ANY"'
+      - '"description": "Family audience"'
