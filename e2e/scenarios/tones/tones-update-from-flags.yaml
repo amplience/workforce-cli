@@ -1,0 +1,40 @@
+name: tones update changes a tone from flags
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: UpdateContentGenerationTone
+    variables:
+      input:
+        description: Updated description
+        id: Q29udGVudEdlbmVyYXRpb25Ub25lOjU=
+        label: Updated Label
+    response:
+      updateContentGenerationTone:
+        id: Q29udGVudEdlbmVyYXRpb25Ub25lOjU=
+        label: Updated Label
+        description: Updated description
+
+command: tones update
+
+args:
+  - --id
+  - Q29udGVudEdlbmVyYXRpb25Ub25lOjU=
+  - --label
+  - Updated Label
+  - --description
+  - Updated description
+  - --force
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Tone of voice
+      - Q29udGVudEdlbmVyYXRpb25Ub25lOjU=
+      - Updated Label
+      - Updated description

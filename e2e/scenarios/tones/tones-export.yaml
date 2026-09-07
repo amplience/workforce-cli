@@ -1,0 +1,43 @@
+name: tones export writes NDJSON to stdout
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: GetContentGenerationTones
+    variables:
+      hubId: hub-123
+      first: 50
+    response:
+      node:
+        contentGenerationTones:
+          pageInfo:
+            hasNextPage: false
+            hasPreviousPage: false
+            startCursor: null
+            endCursor: null
+          edges:
+            - node:
+                id: Q29udGVudEdlbmVyYXRpb25Ub25lOjU=
+                label: The Label
+                description: The description
+            - node:
+                id: Q29udGVudEdlbmVyYXRpb25Ub25lOjY=
+                label: Friendly
+                description: Warm and approachable
+
+command: tones export
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - '"id":"Q29udGVudEdlbmVyYXRpb25Ub25lOjU="'
+      - '"label":"The Label"'
+      - '"description":"The description"'
+      - '"id":"Q29udGVudEdlbmVyYXRpb25Ub25lOjY="'
+      - '"label":"Friendly"'
+      - '"description":"Warm and approachable"'

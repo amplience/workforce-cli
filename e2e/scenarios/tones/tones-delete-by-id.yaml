@@ -1,0 +1,27 @@
+name: tones delete removes a tone by id
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: DeleteContentGenerationTone
+    variables:
+      id: Q29udGVudEdlbmVyYXRpb25Ub25lOjU=
+    response:
+      deleteContentGenerationTone: true
+
+command: tones delete
+
+args:
+  - --id
+  - Q29udGVudEdlbmVyYXRpb25Ub25lOjU=
+  - --force
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Deleted tone "Q29udGVudEdlbmVyYXRpb25Ub25lOjU="

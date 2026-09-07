@@ -1,0 +1,51 @@
+name: tones list pages backward with --last and --before
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  # Matching on variables proves the CLI forwards --last/--before to the API.
+  - operation: GetContentGenerationTones
+    variables:
+      hubId: hub-123
+      last: 2
+      before: Y3Vyc29yOjU=
+    response:
+      node:
+        contentGenerationTones:
+          pageInfo:
+            hasNextPage: true
+            hasPreviousPage: true
+            startCursor: Y3Vyc29yOjM=
+            endCursor: Y3Vyc29yOjQ=
+          edges:
+            - node:
+                id: Q29udGVudEdlbmVyYXRpb25Ub25lOjM=
+                label: Friendly
+                description: Warm and approachable
+            - node:
+                id: Q29udGVudEdlbmVyYXRpb25Ub25lOjQ=
+                label: Direct
+                description: Clear and concise
+
+command: tones list
+
+args:
+  - --last
+  - '2'
+  - --before
+  - Y3Vyc29yOjU=
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Q29udGVudEdlbmVyYXRpb25Ub25lOjM=
+      - Friendly
+      - Warm and approachable
+      - Q29udGVudEdlbmVyYXRpb25Ub25lOjQ=
+      - Direct
+      - Clear and concise

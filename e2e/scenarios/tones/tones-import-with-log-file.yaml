@@ -1,0 +1,56 @@
+name: tones import creates a tone from a file with a log file
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+files:
+  ./export.jsonl: |
+    {"id":"Q29udGVudEdlbmVyYXRpb25Ub25lOjU=","label":"Imported Tone","description":"Imported tone description"}
+
+mocks:
+  - operation: GetContentGenerationTones
+    variables:
+      hubId: hub-123
+      first: 50
+    response:
+      node:
+        contentGenerationTones:
+          pageInfo:
+            hasNextPage: false
+            hasPreviousPage: false
+            startCursor: null
+            endCursor: null
+          edges: []
+
+  - operation: CreateContentGenerationTone
+    variables:
+      input:
+        cmsHubId: hub-123
+        description: Imported tone description
+        label: Imported Tone
+    response:
+      createContentGenerationTone:
+        id: Q29udGVudEdlbmVyYXRpb25Ub25lOnRhcmdldA==
+        label: Imported Tone
+        description: Imported tone description
+
+command: tones import
+
+args:
+  - --file
+  - ./export.jsonl
+  - --log-file
+  - ./import.log
+  - --force
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Importing 1 tone(s) from "./export.jsonl"...
+      - 1 created, 0 updated, 0 skipped, 0 failed
+      - No existing entities were overwritten; nothing was backed up.
+      - 'The run journal was saved to:'

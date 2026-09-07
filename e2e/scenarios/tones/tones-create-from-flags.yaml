@@ -1,0 +1,38 @@
+name: tones create creates a tone from flags
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: CreateContentGenerationTone
+    variables:
+      input:
+        cmsHubId: hub-123
+        description: The description
+        label: The Label
+    response:
+      createContentGenerationTone:
+        id: Q29udGVudEdlbmVyYXRpb25Ub25lOjU=
+        label: The Label
+        description: The description
+
+command: tones create
+
+args:
+  - --label
+  - The Label
+  - --description
+  - The description
+  - --force
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Tone of voice
+      - Q29udGVudEdlbmVyYXRpb25Ub25lOjU=
+      - The Label
+      - The description
