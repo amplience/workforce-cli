@@ -4,8 +4,10 @@ import {readFile, stat} from 'node:fs/promises'
 import tty from 'node:tty'
 
 import {getApiErrorMessage} from '../lib/api-error.js'
+import {prepareOutputDir} from '../lib/dependencies/dependency-writer.js'
 import {writeErrorReport} from '../lib/error-report.js'
 import {Spinner} from '../lib/progress.js'
+import {input} from '../lib/prompts.js'
 import {describeRateLimitWait, setRateLimitListener} from '../lib/rate-limiter.js'
 
 const ISSUES_URL = 'https://github.com/amplience/workforce-cli/issues'
@@ -133,6 +135,36 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
    */
   protected isVerbose(): boolean {
     return Boolean(process.env.DEBUG) || this.argv.includes('--verbose')
+  }
+
+  /**
+   * Resolve a required output-directory flag into an empty, ready-to-write
+   * directory: prompt in an interactive terminal, or error with `missingError`
+   * when non-interactive. The directory is prepared (created if missing, required
+   * empty otherwise), erroring with the underlying message or `prepareError`.
+   */
+  protected async resolveEmptyDirectory(options: {
+    flagName: string
+    missingError: string
+    prepareError: string
+    promptMessage: string
+  }): Promise<string> {
+    let dir = (this.flags as Record<string, unknown>)[options.flagName] as string | undefined
+    if (dir === undefined) {
+      if (!process.stderr.isTTY) {
+        return this.error(options.missingError)
+      }
+
+      dir = await input({message: options.promptMessage})
+    }
+
+    try {
+      await prepareOutputDir(dir)
+    } catch (error) {
+      return this.error(error instanceof Error ? error.message : options.prepareError)
+    }
+
+    return dir
   }
 
   /**

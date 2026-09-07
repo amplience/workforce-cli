@@ -4,10 +4,9 @@ import type {EntityRef} from '../lib/dependencies/entity-kinds.js'
 import type {ExportFormat} from '../lib/export.js'
 
 import {createResolvers} from '../commands/shared/dependencies.service.js'
-import {prepareOutputDir, writeDependencies} from '../lib/dependencies/dependency-writer.js'
+import {writeDependencies} from '../lib/dependencies/dependency-writer.js'
 import {collectReferences} from '../lib/dependencies/extract-references.js'
 import {resolveDependencies} from '../lib/dependencies/resolve-dependencies.js'
-import {input} from '../lib/prompts.js'
 import {BaseCommandWithProfile} from './base-command-with-profile.js'
 
 /** Flags that add optional dependency export to a per-entity export command. */
@@ -72,26 +71,15 @@ export abstract class ExportBaseCommand<T extends typeof Command> extends BaseCo
   }
 
   /**
-   * Resolve the required `--dependencies-outdir`: prompt in an interactive
-   * terminal, or error when non-interactive. The directory is prepared (created
-   * if missing, required empty otherwise).
+   * Resolve the required `--dependencies-outdir` into an empty, ready-to-write
+   * directory (prompt in a TTY, error when non-interactive).
    */
-  protected async resolveDependenciesOutdir(): Promise<string> {
-    let outdir = (this.flags as {'dependencies-outdir'?: string})['dependencies-outdir']
-    if (outdir === undefined) {
-      if (!process.stderr.isTTY) {
-        return this.error('The --dependencies-outdir flag is required when using --with-dependencies')
-      }
-
-      outdir = await input({message: 'Directory to write dependencies to'})
-    }
-
-    try {
-      await prepareOutputDir(outdir)
-    } catch (error) {
-      return this.error(error instanceof Error ? error.message : 'Could not prepare the dependencies output directory')
-    }
-
-    return outdir
+  protected resolveDependenciesOutdir(): Promise<string> {
+    return this.resolveEmptyDirectory({
+      flagName: 'dependencies-outdir',
+      missingError: 'The --dependencies-outdir flag is required when using --with-dependencies',
+      prepareError: 'Could not prepare the dependencies output directory',
+      promptMessage: 'Directory to write dependencies to',
+    })
   }
 }
