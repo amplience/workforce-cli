@@ -1,5 +1,8 @@
 import {captureOutput} from '@oclif/test'
-import {readFile} from 'node:fs/promises'
+import {readFileSync} from 'node:fs'
+import {mkdtemp, readFile, rm} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import path from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import type {EntityKind} from '../../../lib/dependencies/entity-kinds.js'
@@ -110,6 +113,39 @@ describe('hubs clean', () => {
     expect(result?.backupDir).to.equal(undefined)
     expect(deleteEntityMock).toHaveBeenCalledWith('abc123', 'flow', 'flow-1')
     expect(inputMock).not.toHaveBeenCalled()
+  })
+
+  it('appends the clean actions to --log-file', async () => {
+    withProfile()
+    fetchEntireHubMock.mockResolvedValue(collectionOf({flow: [['flow-1', {id: 'flow-1', label: 'Flow'}]]}))
+
+    const logDir = await mkdtemp(path.join(tmpdir(), 'hubs-clean-'))
+    const logFile = path.join(logDir, 'clean.log')
+
+    try {
+      await captureOutput(async () =>
+        HubsClean.run(['--confirm', 'CLEAN my-hub', '--no-backup', '--log-file', logFile]),
+      )
+
+      const contents = readFileSync(logFile, 'utf8')
+      expect(contents).toContain('clean hub "my-hub"')
+      expect(contents).toContain('Deleted flow "Flow"')
+    } finally {
+      await rm(logDir, {force: true, recursive: true})
+    }
+  })
+
+  it('reports each failed deletion with its reason', async () => {
+    withProfile()
+    fetchEntireHubMock.mockResolvedValue(collectionOf({flow: [['flow-1', {id: 'flow-1', label: 'Flow'}]]}))
+    deleteEntityMock.mockRejectedValue(new Error('boom'))
+
+    const {result, stderr} = await captureOutput<HubCleanSummary>(async () =>
+      HubsClean.run(['--confirm', 'CLEAN my-hub', '--no-backup']),
+    )
+
+    expect(result?.failed).toEqual([{error: 'boom', id: 'flow-1', kind: 'flow', label: 'Flow'}])
+    expect(stderr).to.contain('Failed to delete flow "Flow": boom')
   })
 
   it('re-enables disabled AI models without deleting them', async () => {
