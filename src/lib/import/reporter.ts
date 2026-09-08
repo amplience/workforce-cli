@@ -68,6 +68,10 @@ export class ImportReporter {
         return [this.format(`Created ${kind} "${label}"`)]
       }
 
+      case 'deleted': {
+        return [this.format(`Deleted ${kind} "${label}"`)]
+      }
+
       case 'failed': {
         return [this.format(`Failed to import ${kind} "${label}": ${outcome.error ?? 'unknown error'}`)]
       }

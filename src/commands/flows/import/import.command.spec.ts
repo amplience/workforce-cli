@@ -204,7 +204,7 @@ describe('flows import', () => {
       FlowsImport.run(['--file', './export.jsonl', '--force', '--log-file', path.join(logDir, 'import.log')]),
     )
 
-    expect(stdout).to.contain('1 created, 1 updated, 0 skipped, 0 failed')
+    expect(stdout).to.contain('1 created, 1 updated, 0 deleted, 0 skipped, 0 failed')
 
     const mutations = fetchMock.mock.calls.map(([, init]) => JSON.parse((init as {body: string}).body).query as string)
     expect(mutations.some((q) => q.includes('UpdateContentFlow'))).toEqual(true)
@@ -220,7 +220,7 @@ describe('flows import', () => {
       FlowsImport.run(['--file', './export.jsonl', '--dry-run', '--log-file', path.join(logDir, 'import.log')]),
     )
 
-    expect(stdout).to.contain('[dry-run] 1 created, 1 updated, 0 skipped, 0 failed')
+    expect(stdout).to.contain('[dry-run] 1 created, 1 updated, 0 deleted, 0 skipped, 0 failed')
 
     const mutations = fetchMock.mock.calls.map(([, init]) => JSON.parse((init as {body: string}).body).query as string)
     expect(mutations.some((q) => q.includes('UpdateContentFlow') || q.includes('CreateContentFlow'))).toEqual(false)

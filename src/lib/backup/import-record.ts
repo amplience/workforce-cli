@@ -205,7 +205,7 @@ export class ImportRecord {
   }
 
   private previousFor(kind: string, outcome: ImportOutcome): JournalPrevious | undefined {
-    if (outcome.action !== 'updated' || outcome.targetId === undefined) {
+    if ((outcome.action !== 'updated' && outcome.action !== 'deleted') || outcome.targetId === undefined) {
       return undefined
     }
 
