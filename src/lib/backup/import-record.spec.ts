@@ -135,6 +135,19 @@ describe('ImportRecord', () => {
       expect(created.previous).toBeUndefined()
     })
 
+    it('links a deleted outcome to its snapshot file in the journal', async () => {
+      const record = await ImportRecord.open(baseOptions(dir, {snapshot: echoSnapshotter()}))
+
+      await record.snapshot('flow', [{id: 'existing-flow'}])
+      record.record('flow', {action: 'deleted', label: 'Flow A', sourceId: 'src-1', targetId: 'existing-flow'})
+      await record.finish()
+
+      const lines = (await readFile(path.join(dir, 'journal.jsonl'), 'utf8')).trim().split('\n')
+      const [deleted] = lines.map((line) => JSON.parse(line) as Record<string, unknown>)
+
+      expect(deleted.previous).toEqual({file: 'flows.jsonl', id: 'existing-flow'})
+    })
+
     it('writes a manifest and reports the backup location when the main entity kind was overwritten', async () => {
       const record = await ImportRecord.open(baseOptions(dir, {snapshot: echoSnapshotter()}))
 

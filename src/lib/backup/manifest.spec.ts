@@ -23,7 +23,7 @@ describe('manifest', () => {
       argv: ['flows', 'import', '--file', 'export.jsonl'],
       cliVersion: '1.2.3',
       commandId: 'flows import',
-      counts: {created: 1, failed: 0, skipped: 0, updated: 2},
+      counts: {created: 1, deleted: 0, failed: 0, skipped: 0, updated: 2},
       createdAt: '2026-08-27T10:15:30.000Z',
       format: 'ndjson',
       hubId: 'hub-1',
