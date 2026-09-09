@@ -29,7 +29,7 @@ export default class HubsClean extends BaseCommandWithProfile<typeof HubsClean> 
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %>`,
-    `<%= config.bin %> <%= command.id %> --confirm "CLEAN My Hub" --log-file clean.log`,
+    `<%= config.bin %> <%= command.id %> --confirm "My Hub" --log-file clean.log`,
   ]
   static flags = {
     backup: Flags.boolean({
@@ -41,7 +41,7 @@ export default class HubsClean extends BaseCommandWithProfile<typeof HubsClean> 
       description: 'Directory to write the backup to, instead of the default ~/.amplience/workforce/backups location',
     }),
     confirm: Flags.string({
-      description: 'The exact confirmation phrase "CLEAN <hub name>", for non-interactive use',
+      description: 'The exact hub name, for non-interactive use',
     }),
     'log-file': Flags.string({
       description: 'Append the action log to this file, in addition to writing it to stderr',
@@ -119,22 +119,21 @@ export default class HubsClean extends BaseCommandWithProfile<typeof HubsClean> 
     return summary
   }
 
-  /** Resolve the exact confirmation phrase, prompting in a TTY or requiring `--confirm` non-interactively. */
+  /** Resolve the exact confirmation phrase (the hub name), prompting in a TTY or requiring `--confirm` non-interactively. */
   private async confirmPhrase(hubName: string): Promise<void> {
-    const requiredPhrase = `CLEAN ${hubName}`
     let typed = this.flags.confirm
 
     if (typed === undefined) {
       if (!process.stderr.isTTY) {
         return this.error(
-          `The --confirm flag is required (with the exact phrase "${requiredPhrase}") when running non-interactively`,
+          `The --confirm flag is required (with the exact hub name "${hubName}") when running non-interactively`,
         )
       }
 
-      typed = await input({message: `Type "${requiredPhrase}" to confirm`})
+      typed = await input({message: `Are you sure? Type the hub name to confirm`})
     }
 
-    if (typed !== requiredPhrase) {
+    if (typed !== hubName) {
       return this.abort('Confirmation phrase did not match - nothing was deleted.')
     }
   }

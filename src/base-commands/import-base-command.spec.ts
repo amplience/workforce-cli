@@ -251,10 +251,9 @@ describe('ImportBaseCommand secrets handling', () => {
 
     it('logs a secret placeholder matched more than once in a dependency file', async () => {
       buildDependencyStagesMock.mockImplementation(async (_token, _hubId, dir, options) => {
-        options.transformContents?.(
-          '{{WORKFORCE_CLI:WEBHOOKS:Z:SECRET}} {{WORKFORCE_CLI:WEBHOOKS:Z:SECRET}}',
-          {path: path.join(dir, 'webhooks')},
-        )
+        options.transformContents?.('{{WORKFORCE_CLI:WEBHOOKS:Z:SECRET}} {{WORKFORCE_CLI:WEBHOOKS:Z:SECRET}}', {
+          path: path.join(dir, 'webhooks'),
+        })
         return []
       })
       readFileMock.mockResolvedValue(
@@ -549,7 +548,7 @@ describe('ImportBaseCommand secrets handling', () => {
     })
 
     it('propagates an error when the output directory is not empty', async () => {
-      readdirMock.mockResolvedValue(['existing.json'])
+      readdirMock.mockResolvedValue(['existing.json'] as unknown as Awaited<ReturnType<typeof readdir>>)
 
       const {error} = await captureOutput(async () =>
         TestImportCommand.run([

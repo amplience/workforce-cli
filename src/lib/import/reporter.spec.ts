@@ -19,7 +19,7 @@ const openMock = vi.mocked(FileLoggerMock.open)
 
 describe('ImportReporter', () => {
   let log: FileLogger
-  let stderr: ReturnType<typeof vi.fn>
+  let stderr: ReturnType<typeof vi.fn<(message: string) => void>>
 
   const open = (mode: 'dry-run' | 'live') =>
     ImportReporter.open({header: 'import 2 flow(s)', logFile: './import.log', mode, stderr})

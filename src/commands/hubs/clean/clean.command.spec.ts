@@ -94,7 +94,8 @@ describe('hubs clean', () => {
   let storedProfiles: string | undefined
 
   beforeEach(() => {
-    mkdirMock.mockResolvedValue()
+    // eslint-disable-next-line unicorn/no-useless-undefined
+    mkdirMock.mockResolvedValue(undefined)
     readdirMock.mockRejectedValue(enoent())
     writeFileMock.mockResolvedValue()
 
@@ -144,10 +145,10 @@ describe('hubs clean', () => {
     fetchEntireHubMock.mockResolvedValue(fullHubCollection())
 
     const {result} = await captureOutput<HubCleanSummary>(async () =>
-      HubsClean.run(['--confirm', 'CLEAN My Hub', '--log-file', LOG_FILE]),
+      HubsClean.run(['--confirm', 'My Hub', '--log-file', LOG_FILE]),
     )
 
-    expect(deleteEntityMock.mock.calls.some((call) => call[1] === 'extension-release')).toEqual(false)
+    expect(deleteEntityMock.mock.calls.some((call) => (call[1] as string) === 'extension-release')).toEqual(false)
     expect(result?.entities['extension-release']).toEqual(undefined)
     expect(result?.backup?.snapshots['extension-release']).toEqual(1)
   })
@@ -156,9 +157,7 @@ describe('hubs clean', () => {
     withProfile()
     fetchEntireHubMock.mockResolvedValue(fullHubCollection())
 
-    const {stderr} = await captureOutput(async () =>
-      HubsClean.run(['--confirm', 'CLEAN Wrong Hub', '--log-file', LOG_FILE]),
-    )
+    const {stderr} = await captureOutput(async () => HubsClean.run(['--confirm', 'Wrong Hub', '--log-file', LOG_FILE]))
 
     expect(stderr).to.contain('Confirmation phrase did not match')
     expect(deleteEntityMock).not.toHaveBeenCalled()
@@ -167,7 +166,7 @@ describe('hubs clean', () => {
   it('prompts for the phrase interactively when --confirm is not given on a TTY', async () => {
     withProfile()
     fetchEntireHubMock.mockResolvedValue(fullHubCollection())
-    inputMock.mockResolvedValue('CLEAN My Hub')
+    inputMock.mockResolvedValue('My Hub')
     const previousIsTty = process.stderr.isTTY
     process.stderr.isTTY = true
 
@@ -177,7 +176,7 @@ describe('hubs clean', () => {
       process.stderr.isTTY = previousIsTty
     }
 
-    expect(inputMock).toHaveBeenCalledExactlyOnceWith({message: 'Type "CLEAN My Hub" to confirm'})
+    expect(inputMock).toHaveBeenCalledExactlyOnceWith({message: 'Are you sure? Type the hub name to confirm'})
     expect(deleteEntityMock).toHaveBeenCalled()
   })
 
@@ -186,7 +185,7 @@ describe('hubs clean', () => {
     fetchEntireHubMock.mockResolvedValue(fullHubCollection())
 
     const {result} = await captureOutput<HubCleanSummary>(async () =>
-      HubsClean.run(['--confirm', 'CLEAN My Hub', '--log-file', LOG_FILE]),
+      HubsClean.run(['--confirm', 'My Hub', '--log-file', LOG_FILE]),
     )
 
     expect(deleteEntityMock).toHaveBeenCalledWith('abc123', 'flow', expect.objectContaining({id: 'flow-1'}))
@@ -211,7 +210,7 @@ describe('hubs clean', () => {
     fetchEntireHubMock.mockResolvedValue(fullHubCollection())
 
     const {result} = await captureOutput<HubCleanSummary>(async () =>
-      HubsClean.run(['--confirm', 'CLEAN My Hub', '--log-file', LOG_FILE, '--no-backup']),
+      HubsClean.run(['--confirm', 'My Hub', '--log-file', LOG_FILE, '--no-backup']),
     )
 
     expect(result?.backup).toEqual(undefined)
