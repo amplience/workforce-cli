@@ -2,6 +2,7 @@ import {describe, expect, it, vi} from 'vitest'
 
 import type {ImporterDefinition, ImporterTransport} from './importer.js'
 
+import {extractReferences} from '../dependencies/extract-references.js'
 import {Spinner} from '../progress.js'
 import {orchestrate, Stage} from './orchestrate.js'
 
@@ -108,6 +109,39 @@ describe('orchestrate', () => {
     const result = await orchestrate(stages, {dryRun: false})
 
     expect(result.stages[0].unresolved).toEqual([{from: 'brand', id: missingToneId, kind: 'tone'}])
+  })
+
+  it("uses def.dependencyReferences to find references hidden inside a serialised field (e.g. a flow's body)", async () => {
+    const missingToneId = Buffer.from('ContentGenerationTone:missing').toString('base64')
+    const flowDef: ImporterDefinition<Entity & {flowBody: string}, Entity> = {
+      ...baseDefinition('flow', transport({create: vi.fn(async () => ({id: 'flow-target', label: 'flow'}))})),
+      dependencyReferences: (item) => extractReferences(item.flowBody),
+    }
+    const stages: Stage[] = [
+      {
+        def: flowDef as unknown as Stage['def'],
+        items: [{flowBody: JSON.stringify({toneId: missingToneId}), id: 'flow-source', label: 'flow'}],
+      },
+    ]
+
+    const result = await orchestrate(stages, {dryRun: false})
+
+    expect(result.stages[0].unresolved).toEqual([{from: 'flow', id: missingToneId, kind: 'tone'}])
+  })
+
+  it('finds no unresolved references inside a serialised field without def.dependencyReferences', async () => {
+    const missingToneId = Buffer.from('ContentGenerationTone:missing').toString('base64')
+    const flowDef = baseDefinition('flow', transport({create: vi.fn(async () => ({id: 'flow-target', label: 'flow'}))}))
+    const stages: Stage[] = [
+      {
+        def: flowDef as unknown as Stage['def'],
+        items: [{flowBody: JSON.stringify({toneId: missingToneId}), id: 'flow-source', label: 'flow'}],
+      },
+    ]
+
+    const result = await orchestrate(stages, {dryRun: false})
+
+    expect(result.stages[0].unresolved).toEqual([])
   })
 
   it('reports references whose dependency import fails', async () => {
