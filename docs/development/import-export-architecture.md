@@ -70,7 +70,7 @@ Provides shared functionality for exports that can optionally export dependencie
 
 ## Import Commands (Using ImportBaseCommand)
 
-Currently **8 import commands**, all following the same pattern:
+Currently **9 import commands**, all following the same pattern:
 
 | Command                       | Location                                    | Supports Dependencies             |
 | ----------------------------- | ------------------------------------------- | --------------------------------- |
@@ -80,8 +80,23 @@ Currently **8 import commands**, all following the same pattern:
 | `custom-templates import`     | `src/commands/custom-templates/import/`     | Yes                               |
 | `extensions instances import` | `src/commands/extensions/instances/import/` | Yes                               |
 | `flows import`                | `src/commands/flows/import/`                | Yes                               |
+| `hubs import`                 | `src/commands/hubs/import/`                 | N/A (imports every kind directly) |
 | `tones import`                | `src/commands/tones/import/`                | No                                |
 | `webhooks import`             | `src/commands/webhooks/import/`             | No                                |
+
+### Example: Whole-Hub Import (hubs import)
+
+**Location:** [src/commands/hubs/import/import.command.ts](src/commands/hubs/import/import.command.ts)
+
+Unlike every other import command, `hubs import` has no single "main" entity — it reads a `--dir` in
+the same per-kind layout `hubs export` writes and imports every kind found, directly. It uses
+`ImportBaseCommand.importAllStages()`, which mirrors `importWithDependencies()`'s wiring (reporter,
+`ImportRecord`, secrets/substitutions transform, `orchestrate()`) but has no trailing "import the main
+item" step, since `orchestrate()` alone covers every kind. Stages are built with
+`buildAllStages()` (`src/commands/shared/import-transports.service.ts`) — a sibling of
+`buildDependencyStages()` that shares the same per-kind file loader but skips `pruneDependencyStages()`,
+since a whole-hub import must import every entity in the directory regardless of whether anything
+references it.
 
 ### Example: Simple Import (audiences)
 
@@ -280,12 +295,17 @@ Wires importers together with existing services:
   - `EntityKind` variable yields union type (for dependency-stage loop)
   - Returns fully-wired importer with transport + parser
 
-- **`buildDependencyStages(token, hubId, dir, seeds)`** - Build import stages for dependency graph
+- **`buildDependencyStages(token, hubId, dir, {seeds, transformContents?})`** - Build import stages for a dependency graph
   - Reads per-entity-type dependency files from directory (tries .jsonl then .json)
   - Parses each file using the appropriate importer's parser
   - Prunes to only dependencies referenced by seeds
   - Returns stages in dependency order (dependencies before dependants)
   - Handles global extension ids (extensions other hubs own, not to be created)
+
+- **`buildAllStages(token, hubId, dir, {transformContents?})`** - Build import stages for a whole hub
+  - Shares the same per-kind file loader as `buildDependencyStages`, but does not prune — every entity
+    in every file is imported, regardless of whether anything references it
+  - Used by `hubs import`, where there is no set of seeds to prune against
 
 ## Backups (pre-import snapshot + journal)
 
