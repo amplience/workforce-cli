@@ -130,7 +130,7 @@ export default class HubsClean extends BaseCommandWithProfile<typeof HubsClean> 
         )
       }
 
-      typed = await input({message: `Are you sure? Type the hub name to confirm`})
+      typed = await input({message: `Are you sure? Type "${hubName}" to confirm`})
     }
 
     if (typed !== hubName) {

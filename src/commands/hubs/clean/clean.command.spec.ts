@@ -176,7 +176,7 @@ describe('hubs clean', () => {
       process.stderr.isTTY = previousIsTty
     }
 
-    expect(inputMock).toHaveBeenCalledExactlyOnceWith({message: 'Are you sure? Type the hub name to confirm'})
+    expect(inputMock).toHaveBeenCalledExactlyOnceWith({message: 'Are you sure? Type "My Hub" to confirm'})
     expect(deleteEntityMock).toHaveBeenCalled()
   })
 
