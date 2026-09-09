@@ -1,4 +1,5 @@
 import type {ImportAction} from '../../types/import.js'
+import type {EntityRef} from '../dependencies/entity-kinds.js'
 import type {IdMap} from './id-map.js'
 
 export type {ImportActionCounts} from '../../types/import.js'
@@ -61,6 +62,13 @@ export type ImporterDefinition<I, E extends {id: string}, C = unknown, U = unkno
   buildUpdate(item: I, existing: E): U
   /** Optional override; when absent the engine uses update-on-match, create-when-absent. */
   decide?(item: I, existing: E | undefined, index: ExistingIndex<E>): Decision<E>
+  /**
+   * Optional override for finding this item's dependency references; when absent, callers walk the
+   * item's own object structure directly (`collectReferences`). Needed for items that hold references
+   * inside a nested, serialised-JSON string field (e.g. a flow's `flow` property) rather than as plain
+   * object properties.
+   */
+  dependencyReferences?(item: I): EntityRef[]
   /** The match key of an existing entity (must agree with `matchKey` for the same entity). */
   existingKey(entity: E): string
   kind: string

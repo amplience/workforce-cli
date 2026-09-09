@@ -136,7 +136,7 @@ function collectUnresolvedReferences(
   idMap: IdMap,
 ): UnresolvedReference[] {
   return items.flatMap((item) =>
-    collectReferences(item, def.sourceId(item)).flatMap((ref) => {
+    (def.dependencyReferences?.(item) ?? collectReferences(item, def.sourceId(item))).flatMap((ref) => {
       if (ref.kind === 'ai-model') {
         return []
       }
