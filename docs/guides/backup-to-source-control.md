@@ -59,7 +59,13 @@ Exported files never contain real secret values — write-only extension-instanc
 
 ## 6. Restoring
 
-There's no single "restore" command — import the files back with the matching `import` command (see [Import & export](../paradigms/import-export.md)), using `--dry-run` first to preview the changes and a `--secrets-file` to supply the real secret values (see [Secrets](../paradigms/secrets.md)). Because a `hubs export` directory is in the standard dependency layout, you can restore flows and everything they reference with:
+`workforce hubs import --dir backup` restores an entire `hubs export` directory in one command, creating or updating entities by matching on label, in dependency order — use `--dry-run` first to preview the changes and a `--secrets-file` to supply the real secret values (see [Secrets](../paradigms/secrets.md)):
+
+```sh
+workforce hubs import --dir backup --log-file restore.log --dry-run
+```
+
+To restore only a subset (e.g. just flows and what they reference), import the matching `import` command instead (see [Import & export](../paradigms/import-export.md)). Because a `hubs export` directory is in the standard dependency layout, this also works:
 
 ```sh
 workforce flows import --file backup/flows.jsonl --with-dependencies --dependencies-dir backup --log-file restore.log --dry-run
