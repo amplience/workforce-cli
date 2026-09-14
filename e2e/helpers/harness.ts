@@ -37,13 +37,11 @@ const CLI_TIMEOUT_MS = process.platform === 'win32' ? 120_000 : 20_000
  * comparison is case-insensitive because Windows env var names are.
  */
 const ENV_ALLOWLIST = new Set([
-  'APPDATA',
   'COMSPEC',
   'HOMEDRIVE',
   'HOMEPATH',
   'LANG',
   'LC_ALL',
-  'LOCALAPPDATA',
   'PATH',
   'PATHEXT',
   'PROGRAMDATA',
@@ -52,11 +50,17 @@ const ENV_ALLOWLIST = new Set([
   'SHELL',
   'SYSTEMDRIVE',
   'SYSTEMROOT',
-  'TEMP',
-  'TMP',
-  'TMPDIR',
   'WINDIR',
 ])
+
+type SandboxDirectories = {
+  appData: string
+  cache: string
+  config: string
+  data: string
+  localAppData: string
+  temp: string
+}
 
 /**
  * The credentials-isolating `HOME`/`USERPROFILE` and the runtime overrides are
@@ -72,6 +76,21 @@ function pickHostEnv(): NodeJS.ProcessEnv {
   }
 
   return result
+}
+
+async function createSandboxDirectories(home: string): Promise<SandboxDirectories> {
+  const directories = {
+    appData: path.join(home, '.appdata'),
+    cache: path.join(home, '.cache'),
+    config: path.join(home, '.config'),
+    data: path.join(home, '.local', 'share'),
+    localAppData: path.join(home, '.local-appdata'),
+    temp: path.join(home, '.tmp'),
+  }
+
+  await Promise.all(Object.values(directories).map((directory) => mkdir(directory, {mode: 0o700, recursive: true})))
+
+  return directories
 }
 
 /**
@@ -182,6 +201,7 @@ export async function runScenario(scenario: Scenario, invoker: string[]): Promis
   const home = await mkdtemp(path.join(tmpdir(), 'workforce-e2e-'))
 
   try {
+    const directories = await createSandboxDirectories(home)
     await seedCredentials(home, scenario.profiles)
     await seedFiles(home, scenario.files)
     const server = await startMockServer(scenario.mocks ?? [])
@@ -189,17 +209,25 @@ export async function runScenario(scenario: Scenario, invoker: string[]): Promis
     try {
       const env: NodeJS.ProcessEnv = {
         ...pickHostEnv(),
+        APPDATA: directories.appData,
         // Deterministic, colourless table output.
         COLUMNS: '200',
         FORCE_COLOR: '0',
         GRAPHQL_ENDPOINT: server.url,
         // Isolate credentials: os.homedir() reads HOME on POSIX, USERPROFILE on Windows.
         HOME: home,
+        LOCALAPPDATA: directories.localAppData,
         NO_COLOR: '1',
         // Run the CLI as the shipped production build so oclif loads the compiled
         // output instead of trying (and failing) to fall back to ts-node/source.
         NODE_ENV: 'production',
+        TEMP: directories.temp,
+        TMP: directories.temp,
+        TMPDIR: directories.temp,
         USERPROFILE: home,
+        XDG_CACHE_HOME: directories.cache,
+        XDG_CONFIG_HOME: directories.config,
+        XDG_DATA_HOME: directories.data,
       }
 
       // Relative paths in a scenario's args/files (e.g. --log-file, --dependencies-dir)
