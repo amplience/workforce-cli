@@ -1,0 +1,29 @@
+name: ai-models disable disables a model by id
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: DisableContentGenerationModel
+    variables:
+      input:
+        cmsHubId: hub-123
+        id: Q29udGVudEdlbmVyYXRpb25Nb2RlbDptb2RlbC0x
+    response:
+      disableContentGenerationModel: true
+
+command: ai-models disable
+
+args:
+  - --id
+  - Q29udGVudEdlbmVyYXRpb25Nb2RlbDptb2RlbC0x
+  - --force
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Disabled model "Q29udGVudEdlbmVyYXRpb25Nb2RlbDptb2RlbC0x"

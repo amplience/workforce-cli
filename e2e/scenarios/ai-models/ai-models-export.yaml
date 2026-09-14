@@ -1,0 +1,64 @@
+name: ai-models export writes NDJSON to stdout
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: GetContentGenerationModels
+    variables:
+      hubId: hub-123
+    response:
+      node:
+        contentGenerationModels:
+          - enabled: true
+            model:
+              id: Q29udGVudEdlbmVyYXRpb25Nb2RlbDptb2RlbC0x
+              label: GPT 4
+              description: A sample AI model used in e2e tests
+              inputModalities:
+                image: false
+              outputModalities:
+                text:
+                  supported: true
+                structuredOutputs:
+                  supported: false
+              lifecycle:
+                stage: AVAILABLE
+                retirementDate: null
+              provider:
+                label: OpenAI
+                imageFile: https://example.com/provider.png
+          - enabled: false
+            model:
+              id: Q29udGVudEdlbmVyYXRpb25Nb2RlbDptb2RlbC0y
+              label: Claude
+              description: Another sample AI model used in e2e tests
+              inputModalities:
+                image: false
+              outputModalities:
+                text:
+                  supported: true
+                structuredOutputs:
+                  supported: false
+              lifecycle:
+                stage: AVAILABLE
+                retirementDate: null
+              provider:
+                label: Anthropic
+                imageFile: https://example.com/provider2.png
+
+command: ai-models export
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - '"id":"Q29udGVudEdlbmVyYXRpb25Nb2RlbDptb2RlbC0x"'
+      - '"label":"GPT 4"'
+      - '"enabled":true'
+      - '"id":"Q29udGVudEdlbmVyYXRpb25Nb2RlbDptb2RlbC0y"'
+      - '"label":"Claude"'
+      - '"enabled":false'
