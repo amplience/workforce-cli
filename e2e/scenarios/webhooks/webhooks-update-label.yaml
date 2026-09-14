@@ -1,0 +1,50 @@
+name: webhooks update changes the label
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: UpdateWebhookListener
+    variables:
+      id: V2ViaG9va0xpc3RlbmVyOjMwZmI=
+      label: Order updated
+    response:
+      updateWebhookListener:
+        id: V2ViaG9va0xpc3RlbmVyOjMwZmI=
+        label: Order updated
+        schema: '{"type":"object"}'
+        security:
+          __typename: WebhookListenerSecurityNone
+        cmsHub:
+          id: hub-123
+        organization:
+          id: org-123
+        createdDate: '2026-01-01T00:00:00.000Z'
+        updatedDate: '2026-01-03T00:00:00.000Z'
+        url: https://example.com/webhooks/order-created
+
+command: webhooks update
+
+args:
+  - --id
+  - V2ViaG9va0xpc3RlbmVyOjMwZmI=
+  - --label
+  - Order updated
+  - --force
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - V2ViaG9va0xpc3RlbmVyOjMwZmI=
+      - Order updated
+      - None
+      - https://example.com/webhooks/order-created
+      - '{"type":"object"}'
+      - hub-123
+      - org-123
+      - '2026-01-01T00:00:00.000Z'
+      - '2026-01-03T00:00:00.000Z'

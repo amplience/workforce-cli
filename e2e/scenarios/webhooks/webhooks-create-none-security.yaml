@@ -1,0 +1,56 @@
+name: webhooks create creates a webhook with none security
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+# The schema is passed as a file path, since raw JSON args cannot contain quotes.
+files:
+  ./schema.json: |-
+    {"type":"object"}
+
+mocks:
+  - operation: CreateWebhookListener
+    variables:
+      cmsHubId: hub-123
+      label: Order created
+      schema: '{"type":"object"}'
+      security:
+        none:
+          dangerouslyAllowUnauthenticated: true
+    response:
+      createWebhookListener:
+        id: V2ViaG9va0xpc3RlbmVyOjMwZmI=
+        label: Order created
+        schema: '{"type":"object"}'
+        security:
+          __typename: WebhookListenerSecurityNone
+        cmsHub:
+          id: hub-123
+        organization:
+          id: org-123
+        createdDate: '2026-01-01T00:00:00.000Z'
+        updatedDate: '2026-01-01T00:00:00.000Z'
+        url: https://example.com/webhooks/order-created
+
+command: webhooks create
+
+args:
+  - --label
+  - Order created
+  - --schema
+  - ./schema.json
+  - --security-type
+  - none
+  - --force
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - V2ViaG9va0xpc3RlbmVyOjMwZmI=
+      - Order created
+      - None
+      - https://example.com/webhooks/order-created
