@@ -1,0 +1,40 @@
+name: flows runs list shows runs in a table
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: ListContentFlowRuns
+    variables:
+      hubId: hub-123
+    response:
+      node:
+        contentFlowRuns:
+          pageInfo:
+            hasNextPage: false
+            hasPreviousPage: false
+            startCursor: null
+            endCursor: null
+          edges:
+            - node:
+                id: Q29udGVudEZsb3dSdW46MQ
+                label: Blog Post Run
+                status: COMPLETED
+                createdDate: '2026-01-01T00:00:00.000Z'
+                updatedDate: '2026-01-02T00:00:00.000Z'
+                tags: [blog, marketing]
+                attributes: []
+
+command: flows runs list
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Q29udGVudEZsb3dSdW46MQ
+      - Blog Post Run
+      - COMPLETED
+      - blog, marketing
