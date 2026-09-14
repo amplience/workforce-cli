@@ -1,0 +1,27 @@
+name: flows delete removes a flow by id
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: DeleteContentFlow
+    variables:
+      id: Q29udGVudEZsb3c6MQ
+    response:
+      deleteContentFlow: true
+
+command: flows delete
+
+args:
+  - --id
+  - Q29udGVudEZsb3c6MQ
+  - --force
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Deleted flow "Q29udGVudEZsb3c6MQ"

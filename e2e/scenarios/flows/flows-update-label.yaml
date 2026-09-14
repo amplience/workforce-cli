@@ -1,0 +1,34 @@
+name: flows update changes the label
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: UpdateContentFlow
+    variables:
+      id: Q29udGVudEZsb3c6MQ
+      label: New Label
+    response:
+      updateContentFlow:
+        id: Q29udGVudEZsb3c6MQ
+        label: New Label
+
+command: flows update
+
+args:
+  - --id
+  - Q29udGVudEZsb3c6MQ
+  - --label
+  - New Label
+  - --force
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Flow
+      - Q29udGVudEZsb3c6MQ
+      - New Label

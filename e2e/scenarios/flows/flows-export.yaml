@@ -1,0 +1,42 @@
+name: flows export writes NDJSON to stdout
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: ListContentFlows
+    variables:
+      hubId: hub-123
+      first: 50
+    response:
+      node:
+        contentFlows:
+          pageInfo:
+            hasNextPage: false
+            hasPreviousPage: false
+            startCursor: null
+            endCursor: null
+          edges:
+            - node:
+                id: Q29udGVudEZsb3c6MQ
+                flow: '{}'
+                status: ACTIVE
+                label: Blog Post Flow
+                description: A sample content flow used in e2e tests
+                createdDate: '2026-01-01T00:00:00.000Z'
+                lastRunDate: '2026-01-03T00:00:00.000Z'
+                updatedDate: '2026-01-02T00:00:00.000Z'
+
+command: flows export
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - '"id":"Q29udGVudEZsb3c6MQ"'
+      - '"label":"Blog Post Flow"'
+      - '"description":"A sample content flow used in e2e tests"'
+      - '"status":"ACTIVE"'
