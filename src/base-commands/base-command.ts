@@ -1,6 +1,5 @@
 import {Command, Flags, type Interfaces} from '@oclif/core'
 import {openSync} from 'node:fs'
-import {readFile, stat} from 'node:fs/promises'
 import tty from 'node:tty'
 
 import {getApiErrorMessage} from '../lib/api-error.js'
@@ -9,6 +8,7 @@ import {writeErrorReport} from '../lib/error-report.js'
 import {Spinner} from '../lib/progress.js'
 import {input} from '../lib/prompts.js'
 import {describeRateLimitWait, setRateLimitListener} from '../lib/rate-limiter.js'
+import {resolveTextOrFile} from '../lib/text-or-file.js'
 
 const ISSUES_URL = 'https://github.com/amplience/workforce-cli/issues'
 
@@ -248,17 +248,12 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
     }
 
     // File resolution only applies to string values (a path)
-    if (typeof value === 'string' && (await this.resolvesToFile(value))) {
+    if (typeof value === 'string') {
       try {
-        const contents = await readFile(value, 'utf8')
-        return {source: `"${value}"`, value: contents as V}
-      } catch {
-        return this.error(`Could not read file at "${value}"`)
+        return (await resolveTextOrFile(value)) as {source: string; value: V}
+      } catch (error) {
+        return this.error(error instanceof Error ? error.message : String(error))
       }
-    }
-
-    if (typeof value === 'string' && this.looksLikeFilePath(value)) {
-      return this.error(`File not found: "${value}"`)
     }
 
     return {source: 'the provided contents', value}
@@ -332,14 +327,6 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
     } finally {
       setRateLimitListener(previousListener)
     }
-  }
-
-  private looksLikeFilePath(value: string): boolean {
-    // Values starting with JSON delimiters (`"`, `{`, `[`) are always raw content.
-    if (/^["{[]/.test(value)) return false
-    // True when value looks like a file path rather than raw content:
-    // no whitespace, and either contains a path separator or has a file extension.
-    return !/\s/.test(value) && (/[/\\]/.test(value) || /^[.~]/.test(value) || /\.[a-z]{1,8}$/i.test(value))
   }
 
   /**
@@ -454,15 +441,6 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
     }
 
     this.error(parts.join('\n\n'), {exit: 1})
-  }
-
-  private async resolvesToFile(value: string): Promise<boolean> {
-    try {
-      const stats = await stat(value)
-      return stats.isFile()
-    } catch {
-      return false
-    }
   }
 
   /**

@@ -49,3 +49,13 @@ export type FlowsPage = {
   flows: Flow[]
   pageInfo: PageInfo
 }
+
+export type RunContentFlowInput = {
+  attributes: string[]
+  flowId: string
+  tags: string[]
+  trigger: {
+    payload: string
+    portName: string
+  }
+}

@@ -1,17 +1,17 @@
-`workforce flows`
-=================
+# `workforce flows`
 
 Inspect content flows and their runs
 
-* [`workforce flows create`](#workforce-flows-create)
-* [`workforce flows delete`](#workforce-flows-delete)
-* [`workforce flows export`](#workforce-flows-export)
-* [`workforce flows get`](#workforce-flows-get)
-* [`workforce flows import`](#workforce-flows-import)
-* [`workforce flows list`](#workforce-flows-list)
-* [`workforce flows runs get`](#workforce-flows-runs-get)
-* [`workforce flows runs list`](#workforce-flows-runs-list)
-* [`workforce flows update`](#workforce-flows-update)
+- [`workforce flows create`](#workforce-flows-create)
+- [`workforce flows delete`](#workforce-flows-delete)
+- [`workforce flows export`](#workforce-flows-export)
+- [`workforce flows get`](#workforce-flows-get)
+- [`workforce flows import`](#workforce-flows-import)
+- [`workforce flows list`](#workforce-flows-list)
+- [`workforce flows run`](#workforce-flows-run)
+- [`workforce flows runs get`](#workforce-flows-runs-get)
+- [`workforce flows runs list`](#workforce-flows-runs-list)
+- [`workforce flows update`](#workforce-flows-update)
 
 ## `workforce flows create`
 
@@ -222,6 +222,43 @@ EXAMPLES
 ```
 
 _See code: [src/commands/flows/list/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/list/index.ts)_
+
+## `workforce flows run`
+
+Trigger a content flow run, or bulk-trigger many from a CSV, on the hub assigned to the default profile
+
+```
+USAGE
+  $ workforce flows run [--json] [--verbose] [--profile <value>] [--concurrency <value>] [--flow-id <value> |
+    --source <value>] [--force] [--input <value> | ] [--output <value>]
+
+FLAGS
+  --concurrency=<value>  [default: 5] Number of flow runs to trigger concurrently when using --source
+  --flow-id=<value>      The id of a single content flow to run
+  --force                Skip the confirmation prompt
+  --input=<value>        The input for the flow run: literal text/JSON, a file path, or "-" for stdin
+  --output=<value>       Path to write the results CSV to (required when using --source)
+  --profile=<value>      Profile to use instead of the default profile
+  --source=<value>       Path to a CSV file (or the raw contents) listing the flow ids and inputs to run in bulk
+  --verbose              Print the full stack trace when an unexpected error occurs
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Trigger a content flow run, or bulk-trigger many from a CSV, on the hub assigned to the default profile
+
+EXAMPLES
+  $ workforce flows run --flow-id <flow-id> --input '{"foo":"bar"}'
+
+  $ workforce flows run --flow-id <flow-id> --input ./payload.json
+
+  $ workforce flows run --source ./runs.csv --output ./results.csv
+
+  $ workforce flows run --source ./runs.csv --output ./results.csv --concurrency 10
+```
+
+_See code: [src/commands/flows/run/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.0/src/commands/flows/run/index.ts)_
 
 ## `workforce flows runs get`
 

@@ -1,0 +1,116 @@
+import {afterEach, describe, expect, it, vi} from 'vitest'
+
+import type {RunResult} from './run.service.js'
+
+import {parseRunRowsCsv, runContentFlow, writeRunResultsCsv} from './run.service.js'
+
+function stubFetch(response: object): ReturnType<typeof vi.fn> {
+  const fetchMock = vi.fn(async () => ({
+    json: async () => response,
+    ok: true,
+    status: 200,
+    statusText: 'OK',
+  }))
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+describe('run.service', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  describe('runContentFlow', () => {
+    it('returns the run id from the mutation', async () => {
+      stubFetch({data: {runContentFlow: 'run-1'}})
+
+      const result = await runContentFlow('token', {flowId: 'flow-1', trigger: {payload: '{}'}})
+
+      expect(result).toBe('run-1')
+    })
+
+    it('sends the flow id and payload as the mutation input', async () => {
+      const fetchMock = stubFetch({data: {runContentFlow: 'run-1'}})
+
+      await runContentFlow('token', {flowId: 'flow-1', trigger: {payload: '{"a":1}'}})
+
+      const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
+      const {variables} = JSON.parse(init.body) as {variables: Record<string, unknown>}
+      expect(variables).to.deep.equal({input: {flowId: 'flow-1', trigger: {payload: '{"a":1}'}}})
+    })
+
+    it('throws when the API does not return a run id', async () => {
+      stubFetch({data: {}})
+
+      await expect(runContentFlow('token', {flowId: 'flow-1', trigger: {payload: '{}'}})).rejects.toThrow(
+        'The API did not return a run id',
+      )
+    })
+  })
+
+  describe('parseRunRowsCsv', () => {
+    it('parses flow id and input columns from a header row', () => {
+      const csv = 'Flow ID,Input\nflow-1,"{""a"":1}"\nflow-2,./payload.json\n'
+
+      expect(parseRunRowsCsv(csv)).toEqual([
+        {flowId: 'flow-1', input: '{"a":1}', row: 2},
+        {flowId: 'flow-2', input: './payload.json', row: 3},
+      ])
+    })
+
+    it('matches headers case-insensitively, ignoring spacing and punctuation', () => {
+      const csv = 'flow id,INPUT\nflow-1,payload\n'
+
+      expect(parseRunRowsCsv(csv)).toEqual([{flowId: 'flow-1', input: 'payload', row: 2}])
+    })
+
+    it('ignores extra columns', () => {
+      const csv = 'Flow ID,Input,Notes\nflow-1,payload,ignore me\n'
+
+      expect(parseRunRowsCsv(csv)).toEqual([{flowId: 'flow-1', input: 'payload', row: 2}])
+    })
+
+    it('handles quoted fields containing commas and embedded newlines', () => {
+      const csv = 'Flow ID,Input\nflow-1,"{""a"":1,""b"":2}"\nflow-2,"line one\nline two"\n'
+
+      expect(parseRunRowsCsv(csv)).toEqual([
+        {flowId: 'flow-1', input: '{"a":1,"b":2}', row: 2},
+        {flowId: 'flow-2', input: 'line one\nline two', row: 3},
+      ])
+    })
+
+    it('throws when the Flow ID column is missing', () => {
+      expect(() => parseRunRowsCsv('Input\npayload\n')).toThrow(
+        'The CSV must have a header row with "Flow ID" and "Input" columns',
+      )
+    })
+
+    it('throws when the Input column is missing', () => {
+      expect(() => parseRunRowsCsv('Flow ID\nflow-1\n')).toThrow(
+        'The CSV must have a header row with "Flow ID" and "Input" columns',
+      )
+    })
+
+    it('returns an empty array for a header-only CSV', () => {
+      expect(parseRunRowsCsv('Flow ID,Input\n')).toEqual([])
+    })
+  })
+
+  describe('writeRunResultsCsv', () => {
+    it('writes a header and one row per result, round-tripping through the parser', () => {
+      const results: RunResult[] = [
+        {flowId: 'flow-1', input: 'payload', row: 2, runId: 'run-1', status: 'success'},
+        {error: 'boom, with a comma', flowId: 'flow-2', input: '{"a":1}', row: 3, status: 'failed'},
+      ]
+
+      const csv = writeRunResultsCsv(results)
+      const reparsed = parseRunRowsCsv(csv)
+
+      expect(reparsed).toEqual([
+        {flowId: 'flow-1', input: 'payload', row: 2},
+        {flowId: 'flow-2', input: '{"a":1}', row: 3},
+      ])
+      expect(csv).toContain('"boom, with a comma"')
+    })
+  })
+})
