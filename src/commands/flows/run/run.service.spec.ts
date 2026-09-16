@@ -116,72 +116,85 @@ describe('run.service', () => {
       stubFetch(flowResponse({actions: [{action: 'some-other-action', id: 'other-1'}]}))
 
       await expect(resolveTriggerActionId('token', 'flow-1')).rejects.toThrow(
-        'Flow "flow-1" has no webhook-trigger action',
+        'Flow "flow-1" has no webhook-trigger or chat-trigger action',
       )
     })
   })
 
   describe('parseRunRowsCsv', () => {
-    it('parses flow id and input columns from a header row', () => {
-      const csv = 'Flow ID,Input\nflow-1,"{""a"":1}"\nflow-2,./payload.json\n'
+    it('parses flow id, input and label columns from a header row', () => {
+      const csv = 'Flow ID,Input,Label\nflow-1,"{""a"":1}",Row one\nflow-2,./payload.json,Row two\n'
 
       expect(parseRunRowsCsv(csv)).toEqual([
-        {flowId: 'flow-1', input: '{"a":1}', row: 2},
-        {flowId: 'flow-2', input: './payload.json', row: 3},
+        {flowId: 'flow-1', input: '{"a":1}', label: 'Row one', row: 2},
+        {flowId: 'flow-2', input: './payload.json', label: 'Row two', row: 3},
       ])
     })
 
     it('matches headers case-insensitively, ignoring spacing and punctuation', () => {
-      const csv = 'flow id,INPUT\nflow-1,payload\n'
+      const csv = 'flow id,INPUT,l a b e l\nflow-1,payload,My Label\n'
 
-      expect(parseRunRowsCsv(csv)).toEqual([{flowId: 'flow-1', input: 'payload', row: 2}])
+      expect(parseRunRowsCsv(csv)).toEqual([{flowId: 'flow-1', input: 'payload', label: 'My Label', row: 2}])
     })
 
     it('ignores extra columns', () => {
-      const csv = 'Flow ID,Input,Notes\nflow-1,payload,ignore me\n'
+      const csv = 'Flow ID,Input,Label,Notes\nflow-1,payload,My Label,ignore me\n'
 
-      expect(parseRunRowsCsv(csv)).toEqual([{flowId: 'flow-1', input: 'payload', row: 2}])
+      expect(parseRunRowsCsv(csv)).toEqual([{flowId: 'flow-1', input: 'payload', label: 'My Label', row: 2}])
     })
 
     it('handles quoted fields containing commas and embedded newlines', () => {
-      const csv = 'Flow ID,Input\nflow-1,"{""a"":1,""b"":2}"\nflow-2,"line one\nline two"\n'
+      const csv = 'Flow ID,Input,Label\nflow-1,"{""a"":1,""b"":2}",Row one\nflow-2,"line one\nline two",Row two\n'
 
       expect(parseRunRowsCsv(csv)).toEqual([
-        {flowId: 'flow-1', input: '{"a":1,"b":2}', row: 2},
-        {flowId: 'flow-2', input: 'line one\nline two', row: 3},
+        {flowId: 'flow-1', input: '{"a":1,"b":2}', label: 'Row one', row: 2},
+        {flowId: 'flow-2', input: 'line one\nline two', label: 'Row two', row: 3},
       ])
     })
 
     it('throws when the Flow ID column is missing', () => {
-      expect(() => parseRunRowsCsv('Input\npayload\n')).toThrow(
-        'The CSV must have a header row with "Flow ID" and "Input" columns',
+      expect(() => parseRunRowsCsv('Input,Label\npayload,My Label\n')).toThrow(
+        'The CSV must have a header row with "Flow ID", "Input" and "Label" columns',
       )
     })
 
     it('throws when the Input column is missing', () => {
-      expect(() => parseRunRowsCsv('Flow ID\nflow-1\n')).toThrow(
-        'The CSV must have a header row with "Flow ID" and "Input" columns',
+      expect(() => parseRunRowsCsv('Flow ID,Label\nflow-1,My Label\n')).toThrow(
+        'The CSV must have a header row with "Flow ID", "Input" and "Label" columns',
+      )
+    })
+
+    it('throws when the Label column is missing', () => {
+      expect(() => parseRunRowsCsv('Flow ID,Input\nflow-1,payload\n')).toThrow(
+        'The CSV must have a header row with "Flow ID", "Input" and "Label" columns',
       )
     })
 
     it('returns an empty array for a header-only CSV', () => {
-      expect(parseRunRowsCsv('Flow ID,Input\n')).toEqual([])
+      expect(parseRunRowsCsv('Flow ID,Input,Label\n')).toEqual([])
     })
   })
 
   describe('writeRunResultsCsv', () => {
     it('writes a header and one row per result, round-tripping through the parser', () => {
       const results: RunResult[] = [
-        {flowId: 'flow-1', input: 'payload', row: 2, runId: 'run-1', status: 'success'},
-        {error: 'boom, with a comma', flowId: 'flow-2', input: '{"a":1}', row: 3, status: 'failed'},
+        {flowId: 'flow-1', input: 'payload', label: 'Row one', row: 2, runId: 'run-1', status: 'success'},
+        {
+          error: 'boom, with a comma',
+          flowId: 'flow-2',
+          input: '{"a":1}',
+          label: 'Row two',
+          row: 3,
+          status: 'failed',
+        },
       ]
 
       const csv = writeRunResultsCsv(results)
       const reparsed = parseRunRowsCsv(csv)
 
       expect(reparsed).toEqual([
-        {flowId: 'flow-1', input: 'payload', row: 2},
-        {flowId: 'flow-2', input: '{"a":1}', row: 3},
+        {flowId: 'flow-1', input: 'payload', label: 'Row one', row: 2},
+        {flowId: 'flow-2', input: '{"a":1}', label: 'Row two', row: 3},
       ])
       expect(csv).toContain('"boom, with a comma"')
     })

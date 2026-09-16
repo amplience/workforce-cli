@@ -298,7 +298,7 @@ describe('flows run', () => {
   describe('bulk run (--source)', () => {
     it('errors when --output is not provided', async () => {
       storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
-      existingFiles['./runs.csv'] = 'Flow ID,Input\nflow-1,{}\n'
+      existingFiles['./runs.csv'] = 'Flow ID,Input,Label\nflow-1,{},My Label\n'
 
       const {error} = await captureOutput(async () => FlowsRun.run(['--source', './runs.csv']))
       expect(error?.message).to.contain('The --output flag is required when using --source')
@@ -306,7 +306,8 @@ describe('flows run', () => {
 
     it('runs every row, continues past a failed row, and writes the results CSV', async () => {
       storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
-      existingFiles['./runs.csv'] = 'Flow ID,Input\nflow-1,"{""a"":1}"\n,missing-flow-id-input\nflow-3,"{""b"":2}"\n'
+      existingFiles['./runs.csv'] =
+        'Flow ID,Input,Label\nflow-1,"{""a"":1}",Row one\n,missing-flow-id-input,Row two\nflow-3,"{""b"":2}",Row three\n'
       // flow-3 simulates a GraphQL-level failure (e.g. a disabled flow) rather than a network/HTTP error.
       const fetchMock = vi.fn(async (_url: string, init: {body: string}) => {
         const {query, variables} = JSON.parse(init.body) as {query: string; variables: Record<string, unknown>}
@@ -329,9 +330,23 @@ describe('flows run', () => {
       )
 
       expect(result).to.deep.equal([
-        {flowId: 'flow-1', input: '{"a":1}', row: 2, runId: 'run-for-flow-1', status: 'success'},
-        {error: 'Missing Flow ID', flowId: '', input: 'missing-flow-id-input', row: 3, status: 'failed'},
-        {error: 'Failed to run flow: Flow is disabled', flowId: 'flow-3', input: '{"b":2}', row: 4, status: 'failed'},
+        {flowId: 'flow-1', input: '{"a":1}', label: 'Row one', row: 2, runId: 'run-for-flow-1', status: 'success'},
+        {
+          error: 'Missing Flow ID',
+          flowId: '',
+          input: 'missing-flow-id-input',
+          label: 'Row two',
+          row: 3,
+          status: 'failed',
+        },
+        {
+          error: 'Failed to run flow: Flow is disabled',
+          flowId: 'flow-3',
+          input: '{"b":2}',
+          label: 'Row three',
+          row: 4,
+          status: 'failed',
+        },
       ])
 
       expect(writeFileMock).toHaveBeenCalledWith('./results.csv', expect.any(String), 'utf8')
@@ -342,7 +357,7 @@ describe('flows run', () => {
 
     it('confirms with the row count before running, and can be skipped with --force', async () => {
       storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
-      existingFiles['./runs.csv'] = 'Flow ID,Input\nflow-1,{}\nflow-2,{}\n'
+      existingFiles['./runs.csv'] = 'Flow ID,Input,Label\nflow-1,{},Row one\nflow-2,{},Row two\n'
       mockGraphQL()
 
       await captureOutput(async () => FlowsRun.run(['--source', './runs.csv', '--output', './results.csv']))
@@ -362,7 +377,7 @@ describe('flows run', () => {
         FlowsRun.run(['--source', './runs.csv', '--output', './results.csv']),
       )
 
-      expect(error?.message).to.contain('The CSV must have a header row with "Flow ID" and "Input" columns')
+      expect(error?.message).to.contain('The CSV must have a header row with "Flow ID", "Input" and "Label" columns')
       expect(fetchMock).not.toHaveBeenCalled()
     })
   })

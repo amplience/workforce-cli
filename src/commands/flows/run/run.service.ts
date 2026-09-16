@@ -19,7 +19,6 @@ const RUN_CONTENT_FLOW_MUTATION = `
 /** Trigger a content flow run via the Amplience GraphQL API, returning the id of the created run. */
 export async function runContentFlow(token: string, input: RunContentFlowInput): Promise<string> {
   const data = await graphqlRequest<RunContentFlowResponse>(token, RUN_CONTENT_FLOW_MUTATION, 'run flow', {input})
-  console.log('input', input)
   if (!data.runContentFlow) {
     throw new Error('The API did not return a run id')
   }
@@ -58,8 +57,6 @@ export async function resolveTriggerActionId(token: string, flowId: string): Pro
     (action) => action.action === 'webhook-trigger' || action.action === 'chat-message',
   )
 
-  console.log('triggerAction', JSON.stringify(triggerAction, null, 4))
-
   if (triggerAction?.id === undefined) {
     throw new Error(`Flow "${flowId}" has no webhook-trigger or chat-trigger action`)
   }
@@ -70,6 +67,7 @@ export async function resolveTriggerActionId(token: string, flowId: string): Pro
 export type RunRow = {
   flowId: string
   input: string
+  label: string
   row: number
 }
 
@@ -77,6 +75,7 @@ export type RunResult = {
   error?: string
   flowId: string
   input: string
+  label: string
   row: number
   runId?: string
   status: 'failed' | 'success'
@@ -89,9 +88,9 @@ function normalizeHeader(header: string): string {
 
 /**
  * Parse a `--source` CSV into flow run rows. The header row is required and its
- * "Flow ID" and "Input" columns are matched case-insensitively (ignoring spacing
- * and punctuation); any other columns are ignored. Throws if either column is
- * missing — a structural problem with the whole file, not a single row.
+ * "Flow ID", "Input" and "Label" columns are matched case-insensitively (ignoring
+ * spacing and punctuation); any other columns are ignored. Throws if any of them
+ * are missing — a structural problem with the whole file, not a single row.
  */
 export function parseRunRowsCsv(contents: string): RunRow[] {
   // eslint-disable-next-line camelcase -- csv-parse's option is snake_case
@@ -104,19 +103,21 @@ export function parseRunRowsCsv(contents: string): RunRow[] {
   const headers = Object.keys(records[0])
   const flowIdHeader = headers.find((header) => normalizeHeader(header) === 'flowid')
   const inputHeader = headers.find((header) => normalizeHeader(header) === 'input')
+  const labelHeader = headers.find((header) => normalizeHeader(header) === 'label')
 
-  if (flowIdHeader === undefined || inputHeader === undefined) {
-    throw new Error('The CSV must have a header row with "Flow ID" and "Input" columns')
+  if (flowIdHeader === undefined || inputHeader === undefined || labelHeader === undefined) {
+    throw new Error('The CSV must have a header row with "Flow ID", "Input" and "Label" columns')
   }
 
   return records.map((record, index) => ({
     flowId: record[flowIdHeader] ?? '',
     input: record[inputHeader] ?? '',
+    label: record[labelHeader] ?? '',
     row: index + 2, // +1 for the header row, +1 to make it 1-based
   }))
 }
 
-const RESULTS_CSV_COLUMNS = ['row', 'flowId', 'input', 'status', 'runId', 'error'] as const
+const RESULTS_CSV_COLUMNS = ['row', 'flowId', 'label', 'input', 'status', 'runId', 'error'] as const
 
 /** Write the per-row outcome of a `--source` bulk run to a results CSV, including a status/error column per row. */
 export function writeRunResultsCsv(results: RunResult[]): string {

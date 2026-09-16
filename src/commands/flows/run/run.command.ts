@@ -94,10 +94,14 @@ export default class FlowsRun extends BaseCommandWithProfile<typeof FlowsRun> {
 
   /** Run every row of a `--source` CSV, up to `--concurrency` at a time, continuing past row failures. */
   private async processRow(token: string, row: RunRow): Promise<RunResult> {
-    const base = {flowId: row.flowId, input: row.input, row: row.row}
+    const base = {flowId: row.flowId, input: row.input, label: row.label, row: row.row}
 
     if (row.flowId === '') {
       return {...base, error: 'Missing Flow ID', status: 'failed'}
+    }
+
+    if (row.label === '') {
+      return {...base, error: 'Missing Label', status: 'failed'}
     }
 
     if (row.input === '') {
@@ -116,7 +120,7 @@ export default class FlowsRun extends BaseCommandWithProfile<typeof FlowsRun> {
       const runId = await runContentFlow(token, {
         attributes: [],
         flowId: row.flowId,
-        label: '',
+        label: row.label,
         tags: [],
         trigger: {actionId, payload, portName: 'trigger'},
       })
@@ -204,7 +208,6 @@ export default class FlowsRun extends BaseCommandWithProfile<typeof FlowsRun> {
     const {token} = this.profile
     const runId = await this.withProgress('Triggering flow...', async () => {
       const actionId = await this.resolveActionId(token, flowId)
-      console.log('actionId', actionId)
       return runContentFlow(token, {
         attributes: [],
         flowId,
