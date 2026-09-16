@@ -26,4 +26,4 @@ EXAMPLES
   $ workforce whoami
 ```
 
-_See code: [src/commands/whoami/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.0/src/commands/whoami/index.ts)_
+_See code: [src/commands/whoami/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/whoami/index.ts)_

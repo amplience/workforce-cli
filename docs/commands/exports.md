@@ -29,7 +29,7 @@ EXAMPLES
   $ workforce exports secrets generate --dependencies ./export-dependencies > hubname.secrets.json
 ```
 
-_See code: [src/commands/exports/secrets/generate/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.0/src/commands/exports/secrets/generate/index.ts)_
+_See code: [src/commands/exports/secrets/generate/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/exports/secrets/generate/index.ts)_
 
 ## `workforce exports secrets list`
 
@@ -58,4 +58,4 @@ EXAMPLES
   $ workforce exports secrets list --file ./export.json --dependencies ./export-dependencies --json
 ```
 
-_See code: [src/commands/exports/secrets/list/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.0/src/commands/exports/secrets/list/index.ts)_
+_See code: [src/commands/exports/secrets/list/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/exports/secrets/list/index.ts)_

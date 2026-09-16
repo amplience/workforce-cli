@@ -43,7 +43,7 @@ EXAMPLES
   $ workforce flows create --label "The Label" --description "The description" --flow "<escaped flow JSON string>"
 ```
 
-_See code: [src/commands/flows/create/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.0/src/commands/flows/create/index.ts)_
+_See code: [src/commands/flows/create/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/create/index.ts)_
 
 ## `workforce flows delete`
 
@@ -71,7 +71,7 @@ EXAMPLES
   $ workforce flows delete --id Q29udGVudEZsb3c6MzBjOTIxMGY= --force
 ```
 
-_See code: [src/commands/flows/delete/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.0/src/commands/flows/delete/index.ts)_
+_See code: [src/commands/flows/delete/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/delete/index.ts)_
 
 ## `workforce flows export`
 
@@ -112,7 +112,7 @@ EXAMPLES
   $ workforce flows export --with-dependencies --dependencies-outdir ./deps > export.jsonl
 ```
 
-_See code: [src/commands/flows/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.0/src/commands/flows/export/index.ts)_
+_See code: [src/commands/flows/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/export/index.ts)_
 
 ## `workforce flows get`
 
@@ -137,7 +137,7 @@ EXAMPLES
   $ workforce flows get --id Q29udGVudEZsb3c6MzBjOTIxMGY=
 ```
 
-_See code: [src/commands/flows/get/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.0/src/commands/flows/get/index.ts)_
+_See code: [src/commands/flows/get/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/get/index.ts)_
 
 ## `workforce flows import`
 
@@ -186,7 +186,7 @@ EXAMPLES
   $ workforce flows import --file ./flows.jsonl --with-dependencies --dependencies-dir ./deps --log-file ./import.log
 ```
 
-_See code: [src/commands/flows/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.0/src/commands/flows/import/index.ts)_
+_See code: [src/commands/flows/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/import/index.ts)_
 
 ## `workforce flows list`
 
@@ -221,7 +221,7 @@ EXAMPLES
   $ workforce flows list --last 10 --before Y3Vyc29yOjEw
 ```
 
-_See code: [src/commands/flows/list/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.0/src/commands/flows/list/index.ts)_
+_See code: [src/commands/flows/list/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/list/index.ts)_
 
 ## `workforce flows runs get`
 
@@ -246,7 +246,7 @@ EXAMPLES
   $ workforce flows runs get --id Q29udGVudEZsb3dSdW46MzBjOTIxMGY=
 ```
 
-_See code: [src/commands/flows/runs/get/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.0/src/commands/flows/runs/get/index.ts)_
+_See code: [src/commands/flows/runs/get/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/runs/get/index.ts)_
 
 ## `workforce flows runs list`
 
@@ -281,7 +281,7 @@ EXAMPLES
   $ workforce flows runs list --last 10 --before Y3Vyc29yOjEw
 ```
 
-_See code: [src/commands/flows/runs/list/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.0/src/commands/flows/runs/list/index.ts)_
+_See code: [src/commands/flows/runs/list/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/runs/list/index.ts)_
 
 ## `workforce flows update`
 
@@ -316,4 +316,4 @@ EXAMPLES
   $ workforce flows update --file ./flow.json
 ```
 
-_See code: [src/commands/flows/update/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.0/src/commands/flows/update/index.ts)_
+_See code: [src/commands/flows/update/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/update/index.ts)_
