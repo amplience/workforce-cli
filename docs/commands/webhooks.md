@@ -52,7 +52,7 @@ EXAMPLES
   $ workforce webhooks create --label "Order created" --schema ./schema.json --security-type hmac --hmac-header X-Amplience-Signature --hmac-algorithm SHA256 --hmac-encoding HEX
 ```
 
-_See code: [src/commands/webhooks/create/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.0/src/commands/webhooks/create/index.ts)_
+_See code: [src/commands/webhooks/create/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/webhooks/create/index.ts)_
 
 ## `workforce webhooks delete`
 
@@ -80,7 +80,7 @@ EXAMPLES
   $ workforce webhooks delete --id V2ViaG9va0xpc3RlbmVyOjMwZmI= --force
 ```
 
-_See code: [src/commands/webhooks/delete/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.0/src/commands/webhooks/delete/index.ts)_
+_See code: [src/commands/webhooks/delete/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/webhooks/delete/index.ts)_
 
 ## `workforce webhooks export`
 
@@ -112,7 +112,7 @@ EXAMPLES
   $ workforce webhooks export --output json > export.json
 ```
 
-_See code: [src/commands/webhooks/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.0/src/commands/webhooks/export/index.ts)_
+_See code: [src/commands/webhooks/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/webhooks/export/index.ts)_
 
 ## `workforce webhooks get`
 
@@ -139,7 +139,7 @@ EXAMPLES
   $ workforce webhooks get --id V2ViaG9va0xpc3RlbmVyOjMwZmI= --json > webhook.json
 ```
 
-_See code: [src/commands/webhooks/get/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.0/src/commands/webhooks/get/index.ts)_
+_See code: [src/commands/webhooks/get/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/webhooks/get/index.ts)_
 
 ## `workforce webhooks import`
 
@@ -185,7 +185,7 @@ EXAMPLES
   $ workforce webhooks import --file ./export.jsonl --log-file ./import.log --force
 ```
 
-_See code: [src/commands/webhooks/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.0/src/commands/webhooks/import/index.ts)_
+_See code: [src/commands/webhooks/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/webhooks/import/index.ts)_
 
 ## `workforce webhooks list`
 
@@ -220,7 +220,7 @@ EXAMPLES
   $ workforce webhooks list --last 10 --before Y3Vyc29yOjEw
 ```
 
-_See code: [src/commands/webhooks/list/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.0/src/commands/webhooks/list/index.ts)_
+_See code: [src/commands/webhooks/list/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/webhooks/list/index.ts)_
 
 ## `workforce webhooks update`
 
@@ -266,4 +266,4 @@ EXAMPLES
   $ workforce webhooks update --file ./webhook.json
 ```
 
-_See code: [src/commands/webhooks/update/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.0/src/commands/webhooks/update/index.ts)_
+_See code: [src/commands/webhooks/update/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/webhooks/update/index.ts)_

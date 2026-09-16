@@ -40,7 +40,7 @@ EXAMPLES
   $ workforce tones create --label "The Label" --description "The description"
 ```
 
-_See code: [src/commands/tones/create/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.0/src/commands/tones/create/index.ts)_
+_See code: [src/commands/tones/create/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/tones/create/index.ts)_
 
 ## `workforce tones delete`
 
@@ -68,7 +68,7 @@ EXAMPLES
   $ workforce tones delete --id Q29udGVudEdlbmVyYXRpb25Ub25lOjMwZmI= --force
 ```
 
-_See code: [src/commands/tones/delete/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.0/src/commands/tones/delete/index.ts)_
+_See code: [src/commands/tones/delete/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/tones/delete/index.ts)_
 
 ## `workforce tones export`
 
@@ -100,7 +100,7 @@ EXAMPLES
   $ workforce tones export --output json > export.json
 ```
 
-_See code: [src/commands/tones/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.0/src/commands/tones/export/index.ts)_
+_See code: [src/commands/tones/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/tones/export/index.ts)_
 
 ## `workforce tones import`
 
@@ -148,7 +148,7 @@ EXAMPLES
   $ workforce tones import --file ./export.jsonl --log-file ./import.log 2> import.log
 ```
 
-_See code: [src/commands/tones/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.0/src/commands/tones/import/index.ts)_
+_See code: [src/commands/tones/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/tones/import/index.ts)_
 
 ## `workforce tones list`
 
@@ -183,7 +183,7 @@ EXAMPLES
   $ workforce tones list --last 10 --before Y3Vyc29yOjEw
 ```
 
-_See code: [src/commands/tones/list/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.0/src/commands/tones/list/index.ts)_
+_See code: [src/commands/tones/list/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/tones/list/index.ts)_
 
 ## `workforce tones update`
 
@@ -216,4 +216,4 @@ EXAMPLES
   $ workforce tones update --file ./tone.json
 ```
 
-_See code: [src/commands/tones/update/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.0/src/commands/tones/update/index.ts)_
+_See code: [src/commands/tones/update/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/tones/update/index.ts)_

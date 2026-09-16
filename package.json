@@ -86,6 +86,9 @@
       "flows": {
         "description": "Inspect content flows and their runs"
       },
+      "hubs": {
+        "description": "Export and manage entire hubs"
+      },
       "profiles": {
         "description": "Manage profiles that store credentials for CLI use — see docs/paradigms/profiles.md"
       },

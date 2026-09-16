@@ -35,7 +35,7 @@ EXAMPLES
   $ workforce profiles add
 ```
 
-_See code: [src/commands/profiles/add/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.0/src/commands/profiles/add/index.ts)_
+_See code: [src/commands/profiles/add/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/profiles/add/index.ts)_
 
 ## `workforce profiles list`
 
@@ -58,7 +58,7 @@ EXAMPLES
   $ workforce profiles list
 ```
 
-_See code: [src/commands/profiles/list/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.0/src/commands/profiles/list/index.ts)_
+_See code: [src/commands/profiles/list/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/profiles/list/index.ts)_
 
 ## `workforce profiles remove`
 
@@ -84,7 +84,7 @@ EXAMPLES
   $ workforce profiles remove --name dev --force
 ```
 
-_See code: [src/commands/profiles/remove/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.0/src/commands/profiles/remove/index.ts)_
+_See code: [src/commands/profiles/remove/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/profiles/remove/index.ts)_
 
 ## `workforce profiles set-hub`
 
@@ -110,7 +110,7 @@ EXAMPLES
   $ workforce profiles set-hub --name dev --hub 5f9b2c1d4e6a7b8c9d0e1f23
 ```
 
-_See code: [src/commands/profiles/set-hub/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.0/src/commands/profiles/set-hub/index.ts)_
+_See code: [src/commands/profiles/set-hub/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/profiles/set-hub/index.ts)_
 
 ## `workforce profiles use`
 
@@ -133,4 +133,4 @@ EXAMPLES
   $ workforce profiles use --name dev
 ```
 
-_See code: [src/commands/profiles/use/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.0/src/commands/profiles/use/index.ts)_
+_See code: [src/commands/profiles/use/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/profiles/use/index.ts)_
