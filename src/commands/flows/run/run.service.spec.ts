@@ -2,7 +2,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest'
 
 import type {RunResult} from './run.service.js'
 
-import {parseRunRowsCsv, runContentFlow, writeRunResultsCsv} from './run.service.js'
+import {parseRunRowsCsv, resolveTriggerActionId, runContentFlow, writeRunResultsCsv} from './run.service.js'
 
 function stubFetch(response: object): ReturnType<typeof vi.fn> {
   const fetchMock = vi.fn(async () => ({
@@ -15,6 +15,30 @@ function stubFetch(response: object): ReturnType<typeof vi.fn> {
   return fetchMock
 }
 
+const sampleInput = {
+  attributes: [],
+  flowId: 'flow-1',
+  label: '',
+  tags: [],
+  trigger: {actionId: 'action-1', payload: '{}', portName: 'trigger'},
+}
+
+function flowResponse(flow: unknown): object {
+  return {
+    data: {
+      node: {
+        createdDate: '',
+        description: '',
+        flow: JSON.stringify(flow),
+        id: 'flow-1',
+        label: 'Flow',
+        status: 'ENABLED',
+        updatedDate: '',
+      },
+    },
+  }
+}
+
 describe('run.service', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -24,26 +48,75 @@ describe('run.service', () => {
     it('returns the run id from the mutation', async () => {
       stubFetch({data: {runContentFlow: 'run-1'}})
 
-      const result = await runContentFlow('token', {flowId: 'flow-1', trigger: {payload: '{}'}})
+      const result = await runContentFlow('token', sampleInput)
 
       expect(result).toBe('run-1')
     })
 
-    it('sends the flow id and payload as the mutation input', async () => {
+    it('sends the input as-is as the mutation variable', async () => {
       const fetchMock = stubFetch({data: {runContentFlow: 'run-1'}})
 
-      await runContentFlow('token', {flowId: 'flow-1', trigger: {payload: '{"a":1}'}})
+      await runContentFlow('token', sampleInput)
 
       const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
       const {variables} = JSON.parse(init.body) as {variables: Record<string, unknown>}
-      expect(variables).to.deep.equal({input: {flowId: 'flow-1', trigger: {payload: '{"a":1}'}}})
+      expect(variables).to.deep.equal({input: sampleInput})
     })
 
     it('throws when the API does not return a run id', async () => {
       stubFetch({data: {}})
 
-      await expect(runContentFlow('token', {flowId: 'flow-1', trigger: {payload: '{}'}})).rejects.toThrow(
-        'The API did not return a run id',
+      await expect(runContentFlow('token', sampleInput)).rejects.toThrow('The API did not return a run id')
+    })
+  })
+
+  describe('resolveTriggerActionId', () => {
+    it('returns the id of the webhook-trigger action', async () => {
+      stubFetch(
+        flowResponse({
+          actions: [
+            {action: 'some-other-action', id: 'other-1'},
+            {action: 'webhook-trigger', id: 'trigger-1'},
+          ],
+        }),
+      )
+
+      const actionId = await resolveTriggerActionId('token', 'flow-1')
+
+      expect(actionId).to.equal('trigger-1')
+    })
+
+    it('throws when the flow does not exist', async () => {
+      stubFetch({data: {node: null}})
+
+      await expect(resolveTriggerActionId('token', 'flow-1')).rejects.toThrow('Flow "flow-1" was not found')
+    })
+
+    it('throws when the flow definition is not valid JSON', async () => {
+      stubFetch({
+        data: {
+          node: {
+            createdDate: '',
+            description: '',
+            flow: 'not json',
+            id: 'flow-1',
+            label: 'Flow',
+            status: 'ENABLED',
+            updatedDate: '',
+          },
+        },
+      })
+
+      await expect(resolveTriggerActionId('token', 'flow-1')).rejects.toThrow(
+        'Flow "flow-1" has an invalid flow definition',
+      )
+    })
+
+    it('throws when the flow has no webhook-trigger action', async () => {
+      stubFetch(flowResponse({actions: [{action: 'some-other-action', id: 'other-1'}]}))
+
+      await expect(resolveTriggerActionId('token', 'flow-1')).rejects.toThrow(
+        'Flow "flow-1" has no webhook-trigger action',
       )
     })
   })

@@ -29,19 +29,83 @@ const confirmMock = vi.mocked(confirm)
 /** Files that should resolve as existing files for `stat`/`readFile`, keyed by path. */
 let existingFiles: Record<string, string>
 
-function mockRunContentFlow(
-  handler: (variables: {input: {flowId: string; trigger: {payload: string}}}) => unknown,
-): void {
+type RunContentFlowVariables = {
+  input: {
+    attributes: string[]
+    flowId: string
+    label: string
+    tags: string[]
+    trigger: {actionId: string; payload: string; portName: string}
+  }
+}
+
+function jsonResponse(body: unknown): {json: () => Promise<unknown>; ok: boolean; status: number; statusText: string} {
+  return {json: async () => body, ok: true, status: 200, statusText: 'OK'}
+}
+
+function flowWithTriggerAction(actionId: string): Record<string, unknown> {
+  return {
+    createdDate: '2026-01-01T00:00:00.000Z',
+    description: '',
+    flow: JSON.stringify({actions: [{action: 'webhook-trigger', id: actionId}]}),
+    id: 'flow-1',
+    label: 'Flow',
+    lastRunDate: null,
+    status: 'ENABLED',
+    updatedDate: '2026-01-01T00:00:00.000Z',
+  }
+}
+
+function sampleRun(status: string): Record<string, unknown> {
+  return {
+    attributes: [],
+    createdDate: '2026-01-01T00:00:00.000Z',
+    id: 'run-1',
+    label: 'Run',
+    status,
+    tags: [],
+    updatedDate: '2026-01-01T00:00:00.000Z',
+  }
+}
+
+/**
+ * Routes a single fetch mock across every query `flows run` can send: the flow lookup used to resolve
+ * the trigger action id, the trigger mutation, and (when waiting) the run-status and run-events queries.
+ */
+function mockGraphQL(
+  options: {
+    events?: Array<Record<string, unknown>>
+    onRunContentFlow?: (variables: RunContentFlowVariables) => unknown
+    statuses?: string[]
+    triggerActionId?: string
+  } = {},
+): ReturnType<typeof vi.fn> {
+  const remainingStatuses = options.statuses ? [...options.statuses] : []
   const fetchMock = vi.fn(async (_url: string, init: {body: string}) => {
-    const {variables} = JSON.parse(init.body) as {variables: {input: {flowId: string; trigger: {payload: string}}}}
-    return {
-      json: async () => ({data: {runContentFlow: handler(variables)}}),
-      ok: true,
-      status: 200,
-      statusText: 'OK',
+    const {query, variables} = JSON.parse(init.body) as {query: string; variables: Record<string, unknown>}
+
+    if (query.includes('GetContentFlow(')) {
+      return jsonResponse({data: {node: flowWithTriggerAction(options.triggerActionId ?? 'action-1')}})
     }
+
+    if (query.includes('runContentFlow(input')) {
+      const runId = options.onRunContentFlow?.(variables as unknown as RunContentFlowVariables) ?? 'run-1'
+      return jsonResponse({data: {runContentFlow: runId}})
+    }
+
+    if (query.includes('GetContentFlowRunEvents')) {
+      return jsonResponse({data: {node: {events: {edges: (options.events ?? []).map((node) => ({node}))}}}})
+    }
+
+    if (query.includes('GetContentFlowRun(')) {
+      const status = remainingStatuses.length > 1 ? remainingStatuses.shift() : remainingStatuses[0]
+      return jsonResponse({data: {node: sampleRun(status as string)}})
+    }
+
+    throw new Error(`unexpected query: ${query}`)
   })
   vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
 }
 
 describe('flows run', () => {
@@ -115,7 +179,7 @@ describe('flows run', () => {
   describe('single run (--flow-id)', () => {
     it('triggers the flow with the given input and returns the run id', async () => {
       storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
-      mockRunContentFlow(() => 'run-1')
+      mockGraphQL({triggerActionId: 'action-1'})
 
       const {result} = await captureOutput(async () =>
         FlowsRun.run(['--flow-id', 'flow-1', '--input', '{"foo":"bar"}', '--json']),
@@ -124,21 +188,47 @@ describe('flows run', () => {
       expect(result).to.deep.equal({flowId: 'flow-1', runId: 'run-1'})
 
       const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
-      const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
-      const {variables} = JSON.parse(init.body) as {variables: {input: unknown}}
-      expect(variables.input).to.deep.equal({flowId: 'flow-1', trigger: {payload: '{"foo":"bar"}'}})
+      const triggerCall = fetchMock.mock.calls.find(([, init]) =>
+        (init as {body: string}).body.includes('runContentFlow(input'),
+      ) as [string, {body: string}]
+      const {variables} = JSON.parse(triggerCall[1].body) as {variables: {input: unknown}}
+      expect(variables.input).to.deep.equal({
+        attributes: [],
+        flowId: 'flow-1',
+        label: '',
+        tags: [],
+        trigger: {actionId: 'action-1', payload: '{"foo":"bar"}', portName: 'trigger'},
+      })
+      // Not waiting (the default outside a TTY) means no run-status/events polling occurs.
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+    })
+
+    it('sends the --label flag value as the run label', async () => {
+      storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+      mockGraphQL()
+
+      await captureOutput(async () => FlowsRun.run(['--flow-id', 'flow-1', '--input', '{}', '--label', 'Nightly sync']))
+
+      const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+      const triggerCall = fetchMock.mock.calls.find(([, init]) =>
+        (init as {body: string}).body.includes('runContentFlow(input'),
+      ) as [string, {body: string}]
+      const {variables} = JSON.parse(triggerCall[1].body) as {variables: {input: {label: string}}}
+      expect(variables.input.label).to.equal('Nightly sync')
     })
 
     it('reads the input from a file when --input is a path', async () => {
       storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
       existingFiles['./payload.json'] = '{"from":"file"}'
-      mockRunContentFlow(() => 'run-1')
+      mockGraphQL()
 
       await captureOutput(async () => FlowsRun.run(['--flow-id', 'flow-1', '--input', './payload.json']))
 
       const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
-      const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
-      const {variables} = JSON.parse(init.body) as {variables: {input: {trigger: {payload: string}}}}
+      const triggerCall = fetchMock.mock.calls.find(([, init]) =>
+        (init as {body: string}).body.includes('runContentFlow(input'),
+      ) as [string, {body: string}]
+      const {variables} = JSON.parse(triggerCall[1].body) as {variables: {input: {trigger: {payload: string}}}}
       expect(variables.input.trigger.payload).to.equal('{"from":"file"}')
     })
 
@@ -151,6 +241,57 @@ describe('flows run', () => {
       await captureOutput(async () => FlowsRun.run(['--flow-id', 'flow-1', '--input', '{}'])).catch(() => {})
 
       expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('waits for the run to finish and reports the final status with --wait', async () => {
+      storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+      mockGraphQL({
+        events: [
+          {
+            __typename: 'ContentFlowRunActionInvokeEvent',
+            action: 'generate-content',
+            actionId: 'action-1',
+            createdDate: '2026-01-01T00:00:00.000Z',
+            eventId: 'evt-1',
+            sequence: 0,
+          },
+        ],
+        statuses: ['COMPLETE'],
+      })
+
+      const {result} = await captureOutput(async () =>
+        FlowsRun.run(['--flow-id', 'flow-1', '--input', '{}', '--wait', '--json']),
+      )
+
+      expect(result).to.deep.equal({flowId: 'flow-1', runId: 'run-1', status: 'COMPLETE'})
+    })
+
+    it('errors with a non-zero exit when the run ends in a non-COMPLETE terminal status', async () => {
+      storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+      mockGraphQL({statuses: ['FAILED']})
+
+      const {error} = await captureOutput(async () => FlowsRun.run(['--flow-id', 'flow-1', '--input', '{}', '--wait']))
+
+      expect(error?.message).to.contain('ended with status FAILED')
+    })
+
+    it('does not wait when --no-wait is passed, even interactively', async () => {
+      storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+      const originalIsTTY = process.stderr.isTTY
+      Object.defineProperty(process.stderr, 'isTTY', {configurable: true, value: true})
+      const fetchMock = mockGraphQL({statuses: ['COMPLETE']})
+
+      try {
+        const {result} = await captureOutput(async () =>
+          FlowsRun.run(['--flow-id', 'flow-1', '--input', '{}', '--no-wait', '--json']),
+        )
+
+        expect(result).to.deep.equal({flowId: 'flow-1', runId: 'run-1'})
+        // GetContentFlow (action id) + the trigger mutation, but no run-status/events polling.
+        expect(fetchMock).toHaveBeenCalledTimes(2)
+      } finally {
+        Object.defineProperty(process.stderr, 'isTTY', {configurable: true, value: originalIsTTY})
+      }
     })
   })
 
@@ -168,22 +309,18 @@ describe('flows run', () => {
       existingFiles['./runs.csv'] = 'Flow ID,Input\nflow-1,"{""a"":1}"\n,missing-flow-id-input\nflow-3,"{""b"":2}"\n'
       // flow-3 simulates a GraphQL-level failure (e.g. a disabled flow) rather than a network/HTTP error.
       const fetchMock = vi.fn(async (_url: string, init: {body: string}) => {
-        const {variables} = JSON.parse(init.body) as {variables: {input: {flowId: string}}}
-        if (variables.input.flowId === 'flow-3') {
-          return {
-            json: async () => ({errors: [{message: 'Flow is disabled'}]}),
-            ok: true,
-            status: 200,
-            statusText: 'OK',
-          }
+        const {query, variables} = JSON.parse(init.body) as {query: string; variables: Record<string, unknown>}
+
+        if (query.includes('GetContentFlow(')) {
+          return jsonResponse({data: {node: flowWithTriggerAction('action-1')}})
         }
 
-        return {
-          json: async () => ({data: {runContentFlow: `run-for-${variables.input.flowId}`}}),
-          ok: true,
-          status: 200,
-          statusText: 'OK',
+        const {input} = variables as {input?: {flowId: string}}
+        if (input?.flowId === 'flow-3') {
+          return jsonResponse({errors: [{message: 'Flow is disabled'}]})
         }
+
+        return jsonResponse({data: {runContentFlow: `run-for-${input?.flowId}`}})
       })
       vi.stubGlobal('fetch', fetchMock)
 
@@ -206,7 +343,7 @@ describe('flows run', () => {
     it('confirms with the row count before running, and can be skipped with --force', async () => {
       storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
       existingFiles['./runs.csv'] = 'Flow ID,Input\nflow-1,{}\nflow-2,{}\n'
-      mockRunContentFlow(() => 'run-1')
+      mockGraphQL()
 
       await captureOutput(async () => FlowsRun.run(['--source', './runs.csv', '--output', './results.csv']))
 

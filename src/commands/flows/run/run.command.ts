@@ -1,19 +1,36 @@
 import {Flags} from '@oclif/core'
 import {writeFile} from 'node:fs/promises'
 
+import type {ContentFlowRunStatus, FlowRunEvent} from '../../../types/flows.js'
 import type {RunResult, RunRow} from './run.service.js'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
 import {mapWithConcurrency} from '../../../lib/concurrency.js'
 import {resolveTextOrFile} from '../../../lib/text-or-file.js'
+import {fetchContentFlowRun} from '../runs/get/get.service.js'
+import {CONTENT_FLOW_RUN_TERMINAL_STATUSES, fetchContentFlowRunEvents} from '../runs/runs.service.js'
 import {renderRunResult, renderRunSummary} from './run.presenter.js'
-import {parseRunRowsCsv, runContentFlow, writeRunResultsCsv} from './run.service.js'
+import {parseRunRowsCsv, resolveTriggerActionId, runContentFlow, writeRunResultsCsv} from './run.service.js'
 
 const DEFAULT_CONCURRENCY = 5
+
+/** How often to re-check an in-progress run's status while waiting for it to finish. */
+const POLL_INTERVAL_MS = 3000
 
 type SingleRunResult = {
   flowId: string
   runId: string
+  status?: ContentFlowRunStatus
+}
+
+const sleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms)
+  })
+
+/** The most recently started action, if any, for narrating progress while a run is in flight. */
+function latestActionLabel(events: FlowRunEvent[]): string | undefined {
+  return [...events].reverse().find((event) => event.action !== undefined)?.action
 }
 
 export default class FlowsRun extends BaseCommandWithProfile<typeof FlowsRun> {
@@ -40,14 +57,26 @@ export default class FlowsRun extends BaseCommandWithProfile<typeof FlowsRun> {
       description: 'The input for the flow run: literal text/JSON, a file path, or "-" for stdin',
       exclusive: ['source'],
     }),
+    label: Flags.string({
+      default: '',
+      description: 'A label for the run',
+      exclusive: ['source'],
+    }),
     output: Flags.string({
       description: 'Path to write the results CSV to (required when using --source)',
     }),
     source: Flags.string({
       description: 'Path to a CSV file (or the raw contents) listing the flow ids and inputs to run in bulk',
-      exclusive: ['flow-id', 'input'],
+      exclusive: ['flow-id', 'input', 'label'],
+    }),
+    wait: Flags.boolean({
+      allowNo: true,
+      description:
+        'Wait for the run to finish and report its progress. Defaults to on when running interactively, off otherwise',
     }),
   }
+  /** Caches each flow's trigger action id, since bulk rows often repeat the same flow id. */
+  private readonly actionIdCache = new Map<string, Promise<string>>()
 
   async run(): Promise<RunResult[] | SingleRunResult> {
     const {flags} = this
@@ -83,19 +112,32 @@ export default class FlowsRun extends BaseCommandWithProfile<typeof FlowsRun> {
     }
 
     try {
+      const actionId = await this.resolveActionId(token, row.flowId)
       const runId = await runContentFlow(token, {
         attributes: [],
         flowId: row.flowId,
+        label: '',
         tags: [],
-        trigger: {
-          payload,
-          portName: 'trigger',
-        },
+        trigger: {actionId, payload, portName: 'trigger'},
       })
       return {...base, runId, status: 'success'}
     } catch (error) {
       return {...base, error: error instanceof Error ? error.message : String(error), status: 'failed'}
     }
+  }
+
+  /** Look up (and cache) a flow's trigger action id, so a flow id repeated across rows is only fetched once. */
+  private resolveActionId(token: string, flowId: string): Promise<string> {
+    let cached = this.actionIdCache.get(flowId)
+
+    if (cached === undefined) {
+      cached = resolveTriggerActionId(token, flowId)
+      // Don't cache a failure — a transient error shouldn't permanently doom every row for this flow.
+      cached.catch(() => this.actionIdCache.delete(flowId))
+      this.actionIdCache.set(flowId, cached)
+    }
+
+    return cached
   }
 
   private async runBulk(): Promise<RunResult[]> {
@@ -151,6 +193,7 @@ export default class FlowsRun extends BaseCommandWithProfile<typeof FlowsRun> {
 
   private async runSingle(): Promise<SingleRunResult> {
     const flowId = this.flags['flow-id'] as string
+    const {label} = this.flags
     const {value: input} = await this.resolveFlagFile('input', {required: true})
 
     const confirmed = await this.confirm(`Are you sure you want to run flow "${flowId}"?`)
@@ -158,20 +201,62 @@ export default class FlowsRun extends BaseCommandWithProfile<typeof FlowsRun> {
       return this.abort()
     }
 
-    const runId = await this.withProgress('Running flow...', () =>
-      runContentFlow(this.profile.token, {
+    const {token} = this.profile
+    const runId = await this.withProgress('Triggering flow...', async () => {
+      const actionId = await this.resolveActionId(token, flowId)
+      console.log('actionId', actionId)
+      return runContentFlow(token, {
         attributes: [],
         flowId,
+        label,
         tags: [],
-        trigger: {
-          payload: input,
-          portName: 'trigger',
-        },
-      }),
-    )
+        trigger: {actionId, payload: input, portName: 'trigger'},
+      })
+    })
 
-    this.log(renderRunResult(flowId, runId))
+    const shouldWait = this.flags.wait ?? Boolean(process.stderr.isTTY)
 
-    return {flowId, runId}
+    if (!shouldWait) {
+      this.log(renderRunResult(flowId, runId))
+      return {flowId, runId}
+    }
+
+    const status = await this.waitForCompletion(runId)
+
+    this.log(renderRunResult(flowId, runId, status))
+
+    if (status !== 'COMPLETE') {
+      this.error(`Flow run "${runId}" ended with status ${status}`)
+    }
+
+    return {flowId, runId, status}
+  }
+
+  /** Poll a run's status (and latest action, for narration) until it reaches a terminal state. */
+  private async waitForCompletion(runId: string): Promise<ContentFlowRunStatus> {
+    const {token} = this.profile
+
+    return this.withProgress('Running flow...', async (update) => {
+      for (;;) {
+        // eslint-disable-next-line no-await-in-loop -- intentional poll delay between status checks
+        const run = await fetchContentFlowRun(token, runId)
+        if (run === undefined) {
+          this.error(`Run "${runId}" could not be found`)
+        }
+
+        // eslint-disable-next-line no-await-in-loop -- intentional poll delay between status checks
+        const events = await fetchContentFlowRunEvents(token, runId)
+        const action = latestActionLabel(events)
+        update(`Status: ${run.status}${action ? ` — running "${action}"` : ''}`)
+
+        const status = run.status as ContentFlowRunStatus
+        if (CONTENT_FLOW_RUN_TERMINAL_STATUSES.has(status)) {
+          return status
+        }
+
+        // eslint-disable-next-line no-await-in-loop -- intentional poll delay between status checks
+        await sleep(POLL_INTERVAL_MS)
+      }
+    })
   }
 }

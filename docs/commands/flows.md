@@ -230,17 +230,20 @@ Trigger a content flow run, or bulk-trigger many from a CSV, on the hub assigned
 ```
 USAGE
   $ workforce flows run [--json] [--verbose] [--profile <value>] [--concurrency <value>] [--flow-id <value> |
-    --source <value>] [--force] [--input <value> | ] [--output <value>]
+    --source <value>] [--force] [--input <value> | ] [--label <value> | ] [--output <value>] [--wait]
 
 FLAGS
   --concurrency=<value>  [default: 5] Number of flow runs to trigger concurrently when using --source
   --flow-id=<value>      The id of a single content flow to run
   --force                Skip the confirmation prompt
   --input=<value>        The input for the flow run: literal text/JSON, a file path, or "-" for stdin
+  --label=<value>        A label for the run
   --output=<value>       Path to write the results CSV to (required when using --source)
   --profile=<value>      Profile to use instead of the default profile
   --source=<value>       Path to a CSV file (or the raw contents) listing the flow ids and inputs to run in bulk
   --verbose              Print the full stack trace when an unexpected error occurs
+  --[no-]wait            Wait for the run to finish and report its progress. Defaults to on when running
+                         interactively, off otherwise
 
 GLOBAL FLAGS
   --json  Format output as json.

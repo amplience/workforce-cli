@@ -4,6 +4,7 @@ import {stringify} from 'csv-stringify/sync'
 import type {RunContentFlowInput} from '../../../types/flows.js'
 
 import {graphqlRequest} from '../../../lib/graphql.js'
+import {fetchContentFlow} from '../flows.service.js'
 
 type RunContentFlowResponse = {
   runContentFlow?: string
@@ -18,12 +19,52 @@ const RUN_CONTENT_FLOW_MUTATION = `
 /** Trigger a content flow run via the Amplience GraphQL API, returning the id of the created run. */
 export async function runContentFlow(token: string, input: RunContentFlowInput): Promise<string> {
   const data = await graphqlRequest<RunContentFlowResponse>(token, RUN_CONTENT_FLOW_MUTATION, 'run flow', {input})
-
+  console.log('input', input)
   if (!data.runContentFlow) {
     throw new Error('The API did not return a run id')
   }
 
   return data.runContentFlow
+}
+
+type FlowActionDefinition = {
+  action?: string
+  id?: string
+}
+
+type FlowDefinition = {
+  actions?: FlowActionDefinition[]
+}
+
+/**
+ * Find the id of a flow's `webhook-trigger` action by parsing its `flow` JSON
+ * definition. `RunContentFlowInput.trigger.actionId` must reference this
+ * action for the mutation to invoke the flow at its intended entry point.
+ */
+export async function resolveTriggerActionId(token: string, flowId: string): Promise<string> {
+  const flow = await fetchContentFlow(token, flowId)
+  if (flow === undefined) {
+    throw new Error(`Flow "${flowId}" was not found`)
+  }
+
+  let definition: FlowDefinition
+  try {
+    definition = JSON.parse(flow.flow) as FlowDefinition
+  } catch {
+    throw new Error(`Flow "${flowId}" has an invalid flow definition`)
+  }
+
+  const triggerAction = definition.actions?.find(
+    (action) => action.action === 'webhook-trigger' || action.action === 'chat-message',
+  )
+
+  console.log('triggerAction', JSON.stringify(triggerAction, null, 4))
+
+  if (triggerAction?.id === undefined) {
+    throw new Error(`Flow "${flowId}" has no webhook-trigger or chat-trigger action`)
+  }
+
+  return triggerAction.id
 }
 
 export type RunRow = {

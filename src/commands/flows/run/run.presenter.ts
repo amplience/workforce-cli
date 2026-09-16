@@ -2,11 +2,17 @@ import type {RunResult} from './run.service.js'
 
 import {renderKeyValueTable} from '../../../lib/table.js'
 
-export function renderRunResult(flowId: string, runId: string): string {
-  return renderKeyValueTable('Flow run', [
+export function renderRunResult(flowId: string, runId: string, status?: string): string {
+  const rows: Array<[string, string]> = [
     ['Flow ID', flowId],
     ['Run ID', runId],
-  ])
+  ]
+
+  if (status !== undefined) {
+    rows.push(['Status', status])
+  }
+
+  return renderKeyValueTable('Flow run', rows)
 }
 
 export function renderRunSummary(results: RunResult[], outputPath: string): string {
