@@ -1,6 +1,6 @@
 import {Flags} from '@oclif/core'
 
-import type {HubImportSummary} from '../../../base-commands/import-base-command.js'
+import type {AllStagesImportSummary} from '../../../base-commands/import-base-command.js'
 
 import {ImportBaseCommand, importFlags} from '../../../base-commands/import-base-command.js'
 import {input} from '../../../lib/prompts.js'
@@ -32,7 +32,7 @@ export default class HubsImport extends ImportBaseCommand<typeof HubsImport> {
     }),
   }
 
-  async run(): Promise<HubImportSummary> {
+  async run(): Promise<AllStagesImportSummary> {
     const {value: dir} = await this.resolveFlagValue('dir', {
       prompt: () => input({message: 'Directory to read the hub export from'}),
       required: true,

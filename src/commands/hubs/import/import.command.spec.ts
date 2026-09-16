@@ -4,7 +4,7 @@ import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import type {HubImportSummary} from '../../../base-commands/import-base-command.js'
+import type {AllStagesImportSummary} from '../../../base-commands/import-base-command.js'
 
 import {confirm} from '../../../lib/prompts.js'
 import HubsImport from './import.command.js'
@@ -154,7 +154,7 @@ describe('hubs import', () => {
     toneFile = JSON.stringify({description: 'Warm', label: 'Friendly'})
     audienceFile = JSON.stringify({ageRangeMax: 34, ageRangeMin: 18, gender: 'all', label: 'Young Adults'})
 
-    const {result} = await captureOutput<HubImportSummary>(async () =>
+    const {result} = await captureOutput<AllStagesImportSummary>(async () =>
       HubsImport.run(['--dir', './backup', '--force', '--log-file', logFile(), '--json']),
     )
 
@@ -168,7 +168,7 @@ describe('hubs import', () => {
     mockFetch()
     toneFile = JSON.stringify({description: 'Warm', label: 'Friendly'})
 
-    const {result} = await captureOutput<HubImportSummary>(async () =>
+    const {result} = await captureOutput<AllStagesImportSummary>(async () =>
       HubsImport.run(['--dir', './backup', '--dry-run', '--log-file', logFile(), '--json']),
     )
 
