@@ -105,8 +105,8 @@ export type DependencyImportSummary = {
   total: number
 }
 
-/** A whole-hub import summary: every entity kind imported, keyed by kind — there is no single "main" entity. */
-export type HubImportSummary = {
+/** An `importAllStages` summary: every entity kind imported, keyed by kind — there is no single "main" entity. */
+export type AllStagesImportSummary = {
   backup?: ImportRecordSummary
   counts: Record<string, ImportActionCounts>
   dryRun: boolean
@@ -155,8 +155,8 @@ export function renderDependencyImportSummary(entityNoun: string, summary: Depen
   return renderKeyValueTable(title, rows)
 }
 
-/** Render a whole-hub import summary, one row per entity kind, as a table. */
-export function renderHubImportSummary(summary: HubImportSummary): string {
+/** Render an `importAllStages` summary, one row per entity kind, as a table. */
+export function renderAllStagesImportSummary(summary: AllStagesImportSummary): string {
   const rows: Array<[string, string]> = Object.entries(summary.counts).map(([kind, counts]) => [
     kind,
     countsCell(counts),
@@ -223,7 +223,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
    * "main" entity that everything else is a dependency of — every kind found
    * is imported directly.
    */
-  protected async importAllStages(dir: string): Promise<HubImportSummary> {
+  protected async importAllStages(dir: string): Promise<AllStagesImportSummary> {
     const {hubId, token} = this.profile
     const {dryRun} = this
 
@@ -312,10 +312,10 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       counts[stage.kind] = stage.counts
     }
 
-    const result: HubImportSummary = {backup, counts, dryRun, total}
+    const result: AllStagesImportSummary = {backup, counts, dryRun, total}
 
     this.log('')
-    this.log(renderHubImportSummary(result))
+    this.log(renderAllStagesImportSummary(result))
     this.logBackupHint(backup)
 
     return result
