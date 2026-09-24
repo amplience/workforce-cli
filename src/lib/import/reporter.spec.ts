@@ -19,7 +19,7 @@ const openMock = vi.mocked(FileLoggerMock.open)
 
 describe('ImportReporter', () => {
   let log: FileLogger
-  let stderr: ReturnType<typeof vi.fn>
+  let stderr: ReturnType<typeof vi.fn<(message: string) => void>>
 
   const open = (mode: 'dry-run' | 'live') =>
     ImportReporter.open({header: 'import 2 flow(s)', logFile: './import.log', mode, stderr})
@@ -88,6 +88,7 @@ describe('ImportReporter', () => {
     const reporter = open('dry-run')
 
     expect(reporter.outcomeLines('A', 'flow', {action: 'created'})).to.deep.equal(['[dry-run] Created flow "A"'])
+    expect(reporter.outcomeLines('A', 'flow', {action: 'deleted'})).to.deep.equal(['[dry-run] Deleted flow "A"'])
     expect(reporter.outcomeLines('A', 'flow', {action: 'updated'})).to.deep.equal(['[dry-run] Updated flow "A"'])
     expect(reporter.outcomeLines('A', 'flow', {action: 'none'})).to.deep.equal(['[dry-run] Reused existing flow "A"'])
     expect(reporter.outcomeLines('A', 'flow', {action: 'skipped', reason: 'exists'})).to.deep.equal([
