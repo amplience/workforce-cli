@@ -54,9 +54,7 @@ For [local installation](docs/development.md#development), [package validation](
 
 <!-- commands -->
 
-# Command Topics
-
-# Command Topics
+## Command Topics
 
 - [`workforce ai-models`](docs/commands/ai-models.md) - Manage AI models available to content generation
 - [`workforce audiences`](docs/commands/audiences.md) - Manage content generation audiences

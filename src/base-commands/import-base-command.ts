@@ -19,9 +19,9 @@ import {collectReferences} from '../lib/dependencies/extract-references.js'
 import {redactArgv} from '../lib/error-report.js'
 import {createMappingTransform, createReplacementTracker} from '../lib/import/content-transform.js'
 import {countsLine, emptyCounts} from '../lib/import/counts.js'
-import {buildExistingIndex, findAmbiguousImportKeys, importItem} from '../lib/import/engine.js'
+import {findAmbiguousImportKeys, importItem} from '../lib/import/engine.js'
 import {unresolvedId} from '../lib/import/id-map.js'
-import {orchestrate} from '../lib/import/orchestrate.js'
+import {loadIndex, orchestrate} from '../lib/import/orchestrate.js'
 import {planOverwrites, planReuses} from '../lib/import/plan.js'
 import {forEachWithProgress} from '../lib/import/progress-loop.js'
 import {ImportReporter} from '../lib/import/reporter.js'
@@ -330,8 +330,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     const {dryRun} = this
     const total = items.length
 
-    const entities = await def.transport.list()
-    const index = buildExistingIndex(entities, def.existingKey)
+    const index = await loadIndex(def, items)
     const importAmbiguous = findAmbiguousImportKeys(items, def.matchKey, def.sourceId)
 
     if ((options.confirm ?? true) && !dryRun) {
