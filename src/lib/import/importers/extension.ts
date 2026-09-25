@@ -12,7 +12,14 @@ export type ExtensionImportItem = {
   visibility?: ExtensionVisibility
 }
 
-export type ExtensionCreateInput = {cmsHubId: string; description: string; icon: string; label: string; url: string}
+export type ExtensionCreateInput = {
+  cmsHubId: string
+  description: string
+  icon: string
+  label: string
+  url: string
+  visibility?: ExtensionVisibility
+}
 export type ExtensionUpdateInput = {
   description?: string
   icon?: string
@@ -105,6 +112,7 @@ export function createExtensionImporter(
       icon: item.icon ?? '',
       label: item.label,
       url: item.url ?? '',
+      visibility: item.visibility,
     }),
     buildUpdate: (item, existing) => ({
       description: item.description ?? undefined,

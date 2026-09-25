@@ -35,6 +35,19 @@ describe('extension importer', () => {
     expect(update).toHaveBeenCalledOnce()
   })
 
+  it('includes visibility in the create payload', () => {
+    const def = createExtensionImporter(noopTransport(), 'hub-1', () => [])
+
+    expect(def.buildCreate({label: 'Ext', visibility: 'UNLISTED'})).toMatchObject({
+      cmsHubId: 'hub-1',
+      description: '',
+      icon: '',
+      label: 'Ext',
+      url: '',
+      visibility: 'UNLISTED',
+    })
+  })
+
   it('skips an externally-managed (global) extension as external but keeps its id', async () => {
     const create = vi.fn()
     const update = vi.fn()

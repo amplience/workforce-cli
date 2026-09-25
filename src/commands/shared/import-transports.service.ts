@@ -257,7 +257,15 @@ export function buildImporter(
     case 'extension': {
       return createExtensionImporter(
         {
-          create: (input) => createExtension(token, input),
+          async create(input) {
+            const {visibility, ...createInput} = input
+            const created = await createExtension(token, createInput)
+            if (visibility === undefined) {
+              return created
+            }
+
+            return updateExtension(token, {id: created.id, visibility})
+          },
           list: () => listAllExtensions(token, hubId),
           update: (input) => updateExtension(token, input),
         },

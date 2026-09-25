@@ -8,6 +8,7 @@ import {
   fetchContentGenerationModels,
 } from '../ai-models/ai-models.service.js'
 import {createAudience, fetchAllAudiences} from '../audiences/audiences.service.js'
+import {createExtension, updateExtension} from '../extensions/extensions.service.js'
 import {createContentFlow, setContentFlowStatus, updateContentFlow} from '../flows/flows.service.js'
 import {buildDependencyStages, buildImporter} from './import-transports.service.js'
 
@@ -97,8 +98,10 @@ const disableModelMock = vi.mocked(disableContentGenerationModel)
 const fetchModelsMock = vi.mocked(fetchContentGenerationModels)
 const fetchAudiencesMock = vi.mocked(fetchAllAudiences)
 const createAudienceMock = vi.mocked(createAudience)
+const createExtensionMock = vi.mocked(createExtension)
 const createContentFlowMock = vi.mocked(createContentFlow)
 const updateContentFlowMock = vi.mocked(updateContentFlow)
+const updateExtensionMock = vi.mocked(updateExtension)
 const setContentFlowStatusMock = vi.mocked(setContentFlowStatus)
 
 function enoent(): NodeJS.ErrnoException {
@@ -172,6 +175,54 @@ describe('import-transports service', () => {
       const {transport} = buildImporter('extension-release', 'tok', 'hub-1')
       const result = await transport.list()
       expect(result).toEqual([])
+    })
+
+    it('extension: creates without visibility, then applies visibility via update()', async () => {
+      createExtensionMock.mockResolvedValueOnce({id: 'ext-new', label: 'E'} as never)
+      updateExtensionMock.mockResolvedValueOnce({id: 'ext-new', label: 'E', visibility: 'UNLISTED'} as never)
+
+      const {transport} = buildImporter('extension', 'tok', 'hub-1')
+      const result = await transport.create({
+        cmsHubId: 'hub-1',
+        description: 'desc',
+        icon: 'icon',
+        label: 'E',
+        url: 'https://example.com/ext',
+        visibility: 'UNLISTED',
+      })
+
+      expect(createExtensionMock).toHaveBeenCalledWith('tok', {
+        cmsHubId: 'hub-1',
+        description: 'desc',
+        icon: 'icon',
+        label: 'E',
+        url: 'https://example.com/ext',
+      })
+      expect(updateExtensionMock).toHaveBeenCalledWith('tok', {id: 'ext-new', visibility: 'UNLISTED'})
+      expect(result).toEqual({id: 'ext-new', label: 'E', visibility: 'UNLISTED'})
+    })
+
+    it('extension: returns the created extension when visibility is absent', async () => {
+      createExtensionMock.mockResolvedValueOnce({id: 'ext-new', label: 'E'} as never)
+
+      const {transport} = buildImporter('extension', 'tok', 'hub-1')
+      const result = await transport.create({
+        cmsHubId: 'hub-1',
+        description: 'desc',
+        icon: 'icon',
+        label: 'E',
+        url: 'https://example.com/ext',
+      })
+
+      expect(createExtensionMock).toHaveBeenCalledWith('tok', {
+        cmsHubId: 'hub-1',
+        description: 'desc',
+        icon: 'icon',
+        label: 'E',
+        url: 'https://example.com/ext',
+      })
+      expect(updateExtensionMock).not.toHaveBeenCalled()
+      expect(result).toEqual({id: 'ext-new', label: 'E'})
     })
 
     it('flow: sets the status after create() when a status is provided', async () => {
