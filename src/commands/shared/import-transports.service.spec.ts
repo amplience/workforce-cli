@@ -8,6 +8,7 @@ import {
   fetchContentGenerationModels,
 } from '../ai-models/ai-models.service.js'
 import {createAudience, fetchAllAudiences} from '../audiences/audiences.service.js'
+import {createExtensionRelease, updateExtensionRelease} from '../extensions/releases/releases.service.js'
 import {createContentFlow, setContentFlowStatus, updateContentFlow} from '../flows/flows.service.js'
 import {buildAllStages, buildDependencyStages, buildImporter} from './import-transports.service.js'
 
@@ -100,6 +101,8 @@ const createAudienceMock = vi.mocked(createAudience)
 const createContentFlowMock = vi.mocked(createContentFlow)
 const updateContentFlowMock = vi.mocked(updateContentFlow)
 const setContentFlowStatusMock = vi.mocked(setContentFlowStatus)
+const createExtensionReleaseMock = vi.mocked(createExtensionRelease)
+const updateExtensionReleaseMock = vi.mocked(updateExtensionRelease)
 
 function enoent(): NodeJS.ErrnoException {
   return Object.assign(new Error('ENOENT: no such file'), {code: 'ENOENT'})
@@ -172,6 +175,25 @@ describe('import-transports service', () => {
       const {transport} = buildImporter('extension-release', 'tok', 'hub-1')
       const result = await transport.list()
       expect(result).toEqual([])
+    })
+
+    it('extension-release: does not follow up create() with an update when deprecated is not set', async () => {
+      const {transport} = buildImporter('extension-release', 'tok', 'hub-1')
+      await transport.create({extensionId: 'ext-1', label: 'v1', sourceFiles: []})
+      expect(updateExtensionReleaseMock).not.toHaveBeenCalled()
+    })
+
+    it('extension-release: follows up create() with an update to set deprecated (the create mutation cannot set it)', async () => {
+      createExtensionReleaseMock.mockResolvedValueOnce({extension: {id: 'ext-1'}, id: 'rel-new', label: 'v1'} as never)
+      const {transport} = buildImporter('extension-release', 'tok', 'hub-1')
+      await transport.create({deprecated: true, extensionId: 'ext-1', label: 'v1', sourceFiles: []})
+      expect(updateExtensionReleaseMock).toHaveBeenCalledWith('tok', {deprecated: true, id: 'rel-new'})
+    })
+
+    it('extension-release: passes deprecated straight through on update()', async () => {
+      const {transport} = buildImporter('extension-release', 'tok', 'hub-1')
+      await transport.update({deprecated: true, id: 'rel-1', label: 'v1'})
+      expect(updateExtensionReleaseMock).toHaveBeenCalledWith('tok', {deprecated: true, id: 'rel-1', label: 'v1'})
     })
 
     it('flow: sets the status after create() when a status is provided', async () => {
