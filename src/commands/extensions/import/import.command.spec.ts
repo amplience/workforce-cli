@@ -169,6 +169,42 @@ describe('extensions import', () => {
     expect(fetchCallsMatching('CreateExtension')).to.have.length(1)
   })
 
+  it('applies the source visibility on create via a follow-up update', async () => {
+    withProfile()
+    mockRoutedFetch({
+      created: hubExtension({id: 'ext-new', label: 'My extension', visibility: 'PRIVATE'}),
+      existing: [],
+      updated: hubExtension({id: 'ext-new', label: 'My extension', visibility: 'UNLISTED'}),
+    })
+
+    const {result} = await captureOutput<GenericImportSummary>(async () =>
+      ExtensionsImport.run(['--file', JSON.stringify([exportedExtension({visibility: 'UNLISTED'})]), '--force']),
+    )
+
+    expect(result?.counts.created).to.equal(1)
+    expect(fetchCallsMatching('CreateExtension')).to.have.length(1)
+
+    const updateCalls = fetchCallsMatching('UpdateExtension') as Array<[string, {body: string}]>
+    expect(updateCalls).to.have.length(1)
+    expect(updateCalls[0][1].body).to.contain('UNLISTED')
+  })
+
+  it('does not issue a follow-up update when the created visibility already matches', async () => {
+    withProfile()
+    mockRoutedFetch({
+      created: hubExtension({id: 'ext-new', label: 'My extension', visibility: 'PRIVATE'}),
+      existing: [],
+    })
+
+    const {result} = await captureOutput<GenericImportSummary>(async () =>
+      ExtensionsImport.run(['--file', JSON.stringify([exportedExtension({visibility: 'PRIVATE'})]), '--force']),
+    )
+
+    expect(result?.counts.created).to.equal(1)
+    expect(fetchCallsMatching('CreateExtension')).to.have.length(1)
+    expect(fetchCallsMatching('UpdateExtension')).to.have.length(0)
+  })
+
   it('updates an existing extension in place', async () => {
     withProfile()
     mockRoutedFetch({existing: [hubExtension({id: 'ext-1', label: 'My extension'})]})
