@@ -11,7 +11,7 @@ import type {Mapping} from '../lib/import/substitution-files.js'
 import type {ImportActionCounts} from '../types/import.js'
 
 import {createSnapshotter} from '../commands/shared/backup.service.js'
-import {buildDependencyStages} from '../commands/shared/import-transports.service.js'
+import {buildAllStages, buildDependencyStages} from '../commands/shared/import-transports.service.js'
 import {ImportRecord} from '../lib/backup/import-record.js'
 import {prepareOutputDir} from '../lib/dependencies/dependency-writer.js'
 import {ENTITY_FILE_BASENAME} from '../lib/dependencies/entity-kinds.js'
@@ -105,6 +105,14 @@ export type DependencyImportSummary = {
   total: number
 }
 
+/** An `importAllStages` summary: every entity kind imported, keyed by kind — there is no single "main" entity. */
+export type AllStagesImportSummary = {
+  backup?: ImportRecordSummary
+  counts: Record<string, ImportActionCounts>
+  dryRun: boolean
+  total: number
+}
+
 /** What one mapping file replaced, left unreplaced, matched more than once, and never matched. */
 type ReplacementReport = {
   multiple: Set<string>
@@ -142,6 +150,17 @@ export function renderDependencyImportSummary(entityNoun: string, summary: Depen
   }
 
   rows.push([`${entityNoun}s`, countsCell(summary.counts)])
+
+  const title = summary.dryRun ? 'Import summary (dry run)' : 'Import summary'
+  return renderKeyValueTable(title, rows)
+}
+
+/** Render an `importAllStages` summary, one row per entity kind, as a table. */
+export function renderAllStagesImportSummary(summary: AllStagesImportSummary): string {
+  const rows: Array<[string, string]> = Object.entries(summary.counts).map(([kind, counts]) => [
+    kind,
+    countsCell(counts),
+  ])
 
   const title = summary.dryRun ? 'Import summary (dry run)' : 'Import summary'
   return renderKeyValueTable(title, rows)
@@ -195,6 +214,111 @@ function deriveMainFilename(source: string, entityNoun: string): string {
 export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCommandWithProfile<T> {
   protected get dryRun(): boolean {
     return (this.flags as ImportFlagValues)['dry-run'] ?? false
+  }
+
+  /**
+   * Import every entity kind found in `dir` (the layout `hubs export` writes:
+   * one file per kind), in dependency order, sharing one id-map so references
+   * between kinds resolve. Unlike `importWithDependencies`, there is no single
+   * "main" entity that everything else is a dependency of — every kind found
+   * is imported directly.
+   */
+  protected async importAllStages(dir: string): Promise<AllStagesImportSummary> {
+    const {hubId, token} = this.profile
+    const {dryRun} = this
+
+    const substitutionsOutdir = await this.prepareSubstitutionsOutput()
+    const substitutions = await this.resolveSubstitutions()
+    const secrets = await this.resolveSecrets()
+    const tracker = createReplacementTracker()
+    const transform = createMappingTransform(
+      secrets,
+      substitutions,
+      tracker,
+      this.substitutionsOutputWriter(substitutionsOutdir, 'entity'),
+    )
+
+    const stages = await buildAllStages(token, hubId, dir, {transformContents: transform})
+    const total = stages.reduce((sum, stage) => sum + stage.items.length, 0)
+
+    if (total === 0) {
+      return this.error(`No entities found in ${dir}`)
+    }
+
+    if (!dryRun) {
+      const confirmed = await this.confirm(
+        `You are about to import ${total} entities across ${stages.length} types from ${dir}. Are you sure?`,
+      )
+      if (!confirmed) {
+        return this.abort()
+      }
+    }
+
+    const reporter = this.openReporter(`import ${total} entities from ${dir}`)
+    reporter.toTerminalAndLog(
+      `${dryRun ? 'Previewing import of' : 'Importing'} ${total} entities across ${stages.length} types from ${dir}...`,
+    )
+
+    const record = await this.openRecord(stages[0].def.kind as EntityKind)
+
+    const reports = this.buildReplacementReports(tracker, secrets, substitutions)
+    await this.confirmReplacementIssues(reports)
+    this.logAllReplacements(reporter, dir, reports)
+
+    const {outcomeBySourceId, stages: stageResults} = await orchestrate(stages, {
+      dryRun,
+      onResult(kind, outcome, spinner) {
+        record.record(kind, outcome)
+        reporter.outcome({
+          failed: outcome.action === 'failed',
+          lines: reporter.outcomeLines(outcome.label ?? '', kind, outcome),
+          spinner,
+        })
+      },
+      onStageEnd(kind, stageTotal, counts) {
+        reporter.attachSpinner()
+        reporter.toTerminalAndLog(`Imported ${stageTotal} ${kind}(s): ${countsLine(counts)}`)
+      },
+      onStagePlanned: (kind, existingEntities, spinner) =>
+        this.snapshotPlanned({existingEntities, kind, record, reporter, spinner}),
+      onStageStart(kind, stageTotal, spinner) {
+        reporter.attachSpinner(spinner)
+        reporter.toTerminalAndLog(`Importing ${stageTotal} ${kind}(s)...`)
+      },
+    })
+
+    for (const stage of stageResults) {
+      for (const outcome of stage.outcomes) {
+        const label = outcome.label ?? outcome.sourceId ?? ''
+        if (outcome.action === 'skipped' && outcome.reason !== undefined) {
+          reporter.toTerminal(`Skipped ${stage.kind} "${label}" - ${outcome.reason}`)
+        } else if (outcome.action === 'failed' && outcome.error !== undefined) {
+          reporter.toTerminal(`Failed to import ${stage.kind} "${label}" - ${outcome.error}`)
+        }
+      }
+
+      for (const ref of stage.unresolved) {
+        const reason = unresolvedReason(outcomeBySourceId.get(ref.id))
+        reporter.toTerminal(`Unresolved ${ref.kind} dependency "${ref.id}" in ${stage.kind} "${ref.from}" - ${reason}`)
+      }
+    }
+
+    await reporter.close()
+
+    const backup = await record.finish()
+
+    const counts: Record<string, ImportActionCounts> = {}
+    for (const stage of stageResults) {
+      counts[stage.kind] = stage.counts
+    }
+
+    const result: AllStagesImportSummary = {backup, counts, dryRun, total}
+
+    this.log('')
+    this.log(renderAllStagesImportSummary(result))
+    this.logBackupHint(backup)
+
+    return result
   }
 
   protected async importParsed<I, E extends {id: string}, C, U>(

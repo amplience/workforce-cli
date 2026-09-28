@@ -5,6 +5,7 @@ Export and manage entire hubs
 
 * [`workforce hubs clean`](#workforce-hubs-clean)
 * [`workforce hubs export`](#workforce-hubs-export)
+* [`workforce hubs import`](#workforce-hubs-import)
 
 ## `workforce hubs clean`
 
@@ -73,3 +74,48 @@ EXAMPLES
 ```
 
 _See code: [src/commands/hubs/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/hubs/export/index.ts)_
+
+## `workforce hubs import`
+
+Import every entity in a directory produced by "hubs export" (one file per entity type) into the hub assigned to the default profile, creating or updating entities by matching on label. Entities are imported in dependency order so references between them resolve. See docs/guides/backup-to-source-control.md and docs/paradigms/import-export.md for details.
+
+```
+USAGE
+  $ workforce hubs import --log-file <value> [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir
+    <value>] [--dir <value>] [--dry-run] [-f] [--secrets-file <value>] [--substitutions-file <value>]
+    [--substitutions-output <value>]
+
+FLAGS
+  -f, --force                         Skip the confirmation prompt
+      --[no-]backup                   Back up the entities this import would overwrite, and record every applied change,
+                                      before importing
+      --backup-dir=<value>            Directory to write the backup to, instead of the default
+                                      ~/.amplience/workforce/backups location
+      --dir=<value>                   Directory to read the hub export from (the layout "hubs export --outdir" writes)
+      --dry-run                       Preview the changes without applying them
+      --log-file=<value>              (required) Append the action log to this file, in addition to writing it to stderr
+      --profile=<value>               Profile to use instead of the default profile
+      --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values
+      --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to their replacement values
+      --substitutions-output=<value>  Write the substituted (but not secret-replaced) contents of every file in --dir to
+                                      this directory instead of importing. Requires --dry-run
+      --verbose                       Print the full stack trace when an unexpected error occurs
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Import every entity in a directory produced by "hubs export" (one file per entity type) into the hub assigned to the
+  default profile, creating or updating entities by matching on label. Entities are imported in dependency order so
+  references between them resolve. See docs/guides/backup-to-source-control.md and docs/paradigms/import-export.md for
+  details.
+
+EXAMPLES
+  $ workforce hubs import --dir ./hub-backup --log-file ./import.log
+
+  $ workforce hubs import --dir ./hub-backup --dry-run --log-file ./import.log
+
+  $ workforce hubs import --dir ./hub-backup --secrets-file ./secrets.json --log-file ./import.log
+```
+
+_See code: [src/commands/hubs/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/hubs/import/index.ts)_

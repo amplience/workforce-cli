@@ -29,6 +29,14 @@ describe('flow importer', () => {
     expect(def.existingKey(existing)).toEqual('F')
   })
 
+  it('finds dependency references inside the serialised flow body', () => {
+    const toneId = Buffer.from('ContentGenerationTone:t1').toString('base64')
+    const def = createFlowImporter(noopTransport(), 'hub-1', () => [])
+    const refs = def.dependencyReferences?.({description: 'desc', flow: JSON.stringify({toneId}), label: 'F'})
+
+    expect(refs).toEqual([{id: toneId, kind: 'tone'}])
+  })
+
   it('parses a valid flow, including a source id and status', () => {
     const item = toFlow({description: 'desc', flow: '{}', id: 'flow-1', label: 'F', status: 'ENABLED'}, 'line 1')
 

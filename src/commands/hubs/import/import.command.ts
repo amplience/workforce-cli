@@ -1,0 +1,43 @@
+import {Flags} from '@oclif/core'
+
+import type {AllStagesImportSummary} from '../../../base-commands/import-base-command.js'
+
+import {ImportBaseCommand, importFlags} from '../../../base-commands/import-base-command.js'
+import {input} from '../../../lib/prompts.js'
+
+export default class HubsImport extends ImportBaseCommand<typeof HubsImport> {
+  static description =
+    'Import every entity in a directory produced by "hubs export" (one file per entity type) into the hub assigned to the default profile, creating or updating entities by matching on label. Entities are imported in dependency order so references between them resolve. See docs/guides/backup-to-source-control.md and docs/paradigms/import-export.md for details.'
+  static enableJsonFlag = true
+  static examples = [
+    `<%= config.bin %> <%= command.id %> --dir ./hub-backup --log-file ./import.log`,
+    `<%= config.bin %> <%= command.id %> --dir ./hub-backup --dry-run --log-file ./import.log`,
+    `<%= config.bin %> <%= command.id %> --dir ./hub-backup --secrets-file ./secrets.json --log-file ./import.log`,
+  ]
+  static flags = {
+    backup: importFlags.backup,
+    'backup-dir': importFlags['backup-dir'],
+    dir: Flags.string({
+      description: 'Directory to read the hub export from (the layout "hubs export --outdir" writes)',
+    }),
+    'dry-run': importFlags['dry-run'],
+    force: importFlags.force,
+    'log-file': importFlags['log-file'],
+    'secrets-file': importFlags['secrets-file'],
+    'substitutions-file': importFlags['substitutions-file'],
+    'substitutions-output': Flags.string({
+      description:
+        'Write the substituted (but not secret-replaced) contents of every file in --dir to this directory instead of importing. Requires --dry-run',
+      required: false,
+    }),
+  }
+
+  async run(): Promise<AllStagesImportSummary> {
+    const {value: dir} = await this.resolveFlagValue('dir', {
+      prompt: () => input({message: 'Directory to read the hub export from'}),
+      required: true,
+    })
+
+    return this.importAllStages(dir)
+  }
+}

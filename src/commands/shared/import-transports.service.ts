@@ -368,25 +368,20 @@ const STAGE_ORDER: EntityKind[] = [
 ]
 
 /**
- * Load each present dependency file from `dir` and pair it with its importer, in
- * dependency order, keeping only the entities transitively referenced by
- * `seeds`. A type whose file is absent, or whose entities are all unreferenced,
- * contributes no stage. Pruning always applies: dependencies in the directory
- * that the imported flows do not use are never imported.
+ * Load every present per-kind file from `dir` (the layout `hubs export` and
+ * `--dependencies-outdir` write) and pair each with its importer, in dependency
+ * order. A type whose file is absent contributes no stage.
  *
- * When given, `transformContents` is applied to each dependency file's raw
- * contents before it is parsed — the same transform the caller applies to the
- * main import file, so a feature (e.g. secrets, substitutions) behaves
- * identically regardless of which file it sees.
+ * When given, `transformContents` is applied to each file's raw contents before
+ * it is parsed — the same transform a caller applies to its main import file,
+ * so a feature (e.g. secrets, substitutions) behaves identically regardless of
+ * which file it sees.
  */
-export async function buildDependencyStages(
+async function loadStages(
   token: string,
   hubId: string,
   dir: string,
-  options: {
-    seeds: EntityRef[]
-    transformContents?: ContentTransform
-  },
+  transformContents?: ContentTransform,
 ): Promise<Stage[]> {
   const globalExtensionIds = await computeGlobalExtensionIds(dir)
   const stages: Stage[] = []
@@ -401,7 +396,7 @@ export async function buildDependencyStages(
 
     const filePath = join(dir, ENTITY_FILE_BASENAME[kind])
     // eslint-disable-next-line no-await-in-loop
-    const transformed = await options.transformContents?.(file.contents, {
+    const transformed = await transformContents?.(file.contents, {
       entityKind: kind,
       extension: file.extension,
       path: filePath,
@@ -412,5 +407,41 @@ export async function buildDependencyStages(
     stages.push({def: importer as unknown as Stage['def'], items: items as unknown[]})
   }
 
+  return stages
+}
+
+/**
+ * Load dependency stages from `dir`, keeping only the entities transitively
+ * referenced by `seeds`. A type whose entities are all unreferenced
+ * contributes no stage. Pruning always applies: dependencies in the directory
+ * that the imported entities do not use are never imported. Used by
+ * single-entity `--with-dependencies` imports (e.g. flows), where `seeds` are
+ * the references extracted from the entities being imported.
+ */
+export async function buildDependencyStages(
+  token: string,
+  hubId: string,
+  dir: string,
+  options: {
+    seeds: EntityRef[]
+    transformContents?: ContentTransform
+  },
+): Promise<Stage[]> {
+  const stages = await loadStages(token, hubId, dir, options.transformContents)
   return pruneDependencyStages(stages, options.seeds)
+}
+
+/**
+ * Load every entity from every present per-kind file in `dir`, unpruned — used
+ * by a whole-hub import, where every entity in the directory is imported
+ * regardless of whether anything references it (unlike `buildDependencyStages`,
+ * which only imports what a set of seed entities transitively reference).
+ */
+export async function buildAllStages(
+  token: string,
+  hubId: string,
+  dir: string,
+  options: {transformContents?: ContentTransform} = {},
+): Promise<Stage[]> {
+  return loadStages(token, hubId, dir, options.transformContents)
 }

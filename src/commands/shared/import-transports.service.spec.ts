@@ -9,7 +9,7 @@ import {
 } from '../ai-models/ai-models.service.js'
 import {createAudience, fetchAllAudiences} from '../audiences/audiences.service.js'
 import {createContentFlow, setContentFlowStatus, updateContentFlow} from '../flows/flows.service.js'
-import {buildDependencyStages, buildImporter} from './import-transports.service.js'
+import {buildAllStages, buildDependencyStages, buildImporter} from './import-transports.service.js'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
@@ -367,6 +367,71 @@ describe('import-transports service', () => {
         extension: 'jsonl',
         path: join('/', 'test-dir', 'tones'),
       })
+    })
+  })
+
+  describe('buildAllStages', () => {
+    it('returns an empty array when no per-kind files exist', async () => {
+      readFileMock.mockRejectedValue(enoent())
+      const stages = await buildAllStages('tok', 'hub-1', '/test-dir')
+      expect(stages).toEqual([])
+    })
+
+    it('keeps every item from a file, even when nothing references it', async () => {
+      const toneId1 = Buffer.from('ContentGenerationTone:t1').toString('base64')
+      const toneId2 = Buffer.from('ContentGenerationTone:t2').toString('base64')
+      const content = [
+        {id: toneId1, label: 'Formal'},
+        {id: toneId2, label: 'Casual'},
+      ]
+        .map((t) => JSON.stringify(t))
+        .join('\n')
+
+      readFileMock.mockImplementation(async (path) => {
+        if (String(path).endsWith('tones.jsonl')) return content
+        throw enoent()
+      })
+
+      const stages = await buildAllStages('tok', 'hub-1', '/test-dir')
+
+      expect(stages).toHaveLength(1)
+      expect(stages[0].items.map((item) => (item as {id: string}).id)).toEqual([toneId1, toneId2])
+    })
+
+    it('returns stages in dependency order when multiple files are present', async () => {
+      const toneId = Buffer.from('ContentGenerationTone:t1').toString('base64')
+      const extId = Buffer.from('Extension:ext1').toString('base64')
+      const modelId = Buffer.from('ContentGenerationModel:m1').toString('base64')
+
+      readFileMock.mockImplementation(async (path) => {
+        const p = String(path)
+        if (p.endsWith('tones.jsonl')) return JSON.stringify({id: toneId, label: 'Formal'})
+        if (p.endsWith('extensions.jsonl')) return JSON.stringify({id: extId, label: 'My Ext'})
+        if (p.endsWith('ai-models.jsonl')) return JSON.stringify({enabled: true, id: modelId, label: 'Model'})
+        throw enoent()
+      })
+
+      const stages = await buildAllStages('tok', 'hub-1', '/test-dir')
+
+      expect(stages.map((s) => s.def.kind)).toEqual(['ai-model', 'extension', 'tone'])
+    })
+
+    it('applies transformContents to each file before parsing it', async () => {
+      const toneId = Buffer.from('ContentGenerationTone:t1').toString('base64')
+      readFileMock.mockImplementation(async (path) => {
+        if (String(path).endsWith('tones.jsonl')) {
+          return JSON.stringify({id: toneId, label: '{{PLACEHOLDER}}'})
+        }
+
+        throw enoent()
+      })
+
+      const stages = await buildAllStages('tok', 'hub-1', '/test-dir', {
+        transformContents: (contents) => contents.replace('{{PLACEHOLDER}}', 'Formal'),
+      })
+
+      const [item] = stages[0].items as Array<{label: string}>
+      expect(item.label).toEqual('Formal')
     })
   })
 })
