@@ -1,6 +1,6 @@
 import {captureOutput} from '@oclif/test'
 import {readFileSync} from 'node:fs'
-import {mkdtemp, readFile, rm, stat} from 'node:fs/promises'
+import {mkdtemp, readdir, readFile, rm, stat} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
@@ -13,6 +13,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   return {
     ...actual,
     mkdir: vi.fn(),
+    readdir: vi.fn(),
     readFile: vi.fn(),
     stat: vi.fn(),
     writeFile: vi.fn(),
@@ -25,12 +26,13 @@ vi.mock('../../../lib/prompts.js', () => ({
 }))
 
 const readFileMock = vi.mocked(readFile)
+const readdirMock = vi.mocked(readdir)
 const statMock = vi.mocked(stat)
 
 const existingFlowId = 'flow-existing'
 
 /** Responds to the flow list query and the create/update mutations. */
-function mockFetch(): ReturnType<typeof vi.fn> {
+function mockFetch(options: {existingAudiences?: Array<Record<string, unknown>>} = {}): ReturnType<typeof vi.fn> {
   const fetchMock = vi.fn(async (_url: string, init: {body: string}) => {
     const {query} = JSON.parse(init.body) as {query: string}
 
@@ -103,7 +105,7 @@ function mockFetch(): ReturnType<typeof vi.fn> {
           data: {
             node: {
               contentGenerationAudiences: {
-                edges: [],
+                edges: (options.existingAudiences ?? []).map((node) => ({node})),
                 pageInfo: {endCursor: null, hasNextPage: false, hasPreviousPage: false, startCursor: null},
               },
             },
@@ -152,6 +154,11 @@ function makeJsonl(): string {
 }
 
 describe('flows import', () => {
+  // The GraphQL rate limiter is a process-wide singleton with a 60s sliding window: once this
+  // file's cumulative request count crosses its burst budget, later tests are genuinely paced
+  // (~1s/request) rather than failing, so they need more than the default 5s test timeout.
+  vi.setConfig({testTimeout: 20_000})
+
   let storedProfiles: string | undefined
   let importFileContent: string
   let logDir: string
@@ -162,20 +169,30 @@ describe('flows import', () => {
     logDir = await mkdtemp(path.join(tmpdir(), 'flows-import-'))
 
     readFileMock.mockImplementation(async (path) => {
-      if (!String(path).endsWith('credentials.json')) {
+      const requested = String(path)
+      if (requested.endsWith('credentials.json')) {
+        if (storedProfiles === undefined) {
+          const error = new Error('ENOENT') as Error & {code: string}
+          error.code = 'ENOENT'
+          throw error
+        }
+
+        return storedProfiles
+      }
+
+      if (requested.endsWith('export.jsonl')) {
         return importFileContent
       }
 
-      if (storedProfiles === undefined) {
-        const error = new Error('ENOENT') as Error & {code: string}
-        error.code = 'ENOENT'
-        throw error
-      }
-
-      return storedProfiles
+      // --dependencies-dir defaults to an empty directory unless a test serves its own files.
+      const error = new Error('ENOENT') as Error & {code: string}
+      error.code = 'ENOENT'
+      throw error
     })
 
     statMock.mockResolvedValue({isFile: () => true} as Awaited<ReturnType<typeof stat>>)
+    // Backup snapshotting lists the backup root - keep it off the real filesystem.
+    readdirMock.mockResolvedValue([])
   })
 
   afterEach(async () => {
@@ -201,10 +218,19 @@ describe('flows import', () => {
     const fetchMock = mockFetch()
 
     const {stdout} = await captureOutput(async () =>
-      FlowsImport.run(['--file', './export.jsonl', '--force', '--log-file', path.join(logDir, 'import.log')]),
+      FlowsImport.run([
+        '--file',
+        './export.jsonl',
+        '--dependencies-dir',
+        './deps',
+        '--force',
+        '--log-file',
+        path.join(logDir, 'import.log'),
+      ]),
     )
 
-    expect(stdout).to.contain('1 created, 1 updated, 0 deleted, 0 skipped, 0 failed')
+    expect(stdout).to.contain('flows')
+    expect(stdout).to.contain('1 created, 1 updated, 0 skipped, 0 failed')
 
     const mutations = fetchMock.mock.calls.map(([, init]) => JSON.parse((init as {body: string}).body).query as string)
     expect(mutations.some((q) => q.includes('UpdateContentFlow'))).toEqual(true)
@@ -217,10 +243,19 @@ describe('flows import', () => {
     const fetchMock = mockFetch()
 
     const {stdout} = await captureOutput(async () =>
-      FlowsImport.run(['--file', './export.jsonl', '--dry-run', '--log-file', path.join(logDir, 'import.log')]),
+      FlowsImport.run([
+        '--file',
+        './export.jsonl',
+        '--dependencies-dir',
+        './deps',
+        '--dry-run',
+        '--log-file',
+        path.join(logDir, 'import.log'),
+      ]),
     )
 
-    expect(stdout).to.contain('[dry-run] 1 created, 1 updated, 0 deleted, 0 skipped, 0 failed')
+    expect(stdout).to.contain('Import summary (dry run)')
+    expect(stdout).to.contain('1 created, 1 updated, 0 skipped, 0 failed')
 
     const mutations = fetchMock.mock.calls.map(([, init]) => JSON.parse((init as {body: string}).body).query as string)
     expect(mutations.some((q) => q.includes('UpdateContentFlow') || q.includes('CreateContentFlow'))).toEqual(false)
@@ -239,7 +274,15 @@ describe('flows import', () => {
     })
 
     await captureOutput(async () =>
-      FlowsImport.run(['--file', './export.jsonl', '--force', '--log-file', path.join(logDir, 'import.log')]),
+      FlowsImport.run([
+        '--file',
+        './export.jsonl',
+        '--dependencies-dir',
+        './deps',
+        '--force',
+        '--log-file',
+        path.join(logDir, 'import.log'),
+      ]),
     )
 
     const [, statusRequest] = fetchMock.mock.calls.find(([, init]) =>
@@ -261,7 +304,15 @@ describe('flows import', () => {
     })
 
     await captureOutput(async () =>
-      FlowsImport.run(['--file', './export.jsonl', '--force', '--log-file', path.join(logDir, 'import.log')]),
+      FlowsImport.run([
+        '--file',
+        './export.jsonl',
+        '--dependencies-dir',
+        './deps',
+        '--force',
+        '--log-file',
+        path.join(logDir, 'import.log'),
+      ]),
     )
 
     const [, statusRequest] = fetchMock.mock.calls.find(([, init]) =>
@@ -276,7 +327,15 @@ describe('flows import', () => {
     const fetchMock = mockFetch()
 
     await captureOutput(async () =>
-      FlowsImport.run(['--file', './export.jsonl', '--force', '--log-file', path.join(logDir, 'import.log')]),
+      FlowsImport.run([
+        '--file',
+        './export.jsonl',
+        '--dependencies-dir',
+        './deps',
+        '--force',
+        '--log-file',
+        path.join(logDir, 'import.log'),
+      ]),
     )
 
     const mutations = fetchMock.mock.calls.map(([, init]) => JSON.parse((init as {body: string}).body).query as string)
@@ -295,7 +354,62 @@ describe('flows import', () => {
     expect(input).not.toHaveBeenCalled()
   })
 
-  it('reports dependencies that are absent from the dependency files', async () => {
+  it('errors when --dependencies-dir is omitted, even without --with-dependencies', async () => {
+    setProfile()
+    mockFetch()
+
+    const {error} = await captureOutput(async () =>
+      FlowsImport.run(['--file', './export.jsonl', '--log-file', './import.log']),
+    )
+
+    expect(error?.message).to.contain('--dependencies-dir flag is required')
+    expect(input).not.toHaveBeenCalled()
+  })
+
+  it('errors on a dependency absent from the dependency files, even with --with-dependencies', async () => {
+    setProfile()
+    mockFetch()
+    const audienceId = Buffer.from('ContentGenerationAudience:missing').toString('base64')
+    importFileContent = JSON.stringify({
+      description: 'New description',
+      flow: JSON.stringify({audience: audienceId}),
+      id: 'src-new',
+      label: 'New label',
+    })
+
+    readFileMock.mockImplementation(async (filePath) => {
+      const requested = String(filePath)
+      if (requested.endsWith('credentials.json')) {
+        return storedProfiles as string
+      }
+
+      if (requested.includes('deps')) {
+        const error = new Error('ENOENT') as Error & {code: string}
+        error.code = 'ENOENT'
+        throw error
+      }
+
+      return importFileContent
+    })
+
+    const {error} = await captureOutput(async () =>
+      FlowsImport.run([
+        '--file',
+        './export.jsonl',
+        '--with-dependencies',
+        '--dependencies-dir',
+        './deps',
+        '--force',
+        '--log-file',
+        path.join(logDir, 'import.log'),
+      ]),
+    )
+
+    expect(error?.message).to.contain('could not be resolved to the target hub')
+    expect(error?.message).to.contain(`Unresolved audience dependency "${audienceId}" in flow "New label"`)
+  })
+
+  it('imports the flow with an unresolved audience reference when --allow-unresolved-dependencies is passed', async () => {
     setProfile()
     const fetchMock = mockFetch()
     const audienceId = Buffer.from('ContentGenerationAudience:missing').toString('base64')
@@ -328,6 +442,7 @@ describe('flows import', () => {
         '--with-dependencies',
         '--dependencies-dir',
         './deps',
+        '--allow-unresolved-dependencies',
         '--force',
         '--log-file',
         path.join(logDir, 'import.log'),
@@ -341,6 +456,119 @@ describe('flows import', () => {
     ) as [unknown, {body: string}]
     const {variables} = JSON.parse(createRequest.body) as {variables: {flow: string}}
     expect(JSON.parse(variables.flow)).toEqual({audience: `__workforce-unresolved__:${audienceId}`})
+  })
+
+  it('resolves a referenced audience by label against the target hub without --with-dependencies', async () => {
+    setProfile()
+    const fetchMock = mockFetch({
+      existingAudiences: [{ageRangeMax: 34, ageRangeMin: 18, gender: 'all', id: 'audience-1', label: 'New audience'}],
+    })
+    const audienceId = Buffer.from('ContentGenerationAudience:src').toString('base64')
+    importFileContent = JSON.stringify({
+      description: 'New description',
+      flow: JSON.stringify({audience: audienceId}),
+      id: 'src-new',
+      label: 'New label',
+    })
+
+    readFileMock.mockImplementation(async (filePath) => {
+      const requested = String(filePath)
+      if (requested.endsWith('credentials.json')) {
+        return storedProfiles as string
+      }
+
+      if (requested.endsWith('audiences.jsonl')) {
+        return JSON.stringify({
+          ageRangeMax: 34,
+          ageRangeMin: 18,
+          gender: 'all',
+          id: audienceId,
+          label: 'New audience',
+        })
+      }
+
+      if (requested.includes('deps')) {
+        const error = new Error('ENOENT') as Error & {code: string}
+        error.code = 'ENOENT'
+        throw error
+      }
+
+      return importFileContent
+    })
+
+    await captureOutput(async () =>
+      FlowsImport.run([
+        '--file',
+        './export.jsonl',
+        '--dependencies-dir',
+        './deps',
+        '--force',
+        '--log-file',
+        path.join(logDir, 'import.log'),
+      ]),
+    )
+
+    expect(
+      fetchMock.mock.calls.some(([, init]) =>
+        (init as {body: string}).body.includes('CreateContentGenerationAudience'),
+      ),
+    ).toEqual(false)
+    const [, createRequest] = fetchMock.mock.calls.find(([, init]) =>
+      JSON.parse((init as {body: string}).body).query.includes('CreateContentFlow'),
+    ) as [unknown, {body: string}]
+    const {variables} = JSON.parse(createRequest.body) as {variables: {flow: string}}
+    expect(JSON.parse(variables.flow)).toEqual({audience: 'audience-1'})
+  })
+
+  it('errors when a referenced audience has no match on the target hub without --with-dependencies', async () => {
+    setProfile()
+    mockFetch()
+    const audienceId = Buffer.from('ContentGenerationAudience:src').toString('base64')
+    importFileContent = JSON.stringify({
+      description: 'New description',
+      flow: JSON.stringify({audience: audienceId}),
+      id: 'src-new',
+      label: 'New label',
+    })
+
+    readFileMock.mockImplementation(async (filePath) => {
+      const requested = String(filePath)
+      if (requested.endsWith('credentials.json')) {
+        return storedProfiles as string
+      }
+
+      if (requested.endsWith('audiences.jsonl')) {
+        return JSON.stringify({
+          ageRangeMax: 34,
+          ageRangeMin: 18,
+          gender: 'all',
+          id: audienceId,
+          label: 'New audience',
+        })
+      }
+
+      if (requested.includes('deps')) {
+        const error = new Error('ENOENT') as Error & {code: string}
+        error.code = 'ENOENT'
+        throw error
+      }
+
+      return importFileContent
+    })
+
+    const {error} = await captureOutput(async () =>
+      FlowsImport.run([
+        '--file',
+        './export.jsonl',
+        '--dependencies-dir',
+        './deps',
+        '--force',
+        '--log-file',
+        path.join(logDir, 'import.log'),
+      ]),
+    )
+
+    expect(error?.message).to.contain('could not be resolved to the target hub')
   })
 
   it('logs flow outcomes to a single --log-file', async () => {
@@ -403,7 +631,7 @@ describe('flows import', () => {
     )
 
     const contents = readFileSync(logFile, 'utf8')
-    expect(contents).toContain('import 2 flow(s) and dependencies from "./export.jsonl"')
+    expect(contents).toContain('import 2 flow(s) and their dependencies from "./export.jsonl"')
     expect(stdout).toMatchInlineSnapshot(`
       "
 
@@ -425,7 +653,15 @@ describe('flows import', () => {
     mockFetch()
 
     const {stdout} = await captureOutput(async () =>
-      FlowsImport.run(['--file', './export.jsonl', '--force', '--log-file', path.join(logDir, 'import.log')]),
+      FlowsImport.run([
+        '--file',
+        './export.jsonl',
+        '--dependencies-dir',
+        './deps',
+        '--force',
+        '--log-file',
+        path.join(logDir, 'import.log'),
+      ]),
     )
 
     expect(stdout).toContain('Overwritten entities have been backed up to')
@@ -439,6 +675,8 @@ describe('flows import', () => {
       FlowsImport.run([
         '--file',
         './export.jsonl',
+        '--dependencies-dir',
+        './deps',
         '--force',
         '--no-backup',
         '--log-file',
@@ -454,7 +692,15 @@ describe('flows import', () => {
     mockFetch()
 
     const {stdout} = await captureOutput(async () =>
-      FlowsImport.run(['--file', './export.jsonl', '--dry-run', '--log-file', path.join(logDir, 'import.log')]),
+      FlowsImport.run([
+        '--file',
+        './export.jsonl',
+        '--dependencies-dir',
+        './deps',
+        '--dry-run',
+        '--log-file',
+        path.join(logDir, 'import.log'),
+      ]),
     )
 
     expect(stdout).not.toContain('Backed up entities')

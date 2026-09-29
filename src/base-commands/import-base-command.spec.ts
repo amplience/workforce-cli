@@ -84,7 +84,7 @@ class TestImportCommand extends ImportBaseCommand<typeof TestImportCommand> {
     }
 
     const dir = await this.resolveDependenciesDir()
-    return this.importWithDependencies({def, dir, entityNoun: 'thing'})
+    return this.importWithDependencies({def, dir, entityNoun: 'thing', withDependencies: true})
   }
 }
 

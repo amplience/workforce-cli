@@ -48,6 +48,8 @@ export type ImportContext<E> = {
   idMap: IdMap
   importAmbiguous: Set<string>
   index: ExistingIndex<E>
+  /** When true, a `create`/`update` decision is never applied — only matched/reused ids are recorded. */
+  resolveOnly?: boolean
 }
 
 /**

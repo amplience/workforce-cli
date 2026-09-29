@@ -180,11 +180,11 @@ DESCRIPTION
   docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.
 
 EXAMPLES
-  $ workforce extensions import --file ./export.jsonl
+  $ workforce extensions import --file ./export.jsonl --log-file ./import.log
 
-  $ workforce extensions import --file ./export.jsonl --dry-run
+  $ workforce extensions import --file ./export.jsonl --log-file ./import.log --dry-run
 
-  $ workforce extensions import --file ./export.jsonl --force
+  $ workforce extensions import --file ./export.jsonl --log-file ./import.log --force
 
   $ workforce extensions import --file ./export.jsonl --log-file ./import.log 2> import.log
 ```
@@ -323,50 +323,54 @@ _See code: [src/commands/extensions/instances/get/index.ts](https://github.com/a
 
 ## `workforce extensions instances import`
 
-Import extension instances from a .json or .jsonl file into the hub assigned to the default profile. See docs/paradigms/import-export.md, docs/paradigms/secrets.md and docs/paradigms/substitutions.md for details.
+Import extension instances from a .json or .jsonl file into the hub assigned to the default profile. Each instance's extension and release are resolved by label against the target hub; pass --with-dependencies to also create or update them there from --dependencies-dir. See docs/paradigms/import-export.md, docs/paradigms/secrets.md and docs/paradigms/substitutions.md for details.
 
 ```
 USAGE
   $ workforce extensions instances import --log-file <value> [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir
     <value>] [--dry-run] [-F <value>] [-f] [--secrets-file <value>] [--substitutions-file <value>]
-    [--substitutions-output <value>] [--dependencies-dir <value>] [--with-dependencies]
+    [--substitutions-output <value>] [--allow-unresolved-dependencies] [--dependencies-dir <value>]
+    [--with-dependencies]
 
 FLAGS
-  -F, --file=<value>                  Path to a .json or .jsonl file, or the raw file contents, to import
-  -f, --force                         Skip the confirmation prompt
-      --[no-]backup                   Back up the entities this import would overwrite, and record every applied change,
-                                      before importing
-      --backup-dir=<value>            Directory to write the backup to, instead of the default
-                                      ~/.amplience/workforce/backups location
-      --dependencies-dir=<value>      Directory to read the instances’ extension and release dependencies from (required
-                                      with --with-dependencies)
-      --dry-run                       Preview the changes without applying them
-      --log-file=<value>              (required) Append the action log to this file, in addition to writing it to stderr
-      --profile=<value>               Profile to use instead of the default profile
-      --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values
-      --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to their replacement values
-      --substitutions-output=<value>  Write the substituted (but not secret-replaced) import contents to this directory,
-                                      including any --dependencies-dir files when --with-dependencies is used. Requires
-                                      --dry-run
-      --verbose                       Print the full stack trace when an unexpected error occurs
-      --with-dependencies             Also create or update each instance’s extension and release, from
-                                      --dependencies-dir
+  -F, --file=<value>                   Path to a .json or .jsonl file, or the raw file contents, to import
+  -f, --force                          Skip the confirmation prompt
+      --allow-unresolved-dependencies  Import even when some dependency references could not be resolved to the target
+                                       hub, leaving them as an unresolved placeholder
+      --[no-]backup                    Back up the entities this import would overwrite, and record every applied
+                                       change, before importing
+      --backup-dir=<value>             Directory to write the backup to, instead of the default
+                                       ~/.amplience/workforce/backups location
+      --dependencies-dir=<value>       Directory to read dependencies from (required)
+      --dry-run                        Preview the changes without applying them
+      --log-file=<value>               (required) Append the action log to this file, in addition to writing it to
+                                       stderr
+      --profile=<value>                Profile to use instead of the default profile
+      --secrets-file=<value>           Path to a JSON file mapping placeholder tokens to real secret values
+      --substitutions-file=<value>     Path to a JSON file mapping arbitrary strings to their replacement values
+      --substitutions-output=<value>   Write the substituted (but not secret-replaced) import contents to this
+                                       directory, including any --dependencies-dir files when --with-dependencies is
+                                       used. Requires --dry-run
+      --verbose                        Print the full stack trace when an unexpected error occurs
+      --with-dependencies              Also create or update each dependency in the target hub, from --dependencies-dir
 
 GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  Import extension instances from a .json or .jsonl file into the hub assigned to the default profile. See
-  docs/paradigms/import-export.md, docs/paradigms/secrets.md and docs/paradigms/substitutions.md for details.
+  Import extension instances from a .json or .jsonl file into the hub assigned to the default profile. Each instance's
+  extension and release are resolved by label against the target hub; pass --with-dependencies to also create or update
+  them there from --dependencies-dir. See docs/paradigms/import-export.md, docs/paradigms/secrets.md and
+  docs/paradigms/substitutions.md for details.
 
 EXAMPLES
-  $ workforce extensions instances import --file ./export.jsonl
+  $ workforce extensions instances import --file ./export.jsonl --dependencies-dir ./deps
 
-  $ workforce extensions instances import --file ./export.jsonl --dry-run
+  $ workforce extensions instances import --file ./export.jsonl --dependencies-dir ./deps --dry-run
 
   $ workforce extensions instances import --file ./export.jsonl --with-dependencies --dependencies-dir ./deps
 
-  $ workforce extensions instances import --file ./export.jsonl --log-file ./import.log 2> import.log
+  $ workforce extensions instances import --file ./export.jsonl --dependencies-dir ./deps --log-file ./import.log 2> import.log
 ```
 
 _See code: [src/commands/extensions/instances/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/instances/import/index.ts)_
@@ -602,51 +606,54 @@ _See code: [src/commands/extensions/releases/get/index.ts](https://github.com/am
 
 ## `workforce extensions releases import`
 
-Import extension releases from a .json or .jsonl file into the hub assigned to the default profile. Releases are matched by (extension, label); importing into a different hub requires --with-dependencies so the extension each release belongs to can be matched or created by label first. See docs/paradigms/import-export.md, docs/paradigms/secrets.md and docs/paradigms/substitutions.md for details.
+Import extension releases from a .json or .jsonl file into the hub assigned to the default profile. Releases are matched by (extension, label); the extension each release belongs to is resolved by label against the target hub, and pass --with-dependencies to also create or update it there from --dependencies-dir. See docs/paradigms/import-export.md, docs/paradigms/secrets.md and docs/paradigms/substitutions.md for details.
 
 ```
 USAGE
   $ workforce extensions releases import --log-file <value> [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir
     <value>] [--dry-run] [-F <value>] [-f] [--secrets-file <value>] [--substitutions-file <value>]
-    [--substitutions-output <value>] [--dependencies-dir <value>] [--with-dependencies]
+    [--substitutions-output <value>] [--allow-unresolved-dependencies] [--dependencies-dir <value>]
+    [--with-dependencies]
 
 FLAGS
-  -F, --file=<value>                  Path to a .json or .jsonl file, or the raw file contents, to import
-  -f, --force                         Skip the confirmation prompt
-      --[no-]backup                   Back up the entities this import would overwrite, and record every applied change,
-                                      before importing
-      --backup-dir=<value>            Directory to write the backup to, instead of the default
-                                      ~/.amplience/workforce/backups location
-      --dependencies-dir=<value>      Directory to read each release’s extension dependency from (required with
-                                      --with-dependencies)
-      --dry-run                       Preview the changes without applying them
-      --log-file=<value>              (required) Append the action log to this file, in addition to writing it to stderr
-      --profile=<value>               Profile to use instead of the default profile
-      --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values
-      --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to their replacement values
-      --substitutions-output=<value>  Write the substituted (but not secret-replaced) import contents to this directory,
-                                      including any --dependencies-dir files when --with-dependencies is used. Requires
-                                      --dry-run
-      --verbose                       Print the full stack trace when an unexpected error occurs
-      --with-dependencies             Also create or update each release’s extension, from --dependencies-dir
+  -F, --file=<value>                   Path to a .json or .jsonl file, or the raw file contents, to import
+  -f, --force                          Skip the confirmation prompt
+      --allow-unresolved-dependencies  Import even when some dependency references could not be resolved to the target
+                                       hub, leaving them as an unresolved placeholder
+      --[no-]backup                    Back up the entities this import would overwrite, and record every applied
+                                       change, before importing
+      --backup-dir=<value>             Directory to write the backup to, instead of the default
+                                       ~/.amplience/workforce/backups location
+      --dependencies-dir=<value>       Directory to read dependencies from (required)
+      --dry-run                        Preview the changes without applying them
+      --log-file=<value>               (required) Append the action log to this file, in addition to writing it to
+                                       stderr
+      --profile=<value>                Profile to use instead of the default profile
+      --secrets-file=<value>           Path to a JSON file mapping placeholder tokens to real secret values
+      --substitutions-file=<value>     Path to a JSON file mapping arbitrary strings to their replacement values
+      --substitutions-output=<value>   Write the substituted (but not secret-replaced) import contents to this
+                                       directory, including any --dependencies-dir files when --with-dependencies is
+                                       used. Requires --dry-run
+      --verbose                        Print the full stack trace when an unexpected error occurs
+      --with-dependencies              Also create or update each dependency in the target hub, from --dependencies-dir
 
 GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
   Import extension releases from a .json or .jsonl file into the hub assigned to the default profile. Releases are
-  matched by (extension, label); importing into a different hub requires --with-dependencies so the extension each
-  release belongs to can be matched or created by label first. See docs/paradigms/import-export.md,
-  docs/paradigms/secrets.md and docs/paradigms/substitutions.md for details.
+  matched by (extension, label); the extension each release belongs to is resolved by label against the target hub, and
+  pass --with-dependencies to also create or update it there from --dependencies-dir. See
+  docs/paradigms/import-export.md, docs/paradigms/secrets.md and docs/paradigms/substitutions.md for details.
 
 EXAMPLES
-  $ workforce extensions releases import --file ./export.jsonl
+  $ workforce extensions releases import --file ./export.jsonl --dependencies-dir ./deps
 
-  $ workforce extensions releases import --file ./export.jsonl --dry-run
+  $ workforce extensions releases import --file ./export.jsonl --dependencies-dir ./deps --dry-run
 
   $ workforce extensions releases import --file ./export.jsonl --with-dependencies --dependencies-dir ./deps
 
-  $ workforce extensions releases import --file ./export.jsonl --log-file ./import.log 2> import.log
+  $ workforce extensions releases import --file ./export.jsonl --dependencies-dir ./deps --log-file ./import.log 2> import.log
 ```
 
 _See code: [src/commands/extensions/releases/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/releases/import/index.ts)_

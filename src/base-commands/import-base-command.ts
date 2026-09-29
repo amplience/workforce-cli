@@ -75,6 +75,26 @@ export const importFlags = {
   }),
 }
 
+/**
+ * The flags shared by every import command that resolves dependency references against
+ * `--dependencies-dir`, whether or not `--with-dependencies` is also creating/updating them.
+ * Spread into a subclass's `static flags` alongside `importFlags`.
+ */
+export const dependencyImportFlags = {
+  'allow-unresolved-dependencies': Flags.boolean({
+    default: false,
+    description:
+      'Import even when some dependency references could not be resolved to the target hub, leaving them as an unresolved placeholder',
+  }),
+  'dependencies-dir': Flags.string({
+    description: 'Directory to read dependencies from (required)',
+  }),
+  'with-dependencies': Flags.boolean({
+    default: false,
+    description: 'Also create or update each dependency in the target hub, from --dependencies-dir',
+  }),
+}
+
 type ImportFlagValues = {
   backup?: boolean
   'backup-dir'?: string
@@ -403,8 +423,10 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     dir: string
     entityNoun: string
     rewriteDependencies?: (item: I, idMap: IdMap) => {unmapped: EntityRef[]; value: I}
+    /** Whether dependencies are created/updated (`--with-dependencies`) or only matched read-only by label. */
+    withDependencies: boolean
   }): Promise<DependencyImportSummary> {
-    const {def, dir, entityNoun} = options
+    const {def, dir, entityNoun, withDependencies} = options
     const {hubId, token} = this.profile
     const {dryRun} = this
 
@@ -414,18 +436,20 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       onSubstituted: this.substitutionsOutputWriter(substitutionsOutdir, entityNoun),
     })
 
+    const dependenciesSuffix = withDependencies ? ' and their dependencies' : ''
+
     if (!dryRun) {
       const confirmed = await this.confirm(
-        `You are about to import ${items.length} ${entityNoun}(s) and their dependencies. Are you sure?`,
+        `You are about to import ${items.length} ${entityNoun}(s)${dependenciesSuffix}. Are you sure?`,
       )
       if (!confirmed) {
         return this.abort()
       }
     }
 
-    const reporter = this.openReporter(`import ${items.length} ${entityNoun}(s) and dependencies from ${source}`)
+    const reporter = this.openReporter(`import ${items.length} ${entityNoun}(s)${dependenciesSuffix} from ${source}`)
     reporter.toTerminalAndLog(
-      `${dryRun ? 'Previewing import of' : 'Importing'} ${items.length} ${entityNoun}(s) and their dependencies from ${source}...`,
+      `${dryRun ? 'Previewing import of' : 'Importing'} ${items.length} ${entityNoun}(s)${dependenciesSuffix} from ${source}...`,
     )
 
     const record = await this.openRecord(def.kind as EntityKind)
@@ -460,15 +484,23 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       },
       onStageEnd(kind, total, counts) {
         reporter.attachSpinner()
-        reporter.toTerminalAndLog(`Imported ${total} ${kind}(s): ${countsLine(counts)}`)
+        reporter.toTerminalAndLog(
+          `${withDependencies ? 'Imported' : 'Resolved'} ${total} ${kind}(s): ${countsLine(counts)}`,
+        )
       },
-      onStagePlanned: (kind, existingEntities, spinner) =>
-        this.snapshotPlanned({existingEntities, kind, record, reporter, spinner}),
+      // Without --with-dependencies, dependencies are only matched by label against the target
+      // hub - never created or updated - so a pre-import backup snapshot has nothing to record.
+      onStagePlanned: withDependencies
+        ? (kind, existingEntities, spinner) => this.snapshotPlanned({existingEntities, kind, record, reporter, spinner})
+        : undefined,
       onStageStart(kind, total, spinner) {
         reporter.attachSpinner(spinner)
-        reporter.toTerminalAndLog(`Importing ${total} ${kind}(s)...`)
+        reporter.toTerminalAndLog(`${withDependencies ? 'Importing' : 'Resolving'} ${total} ${kind}(s)...`)
       },
+      resolveOnly: !withDependencies,
     })
+
+    const unresolvedMessages: string[] = []
 
     for (const stage of stageResults) {
       for (const outcome of stage.outcomes) {
@@ -482,7 +514,9 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
 
       for (const ref of stage.unresolved) {
         const reason = unresolvedReason(outcomeBySourceId.get(ref.id))
-        reporter.toTerminal(`Unresolved ${ref.kind} dependency "${ref.id}" in ${stage.kind} "${ref.from}" - ${reason}`)
+        const message = `Unresolved ${ref.kind} dependency "${ref.id}" in ${stage.kind} "${ref.from}" - ${reason}`
+        reporter.toTerminal(message)
+        unresolvedMessages.push(message)
       }
     }
 
@@ -493,13 +527,15 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
         options.rewriteDependencies?.(item, idMap) ?? rewriteItemReferences(item, idMap, def.sourceId(item))
       for (const ref of unmapped) {
         const reason = unresolvedReason(outcomeBySourceId.get(ref.id))
-        reporter.toTerminal(
-          `Unresolved ${ref.kind} dependency "${ref.id}" in ${entityNoun} "${def.label(value)}" - ${reason}`,
-        )
+        const message = `Unresolved ${ref.kind} dependency "${ref.id}" in ${entityNoun} "${def.label(value)}" - ${reason}`
+        reporter.toTerminal(message)
+        unresolvedMessages.push(message)
       }
 
       return value
     })
+
+    this.assertNoUnresolvedDependencies(unresolvedMessages)
 
     reporter.toTerminalAndLog(`Importing ${rewritten.length} ${entityNoun}(s)...`)
 
@@ -530,7 +566,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     let dir = (this.flags as {'dependencies-dir'?: string})['dependencies-dir']
     if (dir === undefined) {
       if (!process.stderr.isTTY) {
-        return this.error('The --dependencies-dir flag is required when using --with-dependencies')
+        return this.error('The --dependencies-dir flag is required')
       }
 
       dir = await input({message: 'Directory to read dependencies from'})
@@ -571,6 +607,29 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     this.logBackupHint(summary.backup)
 
     return summary
+  }
+
+  /**
+   * Never leave a dependency reference unresolved unless the caller opts in: an id from the
+   * source hub left in place would otherwise be re-exported and re-imported as broken as the
+   * id it was meant to replace, since node ids are global but only valid on their own hub.
+   * Skipped under `--dry-run`, like every other unresolved/unused confirmation in this class -
+   * nothing is mutated, so there is nothing to gate.
+   */
+  private assertNoUnresolvedDependencies(messages: string[]): void {
+    if (
+      messages.length === 0 ||
+      this.dryRun ||
+      (this.flags as {'allow-unresolved-dependencies'?: boolean})['allow-unresolved-dependencies']
+    ) {
+      return
+    }
+
+    const shown = messages.slice(0, 5)
+    const more = messages.length > shown.length ? `\n...and ${messages.length - shown.length} more` : ''
+    this.error(
+      `${messages.length} dependency reference(s) could not be resolved to the target hub:\n${shown.join('\n')}${more}\nRe-run with --allow-unresolved-dependencies to import anyway.`,
+    )
   }
 
   /** Derive final `unused` mappings now that every source (main file + dependencies) has run. */

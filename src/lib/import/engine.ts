@@ -70,10 +70,16 @@ async function apply<I, E extends {id: string}, C, U>(
   def: ImporterDefinition<I, E, C, U>,
   item: I,
   decision: Decision<E>,
-  dryRun: boolean,
+  options: {dryRun: boolean; resolveOnly?: boolean},
 ): Promise<ImportOutcome> {
+  const {dryRun, resolveOnly} = options
   switch (decision.kind) {
     case 'create': {
+      // Resolve-only never creates - there is nothing on the target hub to match, so this reference stays unresolved.
+      if (resolveOnly) {
+        return {action: 'skipped', reason: 'not found on the target hub - re-run with --with-dependencies to create it'}
+      }
+
       if (dryRun) {
         return {action: 'created'}
       }
@@ -93,6 +99,15 @@ async function apply<I, E extends {id: string}, C, U>(
     }
 
     case 'update': {
+      // Resolve-only matches the existing entity's id but never applies the update.
+      if (resolveOnly) {
+        return {
+          action: 'skipped',
+          reason: 'matched an existing entity on the target hub - not modified (re-run with --with-dependencies to update it)',
+          targetId: decision.existing.id,
+        }
+      }
+
       if (dryRun) {
         return {action: 'updated', targetId: decision.existing.id}
       }
@@ -193,7 +208,7 @@ async function resolveOutcome<I, E extends {id: string}, C, U>(
   const decision = decideFor(def, item, key, ctx) as Decision<E>
 
   try {
-    return await apply(def, item, decision, ctx.dryRun)
+    return await apply(def, item, decision, {dryRun: ctx.dryRun, resolveOnly: ctx.resolveOnly})
   } catch (error) {
     return {action: 'failed', error: error instanceof Error ? error.message : String(error)}
   }

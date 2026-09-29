@@ -52,6 +52,8 @@ export type OrchestrateOptions = {
   onStagePlanned?: (kind: string, existingEntities: Array<{id: string}>, spinner: Spinner) => Promise<void>
   /** Called once per stage, before its items are processed, with the stage's spinner. */
   onStageStart?: (kind: string, total: number, spinner: Spinner) => void
+  /** When true, no stage ever creates or updates - only matches existing entities by key, recording their id. */
+  resolveOnly?: boolean
 }
 
 /**
@@ -77,9 +79,11 @@ export async function orchestrate(stages: Stage[], options: OrchestrateOptions):
     const importAmbiguous = findAmbiguousImportKeys(items, def.matchKey, def.sourceId)
     const counts = emptyCounts()
 
+    const verb = options.resolveOnly ? 'Resolving' : 'Importing'
+
     // One spinner spans loadIndex and item processing so a rate-limit wait during
     // either phase is still shown, instead of the terminal going silent.
-    const spinner = new Spinner(`Importing ${items.length} ${def.kind}(s)`).start()
+    const spinner = new Spinner(`${verb} ${items.length} ${def.kind}(s)`).start()
     const previousListener = setRateLimitListener((wait) => spinner.countdown(wait.waitMs, describeRateLimitWait(wait)))
     let outcomes: ImportOutcome[]
     try {
@@ -100,10 +104,15 @@ export async function orchestrate(stages: Stage[], options: OrchestrateOptions):
 
       // eslint-disable-next-line no-await-in-loop
       outcomes = await forEachWithProgress<unknown, ImportOutcome>(items, {
-        label: (item) => `${options.dryRun ? '[dry-run] ' : ''}Importing ${def.kind} "${def.label(item)}"`,
+        label: (item) => `${options.dryRun ? '[dry-run] ' : ''}${verb} ${def.kind} "${def.label(item)}"`,
         onResult: (outcome, _item, _index, itemSpinner) => options.onResult?.(def.kind, outcome, itemSpinner),
         process: (item) =>
-          importItem(def, item, {cache, dryRun: options.dryRun, idMap, importAmbiguous, index}, counts),
+          importItem(
+            def,
+            item,
+            {cache, dryRun: options.dryRun, idMap, importAmbiguous, index, resolveOnly: options.resolveOnly},
+            counts,
+          ),
         spinner,
       })
     } finally {
