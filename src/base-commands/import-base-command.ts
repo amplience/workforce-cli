@@ -458,7 +458,12 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       (item) => options.dependencyReferences?.(item) ?? collectReferences(item, def.sourceId(item)),
     )
 
-    const stages = await buildDependencyStages(token, hubId, dir, {seeds, transformContents: transform})
+    // Dependency files are only read for their labels when resolving without --with-dependencies -
+    // their contents are never imported, so secrets/substitutions checking would only produce noise.
+    const stages = await buildDependencyStages(token, hubId, dir, {
+      seeds,
+      transformContents: withDependencies ? transform : undefined,
+    })
 
     // A mapping is only truly unused if it matched nothing in the main file or any
     // dependency file, so derive it here now that every source has been processed.
