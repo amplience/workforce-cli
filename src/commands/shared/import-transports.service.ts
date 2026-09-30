@@ -257,7 +257,13 @@ export function buildImporter(
     case 'extension': {
       return createExtensionImporter(
         {
-          create: (input) => createExtension(token, input),
+          async create(input) {
+            const created = await createExtension(token, input)
+            // CreateExtensionInput has no visibility field - apply it as a follow-up update.
+            return input.visibility !== undefined && input.visibility !== created.visibility
+              ? updateExtension(token, {id: created.id, visibility: input.visibility})
+              : created
+          },
           list: () => listAllExtensions(token, hubId),
           update: (input) => updateExtension(token, input),
         },
