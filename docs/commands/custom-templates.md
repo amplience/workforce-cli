@@ -1,15 +1,14 @@
-`workforce custom-templates`
-============================
+# `workforce custom-templates`
 
 Manage custom templates (content generation brief templates)
 
-* [`workforce custom-templates create`](#workforce-custom-templates-create)
-* [`workforce custom-templates delete`](#workforce-custom-templates-delete)
-* [`workforce custom-templates export`](#workforce-custom-templates-export)
-* [`workforce custom-templates get`](#workforce-custom-templates-get)
-* [`workforce custom-templates import`](#workforce-custom-templates-import)
-* [`workforce custom-templates list`](#workforce-custom-templates-list)
-* [`workforce custom-templates update`](#workforce-custom-templates-update)
+- [`workforce custom-templates create`](#workforce-custom-templates-create)
+- [`workforce custom-templates delete`](#workforce-custom-templates-delete)
+- [`workforce custom-templates export`](#workforce-custom-templates-export)
+- [`workforce custom-templates get`](#workforce-custom-templates-get)
+- [`workforce custom-templates import`](#workforce-custom-templates-import)
+- [`workforce custom-templates list`](#workforce-custom-templates-list)
+- [`workforce custom-templates update`](#workforce-custom-templates-update)
 
 ## `workforce custom-templates create`
 
@@ -77,7 +76,7 @@ _See code: [src/commands/custom-templates/delete/index.ts](https://github.com/am
 
 ## `workforce custom-templates export`
 
-Export all hub-specific custom templates on the hub assigned to the default profile. Pass --with-dependencies to also export the AI models each template depends on. See docs/paradigms/import-export.md for details.
+Export all custom templates on the hub assigned to the default profile. Pass --with-dependencies to also export the AI models each template depends on. See docs/paradigms/import-export.md for details.
 
 ```
 USAGE
@@ -96,7 +95,7 @@ GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  Export all hub-specific custom templates on the hub assigned to the default profile. Pass --with-dependencies to also
+  Export all custom templates on the hub assigned to the default profile. Pass --with-dependencies to also
   export the AI models each template depends on. See docs/paradigms/import-export.md for details.
 
 EXAMPLES

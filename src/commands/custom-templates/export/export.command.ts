@@ -5,11 +5,11 @@ import type {CustomTemplate} from '../../../types/custom-templates.js'
 
 import {dependencyExportFlags, ExportBaseCommand} from '../../../base-commands/export-base-command.js'
 import {formatExport} from '../../../lib/export.js'
-import {fetchCustomTemplatesForExport} from './export.service.js'
+import {fetchCustomTemplates} from '../custom-templates.service.js'
 
 export default class CustomTemplatesExport extends ExportBaseCommand<typeof CustomTemplatesExport> {
   static description =
-    'Export all hub-specific custom templates on the hub assigned to the default profile. Pass --with-dependencies to also export the AI models each template depends on. See docs/paradigms/import-export.md for details.'
+    'Export all custom templates on the hub assigned to the default profile. Pass --with-dependencies to also export the AI models each template depends on. See docs/paradigms/import-export.md for details.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %>`,
@@ -32,9 +32,7 @@ export default class CustomTemplatesExport extends ExportBaseCommand<typeof Cust
     const {value: format} = await this.resolveFlagValue('output', {required: true})
     const outdir = this.flags['with-dependencies'] ? await this.resolveDependenciesOutdir() : undefined
 
-    const templates = await this.withProgress('Exporting custom templates...', () =>
-      fetchCustomTemplatesForExport(token, hubId),
-    )
+    const templates = await this.withProgress('Exporting custom templates...', () => fetchCustomTemplates(token, hubId))
 
     this.log(formatExport(templates, format as ExportFormat))
 

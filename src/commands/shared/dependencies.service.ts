@@ -5,7 +5,7 @@ import {fetchContentGenerationModels} from '../ai-models/ai-models.service.js'
 import {fetchAllAudiences} from '../audiences/audiences.service.js'
 import {fetchBrands} from '../brands/brands.service.js'
 import {fetchBrandsForExport} from '../brands/export/export.service.js'
-import {fetchCustomTemplatesForExport} from '../custom-templates/export/export.service.js'
+import {fetchCustomTemplates} from '../custom-templates/custom-templates.service.js'
 import {fetchCustomTemplate} from '../custom-templates/get/get.service.js'
 import {listAllExtensions} from '../extensions/extensions.service.js'
 import {fetchExtension} from '../extensions/get/get.service.js'
@@ -105,7 +105,7 @@ export async function fetchEntireHub(
   collection.set('brand', indexById(await fetchBrandsForExport(token, hubId)))
 
   onProgress?.('Fetching custom templates...')
-  collection.set('custom-template', indexById(await fetchCustomTemplatesForExport(token, hubId)))
+  collection.set('custom-template', indexById(await fetchCustomTemplates(token, hubId)))
 
   onProgress?.('Fetching extensions...')
   const extensions = await listAllExtensions(token, hubId)
