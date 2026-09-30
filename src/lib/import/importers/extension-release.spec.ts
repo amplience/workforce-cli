@@ -54,6 +54,70 @@ describe('extension-release importer', () => {
     expect(update).not.toHaveBeenCalled()
   })
 
+  it('skips a release whose own extension permissions omit READ, without an empty global set', async () => {
+    const create = vi.fn()
+    const update = vi.fn()
+    const listReleases = vi.fn(async () => [])
+    const def = createExtensionReleaseImporter({...noopTransport(), create, update}, listReleases, () => [])
+    const index = buildExistingIndex<ExtensionRelease>([], (r) => r.id)
+
+    const outcome = await importItem(
+      def,
+      {extension: {cmsHub: {userPermissions: ['WRITE']}, id: 'ext-public'}, id: 'rel-public', label: 'R1'},
+      ctx(index),
+      emptyCounts(),
+    )
+
+    expect(outcome.action).toEqual('skipped')
+    expect(outcome.targetId).toEqual('rel-public')
+    expect(create).not.toHaveBeenCalled()
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('does not load releases for an item whose own extension permissions omit READ', async () => {
+    const listReleases = vi.fn(async () => [])
+    const def = createExtensionReleaseImporter(noopTransport(), listReleases, () => [])
+
+    await def.loadExisting!(
+      [{extension: {cmsHub: {userPermissions: ['WRITE']}, id: 'ext-public'}, id: 'rel-src', label: 'R1'}],
+      def.transport,
+    )
+
+    expect(listReleases).not.toHaveBeenCalled()
+  })
+
+  it('loads and imports a release whose own extension permissions include READ', async () => {
+    const create = vi.fn(async () => ({extension: {id: 'ext-owned'}, id: 'rel-new', label: 'R1'}) as ExtensionRelease)
+    const listReleases = vi.fn(async () => [])
+    const def = createExtensionReleaseImporter({...noopTransport(), create}, listReleases, () => [])
+    const item = {
+      extension: {cmsHub: {userPermissions: ['READ', 'WRITE']}, id: 'ext-owned'},
+      id: 'rel-src',
+      label: 'R1',
+    }
+
+    await def.loadExisting!([item], def.transport)
+    const outcome = await importItem(
+      def,
+      item,
+      ctx(buildExistingIndex<ExtensionRelease>([], (r) => r.id)),
+      emptyCounts(),
+    )
+
+    expect(listReleases).toHaveBeenCalledWith('ext-owned')
+    expect(outcome.action).toEqual('created')
+    expect(create).toHaveBeenCalled()
+  })
+
+  it('falls back to the global set when a release carries no extension permissions', async () => {
+    const listReleases = vi.fn(async () => [])
+    const def = createExtensionReleaseImporter(noopTransport(), listReleases, () => [])
+
+    await def.loadExisting!([{extension: {id: 'ext-1'}, id: 'rel-src', label: 'R1'}], def.transport)
+
+    expect(listReleases).toHaveBeenCalledWith('ext-1')
+  })
+
   it('only sets latest when true, never sending latest:false (the API cannot unset latest)', () => {
     const def = createExtensionReleaseImporter(
       noopTransport(),

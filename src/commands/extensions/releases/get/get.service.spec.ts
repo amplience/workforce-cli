@@ -54,7 +54,7 @@ describe('fetchExtensionRelease', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(result?.id).toBe('rel-1')
-    expect(result?.extension).toEqual({id: 'ext-1'})
+    expect(result?.extension).toEqual({cmsHub: {id: 'hub-1', userPermissions: ['WRITE']}, id: 'ext-1'})
     expect(result?.sourceFiles).toBeUndefined()
   })
 
@@ -70,7 +70,7 @@ describe('fetchExtensionRelease', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(result?.sourceFiles).toEqual(sourceFiles)
-    expect(result?.extension).toEqual({id: 'ext-1'})
+    expect(result?.extension).toEqual({cmsHub: {id: 'hub-1', userPermissions: ['READ', 'WRITE']}, id: 'ext-1'})
 
     const [, secondInit] = fetchMock.mock.calls[1] as [string, {body: string}]
     const {query} = JSON.parse(secondInit.body) as {query: string}

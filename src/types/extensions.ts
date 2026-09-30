@@ -72,7 +72,9 @@ export type ExtensionRelease = {
   deprecated: boolean
   draft: boolean
   envSchema: unknown
-  extension: {id: string}
+  // `cmsHub` is only populated on exported releases; its `userPermissions` (omitting
+  // `READ` for a public extension) let an import skip releases it cannot mutate.
+  extension: {cmsHub?: {id: string; userPermissions: string[]}; id: string}
   id: string
   label: string
   latest: boolean

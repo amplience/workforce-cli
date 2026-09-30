@@ -8,12 +8,6 @@ const GET_EXTENSION_RELEASE_QUERY = `query GetExtensionRelease($id: ID!) {
   node(id: $id) {
     ... on ExtensionRelease {
       ${EXTENSION_RELEASE_FIELDS}
-      extension {
-        cmsHub {
-          id
-          userPermissions
-        }
-      }
     }
   }
 }`
@@ -30,7 +24,7 @@ const GET_EXTENSION_RELEASE_SOURCE_FILES_QUERY = `query GetExtensionReleaseSourc
 }`
 
 type RawExtensionReleaseNode = Partial<ExtensionRelease> & {
-  extension?: {cmsHub?: {userPermissions?: string[]}; id?: string}
+  extension?: {cmsHub?: {id?: string; userPermissions?: string[]}; id?: string}
 }
 
 type GetExtensionReleaseResponse = {
@@ -72,7 +66,14 @@ export async function fetchExtensionRelease(token: string, id: string): Promise<
   }
 
   const userPermissions = node.extension?.cmsHub?.userPermissions ?? []
-  const release = {...node, extension: {id: node.extension?.id ?? ''}} as ExtensionRelease
+  const cmsHub = node.extension?.cmsHub
+  const extension = {
+    id: node.extension?.id ?? '',
+    // Carried through so a later import can skip releases of a public extension without
+    // re-querying; only recorded when the API returned it.
+    ...(cmsHub && {cmsHub: {id: cmsHub.id ?? '', userPermissions}}),
+  }
+  const release = {...node, extension} as ExtensionRelease
 
   if (!userPermissions.includes('READ')) {
     return release

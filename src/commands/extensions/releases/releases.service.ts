@@ -14,7 +14,13 @@ import {graphqlRequest} from '../../../lib/graphql.js'
  * consistent. The object-typed `extension` reference is represented by its id.
  */
 export const EXTENSION_RELEASE_FIELDS = `id
-      extension { id }
+      extension {
+        id
+        cmsHub {
+          id
+          userPermissions
+        }
+      }
       label
       releaseNotes
       draft
