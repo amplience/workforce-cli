@@ -4,7 +4,9 @@ Manage extensions that can be used in content flows
 
 - [`workforce extensions create`](#workforce-extensions-create)
 - [`workforce extensions delete`](#workforce-extensions-delete)
+- [`workforce extensions export`](#workforce-extensions-export)
 - [`workforce extensions get`](#workforce-extensions-get)
+- [`workforce extensions import`](#workforce-extensions-import)
 - [`workforce extensions instances create`](#workforce-extensions-instances-create)
 - [`workforce extensions instances delete`](#workforce-extensions-instances-delete)
 - [`workforce extensions instances export`](#workforce-extensions-instances-export)
@@ -84,6 +86,38 @@ EXAMPLES
 
 _See code: [src/commands/extensions/delete/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/delete/index.ts)_
 
+## `workforce extensions export`
+
+Export all extensions on the hub assigned to the default profile
+
+```
+USAGE
+  $ workforce extensions export [--verbose] [--profile <value>] [--output ndjson|json | --json]
+
+FLAGS
+  --output=<option>  [default: ndjson] Output format
+                     <options: ndjson|json>
+  --profile=<value>  Profile to use instead of the default profile
+  --verbose          Print the full stack trace when an unexpected error occurs
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Export all extensions on the hub assigned to the default profile
+
+EXAMPLES
+  $ workforce extensions export
+
+  $ workforce extensions export --output json
+
+  $ workforce extensions export > export.jsonl
+
+  $ workforce extensions export --output json > export.json
+```
+
+_See code: [src/commands/extensions/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/export/index.ts)_
+
 ## `workforce extensions get`
 
 Get an extension by id for the hub assigned to the default profile
@@ -110,6 +144,52 @@ EXAMPLES
 ```
 
 _See code: [src/commands/extensions/get/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/get/index.ts)_
+
+## `workforce extensions import`
+
+Import extensions from a .json or .jsonl file into the hub assigned to the default profile. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.
+
+```
+USAGE
+  $ workforce extensions import --log-file <value> [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir
+    <value>] [--dry-run] [-F <value>] [-f] [--secrets-file <value>] [--substitutions-file <value>]
+    [--substitutions-output <value>]
+
+FLAGS
+  -F, --file=<value>                  Path to a .json or .jsonl file, or the raw file contents, to import
+  -f, --force                         Skip the confirmation prompt
+      --[no-]backup                   Back up the entities this import would overwrite, and record every applied change,
+                                      before importing
+      --backup-dir=<value>            Directory to write the backup to, instead of the default
+                                      ~/.amplience/workforce/backups location
+      --dry-run                       Preview the changes without applying them
+      --log-file=<value>              (required) Append the action log to this file, in addition to writing it to stderr
+      --profile=<value>               Profile to use instead of the default profile
+      --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values
+      --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to their replacement values
+      --substitutions-output=<value>  Write the substituted (but not secret-replaced) import contents to this directory,
+                                      including any --dependencies-dir files when --with-dependencies is used. Requires
+                                      --dry-run
+      --verbose                       Print the full stack trace when an unexpected error occurs
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Import extensions from a .json or .jsonl file into the hub assigned to the default profile. See
+  docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.
+
+EXAMPLES
+  $ workforce extensions import --file ./export.jsonl
+
+  $ workforce extensions import --file ./export.jsonl --dry-run
+
+  $ workforce extensions import --file ./export.jsonl --force
+
+  $ workforce extensions import --file ./export.jsonl --log-file ./import.log 2> import.log
+```
+
+_See code: [src/commands/extensions/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/import/index.ts)_
 
 ## `workforce extensions instances create`
 
