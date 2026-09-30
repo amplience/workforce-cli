@@ -12,6 +12,7 @@ import type {Snapshotter} from '../../shared/backup.service.js'
 
 import {deleteAudience} from '../../audiences/delete/delete.service.js'
 import {deleteBrand} from '../../brands/delete/delete.service.js'
+import {isHubSpecificTemplate} from '../../custom-templates/custom-templates.service.js'
 import {deleteCustomTemplate} from '../../custom-templates/delete/delete.service.js'
 import {deleteExtension} from '../../extensions/delete/delete.service.js'
 import {deleteExtensionInstance} from '../../extensions/instances/delete/delete.service.js'
@@ -52,18 +53,24 @@ function entriesOf<T>(collection: DependencyCollection, kind: EntityKind): T[] {
 /**
  * Work out what `hubs clean` should remove from the hub, and which ai-models it
  * should enable. Excludes globally-managed entities: an extension (and its
- * releases) owned by another hub is left alone, since the hub only references
- * it rather than owning it. Releases are never deleted directly — they are
- * silently cascade-deleted with their extension — but are still collected here
- * so the backup can capture them before that happens.
+ * releases) owned by another hub, and a public custom template installed on
+ * every hub, are left alone since the hub only references them rather than
+ * owning them. Releases are never deleted directly — they are silently
+ * cascade-deleted with their extension — but are still collected here so the
+ * backup can capture them before that happens.
  */
 export function collectCleanTargets(collection: DependencyCollection, hubId: string): CleanTargets {
   const extensions = entriesOf<Extension>(collection, 'extension').filter((extension) => extension.cmsHub.id === hubId)
+
   const ownedExtensionIds = new Set(extensions.map((extension) => extension.id))
 
   const releases = entriesOf<ExtensionRelease>(collection, 'extension-release')
     .filter((release) => ownedExtensionIds.has(release.extension.id))
     .map((release) => ({id: release.id, label: release.label}))
+
+  const customTemplates = entriesOf<CustomTemplate>(collection, 'custom-template').filter((template) =>
+    isHubSpecificTemplate(template, hubId),
+  )
 
   const models = entriesOf<AIModel>(collection, 'ai-model')
 
@@ -71,7 +78,7 @@ export function collectCleanTargets(collection: DependencyCollection, hubId: str
     deletions: {
       audience: entriesOf<Audience>(collection, 'audience'),
       brand: entriesOf<Brand>(collection, 'brand'),
-      'custom-template': entriesOf<CustomTemplate>(collection, 'custom-template'),
+      'custom-template': customTemplates,
       extension: extensions,
       'extension-instance': entriesOf<ExportedExtensionInstance>(collection, 'extension-instance'),
       flow: entriesOf<Flow>(collection, 'flow'),

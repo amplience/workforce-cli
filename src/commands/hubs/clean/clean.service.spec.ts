@@ -99,7 +99,7 @@ describe('hubs clean service', () => {
       const collection = collectionOf([
         ['audience', [{id: 'aud-1', label: 'Audience'}]],
         ['brand', [{id: 'brand-1', label: 'Brand'}]],
-        ['custom-template', [{id: 'tmpl-1', label: 'Template'}]],
+        ['custom-template', [{cmsHub: {id: 'hub-1'}, id: 'tmpl-1', label: 'Template'}]],
         ['extension-instance', [{id: 'inst-1', label: 'Instance'}]],
         ['flow', [{id: 'flow-1', label: 'Flow', status: 'ENABLED'}]],
         ['tone', [{id: 'tone-1', label: 'Tone'}]],
@@ -115,6 +115,23 @@ describe('hubs clean service', () => {
       expect(targets.deletions.flow.map((entity) => entity.id)).toEqual(['flow-1'])
       expect(targets.deletions.tone.map((entity) => entity.id)).toEqual(['tone-1'])
       expect(targets.deletions.webhook.map((entity) => entity.id)).toEqual(['hook-1'])
+    })
+
+    it('excludes public custom templates installed on every hub, and those owned by another hub', () => {
+      const collection = collectionOf([
+        [
+          'custom-template',
+          [
+            {cmsHub: {id: 'hub-1'}, id: 'tmpl-owned', label: 'Owned'},
+            {cmsHub: null, id: 'tmpl-public', label: 'Public'},
+            {cmsHub: {id: 'other-hub'}, id: 'tmpl-other', label: 'Other Hub'},
+          ],
+        ],
+      ])
+
+      const targets = collectCleanTargets(collection, 'hub-1')
+
+      expect(targets.deletions['custom-template'].map((entity) => entity.id)).toEqual(['tmpl-owned'])
     })
 
     it('splits ai-models into to-enable (disabled) and already-enabled', () => {
