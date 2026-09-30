@@ -111,8 +111,11 @@ export function createWebhookImporter(
       schema: item.schema,
       security: toUpdateSecurity(item.security),
     }),
-    decide(item, existing) {
-      if (item.security.type === 'hmac' && !hasUsableSecret(item.security.secret)) {
+    decide(item, existing, _index, resolveOnly) {
+      // Resolve-only never creates or updates, so a missing/placeholder secret is irrelevant —
+      // fall through to the default match, which records the existing id and reports the standard
+      // "matched an existing entity ... re-run with --with-dependencies to update it" message.
+      if (!resolveOnly && item.security.type === 'hmac' && !hasUsableSecret(item.security.secret)) {
         return {kind: 'skip', reason: 'Missing or placeholder HMAC secret in the import data'}
       }
 

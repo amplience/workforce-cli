@@ -32,9 +32,32 @@ const statMock = vi.mocked(stat)
 const existingFlowId = 'flow-existing'
 
 /** Responds to the flow list query and the create/update mutations. */
-function mockFetch(options: {existingAudiences?: Array<Record<string, unknown>>} = {}): ReturnType<typeof vi.fn> {
+function mockFetch(
+  options: {
+    existingAudiences?: Array<Record<string, unknown>>
+    existingWebhooks?: Array<Record<string, unknown>>
+  } = {},
+): ReturnType<typeof vi.fn> {
   const fetchMock = vi.fn(async (_url: string, init: {body: string}) => {
     const {query} = JSON.parse(init.body) as {query: string}
+
+    if (query.includes('ListWebhookListeners')) {
+      return {
+        json: async () => ({
+          data: {
+            node: {
+              webhookListeners: {
+                edges: (options.existingWebhooks ?? []).map((node) => ({node})),
+                pageInfo: {endCursor: null, hasNextPage: false, hasPreviousPage: false, startCursor: null},
+              },
+            },
+          },
+        }),
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+      }
+    }
 
     if (query.includes('ListContentFlows')) {
       return {
@@ -518,6 +541,96 @@ describe('flows import', () => {
     ) as [unknown, {body: string}]
     const {variables} = JSON.parse(createRequest.body) as {variables: {flow: string}}
     expect(JSON.parse(variables.flow)).toEqual({audience: 'audience-1'})
+  })
+
+  it('resolves a referenced webhook by label even when its exported HMAC secret is still a placeholder', async () => {
+    setProfile()
+    const webhookId = Buffer.from('WebhookListener:src').toString('base64')
+    const targetWebhookId = Buffer.from('WebhookListener:target').toString('base64')
+    const fetchMock = mockFetch({
+      existingWebhooks: [
+        {
+          cmsHub: {id: 'hub-123'},
+          createdDate: '2026-01-01T00:00:00.000Z',
+          id: targetWebhookId,
+          label: 'My webhook',
+          organization: {id: 'org-1'},
+          schema: '{"type":"object"}',
+          security: {
+            __typename: 'WebhookListenerSecurityHMAC',
+            algorithm: 'SHA256',
+            digestPrefix: null,
+            encoding: 'HEX',
+            header: 'X-Signature',
+          },
+          updatedDate: '2026-01-02T00:00:00.000Z',
+          url: 'https://hooks.example.com/wh',
+        },
+      ],
+    })
+    importFileContent = JSON.stringify({
+      description: 'New description',
+      flow: JSON.stringify({webhook: webhookId}),
+      id: 'src-new',
+      label: 'Webhook Triggered Flow',
+    })
+
+    readFileMock.mockImplementation(async (filePath) => {
+      const requested = String(filePath)
+      if (requested.endsWith('credentials.json')) {
+        return storedProfiles as string
+      }
+
+      if (requested.endsWith('webhooks.jsonl')) {
+        return JSON.stringify({
+          id: webhookId,
+          label: 'My webhook',
+          schema: '{"type":"object"}',
+          security: {
+            algorithm: 'SHA256',
+            encoding: 'HEX',
+            header: 'X-Signature',
+            secret: '{{WORKFORCE_CLI:WEBHOOKS:My webhook:SECRET}}',
+            type: 'hmac',
+          },
+        })
+      }
+
+      if (requested.includes('deps')) {
+        const error = new Error('ENOENT') as Error & {code: string}
+        error.code = 'ENOENT'
+        throw error
+      }
+
+      return importFileContent
+    })
+
+    const {error} = await captureOutput(async () =>
+      FlowsImport.run([
+        '--file',
+        './export.jsonl',
+        '--dependencies-dir',
+        './deps',
+        '--force',
+        '--log-file',
+        path.join(logDir, 'import.log'),
+      ]),
+    )
+
+    expect(error).toBeUndefined()
+    // Resolve-only: the webhook is looked up by label, never created or updated on the target hub.
+    expect(
+      fetchMock.mock.calls.some(([, init]) => {
+        const {body} = init as {body: string}
+        return body.includes('CreateWebhookListener') || body.includes('UpdateWebhookListener')
+      }),
+    ).toEqual(false)
+
+    const [, createRequest] = fetchMock.mock.calls.find(([, init]) =>
+      JSON.parse((init as {body: string}).body).query.includes('CreateContentFlow'),
+    ) as [unknown, {body: string}]
+    const {variables} = JSON.parse(createRequest.body) as {variables: {flow: string}}
+    expect(JSON.parse(variables.flow)).toEqual({webhook: targetWebhookId})
   })
 
   it('errors when a referenced audience has no match on the target hub without --with-dependencies', async () => {

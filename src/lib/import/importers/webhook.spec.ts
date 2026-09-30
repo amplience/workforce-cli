@@ -69,22 +69,32 @@ describe('webhook importer', () => {
     const def = createWebhookImporter(noopTransport(), 'hub-1', () => [])
     const placeholder = buildSecretPlaceholder('WEBHOOKS', 'W', 'SECRET')
 
-    const decision = def.decide!(hmacItem(placeholder), undefined, emptyIndex())
+    const decision = def.decide!(hmacItem(placeholder), undefined, emptyIndex(), false)
 
     expect(decision).toMatchObject({kind: 'skip', reason: expect.stringContaining('placeholder HMAC secret')})
+  })
+
+  it('matches an existing webhook in resolve-only mode even when the secret is a placeholder', () => {
+    const def = createWebhookImporter(noopTransport(), 'hub-1', () => [])
+    const existing = {id: 'wh-target', label: 'W'} as WebhookListener
+    const placeholder = buildSecretPlaceholder('WEBHOOKS', 'W', 'SECRET')
+
+    const decision = def.decide!(hmacItem(placeholder), existing, emptyIndex(), true)
+
+    expect(decision).toEqual({existing, kind: 'update'})
   })
 
   it('decides to create when no existing webhook matches and the secret is usable', () => {
     const def = createWebhookImporter(noopTransport(), 'hub-1', () => [])
 
-    expect(def.decide!(hmacItem('real-secret'), undefined, emptyIndex())).toEqual({kind: 'create'})
+    expect(def.decide!(hmacItem('real-secret'), undefined, emptyIndex(), false)).toEqual({kind: 'create'})
   })
 
   it('decides to update when an existing webhook matches and the secret is usable', () => {
     const def = createWebhookImporter(noopTransport(), 'hub-1', () => [])
     const existing = {id: 'wh-target', label: 'W'} as WebhookListener
 
-    expect(def.decide!(hmacItem('real-secret'), existing, emptyIndex())).toEqual({existing, kind: 'update'})
+    expect(def.decide!(hmacItem('real-secret'), existing, emptyIndex(), false)).toEqual({existing, kind: 'update'})
   })
 
   it('matches existing webhooks by label', () => {
