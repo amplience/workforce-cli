@@ -51,4 +51,40 @@ describe('extension importer', () => {
     expect(create).not.toHaveBeenCalled()
     expect(update).not.toHaveBeenCalled()
   })
+
+  it('reuses an extension lacking READ permission on its own cmsHub, without needing an instances file', async () => {
+    const create = vi.fn()
+    const globalExtensionIds = new Set<string>()
+    const def = createExtensionImporter({...noopTransport(), create}, 'hub-1', () => [], globalExtensionIds)
+    const index = buildExistingIndex<Extension>([], (e) => e.label)
+
+    const outcome = await importItem(
+      def,
+      {cmsHub: {id: 'hub-1', userPermissions: []}, id: 'e-noread', label: 'Ext'},
+      ctx(index),
+      emptyCounts(),
+    )
+
+    expect(outcome.action).toEqual('skipped')
+    expect(outcome.reason).toContain('globally installed')
+    expect(create).not.toHaveBeenCalled()
+    // Shared with the extension-release importer so its releases are skipped too.
+    expect(globalExtensionIds.has('e-noread')).toBe(true)
+  })
+
+  it('creates an extension whose cmsHub has no userPermissions field (older export)', async () => {
+    const create = vi.fn(async () => extensionEntity('e1', 'Ext', 'hub-1'))
+    const def = createExtensionImporter({...noopTransport(), create}, 'hub-1', () => [])
+    const index = buildExistingIndex<Extension>([], (e) => e.label)
+
+    const outcome = await importItem(
+      def,
+      {cmsHub: {id: 'other-hub'}, id: 'e1', label: 'Ext'},
+      ctx(index),
+      emptyCounts(),
+    )
+
+    expect(outcome.action).toEqual('created')
+    expect(create).toHaveBeenCalledOnce()
+  })
 })

@@ -292,7 +292,15 @@ export function buildImporter(
     case 'extension-release': {
       return createExtensionReleaseImporter(
         {
-          create: (input) => createExtensionRelease(token, input),
+          async create(input) {
+            const created = await createExtensionRelease(token, input)
+            // The create mutation cannot set `deprecated`, so a deprecated release needs a follow-up update.
+            if (input.deprecated) {
+              return updateExtensionRelease(token, {deprecated: true, id: created.id})
+            }
+
+            return created
+          },
           list: () => Promise.resolve([]),
           update: (input) => updateExtensionRelease(token, input),
         },

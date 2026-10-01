@@ -1,6 +1,5 @@
 import type {DependencyCollection, EntityResolver, Resolvers} from '../../lib/dependencies/resolve-dependencies.js'
 import type {AIModel} from '../../types/ai-models.js'
-import type {ExtensionRelease} from '../../types/extensions.js'
 
 import {fetchContentGenerationModels} from '../ai-models/ai-models.service.js'
 import {fetchAllAudiences} from '../audiences/audiences.service.js'
@@ -11,8 +10,8 @@ import {fetchCustomTemplate} from '../custom-templates/get/get.service.js'
 import {listAllExtensions} from '../extensions/extensions.service.js'
 import {fetchExtension} from '../extensions/get/get.service.js'
 import {fetchExtensionInstancesForExport} from '../extensions/instances/export/export.service.js'
+import {fetchAllExtensionReleasesForExport} from '../extensions/releases/export/export.service.js'
 import {fetchExtensionRelease} from '../extensions/releases/get/get.service.js'
-import {listReleases} from '../extensions/releases/releases.service.js'
 import {fetchAllContentFlows, fetchContentFlow} from '../flows/flows.service.js'
 import {fetchAllContentGenerationTones} from '../tones/tones.service.js'
 import {fetchAllWebhookListenersForExport} from '../webhooks/webhooks.service.js'
@@ -77,34 +76,6 @@ function indexById<T extends {id: string}>(items: T[]): Map<string, unknown> {
 }
 
 /**
- * Fetch every release of every extension on the hub, re-fetching each by id so
- * its source files (needed to recreate the release on import) are included.
- */
-async function fetchAllExtensionReleases(
-  token: string,
-  extensions: ReadonlyArray<{id: string}>,
-  onProgress?: (message: string) => void,
-): Promise<ExtensionRelease[]> {
-  const releases: ExtensionRelease[] = []
-
-  for (const extension of extensions) {
-    // eslint-disable-next-line no-await-in-loop
-    const summaries = await listReleases(token, extension.id)
-    for (const summary of summaries) {
-      // eslint-disable-next-line no-await-in-loop
-      const release = await fetchExtensionRelease(token, summary.id)
-      if (release !== undefined) {
-        releases.push(release)
-      }
-    }
-
-    onProgress?.(`Fetching extension releases... ${releases.length} fetched`)
-  }
-
-  return releases
-}
-
-/**
  * Fetch every exportable entity on the hub, grouped by kind, for a full-hub
  * export. Unlike `createResolvers` (which fetches specific dependencies by id),
  * this uses each kind's hub-wide list fetcher — so it exports everything on the
@@ -141,7 +112,8 @@ export async function fetchEntireHub(
   collection.set('extension', indexById(extensions))
 
   onProgress?.('Fetching extension releases...')
-  collection.set('extension-release', indexById(await fetchAllExtensionReleases(token, extensions, onProgress)))
+  const releases = await fetchAllExtensionReleasesForExport(token, extensions, onProgress)
+  collection.set('extension-release', indexById(releases))
 
   onProgress?.('Fetching extension instances...')
   collection.set('extension-instance', indexById(await fetchExtensionInstancesForExport(token, hubId)))

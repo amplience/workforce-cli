@@ -12,7 +12,7 @@ export type ExtensionVisibility = 'PRIVATE' | 'PUBLIC' | 'UNLISTED'
  * extension has no releases, so requesting it would fail the whole query.
  */
 export type Extension = {
-  cmsHub: {id: string}
+  cmsHub: {id: string; userPermissions?: string[]}
   createdDate: string
   description: string
   icon: null | string

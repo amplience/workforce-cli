@@ -147,10 +147,10 @@ function collectUnresolvedReferences(
   )
 }
 
-function loadIndex(
-  def: ImporterDefinition<unknown, {id: string}, unknown, unknown>,
-  items: unknown[],
-): Promise<ExistingIndex<{id: string}>> {
+export function loadIndex<I, E extends {id: string}, C, U>(
+  def: ImporterDefinition<I, E, C, U>,
+  items: I[],
+): Promise<ExistingIndex<E>> {
   if (def.loadExisting) {
     return def.loadExisting(items, def.transport)
   }

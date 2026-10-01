@@ -3,7 +3,7 @@ import type {Decision, ImporterDefinition, ImporterTransport} from '../importer.
 
 /** An extension as read from an exported dependency file. */
 export type ExtensionImportItem = {
-  cmsHub?: {id: string}
+  cmsHub?: {id: string; userPermissions?: string[]}
   description?: string
   icon?: null | string
   id?: string
@@ -43,8 +43,10 @@ function toItem(parsed: unknown, location: string): ExtensionImportItem {
  * Importer for extensions — matched by label. An extension this hub does not own
  * is never created or updated, only referenced: a public extension (published by
  * another hub and installed on every hub under the same id), an extension owned
- * by another hub (organization-level or shared), or one already in
- * `globalExtensionIds` because the exporting user lacked READ permission on it.
+ * by another hub (organization-level or shared), or one the exporting user
+ * lacked READ permission on (reported via its own `cmsHub.userPermissions`, or
+ * pre-seeded into `globalExtensionIds` from an extension-instances file when
+ * that's the only place carrying the signal).
  *
  * `globalExtensionIds` is shared with the extension-release importer and is
  * added to here, so releases of an extension reused by this stage are skipped
@@ -68,6 +70,19 @@ export function createExtensionImporter(
 
   const decide = (item: ExtensionImportItem, existing: Extension | undefined): Decision<Extension> => {
     if (item.id !== undefined && globalExtensionIds.has(item.id)) {
+      return {
+        existing: {id: item.id} as Extension,
+        kind: 'reuse',
+        reason: globalReason,
+      }
+    }
+
+    // Present only on an export new enough to have queried it - an older export's
+    // items simply lack the field, so they fall through to the checks below
+    // rather than being misclassified as global.
+    const permissions = item.cmsHub?.userPermissions
+    if (item.id !== undefined && permissions !== undefined && !permissions.includes('READ')) {
+      markExternal(item.id)
       return {
         existing: {id: item.id} as Extension,
         kind: 'reuse',

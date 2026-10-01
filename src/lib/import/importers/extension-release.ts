@@ -6,6 +6,7 @@ import {isDryRunPlaceholderId, isUnresolvedId} from '../id-map.js'
 
 /** An extension release as read from an exported dependency file. */
 export type ReleaseImportItem = {
+  deprecated?: boolean
   draft?: boolean
   extension: {id: string}
   id?: string
@@ -16,6 +17,9 @@ export type ReleaseImportItem = {
 }
 
 export type ReleaseCreateInput = {
+  // Not part of the create mutation itself (the API cannot create an already-deprecated
+  // release) - read by the transport to issue a follow-up update after create.
+  deprecated?: boolean
   draft?: boolean
   extensionId: string
   label: string
@@ -24,6 +28,7 @@ export type ReleaseCreateInput = {
   sourceFiles: ExtensionReleaseSourceFile[]
 }
 export type ReleaseUpdateInput = {
+  deprecated?: boolean
   draft?: boolean
   id: string
   label: string
@@ -98,6 +103,7 @@ export function createExtensionReleaseImporter(
 
   return {
     buildCreate: (item) => ({
+      deprecated: item.deprecated,
       draft: item.draft,
       extensionId: item.extension.id,
       label: item.label,
@@ -107,6 +113,7 @@ export function createExtensionReleaseImporter(
       sourceFiles: item.sourceFiles ?? [],
     }),
     buildUpdate: (item, existing) => ({
+      deprecated: item.deprecated,
       draft: item.draft,
       id: existing.id,
       label: item.label,

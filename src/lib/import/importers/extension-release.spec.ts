@@ -32,7 +32,12 @@ describe('extension-release importer', () => {
     const create = vi.fn()
     const update = vi.fn()
     const listReleases = vi.fn(async () => [])
-    const def = createExtensionReleaseImporter({...noopTransport(), create, update}, listReleases, () => [], new Set(['ext-global']))
+    const def = createExtensionReleaseImporter(
+      {...noopTransport(), create, update},
+      listReleases,
+      () => [],
+      new Set(['ext-global']),
+    )
     const index = buildExistingIndex<ExtensionRelease>([], (r) => r.id)
 
     const outcome = await importItem(
@@ -50,7 +55,11 @@ describe('extension-release importer', () => {
   })
 
   it('only sets latest when true, never sending latest:false (the API cannot unset latest)', () => {
-    const def = createExtensionReleaseImporter(noopTransport(), async () => [], () => [])
+    const def = createExtensionReleaseImporter(
+      noopTransport(),
+      async () => [],
+      () => [],
+    )
     const existing = {extension: {id: 'ext-1'}, id: 'rel-target', label: 'R1'} as ExtensionRelease
     const base = {extension: {id: 'ext-1'}, id: 'rel-src', label: 'R1'}
 
@@ -60,11 +69,33 @@ describe('extension-release importer', () => {
     expect(def.buildCreate({...base, latest: true})).toMatchObject({latest: true})
   })
 
+  it('carries deprecated through to both create and update payloads', () => {
+    const def = createExtensionReleaseImporter(
+      noopTransport(),
+      async () => [],
+      () => [],
+    )
+    const existing = {extension: {id: 'ext-1'}, id: 'rel-target', label: 'R1'} as ExtensionRelease
+    const base = {extension: {id: 'ext-1'}, id: 'rel-src', label: 'R1'}
+
+    expect(def.buildCreate({...base, deprecated: true})).toMatchObject({deprecated: true})
+    expect(def.buildUpdate({...base, deprecated: true}, existing)).toMatchObject({deprecated: true})
+  })
+
   it('omits sourceFiles from the update unless the existing release is a draft (the API only updates them on drafts)', () => {
-    const def = createExtensionReleaseImporter(noopTransport(), async () => [], () => [])
+    const def = createExtensionReleaseImporter(
+      noopTransport(),
+      async () => [],
+      () => [],
+    )
     const sourceFiles = [{content: 'export default {}', path: 'index.js'}]
     const base = {extension: {id: 'ext-1'}, id: 'rel-src', label: 'R1', sourceFiles}
-    const publishedExisting = {draft: false, extension: {id: 'ext-1'}, id: 'rel-target', label: 'R1'} as ExtensionRelease
+    const publishedExisting = {
+      draft: false,
+      extension: {id: 'ext-1'},
+      id: 'rel-target',
+      label: 'R1',
+    } as ExtensionRelease
     const draftExisting = {draft: true, extension: {id: 'ext-1'}, id: 'rel-target', label: 'R1'} as ExtensionRelease
 
     expect(def.buildUpdate({...base, latest: false}, publishedExisting)).not.toHaveProperty('sourceFiles')

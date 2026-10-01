@@ -1,27 +1,28 @@
-`workforce extensions`
-======================
+# `workforce extensions`
 
 Manage extensions that can be used in content flows
 
-* [`workforce extensions create`](#workforce-extensions-create)
-* [`workforce extensions delete`](#workforce-extensions-delete)
-* [`workforce extensions export`](#workforce-extensions-export)
-* [`workforce extensions get`](#workforce-extensions-get)
-* [`workforce extensions import`](#workforce-extensions-import)
-* [`workforce extensions instances create`](#workforce-extensions-instances-create)
-* [`workforce extensions instances delete`](#workforce-extensions-instances-delete)
-* [`workforce extensions instances export`](#workforce-extensions-instances-export)
-* [`workforce extensions instances get`](#workforce-extensions-instances-get)
-* [`workforce extensions instances import`](#workforce-extensions-instances-import)
-* [`workforce extensions instances list`](#workforce-extensions-instances-list)
-* [`workforce extensions instances update`](#workforce-extensions-instances-update)
-* [`workforce extensions list`](#workforce-extensions-list)
-* [`workforce extensions releases create`](#workforce-extensions-releases-create)
-* [`workforce extensions releases delete`](#workforce-extensions-releases-delete)
-* [`workforce extensions releases get`](#workforce-extensions-releases-get)
-* [`workforce extensions releases list`](#workforce-extensions-releases-list)
-* [`workforce extensions releases update`](#workforce-extensions-releases-update)
-* [`workforce extensions update`](#workforce-extensions-update)
+- [`workforce extensions create`](#workforce-extensions-create)
+- [`workforce extensions delete`](#workforce-extensions-delete)
+- [`workforce extensions export`](#workforce-extensions-export)
+- [`workforce extensions get`](#workforce-extensions-get)
+- [`workforce extensions import`](#workforce-extensions-import)
+- [`workforce extensions instances create`](#workforce-extensions-instances-create)
+- [`workforce extensions instances delete`](#workforce-extensions-instances-delete)
+- [`workforce extensions instances export`](#workforce-extensions-instances-export)
+- [`workforce extensions instances get`](#workforce-extensions-instances-get)
+- [`workforce extensions instances import`](#workforce-extensions-instances-import)
+- [`workforce extensions instances list`](#workforce-extensions-instances-list)
+- [`workforce extensions instances update`](#workforce-extensions-instances-update)
+- [`workforce extensions list`](#workforce-extensions-list)
+- [`workforce extensions releases create`](#workforce-extensions-releases-create)
+- [`workforce extensions releases delete`](#workforce-extensions-releases-delete)
+- [`workforce extensions releases export`](#workforce-extensions-releases-export)
+- [`workforce extensions releases get`](#workforce-extensions-releases-get)
+- [`workforce extensions releases import`](#workforce-extensions-releases-import)
+- [`workforce extensions releases list`](#workforce-extensions-releases-list)
+- [`workforce extensions releases update`](#workforce-extensions-releases-update)
+- [`workforce extensions update`](#workforce-extensions-update)
 
 ## `workforce extensions create`
 
@@ -535,6 +536,43 @@ EXAMPLES
 
 _See code: [src/commands/extensions/releases/delete/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/releases/delete/index.ts)_
 
+## `workforce extensions releases export`
+
+Export every release of every extension on the hub assigned to the default profile. Pass --with-dependencies to also export the extensions each release belongs to — required to import into a different hub, since releases are matched by (extension, label).
+
+```
+USAGE
+  $ workforce extensions releases export [--verbose] [--profile <value>] [--dependencies-outdir <value>] [--with-dependencies]
+    [--output ndjson|json | --json]
+
+FLAGS
+  --dependencies-outdir=<value>  Directory to write dependencies to (required with --with-dependencies)
+  --output=<option>              [default: ndjson] Output format
+                                 <options: ndjson|json>
+  --profile=<value>              Profile to use instead of the default profile
+  --verbose                      Print the full stack trace when an unexpected error occurs
+  --with-dependencies            Also export the entities each item depends on, into --dependencies-outdir
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Export every release of every extension on the hub assigned to the default profile. Pass --with-dependencies to also
+  export the extensions each release belongs to — required to import into a different hub, since releases are matched by
+  (extension, label).
+
+EXAMPLES
+  $ workforce extensions releases export
+
+  $ workforce extensions releases export --output json
+
+  $ workforce extensions releases export > export.jsonl
+
+  $ workforce extensions releases export --with-dependencies --dependencies-outdir ./deps > export.jsonl
+```
+
+_See code: [src/commands/extensions/releases/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/releases/export/index.ts)_
+
 ## `workforce extensions releases get`
 
 Get an extension release by id for the hub assigned to the default profile
@@ -561,6 +599,57 @@ EXAMPLES
 ```
 
 _See code: [src/commands/extensions/releases/get/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/releases/get/index.ts)_
+
+## `workforce extensions releases import`
+
+Import extension releases from a .json or .jsonl file into the hub assigned to the default profile. Releases are matched by (extension, label); importing into a different hub requires --with-dependencies so the extension each release belongs to can be matched or created by label first. See docs/paradigms/import-export.md, docs/paradigms/secrets.md and docs/paradigms/substitutions.md for details.
+
+```
+USAGE
+  $ workforce extensions releases import --log-file <value> [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir
+    <value>] [--dry-run] [-F <value>] [-f] [--secrets-file <value>] [--substitutions-file <value>]
+    [--substitutions-output <value>] [--dependencies-dir <value>] [--with-dependencies]
+
+FLAGS
+  -F, --file=<value>                  Path to a .json or .jsonl file, or the raw file contents, to import
+  -f, --force                         Skip the confirmation prompt
+      --[no-]backup                   Back up the entities this import would overwrite, and record every applied change,
+                                      before importing
+      --backup-dir=<value>            Directory to write the backup to, instead of the default
+                                      ~/.amplience/workforce/backups location
+      --dependencies-dir=<value>      Directory to read each release’s extension dependency from (required with
+                                      --with-dependencies)
+      --dry-run                       Preview the changes without applying them
+      --log-file=<value>              (required) Append the action log to this file, in addition to writing it to stderr
+      --profile=<value>               Profile to use instead of the default profile
+      --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values
+      --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to their replacement values
+      --substitutions-output=<value>  Write the substituted (but not secret-replaced) import contents to this directory,
+                                      including any --dependencies-dir files when --with-dependencies is used. Requires
+                                      --dry-run
+      --verbose                       Print the full stack trace when an unexpected error occurs
+      --with-dependencies             Also create or update each release’s extension, from --dependencies-dir
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Import extension releases from a .json or .jsonl file into the hub assigned to the default profile. Releases are
+  matched by (extension, label); importing into a different hub requires --with-dependencies so the extension each
+  release belongs to can be matched or created by label first. See docs/paradigms/import-export.md,
+  docs/paradigms/secrets.md and docs/paradigms/substitutions.md for details.
+
+EXAMPLES
+  $ workforce extensions releases import --file ./export.jsonl
+
+  $ workforce extensions releases import --file ./export.jsonl --dry-run
+
+  $ workforce extensions releases import --file ./export.jsonl --with-dependencies --dependencies-dir ./deps
+
+  $ workforce extensions releases import --file ./export.jsonl --log-file ./import.log 2> import.log
+```
+
+_See code: [src/commands/extensions/releases/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/releases/import/index.ts)_
 
 ## `workforce extensions releases list`
 

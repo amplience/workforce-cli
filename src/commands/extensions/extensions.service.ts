@@ -26,7 +26,7 @@ export const EXTENSION_FIELDS = `id
       visibility
       createdDate
       updatedDate
-      cmsHub { id }
+      cmsHub { id userPermissions }
       organization { id }`
 
 const LIST_EXTENSIONS_QUERY = `query ListExtensions(
