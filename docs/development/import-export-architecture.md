@@ -77,7 +77,7 @@ Currently **9 import commands**, all following the same pattern:
 | `ai-models import`            | `src/commands/ai-models/import/`            | No (ai-models are not remappable)                                                                    |
 | `audiences import`            | `src/commands/audiences/import/`            | No                                                                                                   |
 | `brands import`               | `src/commands/brands/import/`               | Yes - `--dependencies-dir` always required (see below)                                               |
-| `custom-templates import`     | `src/commands/custom-templates/import/`     | Yes, but only AI models (global ids) - `--dependencies-dir` only required with `--with-dependencies` |
+| `custom-templates import`     | `src/commands/custom-templates/import/`     | Yes, but only AI models (global ids) - `--dependencies-dir` always required                         |
 | `extensions import`           | `src/commands/extensions/import/`           | No (an extension has no dependency fields of its own)                                                |
 | `extensions instances import` | `src/commands/extensions/instances/import/` | Yes - `--dependencies-dir` always required (see below)                                               |
 | `extensions releases import`  | `src/commands/extensions/releases/import/`  | Yes - `--dependencies-dir` always required (see below)                                               |
@@ -86,7 +86,7 @@ Currently **9 import commands**, all following the same pattern:
 | `tones import`                | `src/commands/tones/import/`                | No                                                                                                   |
 | `webhooks import`             | `src/commands/webhooks/import/`             | No                                                                                                   |
 
-For `brands`, `extensions instances`, `extensions releases` and `flows` import, `--dependencies-dir` is
+For `brands`, `custom-templates`, `extensions instances`, `extensions releases` and `flows` import, `--dependencies-dir` is
 required even without `--with-dependencies`: every dependency reference is resolved by label against the
 **target hub's existing entities** (read-only - never created or updated) and rewritten to the matching
 entity's id, so the reference is never left pointing at an id from the source hub. `--with-dependencies`
@@ -98,6 +98,7 @@ implemented as a `resolveOnly` mode on `orchestrate()`/`importItem()` (`src/lib/
 `create`/`update` decision becomes a non-mutating `skipped` outcome instead of calling the transport, reusing
 the same `decideFor()`/existing-index matching (and each importer's custom `decide()`, e.g. the
 extension/extension-release/custom-template "reuse global entity" branches) that `--with-dependencies` uses.
+
 
 ### Example: Whole-Hub Import (hubs import)
 

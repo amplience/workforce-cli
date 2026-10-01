@@ -139,7 +139,7 @@ _See code: [src/commands/custom-templates/get/index.ts](https://github.com/ampli
 
 ## `workforce custom-templates import`
 
-Import custom templates from a .json or .jsonl file into the hub assigned to the default profile. Pass --with-dependencies to also import the AI models each template depends on. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.
+Import custom templates from a .json or .jsonl file into the hub assigned to the default profile. AI model dependencies are resolved by label against the target hub; pass --with-dependencies to also create or update them from --dependencies-dir. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.
 
 ```
 USAGE
@@ -154,8 +154,7 @@ FLAGS
                                       before importing
       --backup-dir=<value>            Directory to write the backup to, instead of the default
                                       ~/.amplience/workforce/backups location
-      --dependencies-dir=<value>      Directory to read custom template dependencies from (required with
-                                      --with-dependencies)
+      --dependencies-dir=<value>      Directory to read dependencies from (required)
       --dry-run                       Preview the changes without applying them
       --log-file=<value>              (required) Append the action log to this file, in addition to writing it to stderr
       --profile=<value>               Profile to use instead of the default profile
@@ -171,16 +170,16 @@ GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  Import custom templates from a .json or .jsonl file into the hub assigned to the default profile. Pass
-  --with-dependencies to also import the AI models each template depends on. See docs/paradigms/import-export.md and
-  docs/paradigms/substitutions.md for details.
+  Import custom templates from a .json or .jsonl file into the hub assigned to the default profile. AI model
+  dependencies are resolved by label against the target hub; pass --with-dependencies to also create or update them
+  from --dependencies-dir. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.
 
 EXAMPLES
-  $ workforce custom-templates import --file ./export.jsonl
+  $ workforce custom-templates import --file ./export.jsonl --dependencies-dir ./deps
 
-  $ workforce custom-templates import --file ./export.jsonl --dry-run
+  $ workforce custom-templates import --file ./export.jsonl --dependencies-dir ./deps --dry-run
 
-  $ workforce custom-templates import --file ./export.jsonl --force
+  $ workforce custom-templates import --file ./export.jsonl --dependencies-dir ./deps --force
 
   $ workforce custom-templates import --file ./templates.jsonl --with-dependencies --dependencies-dir ./deps
 ```

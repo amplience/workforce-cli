@@ -488,15 +488,14 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       },
       onStageEnd(kind, total, counts) {
         reporter.attachSpinner()
-        reporter.toTerminalAndLog(
-          `${resolveOnly ? 'Resolved' : 'Imported'} ${total} ${kind}(s): ${countsLine(counts)}`,
-        )
+        reporter.toTerminalAndLog(`${resolveOnly ? 'Resolved' : 'Imported'} ${total} ${kind}(s): ${countsLine(counts)}`)
       },
       // When resolving only, dependencies are matched by label against the target
       // hub - never created or updated - so a pre-import backup snapshot has nothing to record.
       onStagePlanned: resolveOnly
         ? undefined
-        : (kind, existingEntities, spinner) => this.snapshotPlanned({existingEntities, kind, record, reporter, spinner}),
+        : (kind, existingEntities, spinner) =>
+            this.snapshotPlanned({existingEntities, kind, record, reporter, spinner}),
       onStageStart(kind, total, spinner) {
         reporter.attachSpinner(spinner)
         reporter.toTerminalAndLog(`${resolveOnly ? 'Resolving' : 'Importing'} ${total} ${kind}(s)...`)
