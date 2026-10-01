@@ -84,7 +84,7 @@ class TestImportCommand extends ImportBaseCommand<typeof TestImportCommand> {
     }
 
     const dir = await this.resolveDependenciesDir()
-    return this.importWithDependencies({def, dir, entityNoun: 'thing', withDependencies: true})
+    return this.importWithDependencies({def, dir, entityNoun: 'thing', resolveOnly: false})
   }
 }
 
@@ -100,7 +100,7 @@ class TestDependencyImportCommand extends ImportBaseCommand<typeof TestDependenc
   async run(): Promise<unknown> {
     const def = makeDef()
     const dir = await this.resolveDependenciesDir()
-    return this.importWithDependencies({def, dir, entityNoun: 'thing', withDependencies: this.flags['with-dependencies']})
+    return this.importWithDependencies({def, dir, entityNoun: 'thing', resolveOnly: !this.flags['with-dependencies']})
   }
 }
 

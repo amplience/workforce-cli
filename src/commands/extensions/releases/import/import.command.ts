@@ -27,7 +27,7 @@ export default class ExtensionsReleasesImport extends ImportBaseCommand<typeof E
       def,
       dir,
       entityNoun: 'extension release',
-      withDependencies: this.flags['with-dependencies'],
+      resolveOnly: !this.flags['with-dependencies'],
     })
   }
 }

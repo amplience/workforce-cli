@@ -31,11 +31,11 @@ export default class FlowsImport extends ImportBaseCommand<typeof FlowsImport> {
       dependencyReferences: (flow) => extractReferences(flow.flow),
       dir,
       entityNoun: 'flow',
+      resolveOnly: !this.flags['with-dependencies'],
       rewriteDependencies(flow, idMap) {
         const {json, unmapped} = rewriteFlowDefinition(flow.flow, idMap)
         return {unmapped, value: {...flow, flow: json}}
       },
-      withDependencies: this.flags['with-dependencies'],
     })
   }
 }

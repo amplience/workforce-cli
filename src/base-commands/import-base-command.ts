@@ -422,11 +422,10 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     dependencyReferences?: (item: I) => EntityRef[]
     dir: string
     entityNoun: string
+    resolveOnly: boolean
     rewriteDependencies?: (item: I, idMap: IdMap) => {unmapped: EntityRef[]; value: I}
-    /** Whether dependencies are created/updated (`--with-dependencies`) or only matched read-only by label. */
-    withDependencies: boolean
   }): Promise<DependencyImportSummary> {
-    const {def, dir, entityNoun, withDependencies} = options
+    const {def, dir, entityNoun, resolveOnly} = options
     const {hubId, token} = this.profile
     const {dryRun} = this
 
@@ -436,7 +435,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       onSubstituted: this.substitutionsOutputWriter(substitutionsOutdir, entityNoun),
     })
 
-    const dependenciesSuffix = withDependencies ? ' and their dependencies' : ''
+    const dependenciesSuffix = resolveOnly ? '' : ' and their dependencies'
 
     if (!dryRun) {
       const confirmed = await this.confirm(
@@ -462,7 +461,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     // their contents are never imported, so secrets/substitutions checking would only produce noise.
     const stages = await buildDependencyStages(token, hubId, dir, {
       seeds,
-      transformContents: withDependencies ? transform : undefined,
+      transformContents: resolveOnly ? undefined : transform,
     })
 
     // A mapping is only truly unused if it matched nothing in the main file or any
@@ -490,19 +489,19 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       onStageEnd(kind, total, counts) {
         reporter.attachSpinner()
         reporter.toTerminalAndLog(
-          `${withDependencies ? 'Imported' : 'Resolved'} ${total} ${kind}(s): ${countsLine(counts)}`,
+          `${resolveOnly ? 'Resolved' : 'Imported'} ${total} ${kind}(s): ${countsLine(counts)}`,
         )
       },
-      // Without --with-dependencies, dependencies are only matched by label against the target
+      // When resolving only, dependencies are matched by label against the target
       // hub - never created or updated - so a pre-import backup snapshot has nothing to record.
-      onStagePlanned: withDependencies
-        ? (kind, existingEntities, spinner) => this.snapshotPlanned({existingEntities, kind, record, reporter, spinner})
-        : undefined,
+      onStagePlanned: resolveOnly
+        ? undefined
+        : (kind, existingEntities, spinner) => this.snapshotPlanned({existingEntities, kind, record, reporter, spinner}),
       onStageStart(kind, total, spinner) {
         reporter.attachSpinner(spinner)
-        reporter.toTerminalAndLog(`${withDependencies ? 'Importing' : 'Resolving'} ${total} ${kind}(s)...`)
+        reporter.toTerminalAndLog(`${resolveOnly ? 'Resolving' : 'Importing'} ${total} ${kind}(s)...`)
       },
-      resolveOnly: !withDependencies,
+      resolveOnly,
     })
 
     const unresolvedMessages: string[] = []

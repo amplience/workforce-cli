@@ -23,6 +23,6 @@ export default class BrandsImport extends ImportBaseCommand<typeof BrandsImport>
     const def = buildImporter('brand', token, hubId)
     const dir = await this.resolveDependenciesDir()
 
-    return this.importWithDependencies({def, dir, entityNoun: 'brand', withDependencies: this.flags['with-dependencies']})
+    return this.importWithDependencies({def, dir, entityNoun: 'brand', resolveOnly: !this.flags['with-dependencies']})
   }
 }

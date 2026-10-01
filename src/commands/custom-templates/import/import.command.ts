@@ -36,6 +36,6 @@ export default class CustomTemplatesImport extends ImportBaseCommand<typeof Cust
     }
 
     const dir = await this.resolveDependenciesDir()
-    return this.importWithDependencies({def, dir, entityNoun: 'custom template', withDependencies: true})
+    return this.importWithDependencies({def, dir, entityNoun: 'custom template', resolveOnly: false})
   }
 }

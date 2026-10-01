@@ -27,7 +27,7 @@ export default class ExtensionsInstancesImport extends ImportBaseCommand<typeof 
       def,
       dir,
       entityNoun: 'extension instance',
-      withDependencies: this.flags['with-dependencies'],
+      resolveOnly: !this.flags['with-dependencies'],
     })
   }
 }
