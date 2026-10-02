@@ -27,7 +27,12 @@ export function createAiModelImporter(
   hubId: string,
   parse: (contents: string) => AiModelImportItem[],
 ): ImporterDefinition<AiModelImportItem, AIModel, never, AiModelUpdateInput> {
-  const decide = (item: AiModelImportItem, existing: AIModel | undefined): Decision<AIModel> => {
+  const decide = (
+    item: AiModelImportItem,
+    existing: AIModel | undefined,
+    _index: unknown,
+    resolveOnly: boolean,
+  ): Decision<AIModel> => {
     if (existing === undefined) {
       return {kind: 'skip', reason: `model "${item.id}" is not available on this hub`}
     }
@@ -35,6 +40,10 @@ export function createAiModelImporter(
     // A RETIRED model can't be enabled/disabled going forward, regardless of its current state.
     if (existing.lifecycle?.stage === 'RETIRED') {
       return {kind: 'skip', reason: 'model has been deprecated'}
+    }
+
+    if (resolveOnly) {
+      return {existing, kind: 'update'}
     }
 
     if (existing.enabled === item.enabled) {
