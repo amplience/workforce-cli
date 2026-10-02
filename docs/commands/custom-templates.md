@@ -145,11 +145,14 @@ Import custom templates from a .json or .jsonl file into the hub assigned to the
 USAGE
   $ workforce custom-templates import --log-file <value> [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir
     <value>] [--dry-run] [-F <value>] [-f] [--secrets-file <value>] [--substitutions-file <value>]
-    [--substitutions-output <value>] [--dependencies-dir <value>] [--with-dependencies]
+    [--substitutions-output <value>] [--allow-unresolved-dependencies] [--dependencies-dir <value>]
+    [--with-dependencies]
 
 FLAGS
   -F, --file=<value>                  Path to a .json or .jsonl file, or the raw file contents, to import
   -f, --force                         Skip the confirmation prompt
+      --allow-unresolved-dependencies Import even when some dependency references could not be resolved to the target
+                                       hub, leaving them as an unresolved placeholder
       --[no-]backup                   Back up the entities this import would overwrite, and record every applied change,
                                       before importing
       --backup-dir=<value>            Directory to write the backup to, instead of the default
@@ -164,7 +167,7 @@ FLAGS
                                       including any --dependencies-dir files when --with-dependencies is used. Requires
                                       --dry-run
       --verbose                       Print the full stack trace when an unexpected error occurs
-      --with-dependencies             Also import the AI models each template depends on, from --dependencies-dir
+      --with-dependencies             Also create or update each dependency in the target hub, from --dependencies-dir
 
 GLOBAL FLAGS
   --json  Format output as json.
