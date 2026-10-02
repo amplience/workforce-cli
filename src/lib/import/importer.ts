@@ -67,7 +67,7 @@ export type ImporterDefinition<I, E extends {id: string}, C = unknown, U = unkno
    * `resolveOnly` is true when the run only matches/records ids (no `--with-dependencies`),
    * letting a definition relax mutation-only guards it wouldn't apply anyway.
    */
-  decide?(item: I, existing: E | undefined, index: ExistingIndex<E>, resolveOnly: boolean): Decision<E>
+  decide?(item: I, existing: E | undefined, index: ExistingIndex<E>, resolveOnly?: boolean): Decision<E>
   /**
    * Optional override for finding this item's dependency references; when absent, callers walk the
    * item's own object structure directly (`collectReferences`). Needed for items that hold references
