@@ -57,13 +57,13 @@ Entities don't carry stable ids across hubs, so imports match against existing e
 
 `flows import`, `brands import`, `custom-templates import`, `extensions instances import` and `extensions releases import` always require `--dependencies-dir <dir>`, even without `--with-dependencies` — the directory is used to look up the **label** of each dependency an entity references, so that reference can be resolved against the target hub.
 
-Without `--with-dependencies`, dependencies are only _resolved_, never created or updated: each reference is looked up by label against the target hub's existing entities and rewritten to the matching entity's id.
+Without `--with-dependencies`, dependencies are only _resolved_, never created or updated: each reference is looked up by label against the target hub's existing entities (by global id for AI models) and rewritten to the matching entity's id.
 
 ```sh
 workforce flows import --file ./flows.jsonl --dependencies-dir ./deps --log-file ./import.log
 ```
 
-Pass `--with-dependencies` as well to also create or update each dependency on the target hub (matched by label, as above) before the main entities are imported:
+Pass `--with-dependencies` as well to also create or update each dependency on the target hub (matched by label, or by global id for AI models) before the main entities are imported:
 
 ```sh
 workforce flows import --file ./flows.jsonl --with-dependencies --dependencies-dir ./deps --log-file ./import.log
