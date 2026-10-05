@@ -152,9 +152,8 @@ async run(): Promise<DependencyImportSummary> {
     dependencyReferences: (flow) => extractReferences(flow.flow),
     dir,
     entityNoun: 'flow',
-    rewriteDependencies(flow, idMap) { /* rewriteFlowDefinition(flow.flow, idMap) */ },
-    withDependencies: this.flags['with-dependencies'],
-  })
+  rewriteDependencies(flow, idMap) { /* rewriteFlowDefinition(flow.flow, idMap) */ },
+  resolveOnly: !this.flags['with-dependencies'],
 }
 ```
 
