@@ -5,6 +5,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {
   addProfile,
+  addProfileWebhook,
   type CredentialsFile,
   getCredentialsPath,
   getDefaultProfile,
@@ -15,6 +16,7 @@ import {
   profileExists,
   readCredentials,
   removeProfile,
+  removeProfileWebhook,
   setDefaultProfile,
   setProfileHub,
 } from './credentials.js'
@@ -245,6 +247,42 @@ describe('credentials', () => {
       stubStoredCredentials({profiles: {dev: {token: 'abc'}}})
 
       await expect(setProfileHub('prod', 'hub-42')).rejects.toThrow('Profile "prod" does not exist')
+      expect(writeFileMock).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('profile webhooks', () => {
+    it('adds a webhook while preserving the profile fields', async () => {
+      stubStoredCredentials({default: 'dev', profiles: {dev: {hubId: 'hub-1', token: 'abc'}}})
+
+      await addProfileWebhook('dev', 'orders', {
+        id: 'webhook-1',
+        limitPerHour: 100,
+        maxConcurrency: 10,
+        secret: 'secret',
+      })
+
+      const written = lastWrittenCredentials()
+      expect(written).toEqual({
+        default: 'dev',
+        profiles: {
+          dev: {
+            hubId: 'hub-1',
+            token: 'abc',
+            webhooks: {orders: {id: 'webhook-1', limitPerHour: 100, maxConcurrency: 10, secret: 'secret'}},
+          },
+        },
+      })
+    })
+
+    it('rejects a duplicate webhook name', async () => {
+      stubStoredCredentials({
+        profiles: {dev: {token: 'abc', webhooks: {orders: {id: 'webhook-1', limitPerHour: 100, maxConcurrency: 10}}}},
+      })
+
+      await expect(
+        addProfileWebhook('dev', 'orders', {id: 'webhook-2', limitPerHour: 50, maxConcurrency: 5}),
+      ).rejects.toThrow('Webhook "orders" already exists on profile "dev"')
       expect(writeFileMock).not.toHaveBeenCalled()
     })
   })
