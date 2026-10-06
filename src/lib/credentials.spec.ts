@@ -285,6 +285,25 @@ describe('credentials', () => {
       ).rejects.toThrow('Webhook "orders" already exists on profile "dev"')
       expect(writeFileMock).not.toHaveBeenCalled()
     })
+
+    it('removes a webhook from a profile', async () => {
+      stubStoredCredentials({
+        profiles: {dev: {token: 'abc', webhooks: {orders: {id: 'webhook-1', limitPerHour: 100, maxConcurrency: 10}}}},
+      })
+
+      await removeProfileWebhook('dev', 'orders')
+
+      expect(lastWrittenCredentials().profiles.dev).toEqual({token: 'abc', webhooks: {}})
+    })
+
+    it('rejects removing a missing webhook', async () => {
+      stubStoredCredentials({profiles: {dev: {token: 'abc'}}})
+
+      await expect(removeProfileWebhook('dev', 'orders')).rejects.toThrow(
+        'Webhook "orders" does not exist on profile "dev"',
+      )
+      expect(writeFileMock).not.toHaveBeenCalled()
+    })
   })
 
   describe('addProfile', () => {
