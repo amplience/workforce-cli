@@ -149,6 +149,26 @@ export async function addProfileWebhook(name: string, webhookName: string, webho
 }
 
 /**
+ * Remove a webhook configuration from an existing profile.
+ */
+export async function removeProfileWebhook(name: string, webhookName: string): Promise<void> {
+  const credentials = await readCredentials()
+  const profile = credentials.profiles[name]
+
+  if (profile === undefined) {
+    throw new Error(`Profile "${name}" does not exist`)
+  }
+
+  if (profile.webhooks === undefined || !Object.hasOwn(profile.webhooks, webhookName)) {
+    throw new Error(`Webhook "${webhookName}" does not exist on profile "${name}"`)
+  }
+
+  delete profile.webhooks[webhookName]
+
+  await writeCredentials(credentials)
+}
+
+/**
  * Add a new profile to the credentials file. Throws if a profile with the same
  * name already exists. The credentials directory and file are created with
  * restrictive permissions because they store a long-lived secret.
