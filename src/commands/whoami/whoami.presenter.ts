@@ -1,8 +1,14 @@
 import type {ProfileWebhook} from '../../types/profiles.js'
+import type {WebhookListener} from '../../types/webhooks.js'
 
 import {renderKeyValueTable, renderTable} from '../../lib/table.js'
 
-export type WhoamiWebhook = Omit<ProfileWebhook, 'secret'> & {name: string; url: null | string}
+export type WhoamiWebhook = Omit<ProfileWebhook, 'secret'> & {
+  exists: boolean
+  name: string
+  security: null | WebhookListener['security']['type']
+  url: null | string
+}
 
 export type WhoamiResult = {
   hub: null | {
@@ -57,6 +63,7 @@ export function renderWebhooks(webhooks: WhoamiResult['webhooks']): string {
       {autoWidth: true, label: 'Webhook', neverDrop: true},
       {autoWidth: true, label: 'ID', neverDrop: true},
       {autoWidth: true, label: 'URL'},
+      {label: 'Security'},
       {align: 'right', label: 'Max concurrency'},
       {align: 'right', label: 'Limit per hour'},
     ],
@@ -64,9 +71,14 @@ export function renderWebhooks(webhooks: WhoamiResult['webhooks']): string {
     (webhook) => [
       webhook.name,
       webhook.id,
-      webhook.url ?? '',
+      webhook.exists ? (webhook.url ?? '') : 'WARNING: exists in the profile but not on the hub',
+      webhook.security === null ? '' : securityLabel(webhook.security),
       String(webhook.maxConcurrency),
       String(webhook.limitPerHour),
     ],
   )
+}
+
+function securityLabel(type: WebhookListener['security']['type']): string {
+  return type === 'hmac' ? 'HMAC' : 'None'
 }
