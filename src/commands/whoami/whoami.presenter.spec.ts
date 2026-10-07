@@ -81,20 +81,45 @@ describe('whoami presenter', () => {
     it('renders non-secret webhook fields', () => {
       const output = renderWebhooks([
         {
+          exists: true,
           id: 'webhook-id-001',
           limitPerHour: 100,
           maxConcurrency: 10,
           name: 'orders',
+          security: 'hmac',
           url: 'https://hooks.example.com/orders',
         },
       ])
       expect(output).toMatchInlineSnapshot(`
         "
-          ┌─────────┬────────────────┬──────────────────────────────────┐
-          │ Webhook │       ID       │               URL                │
-          ├─────────┼────────────────┼──────────────────────────────────┤
-          │ orders  │ webhook-id-001 │ https://hooks.example.com/orders │
-          └─────────┴────────────────┴──────────────────────────────────┘"
+          ┌─────────┬────────────────┬──────────────────────────────────┬──────────┐
+          │ Webhook │       ID       │               URL                │ Security │
+          ├─────────┼────────────────┼──────────────────────────────────┼──────────┤
+          │ orders  │ webhook-id-001 │ https://hooks.example.com/orders │ HMAC     │
+          └─────────┴────────────────┴──────────────────────────────────┴──────────┘"
+      `)
+    })
+
+    it('warns when a profile webhook does not exist on the hub', () => {
+      const output = renderWebhooks([
+        {
+          exists: false,
+          id: 'webhook-id-002',
+          limitPerHour: 100,
+          maxConcurrency: 10,
+          name: 'missing',
+          security: null,
+          url: null,
+        },
+      ])
+      expect(output).toMatchInlineSnapshot(`
+        "
+          ┌─────────┬────────────────┬─────────────────────────────────────────────────┐
+          │ Webhook │       ID       │                       URL                       │
+          ├─────────┼────────────────┼─────────────────────────────────────────────────┤
+          │ missing │ webhook-id-002 │ WARNING: exists in the profile but not on the   │
+          │         │                │ hub                                             │
+          └─────────┴────────────────┴─────────────────────────────────────────────────┘"
       `)
     })
   })

@@ -49,13 +49,16 @@ export default class Whoami extends BaseCommand {
     const webhooks = await this.withProgress('Fetching webhooks...', () =>
       Promise.all(
         Object.entries(profile.webhooks ?? {}).map(async ([name, webhook]) => {
-          const listener = await fetchWebhookListener(profile.token, webhook.id)
+          const fetched = await fetchWebhookListener(profile.token, webhook.id)
+          const listener = fetched?.cmsHub.id === profile.hubId ? fetched : undefined
 
           return {
+            exists: listener !== undefined,
             id: webhook.id,
             limitPerHour: webhook.limitPerHour,
             maxConcurrency: webhook.maxConcurrency,
             name,
+            security: listener?.security.type ?? null,
             url: listener?.url ?? null,
           }
         }),
