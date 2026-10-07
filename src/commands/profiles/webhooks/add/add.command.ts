@@ -2,7 +2,7 @@ import {Flags} from '@oclif/core'
 
 import {BaseCommandWithProfile} from '../../../../base-commands/base-command-with-profile.js'
 import {addProfileWebhook} from '../../../../lib/credentials.js'
-import {input, select} from '../../../../lib/prompts.js'
+import {input, password, select} from '../../../../lib/prompts.js'
 import {fetchWebhookListener} from '../../../webhooks/get/get.service.js'
 import {fetchAllWebhookListeners} from '../../../webhooks/webhooks.service.js'
 
@@ -44,11 +44,21 @@ export default class ProfilesWebhooksAdd extends BaseCommandWithProfile<typeof P
       this.error(`Webhook "${id}" does not belong to the hub assigned to profile "${profileName}"`)
     }
 
+    const secret =
+      existing.security.type === 'hmac'
+        ? (
+            await this.resolveFlagValue('secret', {
+              prompt: () => password({message: 'Webhook secret'}),
+              required: true,
+            })
+          ).value
+        : flags.secret
+
     const webhook = {
       id,
       limitPerHour: flags['limit-per-hour'],
       maxConcurrency: flags['max-concurrency'],
-      ...(flags.secret === undefined ? {} : {secret: flags.secret}),
+      ...(secret === undefined ? {} : {secret}),
     }
 
     try {
