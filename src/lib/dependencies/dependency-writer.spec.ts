@@ -52,6 +52,20 @@ describe('dependency-writer', () => {
 
       await expect(prepareOutputDir('./deps')).rejects.toThrow('is not empty')
     })
+
+    it('accepts a directory containing only OS metadata files', async () => {
+      readdirMock.mockResolvedValueOnce(['.DS_Store'] as unknown as Awaited<ReturnType<typeof readdir>>)
+
+      await expect(prepareOutputDir('./deps')).resolves.toBeUndefined()
+    })
+
+    it('lists conflicting entries and ignores OS metadata files in the error', async () => {
+      readdirMock.mockResolvedValueOnce(['.DS_Store', 'existing.json'] as unknown as Awaited<
+        ReturnType<typeof readdir>
+      >)
+
+      await expect(prepareOutputDir('./deps')).rejects.toThrow('is not empty (contains: existing.json)')
+    })
   })
 
   describe('writeDependencies', () => {
