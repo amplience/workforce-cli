@@ -26,6 +26,7 @@ export function renderSummary(summary: TriggerSummary): string {
 
 export type TriggerReporter = {
   onFailure: (failure: TriggerFailure) => void
+  onHourlyLimit: (waitMs: number) => void
   onProgress: (summary: TriggerSummary) => void
   onRateLimited: (waitMs: number) => void
   stop: () => void
@@ -42,6 +43,14 @@ export function createTriggerReporter(total: number): TriggerReporter {
     onFailure(failure) {
       const reason = failure.status === undefined ? failure.message : `HTTP ${failure.status}: ${failure.message}`
       spinner.persist(`✗ ${failure.ref}: ${reason}`)
+    },
+    onHourlyLimit(waitMs) {
+      const resumesAt = new Date(Date.now() + waitMs).toLocaleTimeString()
+      spinner.countdown(
+        waitMs,
+        (secondsLeft) =>
+          `Hourly limit for this webhook reached, resuming at ${resumesAt} (in ${formatDuration(secondsLeft * 1000)})...`,
+      )
     },
     onProgress(summary) {
       spinner.update(statusText(summary))

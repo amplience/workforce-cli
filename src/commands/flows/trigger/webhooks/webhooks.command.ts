@@ -9,7 +9,7 @@ import {resolveWebhookTarget, triggerPayloads} from './webhooks.service.js'
 
 export default class FlowsTriggerWebhooks extends BaseCommandWithProfile<typeof FlowsTriggerWebhooks> {
   static description =
-    'Send each record of a .jsonl file, or each .json file in a folder, to a saved webhook that starts a flow run. A unique "amp:flow-cli:id" is added to every payload. Requests are sent one at a time and back off when the webhook responds with 429. Not suitable for flows with human reviews.'
+    'Send each record of a .jsonl file, or each .json file in a folder, to a saved webhook that starts a flow run. A unique "amp:flow-cli:id" is added to every payload. Requests are sent one at a time, kept within the saved hourly limit for the webhook, and back off when the webhook responds with 429. Not suitable for flows with human reviews.'
   static examples = [
     `<%= config.bin %> <%= command.id %> --webhook orders --input ./payloads.jsonl`,
     `<%= config.bin %> <%= command.id %> --webhook orders --input ./payloads`,

@@ -47,7 +47,12 @@ function response(status: number, text = ''): Response {
   return new Response(text, {status})
 }
 
-const target: WebhookTarget = {name: 'orders', security: {type: 'none'}, url: 'https://hooks.example.com/1'}
+const target: WebhookTarget = {
+  limitPerHour: 100,
+  name: 'orders',
+  security: {type: 'none'},
+  url: 'https://hooks.example.com/1',
+}
 
 function arrange(responses: Array<Error | Response>) {
   const queue = [...responses]
@@ -57,14 +62,17 @@ function arrange(responses: Array<Error | Response>) {
     return next
   })
   const sleeps: number[] = []
+  const throttle = vi.fn(async (_onWait?: (waitMs: number) => void) => {})
   const options = {
     fetch: fetchMock as unknown as typeof fetch,
+    // Stubbed so the other tests never wait on the hourly limit; it is covered by its own tests below.
+    limiter: {throttle},
     random: () => 0.5,
     async sleep(ms: number) {
       sleeps.push(ms)
     },
   }
-  return {fetchMock, options, sleeps}
+  return {fetchMock, options, sleeps, throttle}
 }
 
 describe('webhooks service', () => {
@@ -78,12 +86,24 @@ describe('webhooks service', () => {
       const byName = await resolveWebhookTarget(profile, 'orders')
       const byId = await resolveWebhookTarget(profile, 'webhook-1')
 
-      expect(byName).toEqual({name: 'orders', secret: 'shh', security: {type: 'none'}, url: listener.url})
+      expect(byName).toEqual({
+        limitPerHour: 100,
+        name: 'orders',
+        secret: 'shh',
+        security: {type: 'none'},
+        url: listener.url,
+      })
       expect(byId).toEqual(byName)
     })
 
     it('rejects an unknown saved webhook', async () => {
       await expect(resolveWebhookTarget(profile, 'nope')).rejects.toThrow('No saved webhook "nope" in profile "dev"')
+    })
+
+    it('rejects a saved webhook with an unusable hourly limit', async () => {
+      const zeroLimit = {...profile, webhooks: {orders: {id: 'webhook-1', limitPerHour: 0, maxConcurrency: 10}}}
+
+      await expect(resolveWebhookTarget(zeroLimit, 'orders')).rejects.toThrow('invalid hourly limit of 0')
     })
 
     it('rejects a webhook that no longer exists', async () => {
@@ -134,7 +154,7 @@ describe('webhooks service', () => {
       const signed: WebhookTarget = {
         ...target,
         secret: 'shh',
-        security: {algorithm: 'SHA256', digestPrefix: 'sha256=', encoding: 'HEX', header: 'x-sig', type: 'hmac'},
+        security: {algorithm: 'SHA256', digestPrefix: 'sha256', encoding: 'HEX', header: 'x-sig', type: 'hmac'},
       }
 
       await triggerPayloads(signed, sourceOf([{payload: {a: 1}, ref: 'line 1'}]), options)
@@ -257,6 +277,77 @@ describe('webhooks service', () => {
       })
 
       expect(sleeps).toEqual([1200])
+    })
+
+    it('takes an hourly slot before every attempt, including retries and 429 retries', async () => {
+      const {fetchMock, options, throttle} = arrange([response(500), response(429)])
+
+      await triggerPayloads(target, sourceOf([{payload: {}, ref: 'line 1'}]), options)
+
+      expect(fetchMock).toHaveBeenCalledTimes(3)
+      expect(throttle).toHaveBeenCalledTimes(3)
+    })
+
+    it('does not send while waiting for an hourly slot, and reports and counts the wait', async () => {
+      const {fetchMock, options, throttle} = arrange([])
+      const order: string[] = []
+      const waits: number[] = []
+      throttle.mockImplementation(async (onWait) => {
+        onWait?.(5000)
+        order.push('acquired')
+      })
+      fetchMock.mockImplementation(async () => {
+        order.push('sent')
+        return response(202)
+      })
+
+      const summary = await triggerPayloads(target, sourceOf([{payload: {}, ref: 'line 1'}]), {
+        ...options,
+        onHourlyLimit: (waitMs) => waits.push(waitMs),
+      })
+
+      expect(order).toEqual(['acquired', 'sent'])
+      expect(waits).toEqual([5000])
+      expect(summary.pausedMs).toBe(5000)
+    })
+
+    it('holds requests beyond limitPerHour until the oldest leaves the rolling hour', async () => {
+      const {fetchMock, options, sleeps} = arrange([])
+      let clock = 1_000_000
+      const waits: number[] = []
+
+      const summary = await triggerPayloads(
+        {...target, limitPerHour: 2},
+        sourceOf([
+          {payload: {}, ref: 'line 1'},
+          {payload: {}, ref: 'line 2'},
+          {payload: {}, ref: 'line 3'},
+        ]),
+        {
+          ...options,
+          // Falls back to the real in-memory limiter.
+          limiter: undefined,
+          now: () => clock,
+          onHourlyLimit: (waitMs) => waits.push(waitMs),
+          async sleep(ms) {
+            sleeps.push(ms)
+            clock += ms
+          },
+        },
+      )
+
+      expect(fetchMock).toHaveBeenCalledTimes(3)
+      expect(waits).toEqual([3_600_000])
+      expect(sleeps).toEqual([3_600_000])
+      expect(summary).toMatchObject({failed: 0, pausedMs: 3_600_000, succeeded: 3})
+    })
+
+    it('does not take a slot for an invalid item that is never sent', async () => {
+      const {options, throttle} = arrange([])
+
+      await triggerPayloads(target, sourceOf([{error: 'Invalid JSON', ref: 'line 1'}]), options)
+
+      expect(throttle).not.toHaveBeenCalled()
     })
 
     it('reports progress after every item', async () => {

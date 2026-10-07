@@ -2,8 +2,10 @@ import {randomUUID} from 'node:crypto'
 
 import type {Profile} from '../../../../lib/credentials.js'
 import type {PayloadSource} from '../../../../lib/payload-source.js'
+import type {RateLimiter} from '../../../../lib/rate-limiter.js'
 import type {WebhookListenerSecurity} from '../../../../types/webhooks.js'
 
+import {createRateLimiter} from '../../../../lib/rate-limiter.js'
 import {UserInputError} from '../../../../lib/user-input-error.js'
 import {signBody} from '../../../../lib/webhook-signature.js'
 import {fetchWebhookListener} from '../../../webhooks/get/get.service.js'
@@ -18,8 +20,10 @@ const RATE_LIMIT_BASE_MS = 30_000
 const RATE_LIMIT_MAX_MS = 15 * 60_000
 const RATE_LIMIT_JITTER = 0.2
 const MAX_ERROR_BODY_LENGTH = 500
+const HOUR_MS = 60 * 60_000
 
 export type WebhookTarget = {
+  limitPerHour: number
   name: string
   secret?: string
   security: WebhookListenerSecurity
@@ -43,9 +47,13 @@ export type TriggerSummary = {
 
 export type TriggerOptions = {
   fetch?: typeof fetch
+  /** Overrides the hourly limiter, which is otherwise created from the webhook's `limitPerHour`. */
+  limiter?: Pick<RateLimiter, 'throttle'>
   maxRetries?: number
   now?: () => number
   onFailure?: (failure: TriggerFailure) => void
+  /** Called with the wait before sending pauses because the webhook's hourly allowance is used up. */
+  onHourlyLimit?: (waitMs: number) => void
   onProgress?: (summary: TriggerSummary) => void
   onRateLimited?: (waitMs: number) => void
   random?: () => number
@@ -69,7 +77,12 @@ export async function resolveWebhookTarget(
     )
   }
 
-  const [name, {id, secret}] = entry
+  const [name, {id, limitPerHour, secret}] = entry
+
+  if (!Number.isInteger(limitPerHour) || limitPerHour < 1) {
+    throw new UserInputError(`Webhook "${name}" has an invalid hourly limit of ${limitPerHour}`)
+  }
+
   const listener = await fetchWebhookListener(profile.token, id)
 
   if (listener === undefined) {
@@ -90,7 +103,7 @@ export async function resolveWebhookTarget(
     )
   }
 
-  return {name, secret, security: listener.security, url: listener.url}
+  return {limitPerHour, name, secret, security: listener.security, url: listener.url}
 }
 
 const defaultSleep = (ms: number): Promise<void> =>
@@ -103,7 +116,10 @@ async function readErrorBody(response: Response): Promise<string> {
   return (text.trim() || response.statusText).slice(0, MAX_ERROR_BODY_LENGTH)
 }
 
-/** Send each payload to the webhook one at a time, backing off on 429s and retrying transient failures. */
+/**
+ * Send each payload to the webhook one at a time. Every request first takes a slot from the webhook's hourly
+ * allowance, 429s are backed off, and transient failures are retried.
+ */
 export async function triggerPayloads(
   target: WebhookTarget,
   source: PayloadSource,
@@ -117,6 +133,16 @@ export async function triggerPayloads(
   const rateLimitMaxMs = options.rateLimitMaxMs ?? RATE_LIMIT_MAX_MS
   const sleep = options.sleep ?? defaultSleep
 
+  /**
+   * Proactive limit: the webhook may be called at most `limitPerHour` times in any rolling 60 minutes. The count
+   * lives in memory for this run only, so it neither sees nor shares requests made by other runs.
+   * Each attempt below (retries and 429 retries included) takes a slot first. With no burst pacing, requests go
+   * out immediately until the allowance is used, then the limiter holds the next one until the oldest request
+   * leaves the window and reports that wait so it can be shown.
+   */
+  const limiter =
+    options.limiter ?? createRateLimiter({maxRequests: target.limitPerHour, now, sleep, windowMs: HOUR_MS})
+
   const startedAt = now()
   const counts = {failed: 0, pausedMs: 0, rateLimited: 0, retried: 0, succeeded: 0}
   const summary = (): TriggerSummary => ({...counts, elapsedMs: now() - startedAt})
@@ -125,10 +151,12 @@ export async function triggerPayloads(
   let rateLimitStep = 0
 
   /**
-   * Pause before retrying a request the webhook rejected with 429. Sending is sequential, so this stops all sending.
-   * The webhook doesn't say when its limit resets, so the wait is a guess: 30s doubling per consecutive 429 up to a 15 minute cap.
-   * Jitter (±20%) stops repeated runs retrying in lockstep; the cap is applied last so the wait never exceeds it.
-   * Every 429 is counted and its wait added to the paused time for the summary.
+   * Reactive limit: the hourly limiter only knows about this run's requests, so other runs, other users, other
+   * machines or the hub-wide invocation limit can still make the webhook answer 429. Sending is sequential, so
+   * waiting here stops all sending before the same request is retried.
+   * The webhook doesn't say when its limit resets, so the wait is a guess: 30s doubling per consecutive 429 up
+   * to a 15 minute cap. Jitter (±20%) stops repeated runs retrying in lockstep; the cap is applied last so the
+   * wait never exceeds it. Every 429 is counted and its wait added to the paused time for the summary.
    */
   const waitOutRateLimit = async (): Promise<void> => {
     const jitter = 1 + (random() * 2 - 1) * RATE_LIMIT_JITTER
@@ -150,6 +178,12 @@ export async function triggerPayloads(
     for (;;) {
       let status: number | undefined
       let message: string
+
+      // eslint-disable-next-line no-await-in-loop
+      await limiter.throttle((waitMs) => {
+        counts.pausedMs += waitMs
+        options.onHourlyLimit?.(waitMs)
+      })
 
       try {
         // eslint-disable-next-line no-await-in-loop
