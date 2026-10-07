@@ -1,7 +1,8 @@
 import {BaseCommand} from '../../base-commands/base-command.js'
 import {ApiError} from '../../lib/api-error.js'
 import {getDefaultProfile, getProfile} from '../../lib/credentials.js'
-import {renderHub, renderUser, type WhoamiResult} from './whoami.presenter.js'
+import {fetchWebhookListener} from '../webhooks/get/get.service.js'
+import {renderHub, renderUser, renderWebhooks, type WhoamiResult} from './whoami.presenter.js'
 import {fetchHubsWithOrganizations, fetchViewer} from './whoami.service.js'
 
 export default class Whoami extends BaseCommand {
@@ -45,10 +46,29 @@ export default class Whoami extends BaseCommand {
       }
     }
 
-    const result: WhoamiResult = {hub, profile: profileName, user}
+    const webhooks = await this.withProgress('Fetching webhooks...', () =>
+      Promise.all(
+        Object.entries(profile.webhooks ?? {}).map(async ([name, webhook]) => {
+          const listener = await fetchWebhookListener(profile.token, webhook.id)
+
+          return {
+            id: webhook.id,
+            limitPerHour: webhook.limitPerHour,
+            maxConcurrency: webhook.maxConcurrency,
+            name,
+            url: listener?.url ?? null,
+          }
+        }),
+      ),
+    )
+
+    const result: WhoamiResult = {hub, profile: profileName, user, webhooks}
 
     this.log(renderUser(result))
     this.log(renderHub(result.hub, profile.hubId))
+    if (webhooks.length > 0) {
+      this.log(renderWebhooks(webhooks))
+    }
 
     return result
   }

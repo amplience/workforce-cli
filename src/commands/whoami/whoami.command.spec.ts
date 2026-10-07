@@ -26,7 +26,21 @@ function mockApi(viewer: ViewerData, hubs: HubData[]): void {
 
     const data = query.includes('GetViewer')
       ? {viewer}
-      : {viewer: {organizations: {edges: [{node: {cmsHubs: hubs, id: 'org-1', name: 'Acme Org'}}]}}}
+      : query.includes('GetWebhookListener')
+        ? {
+            node: {
+              cmsHub: {id: 'hub-123'},
+              createdDate: '2026-01-01T00:00:00.000Z',
+              id: 'webhook-1',
+              label: 'Orders',
+              organization: {id: 'org-1'},
+              schema: '{}',
+              security: {__typename: 'WebhookListenerSecurityNone'},
+              updatedDate: '2026-01-02T00:00:00.000Z',
+              url: 'https://hooks.example.com/orders',
+            },
+          }
+        : {viewer: {organizations: {edges: [{node: {cmsHubs: hubs, id: 'org-1', name: 'Acme Org'}}]}}}
 
     return {
       json: async () => ({data}),
@@ -174,6 +188,31 @@ describe('whoami', () => {
       hub: {id: 'hub-123', name: 'Production Hub', organization: {id: 'org-1', name: 'Acme Org'}},
       profile: 'dev',
       user: {email: 'ada@example.com', id: 'user-1', name: 'Ada Lovelace'},
+      webhooks: [],
     })
+  })
+
+  it('includes configured webhooks without exposing their secrets', async () => {
+    storedProfiles = JSON.stringify({
+      default: 'dev',
+      profiles: {
+        dev: {
+          hubId: 'hub-123',
+          token: 'abc123',
+          webhooks: {orders: {id: 'webhook-1', limitPerHour: 100, maxConcurrency: 10, secret: 'do-not-show'}},
+        },
+      },
+    })
+    mockApi({email: 'ada@example.com', id: 'user-1', name: 'Ada Lovelace'}, [{id: 'hub-123', name: 'Production Hub'}])
+
+    const {result, stdout} = await captureOutput<{
+      webhooks: Array<{id: string; limitPerHour: number; maxConcurrency: number; name: string; url: null | string}>
+    }>(async () => Whoami.run(['--json']))
+
+    expect(result.webhooks).toEqual([
+      {id: 'webhook-1', limitPerHour: 100, maxConcurrency: 10, name: 'orders', url: 'https://hooks.example.com/orders'},
+    ])
+    expect(JSON.stringify(result)).not.toContain('do-not-show')
+    expect(stdout).not.toContain('do-not-show')
   })
 })
