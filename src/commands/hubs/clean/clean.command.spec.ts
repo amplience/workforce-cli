@@ -75,7 +75,13 @@ function fullHubCollection(): DependencyCollection {
   )
   collection.set('extension-instance', new Map([['inst-1', {id: 'inst-1', label: 'Instance One'}]]))
   collection.set('webhook', new Map([['hook-1', {id: 'hook-1', label: 'Webhook One'}]]))
-  collection.set('custom-template', new Map([['tmpl-1', {id: 'tmpl-1', label: 'Template One'}]]))
+  collection.set(
+    'custom-template',
+    new Map([
+      ['tmpl-1', {cmsHub: {id: 'hub-123'}, id: 'tmpl-1', label: 'Template One'}],
+      ['tmpl-public', {cmsHub: null, id: 'tmpl-public', label: 'Public Template'}],
+    ]),
+  )
   collection.set('brand', new Map([['brand-1', {id: 'brand-1', label: 'Brand One'}]]))
   collection.set('tone', new Map([['tone-1', {id: 'tone-1', label: 'Tone One'}]]))
   collection.set('audience', new Map([['aud-1', {id: 'aud-1', label: 'Audience One'}]]))
@@ -194,6 +200,13 @@ describe('hubs clean', () => {
       'abc123',
       'extension',
       expect.objectContaining({id: 'ext-global'}),
+    )
+
+    expect(deleteEntityMock).toHaveBeenCalledWith('abc123', 'custom-template', expect.objectContaining({id: 'tmpl-1'}))
+    expect(deleteEntityMock).not.toHaveBeenCalledWith(
+      'abc123',
+      'custom-template',
+      expect.objectContaining({id: 'tmpl-public'}),
     )
 
     expect(enableContentGenerationModelMock).toHaveBeenCalledExactlyOnceWith('abc123', 'hub-123', 'model-disabled')

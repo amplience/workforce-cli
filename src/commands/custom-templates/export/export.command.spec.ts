@@ -79,7 +79,7 @@ describe('custom-templates export', () => {
     expect(error?.message).to.contain('No default profile is set')
   })
 
-  it('exports hub-specific templates as NDJSON by default, one per line', async () => {
+  it('exports templates as NDJSON by default, one per line', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     const first = template({id: 'first'})
     const second = template({id: 'second'})
@@ -93,7 +93,7 @@ describe('custom-templates export', () => {
     expect(JSON.parse(lines[1])).to.deep.equal(second)
   })
 
-  it('excludes global templates from the export', async () => {
+  it('includes global templates in the export', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     const hubTemplate = template({id: 'hub-tmpl'})
     const globalTemplate = template({cmsHub: null, id: 'global-tmpl'})
@@ -102,8 +102,9 @@ describe('custom-templates export', () => {
     const {stdout} = await captureOutput(async () => CustomTemplatesExport.run([]))
 
     const lines = stdout.trimEnd().split('\n')
-    expect(lines).to.have.length(1)
+    expect(lines).to.have.length(2)
     expect(JSON.parse(lines[0]).id).to.equal('hub-tmpl')
+    expect(JSON.parse(lines[1]).id).to.equal('global-tmpl')
   })
 
   it('exports a JSON array when --output json is used', async () => {

@@ -34,8 +34,8 @@ Provides shared functionality for all import commands:
 **Core Methods:**
 
 - `importParsed<I, E, C, U>()` - Generic importer that handles confirmation, progress tracking, and logging
-- `importWithDependencies<I, E, C, U>()` - Import entities + their dependency graph from a `--dependencies-dir`
-- `resolveDependenciesDir()` - Resolve and validate the dependencies directory
+- `importWithDependencies<I, E, C, U>()` - Resolve entities' dependency references from a `--dependencies-dir` by label against the target hub, and (given `withDependencies: true`) also create/update them there, before importing the main entities
+- `resolveDependenciesDir()` - Resolve and validate the dependencies directory (required for every command that calls `importWithDependencies()`, not just with `--with-dependencies`)
 - `parseItems()` - Parse and validate import file contents
 
 **Key Features:**
@@ -72,17 +72,33 @@ Provides shared functionality for exports that can optionally export dependencie
 
 Currently **9 import commands**, all following the same pattern:
 
-| Command                       | Location                                    | Supports Dependencies             |
-| ----------------------------- | ------------------------------------------- | --------------------------------- |
-| `ai-models import`            | `src/commands/ai-models/import/`            | No (ai-models are not remappable) |
-| `audiences import`            | `src/commands/audiences/import/`            | No                                |
-| `brands import`               | `src/commands/brands/import/`               | No                                |
-| `custom-templates import`     | `src/commands/custom-templates/import/`     | Yes                               |
-| `extensions instances import` | `src/commands/extensions/instances/import/` | Yes                               |
-| `flows import`                | `src/commands/flows/import/`                | Yes                               |
-| `hubs import`                 | `src/commands/hubs/import/`                 | N/A (imports every kind directly) |
-| `tones import`                | `src/commands/tones/import/`                | No                                |
-| `webhooks import`             | `src/commands/webhooks/import/`             | No                                |
+| Command                       | Location                                    | Supports Dependencies                                                                                |
+| ----------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `ai-models import`            | `src/commands/ai-models/import/`            | No (ai-models are not remappable)                                                                    |
+| `audiences import`            | `src/commands/audiences/import/`            | No                                                                                                   |
+| `brands import`               | `src/commands/brands/import/`               | Yes - `--dependencies-dir` always required (see below)                                               |
+| `custom-templates import`     | `src/commands/custom-templates/import/`     | Yes, but only AI models (global ids) - `--dependencies-dir` always required                         |
+| `extensions import`           | `src/commands/extensions/import/`           | No (an extension has no dependency fields of its own)                                                |
+| `extensions instances import` | `src/commands/extensions/instances/import/` | Yes - `--dependencies-dir` always required (see below)                                               |
+| `extensions releases import`  | `src/commands/extensions/releases/import/`  | Yes - `--dependencies-dir` always required (see below)                                               |
+| `flows import`                | `src/commands/flows/import/`                | Yes - `--dependencies-dir` always required (see below)                                               |
+| `hubs import`                 | `src/commands/hubs/import/`                 | N/A (imports every kind directly)                                                                    |
+| `tones import`                | `src/commands/tones/import/`                | No                                                                                                   |
+| `webhooks import`             | `src/commands/webhooks/import/`             | No                                                                                                   |
+
+For `brands`, `custom-templates`, `extensions instances`, `extensions releases` and `flows` import, `--dependencies-dir` is
+required even without `--with-dependencies`: every dependency reference is resolved by label against the
+**target hub's existing entities** (read-only - never created or updated) and rewritten to the matching
+entity's id, so the reference is never left pointing at an id from the source hub. `--with-dependencies`
+additionally creates/updates each dependency, matched the same way. Either way, a reference that can't be
+resolved (missing from the dependency files, or present but with no match on the target hub) makes the
+import error unless `--allow-unresolved-dependencies` is passed - see
+[docs/paradigms/import-export.md](../paradigms/import-export.md#unresolved-reference-reporting). This is
+implemented as a `resolveOnly` mode on `orchestrate()`/`importItem()` (`src/lib/import/engine.ts`): a
+`create`/`update` decision becomes a non-mutating `skipped` outcome instead of calling the transport, reusing
+the same `decideFor()`/existing-index matching (and each importer's custom `decide()`, e.g. the
+extension/extension-release/custom-template "reuse global entity" branches) that `--with-dependencies` uses.
+
 
 ### Example: Whole-Hub Import (hubs import)
 
@@ -123,27 +139,21 @@ export default class AudiencesImport extends ImportBaseCommand<typeof AudiencesI
 ```typescript
 static flags = {
   ...importFlags,
-  'dependencies-dir': Flags.string({...}),
-  'with-dependencies': Flags.boolean({default: false}),
+  ...dependencyImportFlags, // 'dependencies-dir', 'with-dependencies', 'allow-unresolved-dependencies'
 }
 
 async run(): Promise<DependencyImportSummary> {
   const def = buildImporter('flow', token, hubId)
+  const dir = await this.resolveDependenciesDir() // always required, prompts on a TTY
 
-  if (!this.flags['with-dependencies']) {
-    // Simple flow import
-    const summary = await this.runImport({def, entityNoun: 'flow'})
-    return {counts: summary.counts, dependencies: {}, dryRun: summary.dryRun, total: summary.total}
-  }
-
-  // Import with dependencies: resolves nested entities first, remaps ids
-  const dir = await this.resolveDependenciesDir()
+  // Resolves (and, with --with-dependencies, imports) nested entities first, remaps ids
   return this.importWithDependencies({
     def,
     dependencyReferences: (flow) => extractReferences(flow.flow),
     dir,
     entityNoun: 'flow',
-  })
+  rewriteDependencies(flow, idMap) { /* rewriteFlowDefinition(flow.flow, idMap) */ },
+  resolveOnly: !this.flags['with-dependencies'],
 }
 ```
 

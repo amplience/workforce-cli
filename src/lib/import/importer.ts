@@ -48,6 +48,8 @@ export type ImportContext<E> = {
   idMap: IdMap
   importAmbiguous: Set<string>
   index: ExistingIndex<E>
+  /** When true, a `create`/`update` decision is never applied — only matched/reused ids are recorded. */
+  resolveOnly?: boolean
 }
 
 /**
@@ -60,8 +62,12 @@ export type ImportContext<E> = {
 export type ImporterDefinition<I, E extends {id: string}, C = unknown, U = unknown> = {
   buildCreate(item: I): C
   buildUpdate(item: I, existing: E): U
-  /** Optional override; when absent the engine uses update-on-match, create-when-absent. */
-  decide?(item: I, existing: E | undefined, index: ExistingIndex<E>): Decision<E>
+  /**
+   * Optional override; when absent the engine uses update-on-match, create-when-absent.
+   * `resolveOnly` is true when the run only matches/records ids (no `--with-dependencies`),
+   * letting a definition relax mutation-only guards it wouldn't apply anyway.
+   */
+  decide?(item: I, existing: E | undefined, index: ExistingIndex<E>, resolveOnly?: boolean): Decision<E>
   /**
    * Optional override for finding this item's dependency references; when absent, callers walk the
    * item's own object structure directly (`collectReferences`). Needed for items that hold references

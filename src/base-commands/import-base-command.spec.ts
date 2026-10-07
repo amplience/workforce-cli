@@ -84,7 +84,23 @@ class TestImportCommand extends ImportBaseCommand<typeof TestImportCommand> {
     }
 
     const dir = await this.resolveDependenciesDir()
-    return this.importWithDependencies({def, dir, entityNoun: 'thing'})
+    return this.importWithDependencies({def, dir, entityNoun: 'thing', resolveOnly: false})
+  }
+}
+
+/** Mirrors the real dependency-supporting commands: --dependencies-dir is always required. */
+class TestDependencyImportCommand extends ImportBaseCommand<typeof TestDependencyImportCommand> {
+  static enableJsonFlag = true
+  static flags = {
+    ...importFlags,
+    'dependencies-dir': Flags.string(),
+    'with-dependencies': Flags.boolean({default: false}),
+  }
+
+  async run(): Promise<unknown> {
+    const def = makeDef()
+    const dir = await this.resolveDependenciesDir()
+    return this.importWithDependencies({def, dir, entityNoun: 'thing', resolveOnly: !this.flags['with-dependencies']})
   }
 }
 
@@ -280,6 +296,47 @@ describe('ImportBaseCommand secrets handling', () => {
       expect(contents).toContain(
         `Secret "{{WORKFORCE_CLI:WEBHOOKS:Z:SECRET}}" in the provided contents matched more than once`,
       )
+    })
+  })
+
+  describe('dependency-file scanning scope', () => {
+    it('does not scan dependency files for secrets/substitutions without --with-dependencies', async () => {
+      buildDependencyStagesMock.mockResolvedValue([])
+
+      await captureOutput(async () =>
+        TestDependencyImportCommand.run([
+          '--file',
+          JSON.stringify([{label: 'Item 1'}]),
+          '--dependencies-dir',
+          './deps',
+          '--force',
+          '--log-file',
+          logFile,
+        ]),
+      )
+
+      const options = buildDependencyStagesMock.mock.calls[0][3]
+      expect(options.transformContents).toBeUndefined()
+    })
+
+    it('scans dependency files for secrets/substitutions with --with-dependencies', async () => {
+      buildDependencyStagesMock.mockResolvedValue([])
+
+      await captureOutput(async () =>
+        TestDependencyImportCommand.run([
+          '--file',
+          JSON.stringify([{label: 'Item 1'}]),
+          '--with-dependencies',
+          '--dependencies-dir',
+          './deps',
+          '--force',
+          '--log-file',
+          logFile,
+        ]),
+      )
+
+      const options = buildDependencyStagesMock.mock.calls[0][3]
+      expect(options.transformContents).toBeTypeOf('function')
     })
   })
 

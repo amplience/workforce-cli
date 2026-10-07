@@ -121,19 +121,12 @@ describe('brands import', () => {
 
     vi.stubEnv('COLUMNS', '200')
 
-    readFileMock.mockImplementation(async () => {
-      if (storedProfiles === undefined) {
-        const error = new Error('ENOENT') as Error & {code: string}
-        error.code = 'ENOENT'
-        throw error
-      }
-
-      return storedProfiles
-    })
-
     writeFileMock.mockImplementation(async (_path, data) => {
       storedProfiles = data as string
     })
+
+    // --dependencies-dir is now required for every run; default to an empty directory unless overridden.
+    withDependencyFiles({})
   })
 
   afterEach(() => {
@@ -181,8 +174,20 @@ describe('brands import', () => {
     withProfile()
     mockRoutedFetch({})
 
-    const {error} = await captureOutput(async () => BrandsImport.run(['--file', '[]', '--force']))
+    const {error} = await captureOutput(async () =>
+      BrandsImport.run(['--file', '[]', '--dependencies-dir', './deps', '--force']),
+    )
     expect(error?.message).to.contain('No brands found')
+  })
+
+  it('errors when --dependencies-dir is omitted', async () => {
+    withProfile()
+    mockRoutedFetch({})
+
+    const {error} = await captureOutput(async () =>
+      BrandsImport.run(['--file', JSON.stringify([exportedBrand()]), '--force']),
+    )
+    expect(error?.message).to.contain('The --dependencies-dir flag is required')
   })
 
   it('creates a new brand and returns a summary', async () => {
@@ -190,7 +195,7 @@ describe('brands import', () => {
     mockRoutedFetch({existingBrands: []})
 
     const {result} = await captureOutput<DependencyImportSummary>(async () =>
-      BrandsImport.run(['--file', JSON.stringify([exportedBrand()]), '--force']),
+      BrandsImport.run(['--file', JSON.stringify([exportedBrand()]), '--dependencies-dir', './deps', '--force']),
     )
 
     expect(result?.total).to.equal(1)
@@ -204,7 +209,7 @@ describe('brands import', () => {
     mockRoutedFetch({existingBrands: [hubBrand({id: 'brand-1', label: 'Acme Voice'})]})
 
     const {result} = await captureOutput<DependencyImportSummary>(async () =>
-      BrandsImport.run(['--file', JSON.stringify([exportedBrand()]), '--force']),
+      BrandsImport.run(['--file', JSON.stringify([exportedBrand()]), '--dependencies-dir', './deps', '--force']),
     )
 
     expect(result?.counts.updated).to.equal(1)
@@ -217,7 +222,14 @@ describe('brands import', () => {
     mockRoutedFetch({existingBrands: []})
 
     const {result} = await captureOutput<DependencyImportSummary>(async () =>
-      BrandsImport.run(['--file', JSON.stringify([exportedBrand()]), '--dry-run', '--force']),
+      BrandsImport.run([
+        '--file',
+        JSON.stringify([exportedBrand()]),
+        '--dependencies-dir',
+        './deps',
+        '--dry-run',
+        '--force',
+      ]),
     )
 
     expect(result?.dryRun).to.equal(true)
@@ -231,7 +243,7 @@ describe('brands import', () => {
     confirmMock.mockResolvedValue(false)
 
     const {error, stderr} = await captureOutput(async () =>
-      BrandsImport.run(['--file', JSON.stringify([exportedBrand()])]),
+      BrandsImport.run(['--file', JSON.stringify([exportedBrand()]), '--dependencies-dir', './deps']),
     )
 
     expect(stderr).to.contain('Aborted')
@@ -249,7 +261,7 @@ describe('brands import', () => {
     ])
 
     const {result} = await captureOutput<DependencyImportSummary>(async () =>
-      BrandsImport.run(['--file', file, '--force']),
+      BrandsImport.run(['--file', file, '--dependencies-dir', './deps', '--force']),
     )
 
     expect(result?.counts.created).to.equal(0)
@@ -266,7 +278,13 @@ describe('brands import', () => {
     })
 
     const {result} = await captureOutput<DependencyImportSummary>(async () =>
-      BrandsImport.run(['--file', JSON.stringify([exportedBrand({label: 'Acme Voice'})]), '--force']),
+      BrandsImport.run([
+        '--file',
+        JSON.stringify([exportedBrand({label: 'Acme Voice'})]),
+        '--dependencies-dir',
+        './deps',
+        '--force',
+      ]),
     )
 
     expect(result?.counts.created).to.equal(0)
@@ -274,6 +292,45 @@ describe('brands import', () => {
     expect(result?.counts.skipped).to.equal(1)
     expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
     expect(fetchCallsMatching('updateContentGenerationBrandVoice')).to.have.length(0)
+  })
+
+  it('resolves a referenced tone by label against the target hub without --with-dependencies', async () => {
+    withProfile()
+    mockRoutedFetch({existingBrands: [], existingTones: [{description: 'Warm', id: 'tone-1', label: 'Friendly'}]})
+    withDependencyFiles({
+      'tones.jsonl': JSON.stringify([{description: 'Warm', id: TONE_REF_ID, label: 'Friendly'}]),
+    })
+
+    const file = JSON.stringify([exportedBrand({tone: {id: TONE_REF_ID}})])
+
+    const {result} = await captureOutput<DependencyImportSummary>(async () =>
+      BrandsImport.run(['--file', file, '--dependencies-dir', './deps', '--force']),
+    )
+
+    expect(result?.counts.created).to.equal(1)
+    // The matching tone is only looked up, never created or updated.
+    expect(fetchCallsMatching('createContentGenerationTone')).to.have.length(0)
+    expect(fetchCallsMatching('updateContentGenerationTone')).to.have.length(0)
+    const [, brandCreate] = fetchCallsMatching('createContentGenerationBrandVoice')[0] as [unknown, {body: string}]
+    expect(brandCreate.body).to.contain('tone-1')
+    expect(brandCreate.body).not.to.contain(TONE_REF_ID)
+  })
+
+  it('errors when a referenced tone has no match on the target hub without --with-dependencies', async () => {
+    withProfile()
+    mockRoutedFetch({existingBrands: [], existingTones: []})
+    withDependencyFiles({
+      'tones.jsonl': JSON.stringify([{description: 'Warm', id: TONE_REF_ID, label: 'Friendly'}]),
+    })
+
+    const file = JSON.stringify([exportedBrand({tone: {id: TONE_REF_ID}})])
+
+    const {error} = await captureOutput(async () =>
+      BrandsImport.run(['--file', file, '--dependencies-dir', './deps', '--force']),
+    )
+
+    expect(error?.message).to.contain('could not be resolved to the target hub')
+    expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
   })
 
   it('imports a referenced tone from --dependencies-dir with --with-dependencies', async () => {
@@ -298,7 +355,22 @@ describe('brands import', () => {
     expect(brandCreate.body).not.to.contain(TONE_REF_ID)
   })
 
-  it('imports the brand and reports the dependency as unresolved when its file is absent', async () => {
+  it('errors when a dependency is absent from the dependency files, even with --with-dependencies', async () => {
+    withProfile()
+    mockRoutedFetch({existingBrands: [], existingTones: []})
+    withDependencyFiles({})
+
+    const file = JSON.stringify([exportedBrand({tone: {id: TONE_REF_ID}})])
+
+    const {error} = await captureOutput(async () =>
+      BrandsImport.run(['--file', file, '--with-dependencies', '--dependencies-dir', './deps', '--force']),
+    )
+
+    expect(error?.message).to.contain('could not be resolved to the target hub')
+    expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
+  })
+
+  it('imports the brand with an unresolved tone reference when --allow-unresolved-dependencies is passed', async () => {
     withProfile()
     mockRoutedFetch({existingBrands: [], existingTones: []})
     withDependencyFiles({})
@@ -306,7 +378,15 @@ describe('brands import', () => {
     const file = JSON.stringify([exportedBrand({tone: {id: TONE_REF_ID}})])
 
     const {result, stderr} = await captureOutput<DependencyImportSummary>(async () =>
-      BrandsImport.run(['--file', file, '--with-dependencies', '--dependencies-dir', './deps', '--force']),
+      BrandsImport.run([
+        '--file',
+        file,
+        '--with-dependencies',
+        '--dependencies-dir',
+        './deps',
+        '--allow-unresolved-dependencies',
+        '--force',
+      ]),
     )
 
     expect(result?.counts.created).to.equal(1)

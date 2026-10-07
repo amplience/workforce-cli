@@ -111,47 +111,51 @@ _See code: [src/commands/brands/export/index.ts](https://github.com/amplience/wo
 
 ## `workforce brands import`
 
-Import brands from a .json or .jsonl file into the hub assigned to the default profile. Pass --with-dependencies to also import the tones of voice each brand depends on. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.
+Import brands from a .json or .jsonl file into the hub assigned to the default profile. The tone of voice each brand depends on is resolved by label against the target hub; pass --with-dependencies to also create or update it there from --dependencies-dir. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.
 
 ```
 USAGE
   $ workforce brands import --log-file <value> [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir
     <value>] [--dry-run] [-F <value>] [-f] [--secrets-file <value>] [--substitutions-file <value>]
-    [--substitutions-output <value>] [--dependencies-dir <value>] [--with-dependencies]
+    [--substitutions-output <value>] [--allow-unresolved-dependencies] [--dependencies-dir <value>]
+    [--with-dependencies]
 
 FLAGS
-  -F, --file=<value>                  Path to a .json or .jsonl file, or the raw file contents, to import
-  -f, --force                         Skip the confirmation prompt
-      --[no-]backup                   Back up the entities this import would overwrite, and record every applied change,
-                                      before importing
-      --backup-dir=<value>            Directory to write the backup to, instead of the default
-                                      ~/.amplience/workforce/backups location
-      --dependencies-dir=<value>      Directory to read brand dependencies from (required with --with-dependencies)
-      --dry-run                       Preview the changes without applying them
-      --log-file=<value>              (required) Append the action log to this file, in addition to writing it to stderr
-      --profile=<value>               Profile to use instead of the default profile
-      --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values
-      --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to their replacement values
-      --substitutions-output=<value>  Write the substituted (but not secret-replaced) import contents to this directory,
-                                      including any --dependencies-dir files when --with-dependencies is used. Requires
-                                      --dry-run
-      --verbose                       Print the full stack trace when an unexpected error occurs
-      --with-dependencies             Also import the tones of voice each brand depends on, from --dependencies-dir
+  -F, --file=<value>                   Path to a .json or .jsonl file, or the raw file contents, to import
+  -f, --force                          Skip the confirmation prompt
+      --allow-unresolved-dependencies  Import even when some dependency references could not be resolved to the target
+                                       hub, leaving them as an unresolved placeholder
+      --[no-]backup                    Back up the entities this import would overwrite, and record every applied
+                                       change, before importing
+      --backup-dir=<value>             Directory to write the backup to, instead of the default
+                                       ~/.amplience/workforce/backups location
+      --dependencies-dir=<value>       Directory to read dependencies from (required)
+      --dry-run                        Preview the changes without applying them
+      --log-file=<value>               (required) Append the action log to this file, in addition to writing it to
+                                       stderr
+      --profile=<value>                Profile to use instead of the default profile
+      --secrets-file=<value>           Path to a JSON file mapping placeholder tokens to real secret values
+      --substitutions-file=<value>     Path to a JSON file mapping arbitrary strings to their replacement values
+      --substitutions-output=<value>   Write the substituted (but not secret-replaced) import contents to this
+                                       directory, including any --dependencies-dir files when --with-dependencies is
+                                       used. Requires --dry-run
+      --verbose                        Print the full stack trace when an unexpected error occurs
+      --with-dependencies              Also create or update each dependency in the target hub, from --dependencies-dir
 
 GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  Import brands from a .json or .jsonl file into the hub assigned to the default profile. Pass --with-dependencies to
-  also import the tones of voice each brand depends on. See docs/paradigms/import-export.md and
-  docs/paradigms/substitutions.md for details.
+  Import brands from a .json or .jsonl file into the hub assigned to the default profile. The tone of voice each brand
+  depends on is resolved by label against the target hub; pass --with-dependencies to also create or update it there
+  from --dependencies-dir. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.
 
 EXAMPLES
-  $ workforce brands import --file ./export.jsonl
+  $ workforce brands import --file ./export.jsonl --dependencies-dir ./deps
 
-  $ workforce brands import --file ./export.jsonl --dry-run
+  $ workforce brands import --file ./export.jsonl --dependencies-dir ./deps --dry-run
 
-  $ workforce brands import --file ./export.jsonl --force
+  $ workforce brands import --file ./export.jsonl --dependencies-dir ./deps --force
 
   $ workforce brands import --file ./brands.jsonl --with-dependencies --dependencies-dir ./deps
 ```

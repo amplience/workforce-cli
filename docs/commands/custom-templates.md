@@ -1,15 +1,14 @@
-`workforce custom-templates`
-============================
+# `workforce custom-templates`
 
 Manage custom templates (content generation brief templates)
 
-* [`workforce custom-templates create`](#workforce-custom-templates-create)
-* [`workforce custom-templates delete`](#workforce-custom-templates-delete)
-* [`workforce custom-templates export`](#workforce-custom-templates-export)
-* [`workforce custom-templates get`](#workforce-custom-templates-get)
-* [`workforce custom-templates import`](#workforce-custom-templates-import)
-* [`workforce custom-templates list`](#workforce-custom-templates-list)
-* [`workforce custom-templates update`](#workforce-custom-templates-update)
+- [`workforce custom-templates create`](#workforce-custom-templates-create)
+- [`workforce custom-templates delete`](#workforce-custom-templates-delete)
+- [`workforce custom-templates export`](#workforce-custom-templates-export)
+- [`workforce custom-templates get`](#workforce-custom-templates-get)
+- [`workforce custom-templates import`](#workforce-custom-templates-import)
+- [`workforce custom-templates list`](#workforce-custom-templates-list)
+- [`workforce custom-templates update`](#workforce-custom-templates-update)
 
 ## `workforce custom-templates create`
 
@@ -77,7 +76,7 @@ _See code: [src/commands/custom-templates/delete/index.ts](https://github.com/am
 
 ## `workforce custom-templates export`
 
-Export all hub-specific custom templates on the hub assigned to the default profile. Pass --with-dependencies to also export the AI models each template depends on. See docs/paradigms/import-export.md for details.
+Export all custom templates on the hub assigned to the default profile. Pass --with-dependencies to also export the AI models each template depends on. See docs/paradigms/import-export.md for details.
 
 ```
 USAGE
@@ -96,7 +95,7 @@ GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  Export all hub-specific custom templates on the hub assigned to the default profile. Pass --with-dependencies to also
+  Export all custom templates on the hub assigned to the default profile. Pass --with-dependencies to also
   export the AI models each template depends on. See docs/paradigms/import-export.md for details.
 
 EXAMPLES
@@ -140,23 +139,25 @@ _See code: [src/commands/custom-templates/get/index.ts](https://github.com/ampli
 
 ## `workforce custom-templates import`
 
-Import custom templates from a .json or .jsonl file into the hub assigned to the default profile. Pass --with-dependencies to also import the AI models each template depends on. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.
+Import custom templates from a .json or .jsonl file into the hub assigned to the default profile. AI model dependencies are resolved by label against the target hub; pass --with-dependencies to also create or update them from --dependencies-dir. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.
 
 ```
 USAGE
   $ workforce custom-templates import --log-file <value> [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir
     <value>] [--dry-run] [-F <value>] [-f] [--secrets-file <value>] [--substitutions-file <value>]
-    [--substitutions-output <value>] [--dependencies-dir <value>] [--with-dependencies]
+    [--substitutions-output <value>] [--allow-unresolved-dependencies] [--dependencies-dir <value>]
+    [--with-dependencies]
 
 FLAGS
   -F, --file=<value>                  Path to a .json or .jsonl file, or the raw file contents, to import
   -f, --force                         Skip the confirmation prompt
+      --allow-unresolved-dependencies Import even when some dependency references could not be resolved to the target
+                                       hub, leaving them as an unresolved placeholder
       --[no-]backup                   Back up the entities this import would overwrite, and record every applied change,
                                       before importing
       --backup-dir=<value>            Directory to write the backup to, instead of the default
                                       ~/.amplience/workforce/backups location
-      --dependencies-dir=<value>      Directory to read custom template dependencies from (required with
-                                      --with-dependencies)
+      --dependencies-dir=<value>      Directory to read dependencies from (required)
       --dry-run                       Preview the changes without applying them
       --log-file=<value>              (required) Append the action log to this file, in addition to writing it to stderr
       --profile=<value>               Profile to use instead of the default profile
@@ -166,22 +167,22 @@ FLAGS
                                       including any --dependencies-dir files when --with-dependencies is used. Requires
                                       --dry-run
       --verbose                       Print the full stack trace when an unexpected error occurs
-      --with-dependencies             Also import the AI models each template depends on, from --dependencies-dir
+      --with-dependencies             Also create or update each dependency in the target hub, from --dependencies-dir
 
 GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  Import custom templates from a .json or .jsonl file into the hub assigned to the default profile. Pass
-  --with-dependencies to also import the AI models each template depends on. See docs/paradigms/import-export.md and
-  docs/paradigms/substitutions.md for details.
+  Import custom templates from a .json or .jsonl file into the hub assigned to the default profile. AI model
+  dependencies are resolved by label against the target hub; pass --with-dependencies to also create or update them
+  from --dependencies-dir. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.
 
 EXAMPLES
-  $ workforce custom-templates import --file ./export.jsonl
+  $ workforce custom-templates import --file ./export.jsonl --dependencies-dir ./deps
 
-  $ workforce custom-templates import --file ./export.jsonl --dry-run
+  $ workforce custom-templates import --file ./export.jsonl --dependencies-dir ./deps --dry-run
 
-  $ workforce custom-templates import --file ./export.jsonl --force
+  $ workforce custom-templates import --file ./export.jsonl --dependencies-dir ./deps --force
 
   $ workforce custom-templates import --file ./templates.jsonl --with-dependencies --dependencies-dir ./deps
 ```

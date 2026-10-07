@@ -1,5 +1,5 @@
 import {captureOutput} from '@oclif/test'
-import {readFile, stat, writeFile} from 'node:fs/promises'
+import {readdir, readFile, stat, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import type {DependencyImportSummary} from '../../../../base-commands/import-base-command.js'
@@ -12,6 +12,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   return {
     ...actual,
     mkdir: vi.fn(),
+    readdir: vi.fn(),
     readFile: vi.fn(),
     stat: vi.fn(),
     writeFile: vi.fn(),
@@ -24,6 +25,7 @@ vi.mock('../../../../lib/prompts.js', () => ({
 }))
 
 const readFileMock = vi.mocked(readFile)
+const readdirMock = vi.mocked(readdir)
 const statMock = vi.mocked(stat)
 const writeFileMock = vi.mocked(writeFile)
 const confirmMock = vi.mocked(confirm)
@@ -115,18 +117,25 @@ describe('extensions releases import', () => {
     importFileContent = makeJsonl()
 
     readFileMock.mockImplementation(async (path) => {
-      if (!String(path).endsWith('credentials.json')) {
+      const requested = String(path)
+      if (requested.endsWith('credentials.json')) {
+        if (storedProfiles === undefined) {
+          throw enoent()
+        }
+
+        return storedProfiles
+      }
+
+      if (requested.endsWith('export.jsonl') || requested.endsWith('export.json')) {
         return importFileContent
       }
 
-      if (storedProfiles === undefined) {
-        throw enoent()
-      }
-
-      return storedProfiles
+      // --dependencies-dir defaults to an empty directory unless a test serves its own files.
+      throw enoent()
     })
 
     statMock.mockResolvedValue({isFile: () => true} as Awaited<ReturnType<typeof stat>>)
+    readdirMock.mockResolvedValue([])
     writeFileMock.mockImplementation(async (_path, data) => {
       storedProfiles = data as string
     })
@@ -154,7 +163,7 @@ describe('extensions releases import', () => {
     const fetchMock = mockFetch()
 
     const {result, stderr} = await captureOutput<DependencyImportSummary>(async () =>
-      ExtensionsReleasesImport.run(['--file', './export.jsonl', '--force']),
+      ExtensionsReleasesImport.run(['--file', './export.jsonl', '--dependencies-dir', './deps', '--force']),
     )
 
     expect(result?.counts.created).to.equal(1)
@@ -174,7 +183,7 @@ describe('extensions releases import', () => {
     const fetchMock = mockFetch()
 
     const {result} = await captureOutput<DependencyImportSummary>(async () =>
-      ExtensionsReleasesImport.run(['--file', './export.jsonl', '--dry-run']),
+      ExtensionsReleasesImport.run(['--file', './export.jsonl', '--dependencies-dir', './deps', '--dry-run']),
     )
 
     expect(result?.dryRun).to.equal(true)
@@ -191,7 +200,7 @@ describe('extensions releases import', () => {
     mockFetch()
 
     const {error} = await captureOutput(async () =>
-      ExtensionsReleasesImport.run(['--file', './export.json', '--force']),
+      ExtensionsReleasesImport.run(['--file', './export.json', '--dependencies-dir', './deps', '--force']),
     )
 
     expect(error?.message).to.contain('No extension releases found')
@@ -206,7 +215,7 @@ describe('extensions releases import', () => {
       .join('\n')
 
     const {result, stderr} = await captureOutput<DependencyImportSummary>(async () =>
-      ExtensionsReleasesImport.run(['--file', './export.jsonl', '--force']),
+      ExtensionsReleasesImport.run(['--file', './export.jsonl', '--dependencies-dir', './deps', '--force']),
     )
 
     expect(result?.counts.skipped).to.equal(2)
@@ -224,6 +233,17 @@ describe('extensions releases import', () => {
 
     const {error} = await captureOutput(async () =>
       ExtensionsReleasesImport.run(['--file', './export.jsonl', '--with-dependencies', '--force']),
+    )
+
+    expect(error?.message).to.contain('--dependencies-dir')
+  })
+
+  it('requires --dependencies-dir even without --with-dependencies', async () => {
+    withProfile()
+    mockFetch()
+
+    const {error} = await captureOutput(async () =>
+      ExtensionsReleasesImport.run(['--file', './export.jsonl', '--force']),
     )
 
     expect(error?.message).to.contain('--dependencies-dir')
@@ -296,5 +316,108 @@ describe('extensions releases import', () => {
     ) as [unknown, {body: string}]
     const {variables} = JSON.parse(releaseCreateCall[1].body) as {variables: {extensionId: string}}
     expect(variables.extensionId).to.equal('target-ext-1')
+  })
+
+  it('resolves the release extension by label against the target hub without --with-dependencies', async () => {
+    withProfile()
+
+    const srcExtId = globalId('Extension', 'src-ext')
+    importFileContent = JSON.stringify([makeRelease('v1.0.0', {extension: {id: srcExtId}, id: 'src-rel-1'})])
+
+    const extensionsJsonl = JSON.stringify({id: srcExtId, label: 'My Extension'})
+
+    readFileMock.mockImplementation(async (path) => {
+      const requested = String(path)
+      if (requested.endsWith('credentials.json')) {
+        return storedProfiles as string
+      }
+
+      if (requested.endsWith('extensions.jsonl')) {
+        return extensionsJsonl
+      }
+
+      if (requested.includes('deps')) {
+        throw enoent()
+      }
+
+      return importFileContent
+    })
+
+    const fetchMock = vi.fn(async (_url: string, init: {body: string}) => {
+      const {query} = JSON.parse(init.body) as {query: string}
+
+      if (query.includes('ListExtensions')) {
+        return okResponse({
+          node: {
+            extensions: {
+              edges: [{node: {cmsHub: {id: 'hub-123'}, id: 'target-ext-1', label: 'My Extension'}}],
+              pageInfo: {endCursor: null, hasNextPage: false},
+            },
+          },
+        })
+      }
+
+      if (query.includes('ListExtensionReleases')) {
+        return okResponse({node: {releases: {edges: [], pageInfo: {endCursor: null, hasNextPage: false}}}})
+      }
+
+      if (query.includes('CreateExtensionRelease')) {
+        return okResponse({createExtensionRelease: {id: 'target-rel-1'}})
+      }
+
+      return okResponse({})
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const {result} = await captureOutput<DependencyImportSummary>(async () =>
+      ExtensionsReleasesImport.run(['--file', './export.jsonl', '--dependencies-dir', './deps', '--force']),
+    )
+
+    expect(result?.counts.created).to.equal(1)
+    // The matching extension is only looked up, never created or updated.
+    const extensionMutations = fetchMock.mock.calls
+      .map(([, init]) => JSON.parse((init as {body: string}).body).query as string)
+      .filter((query) => query.includes('CreateExtension(') || query.includes('UpdateExtension('))
+    expect(extensionMutations).to.have.length(0)
+
+    const releaseCreateCall = fetchMock.mock.calls.find(([, init]) =>
+      JSON.parse((init as {body: string}).body).query.includes('CreateExtensionRelease'),
+    ) as [unknown, {body: string}]
+    const {variables} = JSON.parse(releaseCreateCall[1].body) as {variables: {extensionId: string}}
+    expect(variables.extensionId).to.equal('target-ext-1')
+  })
+
+  it('errors when a referenced extension has no match on the target hub without --with-dependencies', async () => {
+    withProfile()
+
+    const srcExtId = globalId('Extension', 'src-ext')
+    importFileContent = JSON.stringify([makeRelease('v1.0.0', {extension: {id: srcExtId}, id: 'src-rel-1'})])
+
+    const extensionsJsonl = JSON.stringify({id: srcExtId, label: 'My Extension'})
+
+    readFileMock.mockImplementation(async (path) => {
+      const requested = String(path)
+      if (requested.endsWith('credentials.json')) {
+        return storedProfiles as string
+      }
+
+      if (requested.endsWith('extensions.jsonl')) {
+        return extensionsJsonl
+      }
+
+      if (requested.includes('deps')) {
+        throw enoent()
+      }
+
+      return importFileContent
+    })
+
+    mockFetch()
+
+    const {error} = await captureOutput(async () =>
+      ExtensionsReleasesImport.run(['--file', './export.jsonl', '--dependencies-dir', './deps', '--force']),
+    )
+
+    expect(error?.message).to.contain('could not be resolved to the target hub')
   })
 })

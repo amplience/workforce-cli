@@ -3,7 +3,7 @@ import {beforeEach, describe, expect, it, vi} from 'vitest'
 import {fetchContentGenerationModels} from '../ai-models/ai-models.service.js'
 import {fetchAllAudiences} from '../audiences/audiences.service.js'
 import {fetchBrandsForExport} from '../brands/export/export.service.js'
-import {fetchCustomTemplatesForExport} from '../custom-templates/export/export.service.js'
+import {fetchCustomTemplates} from '../custom-templates/custom-templates.service.js'
 import {listAllExtensions} from '../extensions/extensions.service.js'
 import {fetchExtensionInstancesForExport} from '../extensions/instances/export/export.service.js'
 import {fetchExtensionRelease} from '../extensions/releases/get/get.service.js'
@@ -22,9 +22,9 @@ vi.mock('../brands/export/export.service.js', async (o) => ({
   ...(await o()),
   fetchBrandsForExport: vi.fn(async () => []),
 }))
-vi.mock('../custom-templates/export/export.service.js', async (o) => ({
+vi.mock('../custom-templates/custom-templates.service.js', async (o) => ({
   ...(await o()),
-  fetchCustomTemplatesForExport: vi.fn(async () => []),
+  fetchCustomTemplates: vi.fn(async () => []),
 }))
 vi.mock('../extensions/extensions.service.js', async (o) => ({
   ...(await o()),
@@ -52,7 +52,7 @@ vi.mock('../webhooks/webhooks.service.js', async (o) => ({
 const fetchModelsMock = vi.mocked(fetchContentGenerationModels)
 const fetchAudiencesMock = vi.mocked(fetchAllAudiences)
 const fetchBrandsMock = vi.mocked(fetchBrandsForExport)
-const fetchTemplatesMock = vi.mocked(fetchCustomTemplatesForExport)
+const fetchTemplatesMock = vi.mocked(fetchCustomTemplates)
 const listExtensionsMock = vi.mocked(listAllExtensions)
 const fetchInstancesMock = vi.mocked(fetchExtensionInstancesForExport)
 const fetchReleaseMock = vi.mocked(fetchExtensionRelease)

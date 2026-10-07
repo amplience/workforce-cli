@@ -55,13 +55,21 @@ Entities don't carry stable ids across hubs, so imports match against existing e
 
 ### Importing with dependencies
 
-Pass `--with-dependencies` together with `--dependencies-dir <dir>` on the matching import command to import a dependency folder alongside the main entities:
+`flows import`, `brands import`, `custom-templates import`, `extensions instances import` and `extensions releases import` always require `--dependencies-dir <dir>`, even without `--with-dependencies` — the directory is used to look up the **label** of each dependency an entity references, so that reference can be resolved against the target hub.
+
+Without `--with-dependencies`, dependencies are only _resolved_, never created or updated: each reference is looked up by label against the target hub's existing entities (by global id for AI models) and rewritten to the matching entity's id.
+
+```sh
+workforce flows import --file ./flows.jsonl --dependencies-dir ./deps --log-file ./import.log
+```
+
+Pass `--with-dependencies` as well to also create or update each dependency on the target hub (matched by label, or by global id for AI models) before the main entities are imported:
 
 ```sh
 workforce flows import --file ./flows.jsonl --with-dependencies --dependencies-dir ./deps --log-file ./import.log
 ```
 
-Each dependency type is imported first (matched by label, as above), then every hub-specific id inside the main entities is rewritten from the source hub's id to the target hub's id before they're imported. Dependencies are de-duplicated so each unique entity is imported once even when referenced by several main entities. A referenced dependency missing from the folder is left unresolved with a warning, and the main entity is still imported.
+Either way, every hub-specific id inside the main entities is rewritten from the source hub's id to the target hub's id before they're imported. Dependencies are de-duplicated so each unique entity is resolved/imported once even when referenced by several main entities.
 
 See [Secrets](secrets.md)/[Substitutions](substitutions.md) for preparing an export before importing it elsewhere.
 
@@ -75,7 +83,9 @@ When importing `--with-dependencies` under `--dry-run`, entities that would be c
 
 > To avoid importing broken entities, run with `--dry-run` first and resolve any warnings about unresolved dependencies, secrets, or substitutions before importing for real.
 
-Anything an import can't resolve — a missing dependency, an unreplaced [secret](secrets.md) or [substitution](substitutions.md) placeholder — is never a silent failure. It's printed as a warning and the entity is still imported/created with the unresolved value left as-is, so you can find and fix it afterwards rather than have the whole run abort partway through. When importing `--with-dependencies`, you're additionally asked to confirm before continuing if anything was left unresolved or unused (skipped automatically under `--dry-run`, and skippable with `--force`).
+A dependency reference that can't be resolved — missing from `--dependencies-dir` entirely, or present there but with no match on the target hub (and not created, because `--with-dependencies` wasn't passed) — is never left as the source hub's raw id, since node ids are global but only valid on their own hub. Instead the import **errors** before the affected entity is created or updated, listing what couldn't be resolved. Pass `--allow-unresolved-dependencies` to import anyway, leaving an obviously-broken placeholder in its place; this check is skipped entirely under `--dry-run`, since nothing is being mutated to protect.
+
+An unreplaced [secret](secrets.md) or [substitution](substitutions.md) placeholder is handled differently: it's printed as a warning and the entity is still imported/created with the placeholder left as-is, and you're asked to confirm before continuing if anything was left unresolved or unused (skipped automatically under `--dry-run`, and skippable with `--force`).
 
 ### Automatic backups
 

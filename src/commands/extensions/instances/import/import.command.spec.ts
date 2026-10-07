@@ -1,5 +1,5 @@
 import {captureOutput} from '@oclif/test'
-import {readFile, stat, writeFile} from 'node:fs/promises'
+import {readdir, readFile, stat, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import type {DependencyImportSummary} from '../../../../base-commands/import-base-command.js'
@@ -12,6 +12,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   return {
     ...actual,
     mkdir: vi.fn(),
+    readdir: vi.fn(),
     readFile: vi.fn(),
     stat: vi.fn(),
     writeFile: vi.fn(),
@@ -24,6 +25,7 @@ vi.mock('../../../../lib/prompts.js', () => ({
 }))
 
 const readFileMock = vi.mocked(readFile)
+const readdirMock = vi.mocked(readdir)
 const statMock = vi.mocked(stat)
 const writeFileMock = vi.mocked(writeFile)
 const confirmMock = vi.mocked(confirm)
@@ -157,20 +159,29 @@ describe('extensions instances import', () => {
     importFileContent = makeJsonl()
 
     readFileMock.mockImplementation(async (path) => {
-      if (!String(path).endsWith('credentials.json')) {
+      const requested = String(path)
+      if (requested.endsWith('credentials.json')) {
+        if (storedProfiles === undefined) {
+          const error = new Error('ENOENT') as Error & {code: string}
+          error.code = 'ENOENT'
+          throw error
+        }
+
+        return storedProfiles
+      }
+
+      if (requested.endsWith('export.jsonl') || requested.endsWith('export.json')) {
         return importFileContent
       }
 
-      if (storedProfiles === undefined) {
-        const error = new Error('ENOENT') as Error & {code: string}
-        error.code = 'ENOENT'
-        throw error
-      }
-
-      return storedProfiles
+      // --dependencies-dir defaults to an empty directory unless a test serves its own files.
+      const error = new Error('ENOENT') as Error & {code: string}
+      error.code = 'ENOENT'
+      throw error
     })
 
     statMock.mockResolvedValue({isFile: () => true} as Awaited<ReturnType<typeof stat>>)
+    readdirMock.mockResolvedValue([])
     writeFileMock.mockImplementation(async (_path, data) => {
       storedProfiles = data as string
     })
@@ -198,7 +209,7 @@ describe('extensions instances import', () => {
     const fetchMock = mockFetch()
 
     const {result, stderr} = await captureOutput<DependencyImportSummary>(async () =>
-      ExtensionsInstancesImport.run(['--file', './export.jsonl', '--force']),
+      ExtensionsInstancesImport.run(['--file', './export.jsonl', '--dependencies-dir', './deps', '--force']),
     )
 
     expect(result?.counts.created).to.equal(1)
@@ -218,7 +229,7 @@ describe('extensions instances import', () => {
     const fetchMock = mockFetch()
 
     const {result} = await captureOutput<DependencyImportSummary>(async () =>
-      ExtensionsInstancesImport.run(['--file', './export.jsonl', '--dry-run']),
+      ExtensionsInstancesImport.run(['--file', './export.jsonl', '--dependencies-dir', './deps', '--dry-run']),
     )
 
     expect(result?.dryRun).to.equal(true)
@@ -235,7 +246,7 @@ describe('extensions instances import', () => {
     mockFetch()
 
     const {error} = await captureOutput(async () =>
-      ExtensionsInstancesImport.run(['--file', './export.json', '--force']),
+      ExtensionsInstancesImport.run(['--file', './export.json', '--dependencies-dir', './deps', '--force']),
     )
 
     expect(error?.message).to.contain('No extension instances found')
@@ -255,7 +266,7 @@ describe('extensions instances import', () => {
     mockFetch()
 
     const {stderr} = await captureOutput(async () =>
-      ExtensionsInstancesImport.run(['--file', './export.jsonl', '--force']),
+      ExtensionsInstancesImport.run(['--file', './export.jsonl', '--dependencies-dir', './deps', '--force']),
     )
 
     const posA = stderr.indexOf('Instance A')
@@ -274,7 +285,7 @@ describe('extensions instances import', () => {
       .join('\n')
 
     const {result, stderr} = await captureOutput<DependencyImportSummary>(async () =>
-      ExtensionsInstancesImport.run(['--file', './export.jsonl', '--force']),
+      ExtensionsInstancesImport.run(['--file', './export.jsonl', '--dependencies-dir', './deps', '--force']),
     )
 
     expect(result?.counts.skipped).to.equal(2)
@@ -310,7 +321,7 @@ describe('extensions instances import', () => {
     importFileContent = JSON.stringify([makeInstance('Existing Instance')])
 
     const {result, stderr} = await captureOutput<DependencyImportSummary>(async () =>
-      ExtensionsInstancesImport.run(['--file', './export.jsonl', '--force']),
+      ExtensionsInstancesImport.run(['--file', './export.jsonl', '--dependencies-dir', './deps', '--force']),
     )
 
     expect(result?.counts.skipped).to.equal(1)
@@ -327,6 +338,17 @@ describe('extensions instances import', () => {
 
     const {error} = await captureOutput(async () =>
       ExtensionsInstancesImport.run(['--file', './export.jsonl', '--with-dependencies', '--force']),
+    )
+
+    expect(error?.message).to.contain('--dependencies-dir')
+  })
+
+  it('requires --dependencies-dir even without --with-dependencies', async () => {
+    withProfile()
+    mockFetch()
+
+    const {error} = await captureOutput(async () =>
+      ExtensionsInstancesImport.run(['--file', './export.jsonl', '--force']),
     )
 
     expect(error?.message).to.contain('--dependencies-dir')
@@ -375,5 +397,60 @@ describe('extensions instances import', () => {
     expect(stderr).to.contain('not found in the dependency files')
     expect(stdout).to.contain('Import summary (dry run)')
     expect(result?.dryRun).to.equal(true)
+  })
+
+  it('errors on unresolved dependencies outside a dry run, unless overridden', async () => {
+    withProfile()
+    mockFetch()
+
+    const extRefId = Buffer.from('Extension:src-ext').toString('base64')
+    const relRefId = Buffer.from('ExtensionRelease:src-rel').toString('base64')
+
+    importFileContent = JSON.stringify([
+      makeInstance('New Instance', {extension: {id: extRefId}, extensionRelease: {id: relRefId}}),
+    ])
+
+    readFileMock.mockImplementation(async (path) => {
+      const requested = String(path)
+      if (requested.endsWith('credentials.json')) {
+        return storedProfiles as string
+      }
+
+      if (requested.includes('deps')) {
+        const error = new Error('ENOENT') as Error & {code: string}
+        error.code = 'ENOENT'
+        throw error
+      }
+
+      return importFileContent
+    })
+
+    const {error} = await captureOutput(async () =>
+      ExtensionsInstancesImport.run([
+        '--file',
+        './export.jsonl',
+        '--with-dependencies',
+        '--dependencies-dir',
+        './deps',
+        '--force',
+      ]),
+    )
+
+    expect(error?.message).to.contain('could not be resolved to the target hub')
+
+    const {result, stderr} = await captureOutput<DependencyImportSummary>(async () =>
+      ExtensionsInstancesImport.run([
+        '--file',
+        './export.jsonl',
+        '--with-dependencies',
+        '--dependencies-dir',
+        './deps',
+        '--allow-unresolved-dependencies',
+        '--force',
+      ]),
+    )
+
+    expect(stderr).to.contain(`Unresolved extension dependency "${extRefId}"`)
+    expect(result?.counts.created).to.equal(1)
   })
 })

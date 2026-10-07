@@ -8,7 +8,7 @@ import {isDryRunPlaceholderId, isUnresolvedId} from '../id-map.js'
 export type ReleaseImportItem = {
   deprecated?: boolean
   draft?: boolean
-  extension: {id: string}
+  extension: {cmsHub?: {userPermissions?: string[]}; id: string}
   id?: string
   label: string
   latest?: boolean
@@ -40,6 +40,18 @@ export type ReleaseTransport = ImporterTransport<ExtensionRelease, ReleaseCreate
 /** Releases are scoped to an extension, so the match key includes the (target) extension id. */
 const releaseKey = (extensionId: string, label: string): string => `${extensionId}:${label}`
 
+/**
+ * A release whose exported extension records `cmsHub.userPermissions` without `READ`
+ * belongs to a public extension this hub does not own. The permission is only present
+ * on releases exported with it; when absent, ownership is decided by `globalExtensionIds`
+ * instead. Kept distinct from the global set so a standalone release import (which has
+ * no instances file to seed that set) can still skip public releases.
+ */
+function isExternalReleaseExtension(item: ReleaseImportItem): boolean {
+  const {cmsHub} = item.extension
+  return cmsHub !== undefined && !(cmsHub.userPermissions ?? []).includes('READ')
+}
+
 function toItem(parsed: unknown, location: string): ReleaseImportItem {
   const data = parsed as ReleaseImportItem
   if (typeof data?.label !== 'string' || typeof data?.extension?.id !== 'string') {
@@ -53,11 +65,13 @@ function toItem(parsed: unknown, location: string): ReleaseImportItem {
  * Importer for extension releases — matched by (extension id, label). Existing
  * releases have no hub-wide list, so they are loaded lazily per referenced
  * (already-remapped) target extension id. A release whose extension is in
- * `globalExtensionIds` belongs to an extension this hub does not own (public,
- * owned by another hub, or externally managed). Its id is referenced as-is
- * without any hub lookup or create/update, because mutating it would need a
- * permission on the owning hub. The set is populated by the extension importer,
- * which runs first.
+ * `globalExtensionIds` (populated by the extension importer, which runs first) or
+ * whose own exported `extension.cmsHub.userPermissions` omits `READ` belongs to an
+ * extension this hub does not own (public, owned by another hub, or externally
+ * managed). Its id is referenced as-is without any hub lookup or create/update,
+ * because mutating it would need a permission on the owning hub. The per-release
+ * permission check lets a standalone release import — which has no instances file
+ * to seed `globalExtensionIds` — skip public releases too.
  */
 export function createExtensionReleaseImporter(
   transport: ReleaseTransport,
@@ -66,12 +80,17 @@ export function createExtensionReleaseImporter(
   globalExtensionIds: Set<string> = new Set(),
 ): ImporterDefinition<ReleaseImportItem, ExtensionRelease, ReleaseCreateInput, ReleaseUpdateInput> {
   async function loadExisting(items: ReleaseImportItem[]): Promise<ExistingIndex<ExtensionRelease>> {
-    const extensionIds = [...new Set(items.map((item) => item.extension.id))].filter(
+    const extensionIds = [...new Set(items.map((item) => item.extension.id))].filter((id) => {
       // A placeholder id belongs to an extension "created" earlier in this dry
       // run, and an unresolved id to one that could not be imported; neither
-      // exists on the target hub, so it can have no existing releases.
-      (id) => !globalExtensionIds.has(id) && !isDryRunPlaceholderId(id) && !isUnresolvedId(id),
-    )
+      // exists on the target hub, so it can have no existing releases. A public
+      // extension's releases are reused as-is, so are never listed either.
+      if (globalExtensionIds.has(id) || isDryRunPlaceholderId(id) || isUnresolvedId(id)) {
+        return false
+      }
+
+      return !items.some((item) => item.extension.id === id && isExternalReleaseExtension(item))
+    })
     const releases: ExtensionRelease[] = []
     for (const extensionId of extensionIds) {
       try {
@@ -90,7 +109,7 @@ export function createExtensionReleaseImporter(
   }
 
   const decide = (item: ReleaseImportItem, existing: ExtensionRelease | undefined): Decision<ExtensionRelease> => {
-    if (globalExtensionIds.has(item.extension.id)) {
+    if (globalExtensionIds.has(item.extension.id) || isExternalReleaseExtension(item)) {
       return {
         existing: {id: item.id} as ExtensionRelease,
         kind: 'reuse',

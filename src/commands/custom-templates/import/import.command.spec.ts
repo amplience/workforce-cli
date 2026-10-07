@@ -6,6 +6,7 @@ import type {DependencyImportSummary} from '../../../base-commands/import-base-c
 import type {CustomTemplate} from '../../../types/custom-templates.js'
 
 import {confirm} from '../../../lib/prompts.js'
+import {buildDependencyStages} from '../../shared/import-transports.service.js'
 import CustomTemplatesImport from './import.command.js'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
@@ -24,14 +25,22 @@ vi.mock('../../../lib/prompts.js', () => ({
   input: vi.fn(),
 }))
 
+vi.mock('../../shared/import-transports.service.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../shared/import-transports.service.js')>()
+  return {...actual, buildDependencyStages: vi.fn(async () => [])}
+})
+
 const readFileMock = vi.mocked(readFile)
 const statMock = vi.mocked(stat)
 const writeFileMock = vi.mocked(writeFile)
 const confirmMock = vi.mocked(confirm)
+const buildDependencyStagesMock = vi.mocked(buildDependencyStages)
 
 async function runImport(argv: string[]): Promise<DependencyImportSummary> {
   const result = await CustomTemplatesImport.run([
     ...argv,
+    '--dependencies-dir',
+    '/tmp/workforce-cli-custom-templates-dependencies',
     '--log-file',
     '/tmp/workforce-cli-custom-templates-import.log',
   ])
@@ -112,6 +121,7 @@ describe('custom-templates import', () => {
     vi.clearAllMocks()
 
     confirmMock.mockResolvedValue(true)
+    buildDependencyStagesMock.mockResolvedValue([])
     statMock.mockRejectedValue(new Error('ENOENT'))
 
     vi.stubEnv('COLUMNS', '200')

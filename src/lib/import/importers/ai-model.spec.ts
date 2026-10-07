@@ -35,6 +35,22 @@ describe('ai-model importer', () => {
     expect(update).not.toHaveBeenCalled()
   })
 
+  it('reports a matched model as unmodified in resolve-only mode', async () => {
+    const update = vi.fn()
+    const def = createAiModelImporter({...noopTransport(), update}, 'hub-1', () => [])
+    const index = buildExistingIndex([aiModel('m1', true)], (m) => m.id)
+
+    const outcome = await importItem(def, {enabled: true, id: 'm1'}, {...ctx(index), resolveOnly: true}, emptyCounts())
+
+    expect(outcome).toEqual({
+      action: 'skipped',
+      label: 'm1',
+      reason: 'matched an existing entity on the target hub - not modified (re-run with --with-dependencies to update it)',
+      targetId: 'm1',
+    })
+    expect(update).not.toHaveBeenCalled()
+  })
+
   it('skips a model that is not on the hub', async () => {
     const def = createAiModelImporter(noopTransport(), 'hub-1', () => [])
     const index = buildExistingIndex<AIModel>([], (m) => m.id)
