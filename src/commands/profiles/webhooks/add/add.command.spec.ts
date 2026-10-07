@@ -2,15 +2,17 @@ import {captureOutput} from '@oclif/test'
 import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import {input, select} from '../../../../lib/prompts.js'
+import {input, password, select} from '../../../../lib/prompts.js'
 import ProfilesWebhooksAdd from './add.command.js'
 
 vi.mock('../../../../lib/prompts.js', () => ({
   input: vi.fn(),
+  password: vi.fn(),
   select: vi.fn(),
 }))
 
 const inputMock = vi.mocked(input)
+const passwordMock = vi.mocked(password)
 const selectMock = vi.mocked(select)
 
 vi.mock('node:fs/promises', async (importOriginal) => {
@@ -148,6 +150,51 @@ describe('profiles webhooks add', () => {
 
     expect(error?.message).toContain('No webhook found with id "missing"')
     expect(writeFileMock).not.toHaveBeenCalled()
+  })
+
+  describe('when the webhook uses HMAC security', () => {
+    const hmacWebhook = {
+      ...rawWebhook,
+      security: {
+        __typename: 'WebhookListenerSecurityHMAC',
+        algorithm: 'SHA256',
+        digestPrefix: null,
+        encoding: 'HEX',
+        header: 'X-Signature',
+      },
+    }
+
+    beforeEach(() => {
+      store = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-1', token: 'token'}}})
+      mockWebhookLookup(hmacWebhook)
+    })
+
+    it('prompts for the secret when --secret is not provided', async () => {
+      passwordMock.mockResolvedValueOnce('prompted-secret')
+
+      await captureOutput(async () => ProfilesWebhooksAdd.run(['--name', 'orders', '--id', 'webhook-1']))
+
+      expect(passwordMock).toHaveBeenCalledTimes(1)
+      expect(JSON.parse(store!).profiles.dev.webhooks.orders.secret).toBe('prompted-secret')
+    })
+
+    it('does not prompt when --secret is provided', async () => {
+      await captureOutput(async () =>
+        ProfilesWebhooksAdd.run(['--name', 'orders', '--id', 'webhook-1', '--secret', 'flag-secret']),
+      )
+
+      expect(passwordMock).not.toHaveBeenCalled()
+      expect(JSON.parse(store!).profiles.dev.webhooks.orders.secret).toBe('flag-secret')
+    })
+  })
+
+  it('does not prompt for a secret when the webhook has no security', async () => {
+    store = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-1', token: 'token'}}})
+
+    await captureOutput(async () => ProfilesWebhooksAdd.run(['--name', 'orders', '--id', 'webhook-1']))
+
+    expect(passwordMock).not.toHaveBeenCalled()
+    expect(JSON.parse(store!).profiles.dev.webhooks.orders).not.toHaveProperty('secret')
   })
 
   it('prompts for the name when --name is not provided', async () => {
