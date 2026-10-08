@@ -11,26 +11,26 @@ export default class FlowsTriggerWebhooks extends BaseCommandWithProfile<typeof 
   static description =
     'Send each record of a .jsonl file, or each .json file in a folder, to a saved webhook that starts a flow run. A unique "amp:flow-cli:id" is added to every payload. Requests are sent one at a time, kept within the saved hourly limit for the webhook, and back off when the webhook responds with 429. Not suitable for flows with human reviews.'
   static examples = [
-    `<%= config.bin %> <%= command.id %> --webhook orders --input ./payloads.jsonl`,
-    `<%= config.bin %> <%= command.id %> --webhook orders --input ./payloads`,
+    `<%= config.bin %> <%= command.id %> --name orders --payloads ./payloads.jsonl`,
+    `<%= config.bin %> <%= command.id %> --name orders --payloads ./payloads`,
   ]
   static flags = {
-    input: Flags.string({
-      char: 'i',
-      description: 'Path to a .jsonl file, or a folder of .json files, whose contents are sent as webhook payloads',
-    }),
-    webhook: Flags.string({
-      char: 'w',
+    name: Flags.string({
+      char: 'n',
       description: 'Name of a saved webhook (see "profiles webhooks add") or its id',
+    }),
+    payloads: Flags.string({
+      char: 'p',
+      description: 'Path to a .jsonl file, or a folder of .json files, whose contents are sent as webhook payloads',
     }),
   }
 
   async run(): Promise<void> {
-    const {value: webhookName} = await this.resolveFlagValue('webhook', {
+    const {value: webhookName} = await this.resolveFlagValue('name', {
       prompt: () => this.promptForWebhook(),
       required: true,
     })
-    const {value: inputPath} = await this.resolveFlagValue('input', {
+    const {value: inputPath} = await this.resolveFlagValue('payloads', {
       prompt: () => input({message: 'Path to a .jsonl file or a folder of .json files'}),
       required: true,
     })
