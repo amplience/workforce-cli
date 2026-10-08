@@ -70,7 +70,7 @@ describe('flows trigger webhooks', () => {
     const bodies = mockFetch(rawWebhook(), () => 202)
 
     const {error, stdout} = await captureOutput(async () =>
-      FlowsTriggerWebhooks.run(['--webhook', 'orders', '--input', file]),
+      FlowsTriggerWebhooks.run(['--name', 'orders', '--payloads', file]),
     )
 
     expect(error).toBeUndefined()
@@ -83,7 +83,7 @@ describe('flows trigger webhooks', () => {
     mockFetch(rawWebhook(), (body) => (JSON.parse(body).id === 2 ? 400 : 202))
 
     const {error, stdout} = await captureOutput(async () =>
-      FlowsTriggerWebhooks.run(['--webhook', 'orders', '--input', file]),
+      FlowsTriggerWebhooks.run(['--name', 'orders', '--payloads', file]),
     )
 
     expect(stdout).toContain('Summary')
@@ -93,7 +93,7 @@ describe('flows trigger webhooks', () => {
   it('sends nothing when the webhook is not on the profile hub', async () => {
     const bodies = mockFetch(rawWebhook({cmsHub: {id: 'other-hub'}}), () => 202)
 
-    const {error} = await captureOutput(async () => FlowsTriggerWebhooks.run(['--webhook', 'orders', '--input', file]))
+    const {error} = await captureOutput(async () => FlowsTriggerWebhooks.run(['--name', 'orders', '--payloads', file]))
 
     expect(error?.message).toContain('does not belong to the hub')
     expect(bodies).toEqual([])
@@ -113,7 +113,7 @@ describe('flows trigger webhooks', () => {
       () => 202,
     )
 
-    const {error} = await captureOutput(async () => FlowsTriggerWebhooks.run(['--webhook', 'orders', '--input', file]))
+    const {error} = await captureOutput(async () => FlowsTriggerWebhooks.run(['--name', 'orders', '--payloads', file]))
 
     expect(error?.message).toContain('requires a signing secret')
     expect(bodies).toEqual([])
@@ -122,7 +122,7 @@ describe('flows trigger webhooks', () => {
   it('errors for an unknown saved webhook', async () => {
     mockFetch(rawWebhook(), () => 202)
 
-    const {error} = await captureOutput(async () => FlowsTriggerWebhooks.run(['--webhook', 'nope', '--input', file]))
+    const {error} = await captureOutput(async () => FlowsTriggerWebhooks.run(['--name', 'nope', '--payloads', file]))
 
     expect(error?.message).toContain('No saved webhook "nope"')
   })
@@ -131,7 +131,7 @@ describe('flows trigger webhooks', () => {
     mockFetch(rawWebhook(), () => 202)
     await writeFile(file, '\n')
 
-    const {error} = await captureOutput(async () => FlowsTriggerWebhooks.run(['--webhook', 'orders', '--input', file]))
+    const {error} = await captureOutput(async () => FlowsTriggerWebhooks.run(['--name', 'orders', '--payloads', file]))
 
     expect(error?.message).toContain('No payloads found')
   })
