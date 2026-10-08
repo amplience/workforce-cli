@@ -22,7 +22,29 @@ The mapping file is a JSON object of output keys to field mappings:
   {"value": "web"}                                constant value
 
 Use dots in an output key to nest values, e.g. "seo.title" produces {"seo": {"title": ...}}.
-Empty cells are left out of the output unless a default is set, and so are nested objects with no values.`
+Empty cells are left out of the output unless a default is set, and so are nested objects with no values.
+
+Full example. products.csv:
+  SKU,Name,Price,Images,Stock,Tag_1,Tag_2,Tag_3,SEO Title,SEO Description
+  A-100,Trail Shirt,29.99,front.png|back.png,yes,outdoor,summer,,Trail Shirt | Acme,"Lightweight, breathable shirt"
+  B-200,Wool Hat,15,,,winter,,,,
+
+mapping.json:
+  {
+    "sku": {"column": "SKU"},
+    "name": {"column": "Name"},
+    "price": {"column": "Price", "type": "number"},
+    "images": {"column": "Images", "split": "|"},
+    "tags": {"columns": ["Tag_1", "Tag_2", "Tag_3"]},
+    "inStock": {"column": "Stock", "type": "boolean", "default": false},
+    "channel": {"value": "web"},
+    "seo.title": {"column": "SEO Title"},
+    "seo.description": {"column": "SEO Description"}
+  }
+
+Output (JSON Lines):
+  {"sku":"A-100","name":"Trail Shirt","price":29.99,"images":["front.png","back.png"],"tags":["outdoor","summer"],"inStock":true,"channel":"web","seo":{"title":"Trail Shirt | Acme","description":"Lightweight, breathable shirt"}}
+  {"sku":"B-200","name":"Wool Hat","price":15,"tags":["winter"],"inStock":false,"channel":"web"}`
   static examples = [
     `<%= config.bin %> <%= command.id %> --csv products.csv --mapping mapping.json`,
     `<%= config.bin %> <%= command.id %> --csv products.csv --mapping mapping.json > products.jsonl`,

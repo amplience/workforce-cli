@@ -57,6 +57,52 @@ describe('utils csv-to-json', () => {
     `)
   })
 
+  it('produces the output documented in the command description', async () => {
+    await writeFile(
+      csvPath,
+      [
+        'SKU,Name,Price,Images,Stock,Tag_1,Tag_2,Tag_3,SEO Title,SEO Description',
+        'A-100,Trail Shirt,29.99,front.png|back.png,yes,outdoor,summer,,Trail Shirt | Acme,"Lightweight, breathable shirt"',
+        'B-200,Wool Hat,15,,,winter,,,,',
+      ].join('\n'),
+    )
+    await writeFile(
+      mappingPath,
+      JSON.stringify({
+        channel: {value: 'web'},
+        images: {column: 'Images', split: '|'},
+        inStock: {column: 'Stock', default: false, type: 'boolean'},
+        name: {column: 'Name'},
+        price: {column: 'Price', type: 'number'},
+        'seo.description': {column: 'SEO Description'},
+        'seo.title': {column: 'SEO Title'},
+        sku: {column: 'SKU'},
+        tags: {columns: ['Tag_1', 'Tag_2', 'Tag_3']},
+      }),
+    )
+
+    const {stdout} = await captureOutput(async () => UtilsCsvToJson.run(['--csv', csvPath, '--mapping', mappingPath]))
+
+    const records = stdout
+      .trimEnd()
+      .split('\n')
+      .map((line) => JSON.parse(line))
+
+    expect(records).toEqual([
+      {
+        channel: 'web',
+        images: ['front.png', 'back.png'],
+        inStock: true,
+        name: 'Trail Shirt',
+        price: 29.99,
+        seo: {description: 'Lightweight, breathable shirt', title: 'Trail Shirt | Acme'},
+        sku: 'A-100',
+        tags: ['outdoor', 'summer'],
+      },
+      {channel: 'web', inStock: false, name: 'Wool Hat', price: 15, sku: 'B-200', tags: ['winter']},
+    ])
+  })
+
   it('writes JSON Lines to a file', async () => {
     const outFile = join(dir, 'out.jsonl')
 
