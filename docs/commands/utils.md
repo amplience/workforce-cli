@@ -1,13 +1,13 @@
 `workforce utils`
 =================
 
-Utilities that do not require a profile
+Utilities to support core commands
 
 * [`workforce utils csv-to-json`](#workforce-utils-csv-to-json)
 
 ## `workforce utils csv-to-json`
 
-Convert a CSV file into JSON files or a JSON Lines file using a mapping file. Does not require a profile.
+Convert a CSV file into JSON files or a JSON Lines file using a mapping file.
 
 ```
 USAGE
@@ -25,7 +25,7 @@ FLAGS
   --verbose                  Print the full stack trace when an unexpected error occurs
 
 DESCRIPTION
-  Convert a CSV file into JSON files or a JSON Lines file using a mapping file. Does not require a profile.
+  Convert a CSV file into JSON files or a JSON Lines file using a mapping file.
 
   The CSV must have a heading row, use "," as the delimiter and contain a single sheet of data.
 
@@ -37,7 +37,8 @@ DESCRIPTION
   {"column": "Stock", "type": "boolean", "default": false}   default used when the cell is empty
   {"value": "web"}                                constant value
 
-  Empty cells are left out of the output unless a default is set.
+  Use dots in an output key to nest values, e.g. "seo.title" produces {"seo": {"title": ...}}.
+  Empty cells are left out of the output unless a default is set, and so are nested objects with no values.
 
 EXAMPLES
   $ workforce utils csv-to-json --csv products.csv --mapping mapping.json

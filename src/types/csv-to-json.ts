@@ -61,4 +61,4 @@ export type CsvRow = Record<string, string>
 
 export type MappedValue = Array<boolean | number | string> | boolean | number | string
 
-export type MappedRecord = Record<string, MappedValue>
+export type MappedRecord = {[key: string]: MappedRecord | MappedValue}

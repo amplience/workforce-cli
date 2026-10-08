@@ -47,6 +47,19 @@ describe('csv-to-json service', () => {
       ['empty columns', '{"a": {"columns": []}}', '"columns" must be a non-empty array'],
       ['an object value', '{"a": {"value": {}}}', '"value" must be a string, number or boolean'],
       ['an unknown option', '{"a": {"column": "x", "splt": "|"}}', 'Mapping "a" has unknown option(s): splt'],
+      ['an empty path segment', '{"a..b": {"value": 1}}', 'Mapping "a..b" has an empty path segment'],
+      ['a trailing dot', '{"a.": {"value": 1}}', 'Mapping "a." has an empty path segment'],
+      ['a prototype segment', '{"a.__proto__": {"value": 1}}', 'cannot use "__proto__" as a path segment'],
+      [
+        'a key nested under a value key',
+        '{"a": {"value": 1}, "a.b": {"value": 2}}',
+        'Mapping "a.b" conflicts with "a"',
+      ],
+      [
+        'a key nested under a value key (reverse order)',
+        '{"a.b": {"value": 2}, "a": {"value": 1}}',
+        'Mapping "a.b" conflicts with "a"',
+      ],
     ])('rejects %s', (_label, raw, message) => {
       expect(() => parseMapping(raw)).toThrow(message)
     })
@@ -153,6 +166,31 @@ describe('csv-to-json service', () => {
 
       expect(mapRow({Sizes: '1, 2'}, typed, 1)).toEqual({sizes: [1, 2]})
       expect(() => mapRow({Sizes: '1,x'}, typed, 4)).toThrow('Row 4, column "Sizes": cannot convert "x" to number')
+    })
+
+    describe('nested keys', () => {
+      const nested: Mapping = {
+        'seo.description': {column: 'Desc'},
+        'seo.title': {column: 'Title'},
+        'stock.level': {column: 'Level', type: 'number'},
+        'stock.tracked': {column: 'Tracked', default: true, type: 'boolean'},
+      }
+
+      it('merges sibling keys into one nested object', () => {
+        const row = {Desc: 'd', Level: '3', Title: 't', Tracked: 'no'}
+
+        expect(mapRow(row, nested, 1)).toEqual({seo: {description: 'd', title: 't'}, stock: {level: 3, tracked: false}})
+      })
+
+      it('omits a parent when all of its children are empty', () => {
+        const row = {Desc: '', Level: '', Title: '', Tracked: ''}
+
+        expect(mapRow(row, nested, 1)).toEqual({stock: {tracked: true}})
+      })
+
+      it('nests more than one level deep', () => {
+        expect(mapRow({}, {'a.b.c': {value: 1}}, 1)).toEqual({a: {b: {c: 1}}})
+      })
     })
   })
 

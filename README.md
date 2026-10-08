@@ -39,7 +39,7 @@ $ npm install -g workforce-cli
 $ workforce COMMAND
 running command...
 $ workforce (--version)
-workforce-cli/0.0.1-internal-uat0 darwin-arm64 node-v24.13.0
+workforce-cli/0.0.1-internal-uat0 darwin-arm64 node-v24.13.1
 $ workforce --help [COMMAND]
 USAGE
   $ workforce COMMAND

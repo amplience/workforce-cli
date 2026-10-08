@@ -23,6 +23,7 @@ const SOURCE_SCHEMAS = {
 } as const
 const TRUE_VALUES = new Set(['1', 'true', 'yes'])
 const FALSE_VALUES = new Set(['0', 'false', 'no'])
+const FORBIDDEN_PATH_SEGMENTS = new Set(['__proto__', 'constructor', 'prototype'])
 
 const isBlank = (value: string | undefined): boolean => value === undefined || value.trim() === ''
 
@@ -44,10 +45,35 @@ export function parseMapping(raw: string): Mapping {
   const mapping: Mapping = {}
 
   for (const [key, field] of Object.entries(parsed)) {
+    assertValidKeyPath(key)
     mapping[key] = parseFieldMapping(key, field)
   }
 
+  assertNoPathConflicts(Object.keys(mapping))
+
   return mapping
+}
+
+function assertValidKeyPath(key: string): void {
+  const segments = key.split('.')
+
+  if (segments.some((segment) => segment.trim() === '')) {
+    throw new CsvConversionError(`Mapping "${key}" has an empty path segment`)
+  }
+
+  const forbidden = segments.find((segment) => FORBIDDEN_PATH_SEGMENTS.has(segment))
+  if (forbidden !== undefined) {
+    throw new CsvConversionError(`Mapping "${key}" cannot use "${forbidden}" as a path segment`)
+  }
+}
+
+function assertNoPathConflicts(keys: string[]): void {
+  for (const key of keys) {
+    const parent = keys.find((other) => key.startsWith(`${other}.`))
+    if (parent !== undefined) {
+      throw new CsvConversionError(`Mapping "${key}" conflicts with "${parent}", which is already a value`)
+    }
+  }
 }
 
 function parseFieldMapping(key: string, field: unknown): FieldMapping {
@@ -150,11 +176,21 @@ export function mapRow(row: CsvRow, mapping: Mapping, rowNumber: number): Mapped
   for (const [key, field] of Object.entries(mapping)) {
     const value = mapField(row, field, rowNumber)
     if (value !== undefined) {
-      record[key] = value
+      setPath(record, key.split('.'), value)
     }
   }
 
   return record
+}
+
+function setPath(record: MappedRecord, [head, ...rest]: string[], value: MappedValue): void {
+  if (rest.length === 0) {
+    record[head] = value
+    return
+  }
+
+  record[head] ??= {}
+  setPath(record[head] as MappedRecord, rest, value)
 }
 
 function mapField(row: CsvRow, field: FieldMapping, rowNumber: number): MappedValue | undefined {

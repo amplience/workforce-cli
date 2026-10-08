@@ -98,7 +98,7 @@
         "description": "Manage tones of voice"
       },
       "utils": {
-        "description": "Utilities that do not require a profile"
+        "description": "Utilities to support core commands"
       },
       "webhooks": {
         "description": "Manage webhooks that notify external systems of hub events"

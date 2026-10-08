@@ -42,6 +42,21 @@ describe('utils csv-to-json', () => {
     `)
   })
 
+  it('nests values for dotted output keys', async () => {
+    await writeFile(
+      mappingPath,
+      JSON.stringify({'product.images': {column: 'Images', split: '|'}, 'product.name': {column: 'Name'}}),
+    )
+
+    const {stdout} = await captureOutput(async () => UtilsCsvToJson.run(['--csv', csvPath, '--mapping', mappingPath]))
+
+    expect(stdout).toMatchInlineSnapshot(`
+      "{"product":{"images":["a.png","b.png"],"name":"Shirt"}}
+      {"product":{"name":"Hat"}}
+      "
+    `)
+  })
+
   it('writes JSON Lines to a file', async () => {
     const outFile = join(dir, 'out.jsonl')
 

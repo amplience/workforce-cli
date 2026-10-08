@@ -21,7 +21,8 @@ The mapping file is a JSON object of output keys to field mappings:
   {"column": "Stock", "type": "boolean", "default": false}   default used when the cell is empty
   {"value": "web"}                                constant value
 
-Empty cells are left out of the output unless a default is set.`
+Use dots in an output key to nest values, e.g. "seo.title" produces {"seo": {"title": ...}}.
+Empty cells are left out of the output unless a default is set, and so are nested objects with no values.`
   static examples = [
     `<%= config.bin %> <%= command.id %> --csv products.csv --mapping mapping.json`,
     `<%= config.bin %> <%= command.id %> --csv products.csv --mapping mapping.json > products.jsonl`,
