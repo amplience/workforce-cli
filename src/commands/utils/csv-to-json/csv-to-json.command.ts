@@ -1,0 +1,127 @@
+import {Flags} from '@oclif/core'
+import {writeFile} from 'node:fs/promises'
+import {join} from 'node:path'
+
+import type {MappedRecord} from '../../../types/csv-to-json.js'
+
+import {BaseCommand} from '../../../base-commands/base-command.js'
+import {formatExport} from '../../../lib/export.js'
+import {buildFileNames, convertTable, CsvConversionError, parseCsv, parseMapping} from './csv-to-json.service.js'
+
+export default class UtilsCsvToJson extends BaseCommand<typeof UtilsCsvToJson> {
+  static description = `Convert a CSV file into JSON files or a JSON Lines file using a mapping file.
+
+The CSV must have a heading row, use "," as the delimiter and contain a single sheet of data.
+
+The mapping file is a JSON object of output keys to field mappings:
+  {"column": "Name"}                              string value from a column (default type)
+  {"column": "Price", "type": "number"}           type is string (default), number or boolean
+  {"column": "Images", "split": "|"}              array from a delimited cell
+  {"columns": ["Tag_1", "Tag_2"]}                 array from several columns
+  {"column": "Stock", "type": "boolean", "default": false}   default used when the cell is empty
+  {"value": "web"}                                constant value
+
+Empty cells are left out of the output unless a default is set.`
+  static examples = [
+    `<%= config.bin %> <%= command.id %> --csv products.csv --mapping mapping.json`,
+    `<%= config.bin %> <%= command.id %> --csv products.csv --mapping mapping.json > products.jsonl`,
+    `<%= config.bin %> <%= command.id %> --csv products.csv --mapping mapping.json --file products.jsonl`,
+    `<%= config.bin %> <%= command.id %> --csv products.csv --mapping mapping.json --output json --dir ./out --filename-column SKU`,
+    `cat products.csv | <%= config.bin %> <%= command.id %> --csv - --mapping mapping.json`,
+  ]
+  static flags = {
+    csv: Flags.string({
+      description: 'Path to the CSV file, or "-" to read it from stdin',
+      required: true,
+    }),
+    dir: Flags.string({
+      description: 'Directory to write one JSON file per row to (--output json)',
+      exclusive: ['file'],
+    }),
+    file: Flags.string({
+      description: 'File to write JSON Lines to instead of stdout (--output ndjson)',
+      exclusive: ['dir', 'filename-column'],
+    }),
+    'filename-column': Flags.string({
+      description: 'CSV column used to name each JSON file; falls back to the row number',
+      exclusive: ['file'],
+    }),
+    mapping: Flags.string({
+      description: 'Path to the mapping file, or "-" to read it from stdin',
+      required: true,
+    }),
+    output: Flags.string({
+      default: 'ndjson',
+      description: 'Output format: JSON Lines, or one JSON file per row',
+      options: ['ndjson', 'json'],
+    }),
+  }
+
+  async run(): Promise<void> {
+    if (this.flags.csv === '-' && this.flags.mapping === '-') {
+      this.error('Only one of --csv and --mapping can be read from stdin')
+    }
+
+    const format = this.flags.output
+    if (format === 'json' && this.flags.dir === undefined) {
+      this.error('The --dir flag is required when using --output json')
+    }
+
+    if (format === 'ndjson' && (this.flags.dir !== undefined || this.flags['filename-column'] !== undefined)) {
+      this.error('The --dir and --filename-column flags can only be used with --output json')
+    }
+
+    const {value: csvContents} = await this.resolveFlagFile('csv', {required: true})
+    const {value: mappingContents} = await this.resolveFlagFile('mapping', {required: true})
+
+    const {fileNames, records} = this.convert(csvContents, mappingContents)
+
+    await (format === 'json' ? this.writeJsonFiles(records, fileNames) : this.writeJsonLines(records))
+  }
+
+  private convert(csvContents: string, mappingContents: string): {fileNames: string[]; records: MappedRecord[]} {
+    try {
+      const mapping = parseMapping(mappingContents)
+      const table = parseCsv(csvContents)
+      const records = convertTable(table, mapping)
+      const fileNames = this.flags.output === 'json' ? buildFileNames(table, this.flags['filename-column']) : []
+      return {fileNames, records}
+    } catch (error) {
+      if (error instanceof CsvConversionError) {
+        return this.error(error.message)
+      }
+
+      throw error
+    }
+  }
+
+  private async writeJsonFiles(records: MappedRecord[], fileNames: string[]): Promise<void> {
+    const dir = await this.resolveEmptyDirectory({
+      flagName: 'dir',
+      missingError: 'The --dir flag is required when using --output json',
+      prepareError: 'Could not prepare the output directory',
+      promptMessage: 'Output directory',
+    })
+
+    await Promise.all(
+      records.map((record, index) => writeFile(join(dir, fileNames[index]), `${JSON.stringify(record, null, 2)}\n`)),
+    )
+
+    this.logToStderr(`Wrote ${records.length} file(s) to ${dir}`)
+  }
+
+  private async writeJsonLines(records: MappedRecord[]): Promise<void> {
+    const lines = formatExport(records, 'ndjson')
+
+    if (this.flags.file === undefined) {
+      if (records.length > 0) {
+        this.log(lines)
+      }
+
+      return
+    }
+
+    await writeFile(this.flags.file, records.length > 0 ? `${lines}\n` : '')
+    this.logToStderr(`Wrote ${records.length} line(s) to ${this.flags.file}`)
+  }
+}

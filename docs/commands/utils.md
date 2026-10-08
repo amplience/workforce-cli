@@ -1,0 +1,54 @@
+`workforce utils`
+=================
+
+Utilities that do not require a profile
+
+* [`workforce utils csv-to-json`](#workforce-utils-csv-to-json)
+
+## `workforce utils csv-to-json`
+
+Convert a CSV file into JSON files or a JSON Lines file using a mapping file. Does not require a profile.
+
+```
+USAGE
+  $ workforce utils csv-to-json --csv <value> --mapping <value> [--verbose] [--dir <value> | --file <value>]
+    [--filename-column <value> | ] [--output ndjson|json]
+
+FLAGS
+  --csv=<value>              (required) Path to the CSV file, or "-" to read it from stdin
+  --dir=<value>              Directory to write one JSON file per row to (--output json)
+  --file=<value>             File to write JSON Lines to instead of stdout (--output ndjson)
+  --filename-column=<value>  CSV column used to name each JSON file; falls back to the row number
+  --mapping=<value>          (required) Path to the mapping file, or "-" to read it from stdin
+  --output=<option>          [default: ndjson] Output format: JSON Lines, or one JSON file per row
+                             <options: ndjson|json>
+  --verbose                  Print the full stack trace when an unexpected error occurs
+
+DESCRIPTION
+  Convert a CSV file into JSON files or a JSON Lines file using a mapping file. Does not require a profile.
+
+  The CSV must have a heading row, use "," as the delimiter and contain a single sheet of data.
+
+  The mapping file is a JSON object of output keys to field mappings:
+  {"column": "Name"}                              string value from a column (default type)
+  {"column": "Price", "type": "number"}           type is string (default), number or boolean
+  {"column": "Images", "split": "|"}              array from a delimited cell
+  {"columns": ["Tag_1", "Tag_2"]}                 array from several columns
+  {"column": "Stock", "type": "boolean", "default": false}   default used when the cell is empty
+  {"value": "web"}                                constant value
+
+  Empty cells are left out of the output unless a default is set.
+
+EXAMPLES
+  $ workforce utils csv-to-json --csv products.csv --mapping mapping.json
+
+  $ workforce utils csv-to-json --csv products.csv --mapping mapping.json > products.jsonl
+
+  $ workforce utils csv-to-json --csv products.csv --mapping mapping.json --file products.jsonl
+
+  $ workforce utils csv-to-json --csv products.csv --mapping mapping.json --output json --dir ./out --filename-column SKU
+
+  cat products.csv | workforce utils csv-to-json --csv - --mapping mapping.json
+```
+
+_See code: [src/commands/utils/csv-to-json/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/utils/csv-to-json/index.ts)_
