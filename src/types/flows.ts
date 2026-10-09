@@ -32,6 +32,17 @@ export type FlowRunsPagination = {
   last?: number
 }
 
+/** An event of a flow run; which message fields are present depends on the event's `__typename`. */
+export type FlowRunEvent = {
+  __typename: string
+  createdDate: string
+  eventId: string
+  inMessages?: string
+  messages?: string
+  outMessages?: string
+  sequence: number
+}
+
 export type FlowStatus = 'DISABLED' | 'ENABLED' | 'QUARANTINED'
 
 export type Flow = {
