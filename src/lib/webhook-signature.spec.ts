@@ -38,14 +38,14 @@ describe('signBody', () => {
     )
   })
 
-  it('uses the configured digest prefix, followed by "=", instead of the algorithm', () => {
-    expect(signBody(body, 'secret', security({digestPrefix: 'v0'})).value).toBe(
-      'v0=aa9e2e3575f5d7098b6caccd790888c36d5fdb63342a73bada2d6a51747a8494',
+  it('uses the configured digest prefix, instead of the algorithm', () => {
+    expect(signBody(body, 'secret', security({digestPrefix: 'custom-prefix'})).value).toBe(
+      'custom-prefixaa9e2e3575f5d7098b6caccd790888c36d5fdb63342a73bada2d6a51747a8494',
     )
   })
 
   it('falls back to the algorithm when the digest prefix is empty', () => {
-    expect(signBody(body, 'secret', security({digestPrefix: ''})).value).toBe(
+    expect(signBody(body, 'secret', security({digestPrefix: null})).value).toBe(
       'sha256=aa9e2e3575f5d7098b6caccd790888c36d5fdb63342a73bada2d6a51747a8494',
     )
   })
