@@ -1,9 +1,8 @@
-`workforce utils`
-=================
+# `workforce utils`
 
 Utilities to support core commands
 
-* [`workforce utils csv-to-json`](#workforce-utils-csv-to-json)
+- [`workforce utils csv-to-json`](#workforce-utils-csv-to-json)
 
 ## `workforce utils csv-to-json`
 
@@ -34,6 +33,7 @@ DESCRIPTION
   {"column": "Price", "type": "number"}           type is string (default), number or boolean
   {"column": "Images", "split": "|"}              array from a delimited cell
   {"columns": ["Tag_1", "Tag_2"]}                 array from several columns
+  {"column": "Keyword"}                           array from a heading repeated in the CSV (Keyword,Keyword,...)
   {"column": "Stock", "type": "boolean", "default": false}   default used when the cell is empty
   {"value": "web"}                                constant value
 
@@ -41,27 +41,23 @@ DESCRIPTION
   Empty cells are left out of the output unless a default is set, and so are nested objects with no values.
 
   Full example. products.csv:
-  SKU,Name,Price,Images,Stock,Tag_1,Tag_2,Tag_3,SEO Title,SEO Description
-  A-100,Trail Shirt,29.99,front.png|back.png,yes,outdoor,summer,,Trail Shirt | Acme,"Lightweight, breathable shirt"
-  B-200,Wool Hat,15,,,winter,,,,
+  SKU,Name,Price,Stock,Tag_1,Tag_2,Tag_3
+  A-100,Shirt,29.99,yes,outdoor,summer,
+  B-200,Hat,15,,winter,,
 
   mapping.json:
   {
   "sku": {"column": "SKU"},
   "name": {"column": "Name"},
   "price": {"column": "Price", "type": "number"},
-  "images": {"column": "Images", "split": "|"},
   "tags": {"columns": ["Tag_1", "Tag_2", "Tag_3"]},
   "inStock": {"column": "Stock", "type": "boolean", "default": false},
-  "channel": {"value": "web"},
-  "seo.title": {"column": "SEO Title"},
-  "seo.description": {"column": "SEO Description"}
+  "meta.channel": {"value": "web"}
   }
 
   Output (JSON Lines):
-  {"sku":"A-100","name":"Trail Shirt","price":29.99,"images":["front.png","back.png"],"tags":["outdoor","summer"],"inSto
-  ck":true,"channel":"web","seo":{"title":"Trail Shirt | Acme","description":"Lightweight, breathable shirt"}}
-  {"sku":"B-200","name":"Wool Hat","price":15,"tags":["winter"],"inStock":false,"channel":"web"}
+  {"sku":"A-100","name":"Shirt","price":29.99,"tags":["outdoor","summer"],"inStock":true,"meta":{"channel":"web"}}
+  {"sku":"B-200","name":"Hat","price":15,"tags":["winter"],"inStock":false,"meta":{"channel":"web"}}
 
 EXAMPLES
   $ workforce utils csv-to-json --csv products.csv --mapping mapping.json

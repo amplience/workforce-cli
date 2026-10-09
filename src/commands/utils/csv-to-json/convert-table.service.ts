@@ -97,7 +97,7 @@ function setPath(record: MappedRecord, [head, ...rest]: string[], value: MappedV
     return
   }
 
-  record[head] ??= {}
+  if (!Object.hasOwn(record, head)) record[head] = {}
   setPath(record[head] as MappedRecord, rest, value)
 }
 
