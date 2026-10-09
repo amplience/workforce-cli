@@ -41,14 +41,28 @@ function parseNumber(raw: string): number | undefined {
   return Number.isFinite(number) ? number : undefined
 }
 
-const CELL_PARSERS: Record<CellType, (raw: string) => Scalar | undefined> = {
-  boolean: parseBoolean,
-  number: parseNumber,
-  string: (raw) => raw,
+function parseCell(raw: string, type: CellType): Scalar | undefined {
+  switch (type) {
+    case 'boolean': {
+      return parseBoolean(raw)
+    }
+
+    case 'number': {
+      return parseNumber(raw)
+    }
+
+    case 'string': {
+      return raw
+    }
+
+    default: {
+      return undefined
+    }
+  }
 }
 
 export function convertCell(raw: string, type: CellType, location: CellLocation): Scalar {
-  const converted = CELL_PARSERS[type](raw)
+  const converted = parseCell(raw, type)
 
   if (converted === undefined) {
     throw new CsvConversionError(
