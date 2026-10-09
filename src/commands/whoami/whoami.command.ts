@@ -56,7 +56,6 @@ export default class Whoami extends BaseCommand {
             exists: listener !== undefined,
             id: webhook.id,
             limitPerHour: webhook.limitPerHour,
-            maxConcurrency: webhook.maxConcurrency,
             name,
             security: listener?.security.type ?? null,
             url: listener?.url ?? null,

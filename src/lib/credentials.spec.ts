@@ -258,7 +258,6 @@ describe('credentials', () => {
       await addProfileWebhook('dev', 'orders', {
         id: 'webhook-1',
         limitPerHour: 100,
-        maxConcurrency: 10,
         secret: 'secret',
       })
 
@@ -269,7 +268,7 @@ describe('credentials', () => {
           dev: {
             hubId: 'hub-1',
             token: 'abc',
-            webhooks: {orders: {id: 'webhook-1', limitPerHour: 100, maxConcurrency: 10, secret: 'secret'}},
+            webhooks: {orders: {id: 'webhook-1', limitPerHour: 100, secret: 'secret'}},
           },
         },
       })
@@ -277,18 +276,18 @@ describe('credentials', () => {
 
     it('rejects a duplicate webhook name', async () => {
       stubStoredCredentials({
-        profiles: {dev: {token: 'abc', webhooks: {orders: {id: 'webhook-1', limitPerHour: 100, maxConcurrency: 10}}}},
+        profiles: {dev: {token: 'abc', webhooks: {orders: {id: 'webhook-1', limitPerHour: 100}}}},
       })
 
-      await expect(
-        addProfileWebhook('dev', 'orders', {id: 'webhook-2', limitPerHour: 50, maxConcurrency: 5}),
-      ).rejects.toThrow('Webhook "orders" already exists on profile "dev"')
+      await expect(addProfileWebhook('dev', 'orders', {id: 'webhook-2', limitPerHour: 50})).rejects.toThrow(
+        'Webhook "orders" already exists on profile "dev"',
+      )
       expect(writeFileMock).not.toHaveBeenCalled()
     })
 
     it('removes a webhook from a profile', async () => {
       stubStoredCredentials({
-        profiles: {dev: {token: 'abc', webhooks: {orders: {id: 'webhook-1', limitPerHour: 100, maxConcurrency: 10}}}},
+        profiles: {dev: {token: 'abc', webhooks: {orders: {id: 'webhook-1', limitPerHour: 100}}}},
       })
 
       await removeProfileWebhook('dev', 'orders')
