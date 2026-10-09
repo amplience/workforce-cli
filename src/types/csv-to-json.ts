@@ -57,7 +57,7 @@ export type FieldMapping = ColumnMapping | ColumnsMapping | ValueMapping
 
 export type Mapping = Record<string, FieldMapping>
 
-export type CsvRow = Record<string, string>
+export type CsvRow = Record<string, string[]>
 
 export type MappedValue = Array<boolean | number | string> | boolean | number | string
 

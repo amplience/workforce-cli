@@ -15,6 +15,9 @@ import {
 
 const location = {column: 'Price', rowNumber: 3}
 
+const toRow = (cells: Record<string, string>): Record<string, string[]> =>
+  Object.fromEntries(Object.entries(cells).map(([column, cell]) => [column, [cell]]))
+
 describe('csv-to-json service', () => {
   describe('parseMapping', () => {
     it('accepts the documented mapping shapes', () => {
@@ -71,17 +74,23 @@ describe('csv-to-json service', () => {
 
       expect(table.headers).toEqual(['Name', 'Notes'])
       expect(table.rows).toEqual([
-        {Name: 'Smith, J', Notes: 'a "quoted" word'},
-        {Name: 'Lee', Notes: ''},
+        {Name: ['Smith, J'], Notes: ['a "quoted" word']},
+        {Name: ['Lee'], Notes: ['']},
+      ])
+    })
+
+    it('collects repeated headings into one column', () => {
+      const table = parseCsv('URL,Keyword,Keyword,Keyword\n/a,x,y,\n/b,,,z')
+
+      expect(table.headers).toEqual(['URL', 'Keyword'])
+      expect(table.rows).toEqual([
+        {Keyword: ['x', 'y', ''], URL: ['/a']},
+        {Keyword: ['', '', 'z'], URL: ['/b']},
       ])
     })
 
     it('rejects an empty file', () => {
       expect(() => parseCsv('')).toThrow('CSV is empty')
-    })
-
-    it('rejects duplicate headings', () => {
-      expect(() => parseCsv('a,a\n1,2')).toThrow('duplicate column "a"')
     })
 
     it('rejects empty headings', () => {
@@ -135,7 +144,7 @@ describe('csv-to-json service', () => {
     }
 
     it('maps every field type', () => {
-      const row = {
+      const row = toRow({
         Images: 'a.png| b.png |',
         Name: 'Shirt',
         Price: '9.99',
@@ -143,7 +152,7 @@ describe('csv-to-json service', () => {
         Tag1: 'x',
         Tag2: '',
         Tag3: 'z',
-      }
+      })
 
       expect(mapRow(row, mapping, 1)).toEqual({
         channel: 'web',
@@ -156,16 +165,46 @@ describe('csv-to-json service', () => {
     })
 
     it('uses defaults and omits other empty cells', () => {
-      const row = {Images: '', Name: '', Price: '', Stock: '', Tag1: '', Tag2: '', Tag3: ''}
+      const row = toRow({Images: '', Name: '', Price: '', Stock: '', Tag1: '', Tag2: '', Tag3: ''})
 
       expect(mapRow(row, mapping, 1)).toEqual({channel: 'web', inStock: false})
+    })
+
+    describe('repeated headings', () => {
+      const keywords: Mapping = {keywords: {column: 'Keyword'}}
+
+      it('combines non-blank cells into an array', () => {
+        expect(mapRow({Keyword: ['x', '', 'z']}, keywords, 1)).toEqual({keywords: ['x', 'z']})
+      })
+
+      it('omits the key when every cell is blank', () => {
+        expect(mapRow({Keyword: ['', '']}, keywords, 1)).toEqual({})
+      })
+
+      it('applies the type to each cell', () => {
+        const typed: Mapping = {sizes: {column: 'Size', type: 'number'}}
+
+        expect(mapRow({Size: ['1', '2']}, typed, 1)).toEqual({sizes: [1, 2]})
+      })
+
+      it('splits each cell when split is set', () => {
+        const split: Mapping = {tags: {column: 'Tag', split: ','}}
+
+        expect(mapRow({Tag: ['a,b', 'c']}, split, 1)).toEqual({tags: ['a', 'b', 'c']})
+      })
+
+      it('includes every cell of a repeated heading in columns mappings', () => {
+        expect(mapRow({A: ['1', '2'], B: ['3']}, {all: {columns: ['A', 'B']}}, 1)).toEqual({all: ['1', '2', '3']})
+      })
     })
 
     it('applies the type to array items and reports the row and column', () => {
       const typed: Mapping = {sizes: {column: 'Sizes', split: ',', type: 'number'}}
 
-      expect(mapRow({Sizes: '1, 2'}, typed, 1)).toEqual({sizes: [1, 2]})
-      expect(() => mapRow({Sizes: '1,x'}, typed, 4)).toThrow('Row 4, column "Sizes": cannot convert "x" to number')
+      expect(mapRow(toRow({Sizes: '1, 2'}), typed, 1)).toEqual({sizes: [1, 2]})
+      expect(() => mapRow(toRow({Sizes: '1,x'}), typed, 4)).toThrow(
+        'Row 4, column "Sizes": cannot convert "x" to number',
+      )
     })
 
     describe('nested keys', () => {
@@ -177,13 +216,13 @@ describe('csv-to-json service', () => {
       }
 
       it('merges sibling keys into one nested object', () => {
-        const row = {Desc: 'd', Level: '3', Title: 't', Tracked: 'no'}
+        const row = toRow({Desc: 'd', Level: '3', Title: 't', Tracked: 'no'})
 
         expect(mapRow(row, nested, 1)).toEqual({seo: {description: 'd', title: 't'}, stock: {level: 3, tracked: false}})
       })
 
       it('omits a parent when all of its children are empty', () => {
-        const row = {Desc: '', Level: '', Title: '', Tracked: ''}
+        const row = toRow({Desc: '', Level: '', Title: '', Tracked: ''})
 
         expect(mapRow(row, nested, 1)).toEqual({stock: {tracked: true}})
       })

@@ -116,14 +116,14 @@ export function parseCsv(contents: string): CsvTable {
     throw new CsvConversionError('CSV heading row contains an empty column name')
   }
 
-  const duplicate = headers.find((header, index) => headers.indexOf(header) !== index)
-  if (duplicate !== undefined) {
-    throw new CsvConversionError(`CSV heading row contains duplicate column "${duplicate}"`)
-  }
+  const uniqueHeaders = [...new Set(headers)]
+  const rows = dataRows.map((cells) =>
+    Object.fromEntries(
+      uniqueHeaders.map((unique) => [unique, cells.filter((_cell, index) => headers[index] === unique)]),
+    ),
+  )
 
-  const rows = dataRows.map((cells) => Object.fromEntries(headers.map((header, index) => [header, cells[index]])))
-
-  return {headers, rows}
+  return {headers: uniqueHeaders, rows}
 }
 
 export function getMappedColumns(mapping: Mapping): string[] {
@@ -201,25 +201,26 @@ function mapField(row: CsvRow, field: FieldMapping, rowNumber: number): MappedVa
   const type = field.type ?? 'string'
 
   if ('columns' in field) {
-    const items = field.columns
-      .filter((column) => !isBlank(row[column]))
-      .map((column) => convertCell(row[column], type, {column, rowNumber}))
+    const items = field.columns.flatMap((column) =>
+      (row[column] ?? []).filter((cell) => !isBlank(cell)).map((cell) => convertCell(cell, type, {column, rowNumber})),
+    )
     return items.length > 0 ? items : undefined
   }
 
-  const raw = row[field.column]
+  const cells = row[field.column] ?? []
+  const {split} = field
 
-  if (field.split !== undefined) {
-    const items = isBlank(raw)
-      ? []
-      : raw
-          .split(field.split)
-          .map((item) => item.trim())
-          .filter((item) => item !== '')
-          .map((item) => convertCell(item, type, {column: field.column, rowNumber}))
-    return items.length > 0 ? items : undefined
+  if (split !== undefined || cells.length > 1) {
+    const items = cells
+      .filter((cell) => !isBlank(cell))
+      .flatMap((cell) => (split === undefined ? [cell] : cell.split(split).map((item) => item.trim())))
+      .filter((item) => !isBlank(item))
+      .map((item) => convertCell(item, type, {column: field.column, rowNumber}))
+    if (items.length > 0) return items
+    return split === undefined ? field.default : undefined
   }
 
+  const [raw] = cells
   return isBlank(raw) ? field.default : convertCell(raw, type, {column: field.column, rowNumber})
 }
 
@@ -234,7 +235,7 @@ export function buildFileNames(table: CsvTable, filenameColumn?: string): string
   }
 
   const names = table.rows.map((row, index) => {
-    const slug = filenameColumn === undefined ? '' : slugify(row[filenameColumn] ?? '')
+    const slug = filenameColumn === undefined ? '' : slugify(row[filenameColumn]?.[0] ?? '')
     return `${slug === '' ? index + 1 : slug}.json`
   })
 

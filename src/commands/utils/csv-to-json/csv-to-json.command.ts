@@ -18,6 +18,7 @@ The mapping file is a JSON object of output keys to field mappings:
   {"column": "Price", "type": "number"}           type is string (default), number or boolean
   {"column": "Images", "split": "|"}              array from a delimited cell
   {"columns": ["Tag_1", "Tag_2"]}                 array from several columns
+  {"column": "Keyword"}                         array from a heading repeated in the CSV (Keyword,Keyword,...)
   {"column": "Stock", "type": "boolean", "default": false}   default used when the cell is empty
   {"value": "web"}                                constant value
 
