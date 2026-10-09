@@ -143,17 +143,28 @@ describe('convert-table', () => {
   })
 
   describe('convertTable', () => {
-    it('numbers rows from 1 in errors', () => {
-      const table = parseCsv('Price\n1\nabc')
+    it('numbers rows from 1 in errors', async () => {
+      const table = await parseCsv('Price\n1\nabc')
 
-      expect(() => convertTable(table, {price: {column: 'Price', type: 'number'}})).toThrow('Row 2,')
+      await expect(convertTable(table, {price: {column: 'Price', type: 'number'}})).rejects.toThrow('Row 2,')
     })
 
-    it('lists all missing columns', () => {
-      const table = parseCsv('Name\nShirt')
+    it('lists all missing columns', async () => {
+      const table = await parseCsv('Name\nShirt')
       const mapping: Mapping = {a: {column: 'A'}, n: {column: 'Name'}, t: {columns: ['T1', 'A']}}
 
-      expect(() => convertTable(table, mapping)).toThrow('CSV is missing column(s): "A", "T1"')
+      await expect(convertTable(table, mapping)).rejects.toThrow('CSV is missing column(s): "A", "T1"')
+    })
+
+    it('reports progress as rows are converted', async () => {
+      const rows = Array.from({length: 1000}, (_, index) => `item-${index}`).join('\n')
+      const table = await parseCsv(`Name\n${rows}`)
+      const fractions: number[] = []
+
+      const records = await convertTable(table, {name: {column: 'Name'}}, (fraction) => fractions.push(fraction))
+
+      expect(records).toHaveLength(1000)
+      expect(fractions).toEqual([0.5, 1])
     })
   })
 })

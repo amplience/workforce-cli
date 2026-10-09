@@ -7,10 +7,26 @@ import type {MappedRecord} from '../../../types/csv-to-json.js'
 import {BaseCommand} from '../../../base-commands/base-command.js'
 import {CsvConversionError} from '../../../lib/csv-conversion-error.js'
 import {formatExport} from '../../../lib/export.js'
+import {forEachWithProgress} from '../../../lib/import/progress-loop.js'
 import {buildFileNames} from './build-file-names.service.js'
 import {convertTable} from './convert-table.service.js'
 import {parseCsv} from './parse-csv.service.js'
 import {parseMapping} from './parse-mapping.service.js'
+
+/** Caps parse/convert updates so non-TTY logs stay short. */
+const PROGRESS_STEPS = 20
+
+function percentReporter(label: string, update: (text: string) => void): (fraction: number) => void {
+  let lastStep = -1
+  return (fraction) => {
+    const step = Math.floor(fraction * PROGRESS_STEPS)
+    if (step > lastStep && step < PROGRESS_STEPS) {
+      lastStep = step
+      const percent = Math.round((step / PROGRESS_STEPS) * 100)
+      update(`${`[${percent}%]`.padStart(6)} ${label}`)
+    }
+  }
+}
 
 export default class UtilsCsvToJson extends BaseCommand<typeof UtilsCsvToJson> {
   static description = `Convert a CSV file into JSON files or a JSON Lines file using a mapping file.
@@ -99,25 +115,31 @@ Output (JSON Lines):
     const {value: csvContents} = await this.resolveFlagFile('csv', {required: true})
     const {value: mappingContents} = await this.resolveFlagFile('mapping', {required: true})
 
-    const {fileNames, records} = this.convert(csvContents, mappingContents)
+    const {fileNames, records} = await this.convert(csvContents, mappingContents)
 
     await (format === 'json' ? this.writeJsonFiles(records, fileNames) : this.writeJsonLines(records))
   }
 
-  private convert(csvContents: string, mappingContents: string): {fileNames: string[]; records: MappedRecord[]} {
-    try {
-      const mapping = parseMapping(mappingContents)
-      const table = parseCsv(csvContents)
-      const records = convertTable(table, mapping)
-      const fileNames = this.flags.output === 'json' ? buildFileNames(table, this.flags['filename-column']) : []
-      return {fileNames, records}
-    } catch (error) {
-      if (error instanceof CsvConversionError) {
-        return this.error(error.message)
-      }
+  private async convert(
+    csvContents: string,
+    mappingContents: string,
+  ): Promise<{fileNames: string[]; records: MappedRecord[]}> {
+    return this.withProgress('Parsing CSV...', async (update) => {
+      try {
+        const mapping = parseMapping(mappingContents)
+        const table = await parseCsv(csvContents, percentReporter('Parsing CSV', update))
+        update(`Converting ${table.rows.length} row(s)...`)
+        const records = await convertTable(table, mapping, percentReporter('Converting rows', update))
+        const fileNames = this.flags.output === 'json' ? buildFileNames(table, this.flags['filename-column']) : []
+        return {fileNames, records}
+      } catch (error) {
+        if (error instanceof CsvConversionError) {
+          return this.error(error.message)
+        }
 
-      throw error
-    }
+        throw error
+      }
+    })
   }
 
   private async writeJsonFiles(records: MappedRecord[], fileNames: string[]): Promise<void> {
@@ -128,10 +150,11 @@ Output (JSON Lines):
       promptMessage: 'Output directory',
     })
 
-    for (const [index, record] of records.entries()) {
-      // eslint-disable-next-line no-await-in-loop -- sequential writes avoid exhausting file descriptors on large CSVs
-      await writeFile(join(dir, fileNames[index]), `${JSON.stringify(record, null, 2)}\n`)
-    }
+    await forEachWithProgress(records, {
+      label: (_record, index) => `Writing file "${fileNames[index]}"`,
+      // sequential writes avoid exhausting file descriptors on large CSVs
+      process: (record, index) => writeFile(join(dir, fileNames[index]), `${JSON.stringify(record, null, 2)}\n`),
+    })
 
     this.logToStderr(`Wrote ${records.length} file(s) to ${dir}`)
   }

@@ -1,3 +1,5 @@
+import {setImmediate as yieldToEventLoop} from 'node:timers/promises'
+
 import type {
   CellType,
   ColumnMapping,
@@ -8,11 +10,13 @@ import type {
   MappedValue,
   Mapping,
 } from '../../../types/csv-to-json.js'
-import type {CsvTable} from './parse-csv.service.js'
+import type {CsvTable, ProgressCallback} from './parse-csv.service.js'
 
 import {CsvConversionError} from '../../../lib/csv-conversion-error.js'
 import {assertColumnsExist} from './parse-csv.service.js'
 import {getMappedColumns} from './parse-mapping.service.js'
+
+const ROWS_PER_TICK = 500
 
 type Scalar = boolean | number | string
 type CellLocation = {column: string; rowNumber: number}
@@ -86,9 +90,26 @@ export function mapRow(row: CsvRow, mapping: Mapping, rowNumber: number): Mapped
   return record
 }
 
-export function convertTable(table: CsvTable, mapping: Mapping): MappedRecord[] {
+export async function convertTable(
+  table: CsvTable,
+  mapping: Mapping,
+  onProgress?: ProgressCallback,
+): Promise<MappedRecord[]> {
   assertColumnsExist(table.headers, getMappedColumns(mapping))
-  return table.rows.map((row, index) => mapRow(row, mapping, index + 1))
+
+  const records: MappedRecord[] = []
+  for (const [index, row] of table.rows.entries()) {
+    records.push(mapRow(row, mapping, index + 1))
+
+    const converted = index + 1
+    if (converted % ROWS_PER_TICK === 0) {
+      onProgress?.(converted / table.rows.length)
+      // eslint-disable-next-line no-await-in-loop -- yielding lets the spinner animate on large tables
+      await yieldToEventLoop()
+    }
+  }
+
+  return records
 }
 
 function setPath(record: MappedRecord, [head, ...rest]: string[], value: MappedValue): void {

@@ -4,8 +4,8 @@ import {assertColumnsExist, parseCsv} from './parse-csv.service.js'
 
 describe('parse-csv', () => {
   describe('parseCsv', () => {
-    it('parses headings and rows, handling BOM, quotes and blank lines', () => {
-      const table = parseCsv('\uFEFFName,Notes\n"Smith, J","a ""quoted"" word"\n\nLee,\n')
+    it('parses headings and rows, handling BOM, quotes and blank lines', async () => {
+      const table = await parseCsv('\uFEFFName,Notes\n"Smith, J","a ""quoted"" word"\n\nLee,\n')
 
       expect(table.headers).toEqual(['Name', 'Notes'])
       expect(table.rows).toEqual([
@@ -14,8 +14,8 @@ describe('parse-csv', () => {
       ])
     })
 
-    it('collects repeated headings into one column', () => {
-      const table = parseCsv('URL,Keyword,Keyword,Keyword\n/a,x,y,\n/b,,,z')
+    it('collects repeated headings into one column', async () => {
+      const table = await parseCsv('URL,Keyword,Keyword,Keyword\n/a,x,y,\n/b,,,z')
 
       expect(table.headers).toEqual(['URL', 'Keyword'])
       expect(table.rows).toEqual([
@@ -24,16 +24,27 @@ describe('parse-csv', () => {
       ])
     })
 
-    it('rejects an empty file', () => {
-      expect(() => parseCsv('')).toThrow('CSV is empty')
+    it('rejects an empty file', async () => {
+      await expect(parseCsv('')).rejects.toThrow('CSV is empty')
     })
 
-    it('rejects empty headings', () => {
-      expect(() => parseCsv('a,\n1,2')).toThrow('empty column name')
+    it('rejects empty headings', async () => {
+      await expect(parseCsv('a,\n1,2')).rejects.toThrow('empty column name')
     })
 
-    it('rejects rows with the wrong number of cells', () => {
-      expect(() => parseCsv('a,b\n1')).toThrow('Could not parse CSV')
+    it('rejects rows with the wrong number of cells', async () => {
+      await expect(parseCsv('a,b\n1')).rejects.toThrow('Could not parse CSV')
+    })
+
+    it('reports progress up to completion across chunks', async () => {
+      const rows = Array.from({length: 20_000}, (_, index) => `row-${index},value`).join('\n')
+      const fractions: number[] = []
+
+      const table = await parseCsv(`a,b\n${rows}`, (fraction) => fractions.push(fraction))
+
+      expect(table.rows).toHaveLength(20_000)
+      expect(fractions.at(-1)).toBeCloseTo(1)
+      expect(fractions).toEqual([...fractions].sort((a, b) => a - b))
     })
   })
 
