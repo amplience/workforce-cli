@@ -15,10 +15,13 @@ export type WrittenFile = {
   kind: EntityKind
 }
 
+const IGNORABLE_ENTRIES = new Set(['.DS_Store', 'desktop.ini', 'Thumbs.db'])
+
 /**
  * Prepare the dependency output directory. Creates it (with parents) when it
- * does not exist; when it already exists it must be empty, otherwise this throws
- * so an export never overwrites unrelated content.
+ * does not exist; when it already exists it must be empty (ignoring OS metadata
+ * files such as `.DS_Store`), otherwise this throws so an export never
+ * overwrites unrelated content.
  */
 export async function prepareOutputDir(dir: string): Promise<void> {
   let entries: string[]
@@ -34,8 +37,12 @@ export async function prepareOutputDir(dir: string): Promise<void> {
     throw error
   }
 
-  if (entries.length > 0) {
-    throw new Error(`Output directory "${dir}" is not empty. Choose an empty or new directory.`)
+  const conflictingEntries = entries.filter((entry) => !IGNORABLE_ENTRIES.has(entry))
+
+  if (conflictingEntries.length > 0) {
+    throw new Error(
+      `Output directory "${dir}" is not empty (contains: ${conflictingEntries.join(', ')}). Choose an empty or new directory.`,
+    )
   }
 }
 
