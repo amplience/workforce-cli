@@ -206,7 +206,7 @@ describe('whoami', () => {
         dev: {
           hubId: 'hub-123',
           token: 'abc123',
-          webhooks: {orders: {id: 'webhook-1', limitPerHour: 100, maxConcurrency: 10, secret: 'do-not-show'}},
+          webhooks: {orders: {id: 'webhook-1', limitPerHour: 100, secret: 'do-not-show'}},
         },
       },
     })
@@ -217,7 +217,6 @@ describe('whoami', () => {
         exists: boolean
         id: string
         limitPerHour: number
-        maxConcurrency: number
         name: string
         security: null | string
         url: null | string
@@ -229,7 +228,6 @@ describe('whoami', () => {
         exists: true,
         id: 'webhook-1',
         limitPerHour: 100,
-        maxConcurrency: 10,
         name: 'orders',
         security: 'none',
         url: 'https://hooks.example.com/orders',
@@ -246,7 +244,7 @@ describe('whoami', () => {
         dev: {
           hubId: 'hub-123',
           token: 'abc123',
-          webhooks: {orders: {id: 'webhook-gone', limitPerHour: 100, maxConcurrency: 10}},
+          webhooks: {orders: {id: 'webhook-gone', limitPerHour: 100}},
         },
       },
     })
@@ -261,7 +259,6 @@ describe('whoami', () => {
         exists: false,
         id: 'webhook-gone',
         limitPerHour: 100,
-        maxConcurrency: 10,
         name: 'orders',
         security: null,
         url: null,
@@ -276,7 +273,7 @@ describe('whoami', () => {
         dev: {
           hubId: 'hub-123',
           token: 'abc123',
-          webhooks: {orders: {id: 'webhook-1', limitPerHour: 100, maxConcurrency: 10}},
+          webhooks: {orders: {id: 'webhook-1', limitPerHour: 100}},
         },
       },
     })
@@ -291,7 +288,6 @@ describe('whoami', () => {
         exists: false,
         id: 'webhook-1',
         limitPerHour: 100,
-        maxConcurrency: 10,
         name: 'orders',
         security: null,
         url: null,
@@ -306,7 +302,7 @@ describe('whoami', () => {
         dev: {
           hubId: 'hub-123',
           token: 'abc123',
-          webhooks: {orders: {id: 'webhook-gone', limitPerHour: 100, maxConcurrency: 10}},
+          webhooks: {orders: {id: 'webhook-gone', limitPerHour: 100}},
         },
       },
     })

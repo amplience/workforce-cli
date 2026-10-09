@@ -83,7 +83,7 @@ describe('profiles webhooks add', () => {
         dev: {
           hubId: 'hub-1',
           token: 'token',
-          webhooks: {orders: {id: 'webhook-1', limitPerHour: 100, maxConcurrency: 10}},
+          webhooks: {orders: {id: 'webhook-1', limitPerHour: 100}},
         },
       },
     })
@@ -100,8 +100,6 @@ describe('profiles webhooks add', () => {
         'webhook-1',
         '--secret',
         'secret',
-        '--max-concurrency',
-        '5',
         '--limit-per-hour',
         '50',
       ]),
@@ -110,7 +108,6 @@ describe('profiles webhooks add', () => {
     expect(JSON.parse(store!).profiles.dev.webhooks.orders).toEqual({
       id: 'webhook-1',
       limitPerHour: 50,
-      maxConcurrency: 5,
       secret: 'secret',
     })
   })
@@ -122,7 +119,7 @@ describe('profiles webhooks add', () => {
         dev: {
           hubId: 'hub-1',
           token: 'token',
-          webhooks: {orders: {id: 'webhook-1', limitPerHour: 100, maxConcurrency: 10}},
+          webhooks: {orders: {id: 'webhook-1', limitPerHour: 100}},
         },
       },
     })

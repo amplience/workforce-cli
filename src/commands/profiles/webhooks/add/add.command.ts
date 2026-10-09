@@ -11,12 +11,11 @@ export default class ProfilesWebhooksAdd extends BaseCommandWithProfile<typeof P
   static description = 'Add a webhook configuration to the default profile'
   static examples = [
     `<%= config.bin %> <%= command.id %> --name orders --id webhook-123`,
-    `<%= config.bin %> <%= command.id %> --name orders --id webhook-123 --secret secret --max-concurrency 5 --limit-per-hour 50`,
+    `<%= config.bin %> <%= command.id %> --name orders --id webhook-123 --secret secret --limit-per-hour 50`,
   ]
   static flags = {
     id: Flags.string({description: 'Webhook ID'}),
     'limit-per-hour': Flags.integer({default: 100, description: 'Maximum webhook requests per hour'}),
-    'max-concurrency': Flags.integer({default: 10, description: 'Maximum concurrent webhook requests'}),
     name: Flags.string({description: 'Name for the webhook configuration'}),
     secret: Flags.string({description: 'Webhook signing secret', required: false}),
   }
@@ -57,7 +56,6 @@ export default class ProfilesWebhooksAdd extends BaseCommandWithProfile<typeof P
     const webhook = {
       id,
       limitPerHour: flags['limit-per-hour'],
-      maxConcurrency: flags['max-concurrency'],
       ...(secret === undefined ? {} : {secret}),
     }
 

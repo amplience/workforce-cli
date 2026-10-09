@@ -42,7 +42,7 @@ describe('profiles webhooks remove', () => {
   it('confirms before removing a webhook', async () => {
     store = JSON.stringify({
       default: 'dev',
-      profiles: {dev: {token: 'token', webhooks: {orders: {id: 'webhook-1', limitPerHour: 100, maxConcurrency: 10}}}},
+      profiles: {dev: {token: 'token', webhooks: {orders: {id: 'webhook-1', limitPerHour: 100}}}},
     })
     confirmMock.mockResolvedValue(true)
 
@@ -56,7 +56,7 @@ describe('profiles webhooks remove', () => {
   it('skips confirmation with --force', async () => {
     store = JSON.stringify({
       default: 'dev',
-      profiles: {dev: {token: 'token', webhooks: {orders: {id: 'webhook-1', limitPerHour: 100, maxConcurrency: 10}}}},
+      profiles: {dev: {token: 'token', webhooks: {orders: {id: 'webhook-1', limitPerHour: 100}}}},
     })
 
     await captureOutput(async () => ProfilesWebhooksRemove.run(['--name', 'orders', '--force']))

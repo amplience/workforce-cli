@@ -64,7 +64,6 @@ export function renderWebhooks(webhooks: WhoamiResult['webhooks']): string {
       {autoWidth: true, label: 'ID', neverDrop: true},
       {autoWidth: true, label: 'URL'},
       {label: 'Security'},
-      {align: 'right', label: 'Max concurrency'},
       {align: 'right', label: 'Limit per hour'},
     ],
     webhooks,
@@ -73,7 +72,6 @@ export function renderWebhooks(webhooks: WhoamiResult['webhooks']): string {
       webhook.id,
       webhook.exists ? (webhook.url ?? '') : 'WARNING: exists in the profile but not on the hub',
       webhook.security === null ? '' : securityLabel(webhook.security),
-      String(webhook.maxConcurrency),
       String(webhook.limitPerHour),
     ],
   )
