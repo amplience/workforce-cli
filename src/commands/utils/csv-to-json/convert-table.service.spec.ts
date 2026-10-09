@@ -2,106 +2,15 @@ import {describe, expect, it} from 'vitest'
 
 import type {Mapping} from '../../../types/csv-to-json.js'
 
-import {
-  assertColumnsExist,
-  buildFileNames,
-  convertCell,
-  convertTable,
-  getMappedColumns,
-  mapRow,
-  parseCsv,
-  parseMapping,
-} from './csv-to-json.service.js'
+import {convertCell, convertTable, mapRow} from './convert-table.service.js'
+import {parseCsv} from './parse-csv.service.js'
 
 const location = {column: 'Price', rowNumber: 3}
 
 const toRow = (cells: Record<string, string>): Record<string, string[]> =>
   Object.fromEntries(Object.entries(cells).map(([column, cell]) => [column, [cell]]))
 
-describe('csv-to-json service', () => {
-  describe('parseMapping', () => {
-    it('accepts the documented mapping shapes', () => {
-      const raw = JSON.stringify({
-        channel: {value: 'web'},
-        images: {column: 'Images', split: '|'},
-        inStock: {column: 'Stock', default: false, type: 'boolean'},
-        name: {column: 'Name'},
-        tags: {columns: ['Tag_1', 'Tag_2']},
-      })
-
-      expect(Object.keys(parseMapping(raw))).toEqual(['channel', 'images', 'inStock', 'name', 'tags'])
-    })
-
-    it.each([
-      ['not json', '{', 'Mapping file is not valid JSON'],
-      ['an empty object', '{}', 'Mapping must be a non-empty JSON object'],
-      ['an array', '[]', 'Mapping must be a non-empty JSON object'],
-      ['a non-object field', '{"a": "Name"}', 'Mapping "a" must be an object'],
-      ['no source', '{"a": {}}', 'Mapping "a" must have exactly one of'],
-      ['two sources', '{"a": {"column": "x", "value": 1}}', 'Mapping "a" must have exactly one of'],
-      ['an unknown type', '{"a": {"column": "x", "type": "date"}}', 'invalid type "date"'],
-      ['an empty split', '{"a": {"column": "x", "split": ""}}', '"split" must be a non-empty string'],
-      [
-        'split with default',
-        '{"a": {"column": "x", "split": ",", "default": "y"}}',
-        'cannot combine "split" and "default"',
-      ],
-      ['a mistyped default', '{"a": {"column": "x", "type": "number", "default": "1"}}', '"default" must be a number'],
-      ['empty columns', '{"a": {"columns": []}}', '"columns" must be a non-empty array'],
-      ['an object value', '{"a": {"value": {}}}', '"value" must be a string, number or boolean'],
-      ['an unknown option', '{"a": {"column": "x", "splt": "|"}}', 'Mapping "a" has unknown option(s): splt'],
-      ['an empty path segment', '{"a..b": {"value": 1}}', 'Mapping "a..b" has an empty path segment'],
-      ['a trailing dot', '{"a.": {"value": 1}}', 'Mapping "a." has an empty path segment'],
-      ['a prototype segment', '{"a.__proto__": {"value": 1}}', 'cannot use "__proto__" as a path segment'],
-      [
-        'a key nested under a value key',
-        '{"a": {"value": 1}, "a.b": {"value": 2}}',
-        'Mapping "a.b" conflicts with "a"',
-      ],
-      [
-        'a key nested under a value key (reverse order)',
-        '{"a.b": {"value": 2}, "a": {"value": 1}}',
-        'Mapping "a.b" conflicts with "a"',
-      ],
-    ])('rejects %s', (_label, raw, message) => {
-      expect(() => parseMapping(raw)).toThrow(message)
-    })
-  })
-
-  describe('parseCsv', () => {
-    it('parses headings and rows, handling BOM, quotes and blank lines', () => {
-      const table = parseCsv('\uFEFFName,Notes\n"Smith, J","a ""quoted"" word"\n\nLee,\n')
-
-      expect(table.headers).toEqual(['Name', 'Notes'])
-      expect(table.rows).toEqual([
-        {Name: ['Smith, J'], Notes: ['a "quoted" word']},
-        {Name: ['Lee'], Notes: ['']},
-      ])
-    })
-
-    it('collects repeated headings into one column', () => {
-      const table = parseCsv('URL,Keyword,Keyword,Keyword\n/a,x,y,\n/b,,,z')
-
-      expect(table.headers).toEqual(['URL', 'Keyword'])
-      expect(table.rows).toEqual([
-        {Keyword: ['x', 'y', ''], URL: ['/a']},
-        {Keyword: ['', '', 'z'], URL: ['/b']},
-      ])
-    })
-
-    it('rejects an empty file', () => {
-      expect(() => parseCsv('')).toThrow('CSV is empty')
-    })
-
-    it('rejects empty headings', () => {
-      expect(() => parseCsv('a,\n1,2')).toThrow('empty column name')
-    })
-
-    it('rejects rows with the wrong number of cells', () => {
-      expect(() => parseCsv('a,b\n1')).toThrow('Could not parse CSV')
-    })
-  })
-
+describe('convert-table', () => {
   describe('convertCell', () => {
     it('keeps strings untouched', () => {
       expect(convertCell(' 007 ', 'string', location)).toBe(' 007 ')
@@ -245,38 +154,6 @@ describe('csv-to-json service', () => {
       const mapping: Mapping = {a: {column: 'A'}, n: {column: 'Name'}, t: {columns: ['T1', 'A']}}
 
       expect(() => convertTable(table, mapping)).toThrow('CSV is missing column(s): "A", "T1"')
-    })
-  })
-
-  describe('getMappedColumns', () => {
-    it('returns unique referenced columns', () => {
-      expect(getMappedColumns({a: {column: 'A'}, b: {columns: ['A', 'B']}, c: {value: 1}})).toEqual(['A', 'B'])
-    })
-  })
-
-  describe('assertColumnsExist', () => {
-    it('passes when all columns exist', () => {
-      expect(() => assertColumnsExist(['a', 'b'], ['a'])).not.toThrow()
-    })
-  })
-
-  describe('buildFileNames', () => {
-    it('uses the row number without a filename column', () => {
-      expect(buildFileNames(parseCsv('a\n1\n2'))).toEqual(['1.json', '2.json'])
-    })
-
-    it('slugifies column values and falls back to the row number when empty', () => {
-      const table = parseCsv('SKU\nAB 12/x\n\n../..\n"  "')
-
-      expect(buildFileNames(table, 'SKU')).toEqual(['AB-12-x.json', '2.json', '3.json'])
-    })
-
-    it('rejects duplicate names case-insensitively', () => {
-      expect(() => buildFileNames(parseCsv('SKU\nab\nAB'), 'SKU')).toThrow('Duplicate output file name "AB.json"')
-    })
-
-    it('rejects a missing filename column', () => {
-      expect(() => buildFileNames(parseCsv('a\n1'), 'SKU')).toThrow('missing column(s): "SKU"')
     })
   })
 })

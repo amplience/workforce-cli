@@ -5,8 +5,12 @@ import {join} from 'node:path'
 import type {MappedRecord} from '../../../types/csv-to-json.js'
 
 import {BaseCommand} from '../../../base-commands/base-command.js'
+import {CsvConversionError} from '../../../lib/csv-conversion-error.js'
 import {formatExport} from '../../../lib/export.js'
-import {buildFileNames, convertTable, CsvConversionError, parseCsv, parseMapping} from './csv-to-json.service.js'
+import {buildFileNames} from './build-file-names.service.js'
+import {convertTable} from './convert-table.service.js'
+import {parseCsv} from './parse-csv.service.js'
+import {parseMapping} from './parse-mapping.service.js'
 
 export default class UtilsCsvToJson extends BaseCommand<typeof UtilsCsvToJson> {
   static description = `Convert a CSV file into JSON files or a JSON Lines file using a mapping file.
