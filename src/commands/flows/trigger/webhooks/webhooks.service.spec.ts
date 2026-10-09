@@ -154,7 +154,7 @@ describe('webhooks service', () => {
       const signed: WebhookTarget = {
         ...target,
         secret: 'shh',
-        security: {algorithm: 'SHA256', digestPrefix: 'sha256', encoding: 'HEX', header: 'x-sig', type: 'hmac'},
+        security: {algorithm: 'SHA256', digestPrefix: null, encoding: 'HEX', header: 'x-sig', type: 'hmac'},
       }
 
       await triggerPayloads(signed, sourceOf([{payload: {a: 1}, ref: 'line 1'}]), options)

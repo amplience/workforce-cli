@@ -6,7 +6,7 @@ export type HmacSecurity = Extract<WebhookListenerSecurity, {type: 'hmac'}>
 
 // A null prefix is still sent as "<algorithm>=", the form the listener accepts
 function resolveDigestPrefix(security: HmacSecurity): string {
-  return security.digestPrefix ? `${security.digestPrefix}=` : `${security.algorithm.toLowerCase()}=`
+  return security.digestPrefix ?? `${security.algorithm.toLowerCase()}=`
 }
 
 /** Sign the exact body that will be sent, using the algorithm, encoding, header and prefix the hub's webhook is configured with. */
