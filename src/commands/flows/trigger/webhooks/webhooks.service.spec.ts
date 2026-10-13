@@ -1,11 +1,17 @@
 import {createHmac} from 'node:crypto'
-import {beforeEach, describe, expect, it, vi} from 'vitest'
+import {mkdtemp, readFile, rm, writeFile} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import path from 'node:path'
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import type {PayloadItem, PayloadSource} from '../../../../lib/payload-source.js'
 import type {WebhookListener} from '../../../../types/webhooks.js'
+import type {RunOptions} from './webhooks.state.service.js'
+import type {RunTracker, RunUpdate} from './webhooks.tracker.service.js'
 
 import {fetchWebhookListener} from '../../../webhooks/get/get.service.js'
 import {CORRELATION_ID_FIELD, resolveWebhookTarget, triggerPayloads, type WebhookTarget} from './webhooks.service.js'
+import {createRun, findRun} from './webhooks.state.service.js'
 
 vi.mock('../../../webhooks/get/get.service.js', () => ({fetchWebhookListener: vi.fn()}))
 
@@ -82,13 +88,15 @@ function arrangeTracker(expired: string[] = []) {
     activeCount: () => active,
     expireStale: vi.fn((_timeoutMs: number) => expired),
     // Each refresh finds one run has finished.
-    refresh: vi.fn(async () => {
+    refresh: vi.fn(async (): Promise<RunUpdate[]> => {
       active = Math.max(0, active - 1)
+      return []
     }),
     track: vi.fn((correlationId: string, ref: string) => {
       tracked.push({correlationId, ref})
       active++
     }),
+    untrack: vi.fn((_correlationId: string) => true),
   }
 
   return {tracked, tracker}
@@ -99,6 +107,55 @@ const twoPayloads = () =>
     {payload: {}, ref: 'line 1'},
     {payload: {}, ref: 'line 2'},
   ])
+
+const TERMINAL = new Set(['ABORTED', 'COMPLETE', 'EXPIRED', 'FAILED', 'PAUSED'])
+/** A tracker whose runs are decided by the test: each refresh returns the next scripted batch of updates. */
+function scriptedTracker(...script: RunUpdate[][]) {
+  const waiting = new Map<string, string>()
+  const active = new Set<string>()
+  const tracker = {
+    activeCount: () => waiting.size + active.size,
+    expireStale: vi.fn((_timeoutMs: number) => [] as string[]),
+    refresh: vi.fn(async () => {
+      const updates = script.shift() ?? []
+      for (const {ref, status} of updates) {
+        for (const [correlationId, waitingRef] of waiting) {
+          if (waitingRef === ref) waiting.delete(correlationId)
+        }
+
+        if (TERMINAL.has(status)) active.delete(ref)
+        else active.add(ref)
+      }
+
+      return updates
+    }),
+    track: vi.fn((correlationId: string, ref: string, resume?: {runId?: string}) => {
+      if (resume?.runId === undefined) waiting.set(correlationId, ref)
+      else active.add(ref)
+    }),
+    untrack: vi.fn((correlationId: string) => waiting.delete(correlationId)),
+  }
+  return tracker satisfies RunTracker
+}
+
+const concurrencyFor = (tracker: RunTracker) => ({
+  limit: 5,
+  matchTimeoutMs: 600_000,
+  pollIntervalMs: 1,
+  tracker,
+  waitForRuns: true,
+})
+
+const bucket = (store: {dir: string}, name: string) => readFile(path.join(store.dir, name), 'utf8')
+
+async function interruptedRun(runOptions: RunOptions) {
+  const first = await createRun(runOptions)
+  for await (const item of first.source.items()) {
+    await first.begin(item.ref, `id-${item.ref.replace(' ', '-')}`)
+  }
+
+  return first
+}
 
 describe('webhooks service', () => {
   describe('resolveWebhookTarget', () => {
@@ -475,6 +532,234 @@ describe('webhooks service', () => {
         })
 
         expect(sleeps).toEqual([250])
+      })
+    })
+
+    describe('run state', () => {
+      let dir: string
+      let runOptions: RunOptions
+
+      beforeEach(async () => {
+        dir = await mkdtemp(path.join(tmpdir(), 'trigger-service-'))
+        const input = path.join(dir, 'data.jsonl')
+        await writeFile(input, '{"id":1}\n{"id":2}\n')
+        runOptions = {inputPath: input, profile: 'dev', stateDir: path.join(dir, 'state'), webhook: 'orders'}
+      })
+
+      afterEach(async () => {
+        await rm(dir, {force: true, recursive: true})
+      })
+
+      it('keeps a sent item in progress until its run completes, then moves it to completed', async () => {
+        const {options} = arrange([])
+        const store = await createRun(runOptions)
+        const tracker = scriptedTracker(
+          [{ref: 'line 1', runId: 'run-1', status: 'RUNNING'}],
+          [
+            {ref: 'line 1', runId: 'run-1', status: 'COMPLETE'},
+            {ref: 'line 2', runId: 'run-2', status: 'COMPLETE'},
+          ],
+        )
+        const waiting: number[] = []
+
+        const summary = await triggerPayloads(target, store.source, {
+          ...options,
+          concurrency: concurrencyFor(tracker),
+          onWaitingForRuns: ({active}) => waiting.push(active),
+          state: store,
+        })
+
+        expect(summary).toMatchObject({failed: 0, succeeded: 2})
+        expect(waiting).toEqual([2, 2])
+        expect(store.counts()).toEqual({completed: 2, failed: 0, inProgress: 0, pending: 0})
+        expect(await bucket(store, 'completed.jsonl')).toBe('{"id":1}\n{"id":2}\n')
+        expect(store.getState('line 1')).toMatchObject({runId: 'run-1', runStatus: 'COMPLETE', status: 'completed'})
+      })
+
+      it.each(['FAILED', 'ABORTED', 'EXPIRED'])('moves an item whose run ends %s to failed', async (status) => {
+        const {options} = arrange([])
+        const store = await createRun(runOptions)
+        const tracker = scriptedTracker([
+          {ref: 'line 1', runId: 'run-1', status},
+          {ref: 'line 2', runId: 'run-2', status: 'COMPLETE'},
+        ])
+
+        const summary = await triggerPayloads(target, store.source, {
+          ...options,
+          concurrency: concurrencyFor(tracker),
+          state: store,
+        })
+
+        expect(summary).toMatchObject({failed: 1, succeeded: 1})
+        expect(await bucket(store, 'failed.jsonl')).toBe('{"id":1}\n')
+        expect(store.getState('line 1')?.error?.message).toContain(status)
+      })
+
+      it('leaves a paused run in progress', async () => {
+        const {options} = arrange([])
+        const store = await createRun(runOptions)
+        const tracker = scriptedTracker([
+          {ref: 'line 1', runId: 'run-1', status: 'PAUSED'},
+          {ref: 'line 2', runId: 'run-2', status: 'COMPLETE'},
+        ])
+
+        await triggerPayloads(target, store.source, {...options, concurrency: concurrencyFor(tracker), state: store})
+
+        expect(store.counts()).toMatchObject({completed: 1, inProgress: 1})
+        expect(store.getState('line 1')).toMatchObject({runStatus: 'PAUSED', status: 'in-progress'})
+      })
+
+      it('moves invalid items and rejected webhooks to failed straight away', async () => {
+        const {options} = arrange([response(400, 'bad payload')])
+        await writeFile(runOptions.inputPath, 'not json\n{"id":2}\n')
+        const store = await createRun(runOptions)
+        const tracker = scriptedTracker()
+
+        await triggerPayloads(target, store.source, {...options, concurrency: concurrencyFor(tracker), state: store})
+
+        expect(await bucket(store, 'failed.jsonl')).toBe('not json\n{"id":2}\n')
+        expect(store.getState('line 2')?.error).toEqual({message: 'bad payload', status: 400})
+        expect(tracker.track).not.toHaveBeenCalled()
+      })
+
+      it('records the correlation id before sending and the send time once accepted', async () => {
+        const {options} = arrange([])
+        const store = await createRun(runOptions)
+        let recorded: undefined | {id: string; sentAt?: string; state?: string; stateId?: string}
+        const fetchFn = vi.fn(async (_url: string, init: FetchInit) => {
+          const id = (JSON.parse(init.body as string) as Record<string, string>)[CORRELATION_ID_FIELD]
+          const state = store.getState('line 1')
+          recorded ??= {id, sentAt: state?.sentAt, state: state?.status, stateId: state?.correlationId}
+          return response(202)
+        })
+
+        await triggerPayloads(target, store.source, {
+          ...options,
+          fetch: fetchFn as unknown as typeof fetch,
+          state: store,
+        })
+
+        expect(recorded?.state).toBe('in-progress')
+        expect(recorded?.stateId).toBe(recorded?.id)
+        expect(recorded?.sentAt).toBeUndefined()
+        expect(store.getState('line 1')?.sentAt).toEqual(expect.any(String))
+      })
+
+      describe('resuming', () => {
+        it('does not send completed items again and counts them in the totals', async () => {
+          const {fetchMock, options} = arrange([])
+          const first = await createRun(runOptions)
+          const items = first.source.items()
+          await items.next()
+          await first.begin('line 1', 'id')
+          await first.complete('line 1')
+
+          const resumed = await findRun(runOptions)
+          const summary = await triggerPayloads(target, resumed!.source, {...options, state: resumed})
+
+          expect(fetchMock).toHaveBeenCalledTimes(1)
+          expect(summary).toMatchObject({failed: 0, succeeded: 2})
+          expect(resumed?.counts()).toMatchObject({completed: 1, inProgress: 1})
+        })
+
+        it('keeps tracking an in-progress run it already knows about without sending it again', async () => {
+          const {fetchMock, options} = arrange([])
+          const first = await interruptedRun(runOptions)
+          await Promise.all(
+            ['line 1', 'line 2'].map((ref) =>
+              first.update(ref, {runId: `run-${ref}`, runStatus: 'RUNNING', sentAt: new Date().toISOString()}),
+            ),
+          )
+
+          const resumed = await findRun(runOptions)
+          const tracker = scriptedTracker([
+            {ref: 'line 1', runId: 'run-line 1', status: 'COMPLETE'},
+            {ref: 'line 2', runId: 'run-line 2', status: 'FAILED'},
+          ])
+
+          const summary = await triggerPayloads(target, resumed!.source, {
+            ...options,
+            concurrency: concurrencyFor(tracker),
+            state: resumed,
+          })
+
+          expect(fetchMock).not.toHaveBeenCalled()
+          expect(tracker.track).toHaveBeenCalledWith(
+            'id-line-1',
+            'line 1',
+            expect.objectContaining({runId: 'run-line 1'}),
+          )
+          expect(summary).toMatchObject({failed: 1, succeeded: 1})
+          expect(resumed?.counts()).toEqual({completed: 1, failed: 1, inProgress: 0, pending: 0})
+        })
+
+        it('checks for the run of an item that may not have been sent and does not send it if one is found', async () => {
+          const {fetchMock, options} = arrange([])
+          await interruptedRun(runOptions)
+          const resumed = await findRun(runOptions)
+          const tracker = scriptedTracker(
+            [
+              {ref: 'line 1', runId: 'run-1', status: 'RUNNING'},
+              {ref: 'line 2', runId: 'run-2', status: 'RUNNING'},
+            ],
+            [
+              {ref: 'line 1', runId: 'run-1', status: 'COMPLETE'},
+              {ref: 'line 2', runId: 'run-2', status: 'COMPLETE'},
+            ],
+          )
+
+          await triggerPayloads(target, resumed!.source, {
+            ...options,
+            concurrency: concurrencyFor(tracker),
+            state: resumed,
+          })
+
+          expect(fetchMock).not.toHaveBeenCalled()
+          expect(resumed?.counts()).toMatchObject({completed: 2, inProgress: 0})
+        })
+
+        it('sends an item again with the same correlation id when no run is found for it', async () => {
+          const {fetchMock, options} = arrange([])
+          await interruptedRun(runOptions)
+          const resumed = await findRun(runOptions)
+          const tracker = scriptedTracker(
+            [{ref: 'line 1', runId: 'run-1', status: 'RUNNING'}],
+            [{ref: 'line 1', runId: 'run-1', status: 'COMPLETE'}],
+            [{ref: 'line 2', runId: 'run-2', status: 'COMPLETE'}],
+          )
+
+          const summary = await triggerPayloads(target, resumed!.source, {
+            ...options,
+            concurrency: concurrencyFor(tracker),
+            state: resumed,
+          })
+
+          expect(fetchMock).toHaveBeenCalledTimes(1)
+          const [, init] = fetchMock.mock.calls[0] as unknown as [string, FetchInit]
+          expect(JSON.parse(init.body as string)).toEqual({[CORRELATION_ID_FIELD]: 'id-line-2', id: 2})
+          expect(tracker.untrack).toHaveBeenCalledWith('id-line-2')
+          expect(summary).toMatchObject({failed: 0, succeeded: 2})
+          expect(resumed?.counts()).toMatchObject({completed: 2, inProgress: 0})
+        })
+
+        it('moves an item that cannot be sent again to failed without counting it twice', async () => {
+          const {options} = arrange([response(400, 'rejected')])
+          await interruptedRun(runOptions)
+          const resumed = await findRun(runOptions)
+          const tracker = scriptedTracker(
+            [{ref: 'line 1', runId: 'run-1', status: 'RUNNING'}],
+            [{ref: 'line 1', runId: 'run-1', status: 'COMPLETE'}],
+          )
+
+          const summary = await triggerPayloads(target, resumed!.source, {
+            ...options,
+            concurrency: concurrencyFor(tracker),
+            state: resumed,
+          })
+
+          expect(summary).toMatchObject({failed: 1, succeeded: 1})
+          expect(resumed?.getState('line 2')).toMatchObject({error: {status: 400}, status: 'failed'})
+        })
       })
     })
   })

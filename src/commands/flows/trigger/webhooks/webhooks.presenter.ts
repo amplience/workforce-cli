@@ -13,15 +13,21 @@ export function formatDuration(ms: number): string {
   return `${minutes}m ${totalSeconds % 60}s`
 }
 
-export function renderSummary(summary: TriggerSummary): string {
-  return renderKeyValueTable('Summary', [
+export function renderSummary(summary: TriggerSummary, inProgress = 0): string {
+  const rows: Array<[string, string]> = [
     ['Succeeded', String(summary.succeeded)],
     ['Failed', String(summary.failed)],
     ['Retried', String(summary.retried)],
     ['Rate limited (429)', String(summary.rateLimited)],
     ['Time paused', formatDuration(summary.pausedMs)],
     ['Elapsed', formatDuration(summary.elapsedMs)],
-  ])
+  ]
+
+  if (inProgress > 0) {
+    rows.push(['Runs not finished', String(inProgress)])
+  }
+
+  return renderKeyValueTable('Summary', rows)
 }
 
 export type TriggerReporter = {
@@ -30,15 +36,19 @@ export type TriggerReporter = {
   onHourlyLimit: (waitMs: number) => void
   onProgress: (summary: TriggerSummary) => void
   onRateLimited: (waitMs: number) => void
+  onWaitingForRuns: (status: {active: number}) => void
   stop: () => void
 }
 
 /** Progress and failures go to stderr via the spinner so stdout stays clean for the summary. */
-export function createTriggerReporter(total: number): TriggerReporter {
+export function createTriggerReporter(
+  total: number,
+  initial?: Pick<TriggerSummary, 'failed' | 'succeeded'>,
+): TriggerReporter {
   const statusText = (summary: Pick<TriggerSummary, 'failed' | 'succeeded'>): string =>
     `Triggering webhook: ${summary.succeeded + summary.failed}/${total} (${summary.succeeded} succeeded, ${summary.failed} failed)`
 
-  const spinner = new Spinner(statusText({failed: 0, succeeded: 0})).start()
+  const spinner = new Spinner(statusText(initial ?? {failed: 0, succeeded: 0})).start()
 
   return {
     onConcurrencyLimit({active, limit}) {
@@ -61,6 +71,9 @@ export function createTriggerReporter(total: number): TriggerReporter {
     },
     onRateLimited(waitMs) {
       spinner.countdown(waitMs, (secondsLeft) => `Rate limited by the webhook, resuming in ${secondsLeft}s...`)
+    },
+    onWaitingForRuns({active}) {
+      spinner.update(`Waiting for ${active} flow run(s) to finish...`)
     },
     stop() {
       spinner.stop()
