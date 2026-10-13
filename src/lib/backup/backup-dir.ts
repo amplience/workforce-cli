@@ -15,7 +15,7 @@ export function getBackupRoot(): string {
  * directory name built from either must never be able to escape the backups
  * root (e.g. via `..` or a path separator).
  */
-function slugify(value: string): string {
+export function slugify(value: string): string {
   const slug = value
     .toLowerCase()
     .replaceAll(/[^a-z0-9]+/g, '-')

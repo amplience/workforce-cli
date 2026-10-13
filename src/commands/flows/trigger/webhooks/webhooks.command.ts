@@ -1,20 +1,22 @@
 import {Flags} from '@oclif/core'
+import path from 'node:path'
 
 import {BaseCommandWithProfile} from '../../../../base-commands/base-command-with-profile.js'
-import {openPayloadSource} from '../../../../lib/payload-source.js'
-import {input, select} from '../../../../lib/prompts.js'
+import {confirm, input, select} from '../../../../lib/prompts.js'
 import {UserInputError} from '../../../../lib/user-input-error.js'
 import {createTriggerReporter, renderSummary} from './webhooks.presenter.js'
-import {resolveWebhookTarget, triggerPayloads} from './webhooks.service.js'
+import {resolveWebhookTarget, triggerPayloads, type WebhookTarget} from './webhooks.service.js'
+import {createRun, defaultStateDir, findRun, type RunOptions, type RunStore} from './webhooks.state.service.js'
 import {createHubRunTracker} from './webhooks.tracker.service.js'
 
 export default class FlowsTriggerWebhooks extends BaseCommandWithProfile<typeof FlowsTriggerWebhooks> {
   static description =
-    'Send each record of a .jsonl file, or each .json file in a folder, to a saved webhook that starts a flow run. A unique "amp:flow-cli:id" is added to every payload and used to find the flow run each webhook starts. Requests are sent one at a time, kept within the saved hourly limit for the webhook, and back off when the webhook responds with 429. No more webhooks are sent while the maximum number of runs started by this command are still active. Not suitable for flows with human reviews.'
+    'Send each record of a .jsonl file, or each .json file in a folder, to a saved webhook that starts a flow run. A unique "amp:flow-cli:id" is added to every payload and used to find the flow run each webhook starts. Requests are sent one at a time, kept within the saved hourly limit for the webhook, and back off when the webhook responds with 429. No more webhooks are sent while the maximum number of runs started by this command are still active. Not suitable for flows with human reviews. A record of the progress of each payload is kept in the state directory, so a run that is interrupted can be resumed by running the same command again. Your own files are never changed or moved.'
   static examples = [
     `<%= config.bin %> <%= command.id %> --name orders --payloads ./payloads.jsonl`,
     `<%= config.bin %> <%= command.id %> --name orders --payloads ./payloads`,
     `<%= config.bin %> <%= command.id %> --name orders --payloads ./payloads.jsonl --max-concurrency 3 --match-timeout 5`,
+    `<%= config.bin %> <%= command.id %> --name orders --payloads ./payloads.jsonl --restart`,
   ]
   static flags = {
     'match-timeout': Flags.integer({
@@ -35,6 +37,14 @@ export default class FlowsTriggerWebhooks extends BaseCommandWithProfile<typeof 
       char: 'p',
       description: 'Path to a .jsonl file, or a folder of .json files, whose contents are sent as webhook payloads',
     }),
+    restart: Flags.boolean({
+      description:
+        'Do not resume a previous run of these payloads: archive it and send everything again from the start',
+    }),
+    'state-dir': Flags.string({
+      description:
+        'Directory to keep run state in, instead of the default ~/.amplience/workforce. Holds the in-progress, completed and failed payloads and a state file for each one.',
+    }),
   }
 
   async run(): Promise<void> {
@@ -47,39 +57,50 @@ export default class FlowsTriggerWebhooks extends BaseCommandWithProfile<typeof 
       required: true,
     })
 
-    const {source, target} = await this.prepare(webhookName, inputPath)
+    const {run, target} = await this.prepare(webhookName, inputPath)
+    const {source} = run
 
     if (source.total === 0) {
       this.error(`No payloads found in "${inputPath}"`)
     }
 
-    const reporter = createTriggerReporter(source.total)
+    const reporter = createTriggerReporter(source.total, {
+      failed: run.counts().failed,
+      succeeded: run.counts().completed + run.counts().inProgress,
+    })
     const concurrency = {
       limit: this.flags['max-concurrency'],
       matchTimeoutMs: this.flags['match-timeout'] * 60_000,
       tracker: createHubRunTracker(this.profile.token, this.profile.hubId),
+      waitForRuns: true,
     }
     let summary
     try {
-      summary = await triggerPayloads(target, source, {...reporter, concurrency})
+      summary = await triggerPayloads(target, source, {...reporter, concurrency, state: run})
     } finally {
       reporter.stop()
     }
 
-    this.log(renderSummary(summary))
+    this.log(renderSummary(summary, run.counts().inProgress))
+    this.log(`State: ${run.dir}`)
 
     if (summary.failed > 0) {
       this.error(`${summary.failed} of ${source.total} payloads failed`)
     }
   }
 
-  private async prepare(webhookName: string, inputPath: string) {
+  private async prepare(webhookName: string, inputPath: string): Promise<{run: RunStore; target: WebhookTarget}> {
     try {
       const target = await this.withProgress('Checking webhook...', () =>
         resolveWebhookTarget(this.profile, webhookName),
       )
-      const source = await openPayloadSource(inputPath)
-      return {source, target}
+      const run = await this.startRun({
+        inputPath: path.resolve(inputPath),
+        profile: this.profile.name,
+        stateDir: this.flags['state-dir'] ?? defaultStateDir(),
+        webhook: target.name,
+      })
+      return {run, target}
     } catch (error) {
       if (error instanceof UserInputError) {
         return this.error(error.message)
@@ -99,5 +120,29 @@ export default class FlowsTriggerWebhooks extends BaseCommandWithProfile<typeof 
     }
 
     return select({choices: names.map((name) => ({name, value: name})), message: 'Select a webhook'})
+  }
+
+  // Without a terminal there is nobody to ask, and resuming is the safe choice: completed items are never sent again.
+  private async shouldResume(previous: RunStore): Promise<boolean> {
+    if (!process.stderr.isTTY) {
+      return true
+    }
+
+    const {completed, failed, inProgress, pending} = previous.counts()
+    return confirm({
+      default: true,
+      message: `A previous run of these payloads was found (${completed} completed, ${failed} failed, ${inProgress} in progress, ${pending} not sent). Continue where you left off?`,
+    })
+  }
+
+  /** Resumes the previous run of this input when there is one and the user wants that, otherwise starts a new one. */
+  private async startRun(options: RunOptions): Promise<RunStore> {
+    const previous = await findRun(options)
+
+    if (previous !== undefined && !this.flags.restart && (await this.shouldResume(previous))) {
+      return previous
+    }
+
+    return createRun(options, previous)
   }
 }
