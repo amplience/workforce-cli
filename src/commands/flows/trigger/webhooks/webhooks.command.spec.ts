@@ -6,6 +6,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {confirm} from '../../../../lib/prompts.js'
 import FlowsTriggerWebhooks from './webhooks.command.js'
+import {mockFetch, rawWebhook, runDirs, withTty} from './webhooks.command.test-utils.js'
 
 vi.mock('../../../../lib/prompts.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../../lib/prompts.js')>()
@@ -44,53 +45,6 @@ vi.mock('../../../../lib/credentials.js', async (importOriginal) => {
     })),
   }
 })
-
-const WEBHOOK_URL = 'https://hooks.example.com/webhook-1'
-
-function rawWebhook(overrides: Record<string, unknown> = {}): Record<string, unknown> {
-  return {
-    cmsHub: {id: 'hub-1'},
-    createdDate: '2024-01-01T00:00:00Z',
-    id: 'webhook-1',
-    label: 'Orders',
-    organization: {id: 'org-1'},
-    schema: '{}',
-    security: {__typename: 'WebhookListenerSecurityNone'},
-    updatedDate: '2024-01-02T00:00:00Z',
-    url: WEBHOOK_URL,
-    ...overrides,
-  }
-}
-
-function mockFetch(node: null | Record<string, unknown>, webhookStatus: (body: string) => number) {
-  const webhookBodies: string[] = []
-  const fetchMock = vi.fn(async (url: string, init: {body: string}) => {
-    if (url === WEBHOOK_URL) {
-      webhookBodies.push(init.body)
-      const status = webhookStatus(init.body)
-      return new Response(status === 202 ? '' : 'rejected', {status})
-    }
-
-    return {json: async () => ({data: {node}}), ok: true, status: 200, statusText: 'OK'}
-  })
-  vi.stubGlobal('fetch', fetchMock)
-  return webhookBodies
-}
-
-async function runDirs(stateDir: string): Promise<string[]> {
-  const parent = path.join(stateDir, 'trigger', 'dev')
-  return (await readdir(parent)).map((name) => path.join(parent, name))
-}
-
-async function withTty(isTTY: boolean, action: () => Promise<void>): Promise<void> {
-  const original = process.stderr.isTTY
-  Object.defineProperty(process.stderr, 'isTTY', {configurable: true, value: isTTY})
-  try {
-    await action()
-  } finally {
-    Object.defineProperty(process.stderr, 'isTTY', {configurable: true, value: original})
-  }
-}
 
 describe('flows trigger webhooks', () => {
   let dir: string

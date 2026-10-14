@@ -2,9 +2,10 @@ import {Flags} from '@oclif/core'
 import path from 'node:path'
 
 import {BaseCommandWithProfile} from '../../../../base-commands/base-command-with-profile.js'
+import {ImportReporter} from '../../../../lib/import/reporter.js'
 import {confirm, input, select} from '../../../../lib/prompts.js'
 import {UserInputError} from '../../../../lib/user-input-error.js'
-import {createTriggerReporter, renderSummary} from './webhooks.presenter.js'
+import {checkLines, createTriggerReporter, renderSummary, summaryLogLines} from './webhooks.presenter.js'
 import {resolveWebhookTarget, triggerPayloads, type WebhookTarget} from './webhooks.service.js'
 import {createRun, type CreateRunOptions, defaultStateDir, findRun, type RunStore} from './webhooks.state.service.js'
 import {createHubRunTracker} from './webhooks.tracker.service.js'
@@ -17,8 +18,17 @@ export default class FlowsTriggerWebhooks extends BaseCommandWithProfile<typeof 
     `<%= config.bin %> <%= command.id %> --name orders --payloads ./payloads`,
     `<%= config.bin %> <%= command.id %> --name orders --payloads ./payloads.jsonl --max-concurrency 3 --match-timeout 5`,
     `<%= config.bin %> <%= command.id %> --name orders --payloads ./payloads.jsonl --restart`,
+    `<%= config.bin %> <%= command.id %> --name orders --payloads ./payloads.jsonl --log-file ./trigger.log`,
+    `<%= config.bin %> <%= command.id %> --name orders --payloads ./payloads.jsonl --dry-run`,
   ]
   static flags = {
+    'dry-run': Flags.boolean({
+      description:
+        'Do everything except send the webhooks: check the webhook and payloads and show what would be sent. Run state is not changed.',
+    }),
+    'log-file': Flags.string({
+      description: 'Append the action log to this file, in addition to writing it to stderr',
+    }),
     'match-timeout': Flags.integer({
       default: 10,
       description: 'Minutes to wait for a sent webhook to start a run before counting the payload as failed',
@@ -64,9 +74,26 @@ export default class FlowsTriggerWebhooks extends BaseCommandWithProfile<typeof 
       this.error(`No payloads found in "${inputPath}"`)
     }
 
-    const reporter = createTriggerReporter(source.total, {
-      failed: run.counts().failed,
-      succeeded: run.counts().completed + run.counts().inProgress,
+    const dryRun = this.flags['dry-run']
+    const log = ImportReporter.open({
+      header: `trigger ${source.total} payload(s) to webhook "${target.name}" from ${path.resolve(inputPath)}`,
+      logFile: this.flags['log-file'],
+      mode: dryRun ? 'dry-run' : 'live',
+      stderr: (message) => this.logToStderr(message),
+    })
+
+    for (const line of checkLines(target, source.total)) {
+      log.toTerminalAndLog(line)
+    }
+
+    const reporter = createTriggerReporter({
+      dryRun,
+      initial: {
+        failed: run.counts().failed,
+        succeeded: run.counts().completed + run.counts().inProgress,
+      },
+      log,
+      total: source.total,
     })
     const concurrency = {
       limit: this.flags['max-concurrency'],
@@ -80,16 +107,24 @@ export default class FlowsTriggerWebhooks extends BaseCommandWithProfile<typeof 
     })
     let summary
     try {
-      summary = await triggerPayloads(target, source, {...reporter, concurrency, state: run})
+      summary = await triggerPayloads(target, source, {...reporter, concurrency, dryRun, state: run})
+      // Not in the finally block, so an interrupted or failed session stays unfinished in the manifest.
+      await run.finishSession(summary)
+      log.toLog(summaryLogLines({dryRun, ...run.sessionCounts(), summary}))
     } finally {
       reporter.stop()
+      await log.close()
     }
 
-    // Not in the finally block, so an interrupted or failed session stays unfinished in the manifest.
-    await run.finishSession(summary)
+    this.log(renderSummary({dryRun, ...run.sessionCounts(), session, summary}))
 
-    this.log(renderSummary({...run.sessionCounts(), session, summary}))
-    this.log(`State: ${run.dir}`)
+    if (!dryRun) {
+      this.log(`State: ${run.dir}`)
+    }
+
+    if (this.flags['log-file'] !== undefined) {
+      this.log(`Log: ${this.flags['log-file']}`)
+    }
 
     if (summary.failed > 0) {
       this.error(`${summary.failed} of ${source.total} payloads failed`)
@@ -146,12 +181,14 @@ export default class FlowsTriggerWebhooks extends BaseCommandWithProfile<typeof 
 
   /** Resumes the previous run of this input when there is one and the user wants that, otherwise starts a new one. */
   private async startRun(options: CreateRunOptions): Promise<RunStore> {
-    const previous = await findRun(options)
+    // A dry run asks and decides exactly as a real run does, but keeps every change in memory.
+    const readOnly = this.flags['dry-run']
+    const previous = await findRun(options, {readOnly})
 
     if (previous !== undefined && !this.flags.restart && (await this.shouldResume(previous))) {
       return previous
     }
 
-    return createRun(options)
+    return createRun(options, {readOnly})
   }
 }

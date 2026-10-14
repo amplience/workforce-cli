@@ -159,6 +159,23 @@ describe('webhooks run state', () => {
       expect(await read(first.dir, 'completed.jsonl')).toBe('{"id":2}\n')
       expect(resumed?.counts()).toMatchObject({completed: 1, inProgress: 1})
     })
+
+    it('reads a run without repairing or changing anything on disk when read only', async () => {
+      const first = await createRun(options)
+      await collect(first)
+      await first.begin('line 1', 'id-1')
+      await writeFile(
+        path.join(first.dir, 'state', 'line-3.json'),
+        JSON.stringify({beganAt: 'x', ref: 'line 3', status: 'completed', updatedAt: 'x'}),
+      )
+
+      const inspected = await findRun(options, {readOnly: true})
+
+      expect(await read(first.dir, 'completed.jsonl')).toBe('')
+      expect(await read(first.dir, 'in-progress.jsonl')).toBe('{"id":1}\n')
+      expect(inspected?.counts()).toMatchObject({completed: 1, inProgress: 1})
+      expect(await inspected?.readPayloads(['line 1'])).toEqual(new Map([['line 1', {payload: {id: 1}, ref: 'line 1'}]]))
+    })
   })
 
   describe('folder input', () => {
@@ -221,6 +238,19 @@ describe('webhooks run state', () => {
 
       expect(await readdir(path.join(first.dir, 'failed'))).toEqual(['b.json'])
       expect(await readdir(path.join(first.dir, 'in-progress'))).toEqual(['a.json'])
+    })
+
+    it('reads a payload that is not in its folder yet without repairing anything when read only', async () => {
+      const first = await createRun(options)
+      await first.begin('a.json', 'id-a')
+      await rm(path.join(first.dir, 'in-progress', 'a.json'))
+
+      const inspected = await findRun(options, {readOnly: true})
+
+      expect(await readdir(path.join(first.dir, 'in-progress'))).toEqual([])
+      expect(await inspected?.readPayloads(['a.json'])).toEqual(
+        new Map([['a.json', {payload: {id: 'a'}, ref: 'a.json'}]]),
+      )
     })
 
     it('reports a clear error when the original input is gone', async () => {
