@@ -323,7 +323,7 @@ describe('webhooks run state', () => {
       expect(history).toEqual([
         {
           before: {completed: 0, failed: 0, inProgress: 0, pending: 3},
-          number: 1,
+          session: 1,
           settings,
           startedAt: expect.any(String),
         },

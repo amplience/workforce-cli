@@ -61,7 +61,7 @@ export type SessionRecord = {
   before: RunCounts
   /** Absent when the session was interrupted before it finished. */
   endedAt?: string
-  number: number
+  session: number
   settings: SessionSettings
   startedAt: string
   /** The items this session started, and how they ended up. */
@@ -507,7 +507,7 @@ function createStore({layout, manifest, runDir, states, total}: StoreOptions): R
       manifest.updatedAt = now
       delete manifest.completedAt
       currentSession = manifest.sessions
-      activeSession = {before, number: currentSession, settings, startedAt: now}
+      activeSession = {before, session: currentSession, settings, startedAt: now}
       manifest.history.push(activeSession)
       await writeManifest()
       return currentSession
