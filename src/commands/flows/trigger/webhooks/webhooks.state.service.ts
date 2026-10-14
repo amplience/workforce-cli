@@ -324,7 +324,9 @@ function createLayout(kind: RunKind, runDir: string, inputPath: string): Layout 
 }
 
 function stateFileName(ref: string): string {
-  return `${ref.replaceAll(/\s+/g, '-')}.json`
+  const name = ref.replaceAll(/\s+/g, '-')
+  // Folder refs are already file names ending in .json.
+  return name.toLowerCase().endsWith('.json') ? name : `${name}.json`
 }
 
 function describeChanges(previous: ItemState | undefined, patch: StatePatch, at: string): ItemEvent[] {
@@ -348,7 +350,8 @@ function createStore({layout, manifest, runDir, states, total}: StoreOptions): R
   // Items handled before a session starts (there are none) would belong to the one about to begin.
   let currentSession = manifest.sessions + 1
 
-  const writeManifest = (): Promise<void> => writeFileAtomic(path.join(runDir, MANIFEST_FILE), JSON.stringify(manifest, null, 2))
+  const writeManifest = (): Promise<void> =>
+    writeFileAtomic(path.join(runDir, MANIFEST_FILE), JSON.stringify(manifest, null, 2))
 
   const persist = async (state: ItemState): Promise<void> => {
     states.set(state.ref, state)

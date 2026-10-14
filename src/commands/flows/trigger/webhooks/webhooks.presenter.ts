@@ -56,7 +56,6 @@ export function renderSummary({earlier, session, summary, thisRun}: RunReport): 
   return tables.join('\n')
 }
 
-
 export type TriggerReporter = {
   onConcurrencyLimit: (status: {active: number; limit: number}) => void
   onFailure: (failure: TriggerFailure) => void

@@ -188,7 +188,7 @@ describe('webhooks run state', () => {
       expect(await readdir(path.join(store.dir, 'in-progress'))).toEqual([])
       expect(await readdir(path.join(store.dir, 'completed'))).toEqual(['a.json'])
       expect(await readdir(path.join(store.dir, 'failed'))).toEqual(['b.json'])
-      expect(await readdir(path.join(store.dir, 'state'))).toEqual(['a.json.json', 'b.json.json'])
+      expect(await readdir(path.join(store.dir, 'state'))).toEqual(['a.json', 'b.json'])
       expect(await readdir(folder)).toEqual(['a.json', 'b.json', 'notes.txt'])
       expect(await read(store.dir, 'completed', 'a.json')).toBe('{"id":"a"}')
       expect(store.counts()).toEqual({completed: 1, failed: 1, inProgress: 0, pending: 0})
@@ -211,7 +211,7 @@ describe('webhooks run state', () => {
       await first.begin('a.json', 'id-a')
       // Crash after the state was written as failed but before the file was copied.
       await writeFile(
-        path.join(first.dir, 'state', 'b.json.json'),
+        path.join(first.dir, 'state', 'b.json'),
         JSON.stringify({beganAt: 'x', ref: 'b.json', status: 'failed', updatedAt: 'x'}),
       )
       // A file left in the wrong folder, though its state says it is still in progress.
