@@ -585,6 +585,31 @@ describe('webhooks service', () => {
         expect(store.getState('line 1')).toMatchObject({runId: 'run-1', runStatus: 'COMPLETE', status: 'completed'})
       })
 
+      it('reports an item once, when its webhook is first matched to a run', async () => {
+        const {options} = arrange([])
+        const store = await createRun(runOptions)
+        const onMatched = vi.fn()
+        const tracker = scriptedTracker(
+          [{ref: 'line 1', runId: 'run-1', status: 'RUNNING'}],
+          [
+            {ref: 'line 1', runId: 'run-1', status: 'COMPLETE'},
+            {ref: 'line 2', runId: 'run-2', status: 'COMPLETE'},
+          ],
+        )
+
+        await triggerPayloads(target, store.source, {
+          ...options,
+          concurrency: concurrencyFor(tracker),
+          onMatched,
+          state: store,
+        })
+
+        expect(onMatched.mock.calls).toEqual([
+          ['line 1', 'run-1'],
+          ['line 2', 'run-2'],
+        ])
+      })
+
       it.each(['FAILED', 'ABORTED', 'EXPIRED'])('moves an item whose run ends %s to failed', async (status) => {
         const {options} = arrange([])
         const store = await createRun(runOptions)

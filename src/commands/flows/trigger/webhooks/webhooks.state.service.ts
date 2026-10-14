@@ -114,6 +114,8 @@ export type RunStore = {
   readPayloads: (refs: string[]) => Promise<Map<string, PayloadItem>>
   /** Items started by the current session, and items started by earlier ones, by how they stand now. */
   sessionCounts: () => {earlier: SessionCounts; thisRun: SessionCounts}
+  /** Where each change to the run's files is described, once it has been made (or, for a dry run, would be). */
+  setLogger: (log: (message: string) => void) => void
   /** The items of the original input that have no state yet. */
   source: PayloadSource
   /** Starts a session, or returns undefined (recording nothing) when there is nothing pending or in progress. */
@@ -358,6 +360,24 @@ function describeChanges(previous: ItemState | undefined, patch: StatePatch, at:
   return events
 }
 
+const ignore: (message: string) => void = () => {}
+
+function describeEvent(event: ItemEvent): string {
+  switch (event.type) {
+    case 'moved': {
+      return `status changed from ${event.from} to ${event.to}`
+    }
+
+    case 'run-status': {
+      return `run ${event.runId} is ${event.status}`
+    }
+
+    case 'sent': {
+      return 'webhook sent'
+    }
+  }
+}
+
 type StoreOptions = {
   layout: Layout
   manifest: Manifest
@@ -372,26 +392,35 @@ function createStore({layout, manifest, readOnly, runDir, states, total}: StoreO
   let activeSession: SessionRecord | undefined
   // Items handled before a session starts (there are none) would belong to the one about to begin.
   let currentSession = manifest.sessions + 1
+  let log = ignore
 
-  const writeManifest = async (): Promise<void> => {
+  const report = (what: string, participle: string, detail: string): void => {
+    log(`${what} ${readOnly ? 'would be' : 'was'} ${participle} (${detail})`)
+  }
+
+  const writeManifest = async (reason: string): Promise<void> => {
     if (!readOnly) {
       await writeFileAtomic(path.join(runDir, MANIFEST_FILE), JSON.stringify(manifest, null, 2))
     }
+
+    report(MANIFEST_FILE, 'updated', reason)
   }
 
-  const move: Layout['move'] = async (ref, from, to) => {
+  const move = async (ref: string, from: Location, to: ItemStatus): Promise<void> => {
     if (!readOnly) {
       await layout.move(ref, from, to)
     }
+
+    report(`Payload ${ref}`, 'moved', `from ${from} to ${to}`)
   }
 
-  const persist = async (state: ItemState): Promise<void> => {
+  const persist = async (state: ItemState, changes: ItemEvent[]): Promise<void> => {
     states.set(state.ref, state)
-    if (readOnly) {
-      return
+    if (!readOnly) {
+      await writeFileAtomic(path.join(runDir, STATE_DIR, stateFileName(state.ref)), JSON.stringify(state, null, 2))
     }
 
-    await writeFileAtomic(path.join(runDir, STATE_DIR, stateFileName(state.ref)), JSON.stringify(state, null, 2))
+    report(`State file ${STATE_DIR}/${stateFileName(state.ref)}`, 'updated', changes.map((event) => describeEvent(event)).join(', '))
   }
 
   const counts = (): RunCounts => {
@@ -434,21 +463,20 @@ function createStore({layout, manifest, readOnly, runDir, states, total}: StoreO
 
     const now = new Date().toISOString()
     const from = previous?.status ?? 'pending'
-    const events: ItemEvent[] = [
-      ...(previous?.events ?? []),
-      ...describeChanges(previous, changes, now),
-      {at: now, from, to, type: 'moved'},
-    ]
-    await persist({
-      beganAt: now,
-      session: currentSession,
-      ...previous,
-      ...changes,
-      events,
-      ref,
-      status: to,
-      updatedAt: now,
-    })
+    const newEvents: ItemEvent[] = [...describeChanges(previous, changes, now), {at: now, from, to, type: 'moved'}]
+    await persist(
+      {
+        beganAt: now,
+        session: currentSession,
+        ...previous,
+        ...changes,
+        events: [...(previous?.events ?? []), ...newEvents],
+        ref,
+        status: to,
+        updatedAt: now,
+      },
+      newEvents,
+    )
     await move(ref, from, to)
   }
 
@@ -456,8 +484,8 @@ function createStore({layout, manifest, readOnly, runDir, states, total}: StoreO
     const previous = states.get(ref)
     if (previous !== undefined) {
       const now = new Date().toISOString()
-      const events = [...previous.events, ...describeChanges(previous, patch, now)]
-      await persist({...previous, ...patch, events, updatedAt: now})
+      const newEvents = describeChanges(previous, patch, now)
+      await persist({...previous, ...patch, events: [...previous.events, ...newEvents], updatedAt: now}, newEvents)
     }
   }
 
@@ -465,15 +493,18 @@ function createStore({layout, manifest, readOnly, runDir, states, total}: StoreO
     async begin(ref, correlationId) {
       const now = new Date().toISOString()
       const events: ItemEvent[] = [{at: now, from: 'pending', to: 'in-progress', type: 'moved'}]
-      await persist({
-        beganAt: now,
-        correlationId,
+      await persist(
+        {
+          beganAt: now,
+          correlationId,
+          events,
+          ref,
+          session: currentSession,
+          status: 'in-progress',
+          updatedAt: now,
+        },
         events,
-        ref,
-        session: currentSession,
-        status: 'in-progress',
-        updatedAt: now,
-      })
+      )
       await move(ref, 'pending', 'in-progress')
     },
 
@@ -502,8 +533,9 @@ function createStore({layout, manifest, readOnly, runDir, states, total}: StoreO
         manifest.completedAt = now
       }
 
+      const finished = activeSession.session
       activeSession = undefined
-      await writeManifest()
+      await writeManifest(`session ${finished} finished, run ${manifest.status}`)
     },
 
     getState: (ref) => states.get(ref),
@@ -520,6 +552,10 @@ function createStore({layout, manifest, readOnly, runDir, states, total}: StoreO
     readPayloads: (refs) => layout.readPayloads(refs),
 
     sessionCounts,
+
+    setLogger(listener) {
+      log = listener
+    },
 
     source: {
       async *items() {
@@ -545,7 +581,7 @@ function createStore({layout, manifest, readOnly, runDir, states, total}: StoreO
       currentSession = manifest.sessions
       activeSession = {before, session: currentSession, settings, startedAt: now}
       manifest.history.push(activeSession)
-      await writeManifest()
+      await writeManifest(`session ${currentSession} started`)
       return currentSession
     },
 

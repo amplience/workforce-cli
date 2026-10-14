@@ -73,6 +73,8 @@ export type TriggerOptions = {
   onFailure?: (failure: TriggerFailure) => void
   /** Called with the wait before sending pauses because the webhook's hourly allowance is used up. */
   onHourlyLimit?: (waitMs: number) => void
+  /** Called when a sent webhook is first matched to the flow run it started. */
+  onMatched?: (ref: string, runId: string) => void
   onProgress?: (summary: TriggerSummary) => void
   onRateLimited?: (waitMs: number) => void
   /** Called once the hub has accepted a payload, or, in a dry run, for each payload that would be sent. */
@@ -222,6 +224,10 @@ export async function triggerPayloads(
   const applyRunUpdates = async (updates: RunUpdate[]): Promise<void> => {
     for (const {ref, runId, status} of updates) {
       const patch = {runId, runStatus: status}
+
+      if (state?.getState(ref)?.runId === undefined) {
+        options.onMatched?.(ref, runId)
+      }
 
       if (status === 'COMPLETE') {
         // eslint-disable-next-line no-await-in-loop

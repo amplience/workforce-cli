@@ -87,6 +87,7 @@ export type TriggerReporter = {
   onConcurrencyLimit: (status: {active: number; limit: number}) => void
   onFailure: (failure: TriggerFailure) => void
   onHourlyLimit: (waitMs: number) => void
+  onMatched: (ref: string, runId: string) => void
   onProgress: (summary: TriggerSummary) => void
   onRateLimited: (waitMs: number) => void
   onSent: (ref: string) => void
@@ -131,6 +132,9 @@ export function createTriggerReporter({dryRun, initial, log, total}: TriggerRepo
         (secondsLeft) =>
           `Hourly limit for this webhook reached, resuming at ${resumesAt} (in ${formatDuration(secondsLeft * 1000)})...`,
       )
+    },
+    onMatched(ref, runId) {
+      log.toLog([`Matched ${ref} to run ${runId}`])
     },
     onProgress(summary) {
       spinner.update(statusText(summary))

@@ -69,7 +69,7 @@ describe('flows trigger webhooks', () => {
       expect(stdout).not.toContain('State:')
     })
 
-    it('logs the same checks and items as a real run, marked [dry-run]', async () => {
+    it('logs the same checks, items and file changes as a real run, marked [dry-run]', async () => {
       mockFetch(rawWebhook(), () => 202)
       const logFile = path.join(f.dir, 'dry.log')
 
@@ -81,8 +81,16 @@ describe('flows trigger webhooks', () => {
         '[INFO]  [dry-run] Webhook "orders" (webhook-1) exists on this hub and has a URL',
         '[INFO]  [dry-run] Signing: not required',
         '[INFO]  [dry-run] Found 2 payload(s)',
+        '[INFO]  [dry-run] manifest.json would be updated (session 1 started)',
+        '[INFO]  [dry-run] State file state/line-1.json would be updated (status changed from pending to in-progress)',
+        '[INFO]  [dry-run] Payload line 1 would be moved (from pending to in-progress)',
+        '[INFO]  [dry-run] State file state/line-1.json would be updated (webhook sent)',
         '[INFO]  [dry-run] Would trigger line 1',
+        '[INFO]  [dry-run] State file state/line-2.json would be updated (status changed from pending to in-progress)',
+        '[INFO]  [dry-run] Payload line 2 would be moved (from pending to in-progress)',
+        '[INFO]  [dry-run] State file state/line-2.json would be updated (webhook sent)',
         '[INFO]  [dry-run] Would trigger line 2',
+        '[INFO]  [dry-run] manifest.json would be updated (session 1 finished, run incomplete)',
         '[INFO]  [dry-run] Would trigger 2, failed 0',
       ])
     })

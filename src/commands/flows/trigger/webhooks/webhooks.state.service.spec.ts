@@ -160,6 +160,43 @@ describe('webhooks run state', () => {
       expect(resumed?.counts()).toMatchObject({completed: 1, inProgress: 1})
     })
 
+    it('describes each change to the state files, the buckets and the manifest', async () => {
+      const store = await createRun(options)
+      await collect(store)
+      const messages: string[] = []
+      store.setLogger((message) => messages.push(message))
+
+      await store.startSession({matchTimeoutMinutes: 10, maxConcurrency: 1})
+      await store.begin('line 1', 'id-1')
+      await store.update('line 1', {sentAt: '2024-01-01T00:00:00.000Z'})
+      await store.complete('line 1', {runId: 'run-1', runStatus: 'COMPLETE'})
+
+      expect(messages).toEqual([
+        'manifest.json was updated (session 1 started)',
+        'State file state/line-1.json was updated (status changed from pending to in-progress)',
+        'Payload line 1 was moved (from pending to in-progress)',
+        'State file state/line-1.json was updated (webhook sent)',
+        'State file state/line-1.json was updated (run run-1 is COMPLETE, status changed from in-progress to completed)',
+        'Payload line 1 was moved (from in-progress to completed)',
+      ])
+    })
+
+    it('words the changes as what would happen when read only', async () => {
+      const first = await createRun(options)
+      await collect(first)
+      const inspected = await findRun(options, {readOnly: true})
+      await collect(inspected!)
+      const messages: string[] = []
+      inspected?.setLogger((message) => messages.push(message))
+
+      await inspected?.begin('line 1', 'id-1')
+
+      expect(messages).toEqual([
+        'State file state/line-1.json would be updated (status changed from pending to in-progress)',
+        'Payload line 1 would be moved (from pending to in-progress)',
+      ])
+    })
+
     it('reads a run without repairing or changing anything on disk when read only', async () => {
       const first = await createRun(options)
       await collect(first)

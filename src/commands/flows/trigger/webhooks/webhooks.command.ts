@@ -82,6 +82,8 @@ export default class FlowsTriggerWebhooks extends BaseCommandWithProfile<typeof 
       stderr: (message) => this.logToStderr(message),
     })
 
+    run.setLogger((message) => log.toLog([message]))
+
     for (const line of checkLines(target, source.total)) {
       log.toTerminalAndLog(line)
     }
