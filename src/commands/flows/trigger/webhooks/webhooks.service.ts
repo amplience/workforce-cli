@@ -27,6 +27,7 @@ const CONCURRENCY_POLL_MS = 5000
 const FAILED_RUN_STATUSES = new Set(['ABORTED', 'EXPIRED', 'FAILED'])
 
 export type WebhookTarget = {
+  id: string
   limitPerHour: number
   name: string
   secret?: string
@@ -46,6 +47,8 @@ export type TriggerSummary = {
   pausedMs: number
   rateLimited: number
   retried: number
+  /** Webhooks the hub accepted for items this run started; re-sends of items from earlier runs are not counted. */
+  sent: number
   succeeded: number
 }
 
@@ -120,7 +123,7 @@ export async function resolveWebhookTarget(
     )
   }
 
-  return {limitPerHour, name, secret, security: listener.security, url: listener.url}
+  return {id, limitPerHour, name, secret, security: listener.security, url: listener.url}
 }
 
 const defaultSleep = (ms: number): Promise<void> =>
@@ -173,7 +176,7 @@ export async function triggerPayloads(
   const startedAt = now()
   const {state} = options
   const tracker = options.concurrency?.tracker
-  const counts = {...startingCounts(state), pausedMs: 0, rateLimited: 0, retried: 0}
+  const counts = {...startingCounts(state), pausedMs: 0, rateLimited: 0, retried: 0, sent: 0}
   const summary = (): TriggerSummary => ({...counts, elapsedMs: now() - startedAt})
 
   // Consecutive 429s drive the backoff; any accepted request resets it.
@@ -430,6 +433,7 @@ export async function triggerPayloads(
 
     if (failure === undefined) {
       counts.succeeded++
+      counts.sent++
     } else {
       await recordFailure(failure)
     }

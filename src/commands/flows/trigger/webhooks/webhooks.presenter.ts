@@ -1,4 +1,5 @@
 import type {TriggerFailure, TriggerSummary} from './webhooks.service.js'
+import type {SessionCounts} from './webhooks.state.service.js'
 
 import {Spinner} from '../../../../lib/progress.js'
 import {renderKeyValueTable} from '../../../../lib/table.js'
@@ -13,22 +14,48 @@ export function formatDuration(ms: number): string {
   return `${minutes}m ${totalSeconds % 60}s`
 }
 
-export function renderSummary(summary: TriggerSummary, inProgress = 0): string {
+export type RunReport = {
+  /** Items started by earlier sessions, by how they stand now, including ones that settled during this session. */
+  earlier: SessionCounts
+  /** The session number, when this command had work to do. */
+  session?: number
+  summary: TriggerSummary
+  /** Items started by this session. */
+  thisRun: SessionCounts
+}
+
+/** What this command started, then separately what earlier commands started. */
+export function renderSummary({earlier, session, summary, thisRun}: RunReport): string {
   const rows: Array<[string, string]> = [
-    ['Succeeded', String(summary.succeeded)],
-    ['Failed', String(summary.failed)],
+    ['Triggered', String(summary.sent)],
+    ['Completed', String(thisRun.completed)],
+    ['Failed', String(thisRun.failed)],
+    ['Still running', String(thisRun.inProgress)],
     ['Retried', String(summary.retried)],
     ['Rate limited (429)', String(summary.rateLimited)],
     ['Time paused', formatDuration(summary.pausedMs)],
     ['Elapsed', formatDuration(summary.elapsedMs)],
   ]
 
-  if (inProgress > 0) {
-    rows.push(['Runs not finished', String(inProgress)])
+  if (session !== undefined && session > 1) {
+    rows.unshift(['Session', String(session)])
   }
 
-  return renderKeyValueTable('Summary', rows)
+  const tables = [renderKeyValueTable('This run', rows)]
+
+  if (earlier.completed + earlier.failed + earlier.inProgress > 0) {
+    tables.push(
+      renderKeyValueTable('Earlier runs', [
+        ['Completed', String(earlier.completed)],
+        ['Failed', String(earlier.failed)],
+        ['Still running', String(earlier.inProgress)],
+      ]),
+    )
+  }
+
+  return tables.join('\n')
 }
+
 
 export type TriggerReporter = {
   onConcurrencyLimit: (status: {active: number; limit: number}) => void

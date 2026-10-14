@@ -11,7 +11,7 @@ import {slugify} from '../../../../lib/backup/backup-dir.js'
 import {openPayloadSource, parsePayload, readLines} from '../../../../lib/payload-source.js'
 
 const STATE_DIR = 'state'
-const MANIFEST_FILE = 'run.json'
+const MANIFEST_FILE = 'manifest.json'
 const STATE_READ_BATCH = 100
 
 export type ItemStatus = 'completed' | 'failed' | 'in-progress'
@@ -37,6 +37,8 @@ export type ItemState = {
   runStatus?: string
   /** Set once the hub has accepted the webhook; an in-progress item without it may or may not have been delivered. */
   sentAt?: string
+  /** The session that first handled the item. It never changes, so the item stays with that session when it settles later. */
+  session: number
   status: ItemStatus
   updatedAt: string
 }
@@ -46,6 +48,25 @@ export type InProgressItem = ItemState & {correlationId: string}
 export type StatePatch = Partial<Pick<ItemState, 'runId' | 'runStatus' | 'sentAt'>>
 
 export type RunCounts = {completed: number; failed: number; inProgress: number; pending: number}
+
+export type SessionCounts = {completed: number; failed: number; inProgress: number}
+
+export type SessionSettings = {matchTimeoutMinutes: number; maxConcurrency: number}
+
+/** What a session did that cannot be worked out from the item states. */
+export type SessionTotals = {elapsedMs: number; pausedMs: number; rateLimited: number; retried: number; sent: number}
+
+export type SessionRecord = {
+  after?: RunCounts
+  before: RunCounts
+  /** Absent when the session was interrupted before it finished. */
+  endedAt?: string
+  number: number
+  settings: SessionSettings
+  startedAt: string
+  /** The items this session started, and how they ended up. */
+  triggered?: SessionCounts & SessionTotals
+}
 
 export type RunKind = 'folder' | 'jsonl'
 
@@ -57,7 +78,23 @@ export type RunOptions = {
   webhook: string
 }
 
-type Manifest = {createdAt: string; inputPath: string; kind: RunKind}
+export type CreateRunOptions = RunOptions & {cliVersion: string; webhookId: string}
+
+export type Manifest = {
+  cliVersion: string
+  completedAt?: string
+  createdAt: string
+  history: SessionRecord[]
+  inputPath: string
+  kind: RunKind
+  profile: string
+  /** How many sessions have worked on the run, counting only those that had something to do. */
+  sessions: number
+  status: 'complete' | 'incomplete'
+  total: number
+  updatedAt: string
+  webhook: {id: string; name: string}
+}
 
 export type RunStore = {
   /** Moves a pending item to in-progress, recording the correlation id its webhook is sent with. */
@@ -67,13 +104,20 @@ export type RunStore = {
   dir: string
   /** Moves a pending or in-progress item to failed. */
   fail: (ref: string, error: ItemError, patch?: StatePatch) => Promise<void>
+  /** Records how the session went and, when nothing is left to do, that the run is complete. */
+  finishSession: (totals: SessionTotals) => Promise<void>
   getState: (ref: string) => ItemState | undefined
   inProgress: () => InProgressItem[]
   kind: RunKind
+  manifest: () => Manifest
   /** Reads the payloads of in-progress items from the run's own record of them. */
   readPayloads: (refs: string[]) => Promise<Map<string, PayloadItem>>
+  /** Items started by the current session, and items started by earlier ones, by how they stand now. */
+  sessionCounts: () => {earlier: SessionCounts; thisRun: SessionCounts}
   /** The items of the original input that have no state yet. */
   source: PayloadSource
+  /** Starts a session, or returns undefined (recording nothing) when there is nothing pending or in progress. */
+  startSession: (settings: SessionSettings) => Promise<number | undefined>
   update: (ref: string, patch: StatePatch) => Promise<void>
 }
 
@@ -297,15 +341,50 @@ function describeChanges(previous: ItemState | undefined, patch: StatePatch, at:
   return events
 }
 
-function createStore(
-  runDir: string,
-  {kind, total}: {kind: RunKind; total: number},
-  layout: Layout,
-  states: Map<string, ItemState>,
-): RunStore {
+type StoreOptions = {layout: Layout; manifest: Manifest; runDir: string; states: Map<string, ItemState>; total: number}
+
+function createStore({layout, manifest, runDir, states, total}: StoreOptions): RunStore {
+  let activeSession: SessionRecord | undefined
+  // Items handled before a session starts (there are none) would belong to the one about to begin.
+  let currentSession = manifest.sessions + 1
+
+  const writeManifest = (): Promise<void> => writeFileAtomic(path.join(runDir, MANIFEST_FILE), JSON.stringify(manifest, null, 2))
+
   const persist = async (state: ItemState): Promise<void> => {
     states.set(state.ref, state)
     await writeFileAtomic(path.join(runDir, STATE_DIR, stateFileName(state.ref)), JSON.stringify(state, null, 2))
+  }
+
+  const counts = (): RunCounts => {
+    const result = {completed: 0, failed: 0, inProgress: 0, pending: 0}
+    for (const {status} of states.values()) {
+      if (status === 'in-progress') {
+        result.inProgress++
+      } else {
+        result[status]++
+      }
+    }
+
+    result.pending = Math.max(0, total - result.completed - result.failed - result.inProgress)
+    return result
+  }
+
+  const sessionCounts = (): {earlier: SessionCounts; thisRun: SessionCounts} => {
+    const result = {
+      earlier: {completed: 0, failed: 0, inProgress: 0},
+      thisRun: {completed: 0, failed: 0, inProgress: 0},
+    }
+
+    for (const {session, status} of states.values()) {
+      const group = session === currentSession ? result.thisRun : result.earlier
+      if (status === 'in-progress') {
+        group.inProgress++
+      } else {
+        group[status]++
+      }
+    }
+
+    return result
   }
 
   const transition = async (ref: string, to: 'completed' | 'failed', changes: Partial<ItemState>): Promise<void> => {
@@ -321,7 +400,16 @@ function createStore(
       ...describeChanges(previous, changes, now),
       {at: now, from, to, type: 'moved'},
     ]
-    await persist({beganAt: now, ...previous, ...changes, events, ref, status: to, updatedAt: now})
+    await persist({
+      beganAt: now,
+      session: currentSession,
+      ...previous,
+      ...changes,
+      events,
+      ref,
+      status: to,
+      updatedAt: now,
+    })
     await layout.move(ref, from, to)
   }
 
@@ -338,29 +426,46 @@ function createStore(
     async begin(ref, correlationId) {
       const now = new Date().toISOString()
       const events: ItemEvent[] = [{at: now, from: 'pending', to: 'in-progress', type: 'moved'}]
-      await persist({beganAt: now, correlationId, events, ref, status: 'in-progress', updatedAt: now})
+      await persist({
+        beganAt: now,
+        correlationId,
+        events,
+        ref,
+        session: currentSession,
+        status: 'in-progress',
+        updatedAt: now,
+      })
       await layout.move(ref, 'pending', 'in-progress')
     },
 
     complete: (ref, patch = {}) => transition(ref, 'completed', patch),
 
-    counts() {
-      const counts = {completed: 0, failed: 0, inProgress: 0, pending: 0}
-      for (const {status} of states.values()) {
-        if (status === 'in-progress') {
-          counts.inProgress++
-        } else {
-          counts[status]++
-        }
-      }
-
-      counts.pending = Math.max(0, total - counts.completed - counts.failed - counts.inProgress)
-      return counts
-    },
+    counts,
 
     dir: runDir,
 
     fail: (ref, error, patch = {}) => transition(ref, 'failed', {...patch, error}),
+
+    async finishSession(totals) {
+      if (activeSession === undefined) {
+        return
+      }
+
+      const now = new Date().toISOString()
+      const after = counts()
+      activeSession.after = after
+      activeSession.endedAt = now
+      activeSession.triggered = {...sessionCounts().thisRun, ...totals}
+      manifest.updatedAt = now
+
+      if (after.pending + after.inProgress === 0) {
+        manifest.status = 'complete'
+        manifest.completedAt = now
+      }
+
+      activeSession = undefined
+      await writeManifest()
+    },
 
     getState: (ref) => states.get(ref),
 
@@ -369,9 +474,13 @@ function createStore(
         (state): state is InProgressItem => state.status === 'in-progress' && state.correlationId !== undefined,
       ),
 
-    kind,
+    kind: manifest.kind,
+
+    manifest: () => manifest,
 
     readPayloads: (refs) => layout.readPayloads(refs),
+
+    sessionCounts,
 
     source: {
       async *items() {
@@ -380,6 +489,25 @@ function createStore(
         }
       },
       total,
+    },
+
+    async startSession(settings) {
+      const before = counts()
+      if (before.pending + before.inProgress === 0) {
+        return
+      }
+
+      const now = new Date().toISOString()
+      manifest.sessions++
+      manifest.status = 'incomplete'
+      manifest.total = total
+      manifest.updatedAt = now
+      delete manifest.completedAt
+      currentSession = manifest.sessions
+      activeSession = {before, number: currentSession, settings, startedAt: now}
+      manifest.history.push(activeSession)
+      await writeManifest()
+      return currentSession
     },
 
     update,
@@ -397,7 +525,7 @@ async function loadStates(runDir: string): Promise<Map<string, ItemState>> {
       files.slice(start, start + STATE_READ_BATCH).map(async (name) => {
         const text = await readFile(path.join(dir, name), 'utf8')
         const state = JSON.parse(text) as ItemState
-        return {...state, events: state.events ?? []}
+        return {...state, events: state.events ?? [], session: state.session ?? 1}
       }),
     )
     for (const state of batch) {
@@ -414,7 +542,7 @@ async function openRun(runDir: string, manifest: Manifest): Promise<RunStore> {
   const layout = createLayout(manifest.kind, runDir, manifest.inputPath)
   const states = await loadStates(runDir)
   await layout.repair(states)
-  return createStore(runDir, {kind: manifest.kind, total}, layout, states)
+  return createStore({layout, manifest, runDir, states, total})
 }
 
 /** The previous run of this input and webhook, if there is one. */
@@ -433,24 +561,38 @@ export async function archiveRun(runDir: string): Promise<string> {
 }
 
 /**
- * Start a run of the input, archiving `replacing` first. The input is validated before anything is archived, so a
- * bad path never costs the user their previous run.
+ * Start a run of the input. Any directory already there (a run being replaced, or leftovers with no manifest) is
+ * archived first so its state files can never be mistaken for this run's. The input is validated before anything
+ * is archived, so a bad path never costs the user their previous run.
  */
-export async function createRun(options: RunOptions, replacing?: RunStore): Promise<RunStore> {
+export async function createRun(options: CreateRunOptions): Promise<RunStore> {
   const source = await openPayloadSource(options.inputPath)
   const kind: RunKind = (await stat(options.inputPath)).isDirectory() ? 'folder' : 'jsonl'
   const runDir = runDirFor(options)
 
-  if (replacing !== undefined) {
-    await archiveRun(replacing.dir)
+  if ((await stat(runDir).catch(() => {})) !== undefined) {
+    await archiveRun(runDir)
   }
 
   await mkdir(path.join(runDir, STATE_DIR), {recursive: true})
   const layout = createLayout(kind, runDir, options.inputPath)
   await layout.init()
 
-  const manifest: Manifest = {createdAt: new Date().toISOString(), inputPath: options.inputPath, kind}
+  const now = new Date().toISOString()
+  const manifest: Manifest = {
+    cliVersion: options.cliVersion,
+    createdAt: now,
+    history: [],
+    inputPath: options.inputPath,
+    kind,
+    profile: options.profile,
+    sessions: 0,
+    status: 'incomplete',
+    total: source.total,
+    updatedAt: now,
+    webhook: {id: options.webhookId, name: options.webhook},
+  }
   await writeFileAtomic(path.join(runDir, MANIFEST_FILE), JSON.stringify(manifest, null, 2))
 
-  return createStore(runDir, {kind, total: source.total}, layout, new Map())
+  return createStore({layout, manifest, runDir, states: new Map(), total: source.total})
 }

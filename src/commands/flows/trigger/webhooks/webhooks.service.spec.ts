@@ -6,7 +6,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import type {PayloadItem, PayloadSource} from '../../../../lib/payload-source.js'
 import type {WebhookListener} from '../../../../types/webhooks.js'
-import type {RunOptions} from './webhooks.state.service.js'
+import type {CreateRunOptions} from './webhooks.state.service.js'
 import type {RunTracker, RunUpdate} from './webhooks.tracker.service.js'
 
 import {fetchWebhookListener} from '../../../webhooks/get/get.service.js'
@@ -54,6 +54,7 @@ function response(status: number, text = ''): Response {
 }
 
 const target: WebhookTarget = {
+  id: 'webhook-1',
   limitPerHour: 100,
   name: 'orders',
   security: {type: 'none'},
@@ -148,7 +149,7 @@ const concurrencyFor = (tracker: RunTracker) => ({
 
 const bucket = (store: {dir: string}, name: string) => readFile(path.join(store.dir, name), 'utf8')
 
-async function interruptedRun(runOptions: RunOptions) {
+async function interruptedRun(runOptions: CreateRunOptions) {
   const first = await createRun(runOptions)
   for await (const item of first.source.items()) {
     await first.begin(item.ref, `id-${item.ref.replace(' ', '-')}`)
@@ -169,6 +170,7 @@ describe('webhooks service', () => {
       const byId = await resolveWebhookTarget(profile, 'webhook-1')
 
       expect(byName).toEqual({
+        id: 'webhook-1',
         limitPerHour: 100,
         name: 'orders',
         secret: 'shh',
@@ -537,13 +539,20 @@ describe('webhooks service', () => {
 
     describe('run state', () => {
       let dir: string
-      let runOptions: RunOptions
+      let runOptions: CreateRunOptions
 
       beforeEach(async () => {
         dir = await mkdtemp(path.join(tmpdir(), 'trigger-service-'))
         const input = path.join(dir, 'data.jsonl')
         await writeFile(input, '{"id":1}\n{"id":2}\n')
-        runOptions = {inputPath: input, profile: 'dev', stateDir: path.join(dir, 'state'), webhook: 'orders'}
+        runOptions = {
+          cliVersion: '1.2.3',
+          inputPath: input,
+          profile: 'dev',
+          stateDir: path.join(dir, 'state'),
+          webhook: 'orders',
+          webhookId: 'webhook-1',
+        }
       })
 
       afterEach(async () => {

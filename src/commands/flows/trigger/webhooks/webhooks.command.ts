@@ -6,7 +6,7 @@ import {confirm, input, select} from '../../../../lib/prompts.js'
 import {UserInputError} from '../../../../lib/user-input-error.js'
 import {createTriggerReporter, renderSummary} from './webhooks.presenter.js'
 import {resolveWebhookTarget, triggerPayloads, type WebhookTarget} from './webhooks.service.js'
-import {createRun, defaultStateDir, findRun, type RunOptions, type RunStore} from './webhooks.state.service.js'
+import {createRun, type CreateRunOptions, defaultStateDir, findRun, type RunStore} from './webhooks.state.service.js'
 import {createHubRunTracker} from './webhooks.tracker.service.js'
 
 export default class FlowsTriggerWebhooks extends BaseCommandWithProfile<typeof FlowsTriggerWebhooks> {
@@ -74,6 +74,10 @@ export default class FlowsTriggerWebhooks extends BaseCommandWithProfile<typeof 
       tracker: createHubRunTracker(this.profile.token, this.profile.hubId),
       waitForRuns: true,
     }
+    const session = await run.startSession({
+      matchTimeoutMinutes: this.flags['match-timeout'],
+      maxConcurrency: this.flags['max-concurrency'],
+    })
     let summary
     try {
       summary = await triggerPayloads(target, source, {...reporter, concurrency, state: run})
@@ -81,7 +85,10 @@ export default class FlowsTriggerWebhooks extends BaseCommandWithProfile<typeof 
       reporter.stop()
     }
 
-    this.log(renderSummary(summary, run.counts().inProgress))
+    // Not in the finally block, so an interrupted or failed session stays unfinished in the manifest.
+    await run.finishSession(summary)
+
+    this.log(renderSummary({...run.sessionCounts(), session, summary}))
     this.log(`State: ${run.dir}`)
 
     if (summary.failed > 0) {
@@ -95,10 +102,12 @@ export default class FlowsTriggerWebhooks extends BaseCommandWithProfile<typeof 
         resolveWebhookTarget(this.profile, webhookName),
       )
       const run = await this.startRun({
+        cliVersion: this.config.version,
         inputPath: path.resolve(inputPath),
         profile: this.profile.name,
         stateDir: this.flags['state-dir'] ?? defaultStateDir(),
         webhook: target.name,
+        webhookId: target.id,
       })
       return {run, target}
     } catch (error) {
@@ -136,13 +145,13 @@ export default class FlowsTriggerWebhooks extends BaseCommandWithProfile<typeof 
   }
 
   /** Resumes the previous run of this input when there is one and the user wants that, otherwise starts a new one. */
-  private async startRun(options: RunOptions): Promise<RunStore> {
+  private async startRun(options: CreateRunOptions): Promise<RunStore> {
     const previous = await findRun(options)
 
     if (previous !== undefined && !this.flags.restart && (await this.shouldResume(previous))) {
       return previous
     }
 
-    return createRun(options, previous)
+    return createRun(options)
   }
 }

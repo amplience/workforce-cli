@@ -3,7 +3,7 @@ import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
 
-import {archiveRun, createRun, findRun, runDirFor, type RunOptions} from './webhooks.state.service.js'
+import {archiveRun, createRun, type CreateRunOptions, findRun, runDirFor} from './webhooks.state.service.js'
 
 const read = (...parts: string[]) => readFile(path.join(...parts), 'utf8')
 
@@ -20,13 +20,15 @@ describe('webhooks run state', () => {
   let root: string
   let jsonl: string
   let folder: string
-  let options: RunOptions
+  let options: CreateRunOptions
 
-  const optionsFor = (inputPath: string): RunOptions => ({
+  const optionsFor = (inputPath: string): CreateRunOptions => ({
+    cliVersion: '1.2.3',
     inputPath,
     profile: 'dev',
     stateDir: path.join(root, 'state'),
     webhook: 'orders',
+    webhookId: 'webhook-1',
   })
 
   beforeEach(async () => {
@@ -56,7 +58,7 @@ describe('webhooks run state', () => {
         'completed.jsonl',
         'failed.jsonl',
         'in-progress.jsonl',
-        'run.json',
+        'manifest.json',
         'state',
       ])
       expect(await read(jsonl)).toBe('{"id":1}\n\n{"id":2}\nnot json\n')
@@ -169,7 +171,7 @@ describe('webhooks run state', () => {
 
       expect(store.kind).toBe('folder')
       expect(store.source.total).toBe(2)
-      expect(await readdir(store.dir)).toEqual(['completed', 'failed', 'in-progress', 'run.json', 'state'])
+      expect(await readdir(store.dir)).toEqual(['completed', 'failed', 'in-progress', 'manifest.json', 'state'])
       expect(await readdir(path.join(store.dir, 'in-progress'))).toEqual([])
       expect(await readdir(folder)).toEqual(['a.json', 'b.json', 'notes.txt'])
     })
@@ -245,7 +247,7 @@ describe('webhooks run state', () => {
       await collect(first)
       await first.begin('line 1', 'id-1')
 
-      const second = await createRun(options, first)
+      const second = await createRun(options)
 
       expect(second.counts()).toEqual({completed: 0, failed: 0, inProgress: 0, pending: 3})
       expect((await collect(second)).map((item) => item.ref)).toEqual(['line 1', 'line 3', 'line 4'])
@@ -254,9 +256,9 @@ describe('webhooks run state', () => {
     })
 
     it('does not archive the previous run when the input is invalid', async () => {
-      const first = await createRun(options)
+      await createRun(options)
 
-      await expect(createRun({...options, inputPath: path.join(root, 'missing.jsonl')}, first)).rejects.toThrow(
+      await expect(createRun({...options, inputPath: path.join(root, 'missing.jsonl')})).rejects.toThrow(
         'Input not found',
       )
       expect(await findRun(options)).toBeDefined()
@@ -269,6 +271,206 @@ describe('webhooks run state', () => {
 
       expect(archived).toMatch(/\.archived-\d{4}-\d{2}-\d{2}T/)
       expect(await findRun(options)).toBeUndefined()
+    })
+
+    it('archives a leftover directory with no manifest, so its state files are not picked up', async () => {
+      const leftover = runDirFor(options)
+      await mkdir(path.join(leftover, 'state'), {recursive: true})
+      await writeFile(path.join(leftover, 'run.json'), '{}')
+      await writeFile(
+        path.join(leftover, 'state', 'line-1.json'),
+        JSON.stringify({beganAt: 'x', ref: 'line 1', status: 'completed', updatedAt: 'x'}),
+      )
+
+      const store = await createRun(options)
+
+      expect(store.counts()).toEqual({completed: 0, failed: 0, inProgress: 0, pending: 3})
+      expect((await collect(store)).map((item) => item.ref)).toEqual(['line 1', 'line 3', 'line 4'])
+      const siblings = await readdir(path.dirname(store.dir))
+      expect(siblings.filter((name) => name.includes('.archived-'))).toHaveLength(1)
+    })
+  })
+
+  describe('manifest and sessions', () => {
+    const settings = {matchTimeoutMinutes: 10, maxConcurrency: 5}
+    const totals = {elapsedMs: 1000, pausedMs: 0, rateLimited: 0, retried: 0, sent: 0}
+
+    it('describes the run when it is created', async () => {
+      const store = await createRun(options)
+
+      expect(JSON.parse(await read(store.dir, 'manifest.json'))).toEqual({
+        cliVersion: '1.2.3',
+        createdAt: expect.any(String),
+        history: [],
+        inputPath: jsonl,
+        kind: 'jsonl',
+        profile: 'dev',
+        sessions: 0,
+        status: 'incomplete',
+        total: 3,
+        updatedAt: expect.any(String),
+        webhook: {id: 'webhook-1', name: 'orders'},
+      })
+    })
+
+    it('counts a session and records its settings and the counts before it', async () => {
+      const store = await createRun(options)
+
+      expect(await store.startSession(settings)).toBe(1)
+
+      const {history, sessions} = JSON.parse(await read(store.dir, 'manifest.json'))
+      expect(sessions).toBe(1)
+      expect(history).toEqual([
+        {
+          before: {completed: 0, failed: 0, inProgress: 0, pending: 3},
+          number: 1,
+          settings,
+          startedAt: expect.any(String),
+        },
+      ])
+    })
+
+    it('summarises a finished session and marks the run complete when nothing is left', async () => {
+      const store = await createRun(options)
+      await collect(store)
+      await store.startSession(settings)
+      await store.begin('line 1', 'id-1')
+      await store.complete('line 1')
+      await store.begin('line 3', 'id-3')
+      await store.complete('line 3')
+      await store.fail('line 4', {message: 'Invalid JSON'})
+
+      await store.finishSession({...totals, sent: 2})
+
+      const manifest = JSON.parse(await read(store.dir, 'manifest.json'))
+      expect(manifest.status).toBe('complete')
+      expect(manifest.completedAt).toEqual(expect.any(String))
+      expect(manifest.history[0]).toMatchObject({
+        after: {completed: 2, failed: 1, inProgress: 0, pending: 0},
+        endedAt: expect.any(String),
+        triggered: {completed: 2, elapsedMs: 1000, failed: 1, inProgress: 0, sent: 2},
+      })
+    })
+
+    it('leaves the run incomplete while items are still in progress', async () => {
+      const store = await createRun(options)
+      await collect(store)
+      await store.startSession(settings)
+      await store.begin('line 1', 'id-1')
+      await store.fail('line 3', {message: 'bad'})
+      await store.fail('line 4', {message: 'bad'})
+
+      await store.finishSession(totals)
+
+      const manifest = JSON.parse(await read(store.dir, 'manifest.json'))
+      expect(manifest.status).toBe('incomplete')
+      expect(manifest.completedAt).toBeUndefined()
+    })
+
+    it('does not count a session when there is nothing pending or in progress', async () => {
+      const store = await createRun(options)
+      await collect(store)
+      await store.startSession(settings)
+      await store.begin('line 1', 'id-1')
+      await store.complete('line 1')
+      await store.fail('line 3', {message: 'bad'})
+      await store.fail('line 4', {message: 'bad'})
+      await store.finishSession(totals)
+
+      const resumed = await findRun(options)
+
+      expect(await resumed?.startSession(settings)).toBeUndefined()
+      await resumed?.finishSession(totals)
+      const manifest = JSON.parse(await read(store.dir, 'manifest.json'))
+      expect(manifest.sessions).toBe(1)
+      expect(manifest.history).toHaveLength(1)
+    })
+
+    it('leaves a session that never finished without an end time, and numbers the next one after it', async () => {
+      const first = await createRun(options)
+      await collect(first)
+      await first.startSession(settings)
+      await first.begin('line 1', 'id-1')
+
+      const resumed = await findRun(options)
+      expect(await resumed?.startSession(settings)).toBe(2)
+
+      const {history, sessions} = JSON.parse(await read(first.dir, 'manifest.json'))
+      expect(sessions).toBe(2)
+      expect(history[0].endedAt).toBeUndefined()
+      expect(history[1].before).toEqual({completed: 0, failed: 0, inProgress: 1, pending: 2})
+    })
+
+    it('reopens a completed run as incomplete when new items are added to the input', async () => {
+      const first = await createRun(options)
+      await collect(first)
+      await first.startSession(settings)
+      await first.begin('line 1', 'id-1')
+      await first.complete('line 1')
+      await first.fail('line 3', {message: 'bad'})
+      await first.fail('line 4', {message: 'bad'})
+      await first.finishSession(totals)
+      await writeFile(jsonl, '{"id":1}\n\n{"id":2}\nnot json\n{"id":5}\n')
+
+      const resumed = await findRun(options)
+
+      expect(await resumed?.startSession(settings)).toBe(2)
+      const manifest = JSON.parse(await read(first.dir, 'manifest.json'))
+      expect(manifest).toMatchObject({sessions: 2, status: 'incomplete', total: 4})
+      expect(manifest.completedAt).toBeUndefined()
+    })
+
+    it('keeps an item with the session that started it, even when it settles in a later session', async () => {
+      const first = await createRun(options)
+      await collect(first)
+      await first.startSession(settings)
+      await first.begin('line 1', 'id-1')
+      await first.begin('line 3', 'id-3')
+      await first.finishSession(totals)
+
+      const second = await findRun(options)
+      await second?.startSession(settings)
+      await collect(second!)
+      await second?.begin('line 4', 'id-4')
+      await second?.complete('line 1')
+      await second?.fail('line 3', {message: 'run failed'})
+
+      expect(second?.getState('line 1')?.session).toBe(1)
+      expect(second?.getState('line 4')?.session).toBe(2)
+      expect(second?.sessionCounts()).toEqual({
+        earlier: {completed: 1, failed: 1, inProgress: 0},
+        thisRun: {completed: 0, failed: 0, inProgress: 1},
+      })
+    })
+
+    it('counts everything as earlier when the session had nothing to do', async () => {
+      const first = await createRun(options)
+      await collect(first)
+      await first.startSession(settings)
+      await first.begin('line 1', 'id-1')
+      await first.complete('line 1')
+      await first.fail('line 3', {message: 'bad'})
+      await first.fail('line 4', {message: 'bad'})
+      await first.finishSession(totals)
+
+      const resumed = await findRun(options)
+      await resumed?.startSession(settings)
+
+      expect(resumed?.sessionCounts()).toEqual({
+        earlier: {completed: 1, failed: 2, inProgress: 0},
+        thisRun: {completed: 0, failed: 0, inProgress: 0},
+      })
+    })
+
+    it('attributes an item that fails validation before it is sent to the session that read it', async () => {
+      const store = await createRun(options)
+      await collect(store)
+      await store.startSession(settings)
+
+      await store.fail('line 4', {message: 'Invalid JSON'})
+
+      expect(store.getState('line 4')?.session).toBe(1)
+      expect(store.sessionCounts().thisRun.failed).toBe(1)
     })
   })
 })

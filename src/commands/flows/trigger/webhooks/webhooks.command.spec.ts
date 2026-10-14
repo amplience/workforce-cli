@@ -131,7 +131,8 @@ describe('flows trigger webhooks', () => {
 
     expect(error).toBeUndefined()
     expect(bodies.map((body) => JSON.parse(body).id)).toEqual([1, 2])
-    expect(stdout).toContain('Succeeded')
+    expect(stdout).toContain('Triggered')
+    expect(stdout).toContain('Completed')
     expect(stdout).toContain('Failed')
   })
 
@@ -142,7 +143,7 @@ describe('flows trigger webhooks', () => {
       FlowsTriggerWebhooks.run(['--name', 'orders', '--payloads', file]),
     )
 
-    expect(stdout).toContain('Summary')
+    expect(stdout).toContain('This run')
     expect(error?.message).toBe('1 of 2 payloads failed')
   })
 
@@ -271,6 +272,58 @@ describe('flows trigger webhooks', () => {
 
       expect(error).toBeUndefined()
       expect(bodies.map((body) => JSON.parse(body).id)).toEqual([2])
+    })
+
+    it('records the run in manifest.json, counting each session that had work to do', async () => {
+      mockFetch(rawWebhook(), () => 202)
+      await run()
+      const [runDir] = await runDirs(stateDir)
+      const manifestPath = path.join(runDir, 'manifest.json')
+
+      const first = JSON.parse(await readFile(manifestPath, 'utf8'))
+      expect(first).toMatchObject({
+        inputPath: file,
+        kind: 'jsonl',
+        profile: 'dev',
+        sessions: 1,
+        status: 'complete',
+        total: 2,
+        webhook: {id: 'webhook-1', name: 'orders'},
+      })
+      expect(first.history).toHaveLength(1)
+      expect(first.history[0]).toMatchObject({
+        settings: {matchTimeoutMinutes: 10, maxConcurrency: 10},
+        triggered: {completed: 2, failed: 0, inProgress: 0, sent: 2},
+      })
+
+      await run()
+
+      const second = JSON.parse(await readFile(manifestPath, 'utf8'))
+      expect(second.sessions).toBe(1)
+      expect(second.history).toHaveLength(1)
+    })
+
+    it('reports what this command did separately from what earlier commands did', async () => {
+      const bodies = mockFetch(rawWebhook(), () => 202)
+      const first = await run()
+      expect(first.stdout).toContain('This run')
+      expect(first.stdout).not.toContain('Earlier runs')
+      expect(first.stdout).not.toContain('Session')
+
+      const [runDir] = await runDirs(stateDir)
+      // Simulate an interruption after the first item.
+      await rm(path.join(runDir, 'state', 'line-2.json'))
+      bodies.length = 0
+
+      const second = await run()
+
+      expect(bodies.map((body) => JSON.parse(body).id)).toEqual([2])
+      expect(second.stdout).toContain('Session')
+      expect(second.stdout).toContain('Earlier runs')
+      const [thisRun, earlier] = second.stdout.split('Earlier runs')
+      expect(thisRun).toMatch(/Triggered\s+│ 1\s/)
+      expect(thisRun).toMatch(/Completed\s+│ 1\s/)
+      expect(earlier).toMatch(/Completed\s+│ 1\s/)
     })
 
     it('asks whether to continue when there is a terminal, and resumes if the answer is yes', async () => {
