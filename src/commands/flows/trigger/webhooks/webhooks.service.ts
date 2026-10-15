@@ -4,6 +4,7 @@ import type {Profile} from '../../../../lib/credentials.js'
 import type {PayloadSource} from '../../../../lib/payload-source.js'
 import type {RateLimiter} from '../../../../lib/rate-limiter.js'
 import type {WebhookListenerSecurity} from '../../../../types/webhooks.js'
+import type {RunOutputs} from './webhooks.output.service.js'
 import type {RunStore} from './webhooks.state.service.js'
 import type {RunTracker, RunUpdate} from './webhooks.tracker.service.js'
 
@@ -44,6 +45,10 @@ export type TriggerFailure = {
 export type TriggerSummary = {
   elapsedMs: number
   failed: number
+  /** Output records written for runs that completed during this session. */
+  outputsCollected: number
+  /** Completed runs with no output to collect, including those whose events could not be read. */
+  outputsMissing: number
   pausedMs: number
   rateLimited: number
   retried: number
@@ -75,11 +80,15 @@ export type TriggerOptions = {
   onHourlyLimit?: (waitMs: number) => void
   /** Called when a sent webhook is first matched to the flow run it started. */
   onMatched?: (ref: string, runId: string) => void
+  /** Called when the output of completed runs could not be read. The runs still complete. */
+  onOutputError?: (message: string) => void
   onProgress?: (summary: TriggerSummary) => void
   onRateLimited?: (waitMs: number) => void
   /** Called once the hub has accepted a payload, or, in a dry run, for each payload that would be sent. */
   onSent?: (ref: string) => void
   onWaitingForRuns?: (status: {active: number}) => void
+  /** Collects the output of each run that completes, before its item is marked completed. Not used in a dry run. */
+  outputs?: RunOutputs
   random?: () => number
   rateLimitBaseMs?: number
   rateLimitMaxMs?: number
@@ -182,7 +191,7 @@ export async function triggerPayloads(
   const startedAt = now()
   const {state} = options
   const tracker = options.concurrency?.tracker
-  const counts = {...startingCounts(state), pausedMs: 0, rateLimited: 0, retried: 0, sent: 0}
+  const counts = {...startingCounts(state), outputsCollected: 0, outputsMissing: 0, pausedMs: 0, rateLimited: 0, retried: 0, sent: 0}
   const summary = (): TriggerSummary => ({...counts, elapsedMs: now() - startedAt})
 
   // Consecutive 429s drive the backoff; any accepted request resets it.
@@ -221,7 +230,33 @@ export async function triggerPayloads(
     options.onFailure?.(failure)
   }
 
+  /** Written before the items complete, so a crash in between collects again on resume rather than losing output. */
+  const collectOutputs = async (updates: RunUpdate[]): Promise<void> => {
+    if (options.outputs === undefined || options.dryRun) {
+      return
+    }
+
+    const runs = updates.flatMap(({ref, runId, status}) => {
+      const correlationId = state?.getState(ref)?.correlationId
+      return status === 'COMPLETE' && correlationId !== undefined ? [{correlationId, ref, runId}] : []
+    })
+
+    if (runs.length === 0) {
+      return
+    }
+
+    const result = await options.outputs.collect(runs)
+    counts.outputsCollected += result.collected
+    counts.outputsMissing += result.missing
+
+    if (result.error !== undefined) {
+      options.onOutputError?.(result.error)
+    }
+  }
+
   const applyRunUpdates = async (updates: RunUpdate[]): Promise<void> => {
+    await collectOutputs(updates)
+
     for (const {ref, runId, status} of updates) {
       const patch = {runId, runStatus: status}
 

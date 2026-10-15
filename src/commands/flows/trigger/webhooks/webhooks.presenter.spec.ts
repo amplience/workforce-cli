@@ -7,6 +7,8 @@ import {renderSummary} from './webhooks.presenter.js'
 const summary: TriggerSummary = {
   elapsedMs: 125_000,
   failed: 3,
+  outputsCollected: 5,
+  outputsMissing: 1,
   pausedMs: 30_000,
   rateLimited: 1,
   retried: 2,
@@ -88,6 +90,42 @@ describe('renderSummary', () => {
         ├───────────────┼───┤
         │ Still running │ 1 │
         └───────────────┴───┘"
+    `)
+  })
+
+  it('shows how much output was collected when collecting', () => {
+    expect(
+      renderSummary({
+        collecting: true,
+        earlier: {completed: 0, failed: 0, inProgress: 0},
+        summary,
+        thisRun: {completed: 3, failed: 1, inProgress: 0},
+      }),
+    ).toMatchInlineSnapshot(`
+      "
+        ┌─────────────────────┬───────┐
+        │      This run       │       │
+        ├─────────────────────┼───────┤
+        │ Triggered           │ 4     │
+        ├─────────────────────┼───────┤
+        │ Completed           │ 3     │
+        ├─────────────────────┼───────┤
+        │ Failed              │ 1     │
+        ├─────────────────────┼───────┤
+        │ Still running       │ 0     │
+        ├─────────────────────┼───────┤
+        │ Outputs collected   │ 5     │
+        ├─────────────────────┼───────┤
+        │ Runs without output │ 1     │
+        ├─────────────────────┼───────┤
+        │ Retried             │ 2     │
+        ├─────────────────────┼───────┤
+        │ Rate limited (429)  │ 1     │
+        ├─────────────────────┼───────┤
+        │ Time paused         │ 30s   │
+        ├─────────────────────┼───────┤
+        │ Elapsed             │ 2m 5s │
+        └─────────────────────┴───────┘"
     `)
   })
 

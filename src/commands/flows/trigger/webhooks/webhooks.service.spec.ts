@@ -6,6 +6,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import type {PayloadItem, PayloadSource} from '../../../../lib/payload-source.js'
 import type {WebhookListener} from '../../../../types/webhooks.js'
+import type {CompletedRun, RunOutputs} from './webhooks.output.service.js'
 import type {CreateRunOptions} from './webhooks.state.service.js'
 import type {RunTracker, RunUpdate} from './webhooks.tracker.service.js'
 
@@ -157,6 +158,8 @@ async function interruptedRun(runOptions: CreateRunOptions) {
 
   return first
 }
+
+const collecting = (collect: RunOutputs['collect']): RunOutputs => ({collect, path: ''})
 
 describe('webhooks service', () => {
   describe('resolveWebhookTarget', () => {
@@ -803,6 +806,100 @@ describe('webhooks service', () => {
         await triggerPayloads(target, twoPayloads(), {...options, onSent})
 
         expect(onSent.mock.calls).toEqual([['line 1']])
+      })
+
+      describe('output collection', () => {
+        it('collects the output of runs that complete, before their items are moved to completed', async () => {
+          const {options} = arrange([])
+          const store = await createRun(runOptions)
+          const tracker = scriptedTracker([
+            {ref: 'line 1', runId: 'run-1', status: 'COMPLETE'},
+            {ref: 'line 2', runId: 'run-2', status: 'RUNNING'},
+          ], [{ref: 'line 2', runId: 'run-2', status: 'COMPLETE'}])
+          const statusWhenCollected: Array<string | undefined> = []
+          const collect = vi.fn(async (runs: CompletedRun[]) => {
+            for (const {ref} of runs) statusWhenCollected.push(store.getState(ref)?.status)
+            return {collected: runs.length, missing: 0}
+          })
+
+          const summary = await triggerPayloads(target, store.source, {
+            ...options,
+            concurrency: concurrencyFor(tracker),
+            outputs: collecting(collect),
+            state: store,
+          })
+
+          expect(collect.mock.calls.map(([runs]) => runs.map(({ref, runId}) => ({ref, runId})))).toEqual([
+            [{ref: 'line 1', runId: 'run-1'}],
+            [{ref: 'line 2', runId: 'run-2'}],
+          ])
+          expect(collect.mock.calls[0][0][0].correlationId).toBe(store.getState('line 1')?.correlationId)
+          expect(statusWhenCollected).toEqual(['in-progress', 'in-progress'])
+          expect(summary).toMatchObject({outputsCollected: 2, outputsMissing: 0})
+          expect(store.counts()).toMatchObject({completed: 2})
+        })
+
+        it('does not collect from runs that did not complete', async () => {
+          const {options} = arrange([])
+          const store = await createRun(runOptions)
+          const tracker = scriptedTracker([
+            {ref: 'line 1', runId: 'run-1', status: 'FAILED'},
+            {ref: 'line 2', runId: 'run-2', status: 'COMPLETE'},
+          ])
+          const collect = vi.fn(async (runs: CompletedRun[]) => ({collected: runs.length, missing: 0}))
+
+          await triggerPayloads(target, store.source, {
+            ...options,
+            concurrency: concurrencyFor(tracker),
+            outputs: collecting(collect),
+            state: store,
+          })
+
+          expect(collect.mock.calls.map(([runs]) => runs.map(({ref}) => ref))).toEqual([['line 2']])
+        })
+
+        it('counts runs without output and reports a read error, and still completes the items', async () => {
+          const {options} = arrange([])
+          const store = await createRun(runOptions)
+          const tracker = scriptedTracker([
+            {ref: 'line 1', runId: 'run-1', status: 'COMPLETE'},
+            {ref: 'line 2', runId: 'run-2', status: 'COMPLETE'},
+          ])
+          const onOutputError = vi.fn()
+
+          const summary = await triggerPayloads(target, store.source, {
+            ...options,
+            concurrency: concurrencyFor(tracker),
+            onOutputError,
+            outputs: collecting(async () => ({collected: 0, error: 'boom', missing: 2})),
+            state: store,
+          })
+
+          expect(onOutputError).toHaveBeenCalledWith('boom')
+          expect(summary).toMatchObject({failed: 0, outputsCollected: 0, outputsMissing: 2})
+          expect(store.counts()).toMatchObject({completed: 2, failed: 0})
+        })
+
+        it('collects nothing in a dry run', async () => {
+          const {options} = arrange([])
+          const first = await createRun(runOptions)
+          await first.source.items().next()
+          await first.begin('line 1', 'id-1')
+          await first.update('line 1', {sentAt: new Date().toISOString()})
+          const resumed = await findRun(runOptions, {readOnly: true})
+          const tracker = scriptedTracker([{ref: 'line 1', runId: 'run-1', status: 'COMPLETE'}])
+          const collect = vi.fn(async () => ({collected: 1, missing: 0}))
+
+          await triggerPayloads(target, resumed!.source, {
+            ...options,
+            concurrency: concurrencyFor(tracker),
+            dryRun: true,
+            outputs: collecting(collect),
+            state: resumed,
+          })
+
+          expect(collect).not.toHaveBeenCalled()
+        })
       })
 
       describe('dry run', () => {
