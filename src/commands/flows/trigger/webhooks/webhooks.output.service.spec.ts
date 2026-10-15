@@ -61,12 +61,6 @@ describe('extractOutputs', () => {
     ])
   })
 
-  it('keeps CSV content as text', () => {
-    const csv = [{data: {content: 'a,b\n1,2', contentType: 'text/csv; charset=utf-8'}, port: 'out'}]
-
-    expect(extractOutputs([result(1, NAME, csv)], [NAME])).toEqual([{data: 'a,b\n1,2', name: NAME}])
-  })
-
   it('keeps JSON content that does not parse as text', () => {
     const out = [{data: {content: 'not json', contentType: 'application/json'}, port: 'out'}]
 
@@ -75,6 +69,7 @@ describe('extractOutputs', () => {
 
   it('drops other content types, other ports and content that is not text', () => {
     const out = [
+      {data: {content: 'a,b\n1,2', contentType: 'text/csv'}, port: 'out'},
       {data: {content: 'plain', contentType: 'text/plain'}, port: 'out'},
       {data: {content: JSON.stringify(1), contentType: 'application/json'}, port: 'cards'},
       {data: {content: {a: 1}, contentType: 'application/json'}, port: 'out'},

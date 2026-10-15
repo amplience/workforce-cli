@@ -62,20 +62,12 @@ function inputName(inMessages: string | undefined): string | undefined {
 }
 
 function outputData(content: string, contentType: string): undefined | {data: unknown} {
-  if (contentType.includes('application/json')) {
-    return {data: parseJson(content) ?? content}
-  }
-
-  if (contentType.includes('csv')) {
-    return {data: content}
-  }
-
-  return undefined
+  return contentType.includes('application/json') ? {data: parseJson(content) ?? content} : undefined
 }
 
 /**
- * For each name, the data the last result event whose input is named so sent to its `out` port. Only JSON and CSV
- * content is collected, and a name with no such event yields nothing.
+ * For each name, the data the last result event whose input is named so sent to its `out` port. Only JSON content
+ * is collected, and a name with no such event yields nothing.
  */
 export function extractOutputs(events: FlowRunEvent[], names: readonly string[]): Array<{data: unknown; name: string}> {
   const outputs: Array<{data: unknown; name: string}> = []

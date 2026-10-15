@@ -27,7 +27,7 @@ export default class FlowsTriggerWebhooks extends BaseCommandWithProfile<typeof 
   static flags = {
     'collect-output': Flags.string({
       description:
-        'Collect the output of completed runs: the last of the final 5 events of a run whose input is named this (inMessages.in.name, the name set on the flow action) is collected, if its output is JSON or CSV. The output is written to the run directory in the shape of the input: a .jsonl file gives output.jsonl, a folder of .json files gives an output folder with a file of the same name for each. Can be passed more than once.',
+        'Collect the output of completed runs: the last of the final 5 events of a run whose input is named this (inMessages.in.name, the name set on the flow action) is collected, if its output is JSON. The output is written to the run directory in the shape of the input: a .jsonl file gives output.jsonl, a folder of .json files gives an output folder with a file of the same name for each. Can be passed more than once.',
       multiple: true,
     }),
     'dry-run': Flags.boolean({
