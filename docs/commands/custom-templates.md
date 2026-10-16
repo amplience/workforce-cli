@@ -95,8 +95,8 @@ GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  Export all custom templates on the hub assigned to the default profile. Pass --with-dependencies to also
-  export the AI models each template depends on. See docs/paradigms/import-export.md for details.
+  Export all custom templates on the hub assigned to the default profile. Pass --with-dependencies to also export the AI
+  models each template depends on. See docs/paradigms/import-export.md for details.
 
 EXAMPLES
   $ workforce custom-templates export
@@ -139,7 +139,7 @@ _See code: [src/commands/custom-templates/get/index.ts](https://github.com/ampli
 
 ## `workforce custom-templates import`
 
-Import custom templates from a .json or .jsonl file into the hub assigned to the default profile. AI model dependencies are resolved by label against the target hub; pass --with-dependencies to also create or update them from --dependencies-dir. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.
+Import custom templates from a .json or .jsonl file into the hub assigned to the default profile. AI model dependencies are resolved by their global id against the target hub; pass --with-dependencies to also create or update them from --dependencies-dir. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.
 
 ```
 USAGE
@@ -173,8 +173,8 @@ GLOBAL FLAGS
 
 DESCRIPTION
   Import custom templates from a .json or .jsonl file into the hub assigned to the default profile. AI model
-  dependencies are resolved by label against the target hub; pass --with-dependencies to also create or update them
-  from --dependencies-dir. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.
+  dependencies are resolved by their global id against the target hub; pass --with-dependencies to also create or update
+  them from --dependencies-dir. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.
 
 EXAMPLES
   $ workforce custom-templates import --file ./templates.jsonl --dependencies-dir ./deps
