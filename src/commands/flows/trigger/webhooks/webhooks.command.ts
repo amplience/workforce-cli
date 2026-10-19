@@ -103,7 +103,6 @@ export default class FlowsTriggerWebhooks extends BaseCommandWithProfile<typeof 
         succeeded: run.counts().completed + run.counts().inProgress,
       },
       log,
-      maxRows: this.flags['max-concurrency'],
       total: source.total,
     })
     const concurrency = {

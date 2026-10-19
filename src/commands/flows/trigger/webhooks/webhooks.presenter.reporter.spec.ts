@@ -19,10 +19,10 @@ vi.mock('../../../../lib/progress.js', () => ({
   },
 }))
 
-function arrange(maxRows = 10) {
+function arrange() {
   shown.details = []
   const log = ImportReporter.open({header: 'test', logFile: undefined, mode: 'live', stderr() {}})
-  return createTriggerReporter({dryRun: false, log, maxRows, total: 3})
+  return createTriggerReporter({dryRun: false, log, total: 3})
 }
 
 function lastRows(): string[] {
@@ -74,14 +74,14 @@ describe('createTriggerReporter active runs', () => {
     expect(lastRows()).toEqual([])
   })
 
-  it('shows no more rows than the limit', () => {
-    const reporter = arrange(2)
+  it('lists every run that is in progress', () => {
+    const reporter = arrange()
     for (const id of ['run-1', 'run-2', 'run-3']) {
       reporter.onMatched(id, id, 'RUNNING')
       reporter.onRunStatus({finished: false, runId: id, status: 'RUNNING'})
     }
 
-    expect(lastRows()).toEqual(['Run run-1 in progress', 'Run run-2 in progress'])
+    expect(lastRows()).toEqual(['Run run-1 in progress', 'Run run-2 in progress', 'Run run-3 in progress'])
   })
 
   it('clears the list when it stops', () => {

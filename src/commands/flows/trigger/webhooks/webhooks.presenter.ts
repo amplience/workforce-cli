@@ -130,8 +130,6 @@ export type TriggerReporterOptions = {
   initial?: Pick<TriggerSummary, 'failed' | 'succeeded'>
   /** Where failures and notable events are also written; it also adds the dry run prefix to what it writes. */
   log: ImportReporter
-  /** The most runs the live list shows, which is the number that can be active at once. */
-  maxRows: number
   total: number
 }
 
@@ -140,7 +138,7 @@ export type TriggerReporterOptions = {
  * happens to a payload, and every pause, is also written to the log file when there is one. The log never
  * includes payloads, headers or secrets.
  */
-export function createTriggerReporter({dryRun, initial, log, maxRows, total}: TriggerReporterOptions): TriggerReporter {
+export function createTriggerReporter({dryRun, initial, log, total}: TriggerReporterOptions): TriggerReporter {
   const statusText = (summary: Pick<TriggerSummary, 'failed' | 'succeeded'>): string =>
     `${dryRun ? 'Previewing webhook trigger' : 'Triggering webhooks'}: ${summary.succeeded + summary.failed}/${total} (${summary.succeeded} ${dryRun ? 'would be sent' : 'succeeded'}, ${summary.failed} failed)`
 
@@ -163,7 +161,7 @@ export function createTriggerReporter({dryRun, initial, log, maxRows, total}: Tr
 
   spinner.setDetails((frame) => [
     ...pollRow(frame),
-    ...[...activeRuns].slice(0, maxRows).map((runId) => `Run ${runId} in progress`),
+    ...[...activeRuns].map((runId) => `Run ${runId} in progress`),
   ])
 
   return {
