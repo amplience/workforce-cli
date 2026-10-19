@@ -468,6 +468,20 @@ describe('webhooks service', () => {
         expect(sleeps).toEqual([5000])
       })
 
+      it('reports the wait before each poll for runs, then that polling has stopped', async () => {
+        const {options} = arrange([])
+        const {tracker} = arrangeTracker()
+        const onPollScheduled = vi.fn()
+
+        await triggerPayloads(target, twoPayloads(), {
+          ...options,
+          concurrency: {limit: 1, matchTimeoutMs: 600_000, tracker},
+          onPollScheduled,
+        })
+
+        expect(onPollScheduled.mock.calls).toEqual([[], [5000], []])
+      })
+
       it('does not wait while below the limit', async () => {
         const {fetchMock, options, sleeps} = arrange([])
         const {tracker} = arrangeTracker()

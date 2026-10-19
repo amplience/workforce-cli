@@ -82,6 +82,8 @@ export type TriggerOptions = {
   onMatched?: (ref: string, runId: string, status: string) => void
   /** Called when the output of completed runs could not be read. The runs still complete. */
   onOutputError?: (message: string) => void
+  /** Called with the wait before the next poll for runs starts, and with no wait once polling stops. */
+  onPollScheduled?: (delayMs?: number) => void
   onProgress?: (summary: TriggerSummary) => void
   onRateLimited?: (waitMs: number) => void
   /** Called for every update of a run this command is tracking, after `onMatched` when it is the first. */
@@ -317,11 +319,14 @@ export async function triggerPayloads(
     const waitStartedAt = now()
 
     while (concurrency.tracker.activeCount() >= threshold) {
+      options.onPollScheduled?.(pollIntervalMs)
       // eslint-disable-next-line no-await-in-loop
       await sleep(pollIntervalMs)
       // eslint-disable-next-line no-await-in-loop
       await pollRuns()
     }
+
+    options.onPollScheduled?.()
 
     if (countAsPaused) {
       counts.pausedMs += now() - waitStartedAt

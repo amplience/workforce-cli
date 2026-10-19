@@ -42,6 +42,22 @@ describe('Spinner', () => {
       spinner.stop()
     })
 
+    it('calls a function for the rows on every redraw', () => {
+      vi.useFakeTimers()
+      setTTY(true)
+      const writeSpy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
+      const spinner = new Spinner('Working').start()
+      let ticks = 0
+      spinner.setDetails((frame) => [`${frame} tick ${++ticks}`])
+
+      vi.advanceTimersByTime(160)
+
+      const [spinnerLine, row] = (writes(writeSpy).at(-1) as string).split('\n')
+      const frame = spinnerLine.split(`${ESC}[K`)[1].split(' ')[0]
+      expect(row).toBe(`\r${ESC}[K${frame} tick 2`)
+      spinner.stop()
+    })
+
     it('clears the rows that are no longer shown', () => {
       vi.useFakeTimers()
       setTTY(true)

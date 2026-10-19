@@ -116,6 +116,7 @@ export type TriggerReporter = {
   onHourlyLimit: (waitMs: number) => void
   onMatched: (ref: string, runId: string, status: string) => void
   onOutputError: (message: string) => void
+  onPollScheduled: (delayMs?: number) => void
   onProgress: (summary: TriggerSummary) => void
   onRateLimited: (waitMs: number) => void
   onRunStatus: (update: {finished: boolean; runId: string; status: string}) => void
@@ -141,18 +142,29 @@ export type TriggerReporterOptions = {
  */
 export function createTriggerReporter({dryRun, initial, log, maxRows, total}: TriggerReporterOptions): TriggerReporter {
   const statusText = (summary: Pick<TriggerSummary, 'failed' | 'succeeded'>): string =>
-    `${dryRun ? 'Previewing webhook trigger' : 'Triggering webhook'}: ${summary.succeeded + summary.failed}/${total} (${summary.succeeded} ${dryRun ? 'would be sent' : 'succeeded'}, ${summary.failed} failed)`
+    `${dryRun ? 'Previewing webhook trigger' : 'Triggering webhooks'}: ${summary.succeeded + summary.failed}/${total} (${summary.succeeded} ${dryRun ? 'would be sent' : 'succeeded'}, ${summary.failed} failed)`
 
   const spinner = new Spinner(statusText(initial ?? {failed: 0, succeeded: 0})).start()
   log.attachSpinner(spinner)
 
   // Only runs matched by this command are listed, so a status update for any other run is ignored.
-  const activeRuns = new Map<string, string>()
-  const showActiveRuns = (): void => {
-    spinner.setDetails(
-      [...activeRuns].slice(0, maxRows).map(([runId, status]) => `Run ${runId} matched - ${status}`),
-    )
+  const activeRuns = new Set<string>()
+  let nextPollAt: number | undefined
+  let pollingRuns = false
+
+  const pollRow = (frame: string): string[] => {
+    if (!pollingRuns) {
+      return []
+    }
+
+    const secondsLeft = Math.ceil(((nextPollAt ?? 0) - Date.now()) / 1000)
+    return [`${frame} ${secondsLeft > 0 ? `Checking for runs in ${secondsLeft}s` : 'Checking for runs...'}`]
   }
+
+  spinner.setDetails((frame) => [
+    ...pollRow(frame),
+    ...[...activeRuns].slice(0, maxRows).map((runId) => `Run ${runId} in progress`),
+  ])
 
   return {
     onFailure(failure) {
@@ -168,12 +180,16 @@ export function createTriggerReporter({dryRun, initial, log, maxRows, total}: Tr
           `Hourly limit for this webhook reached, resuming at ${resumesAt} (in ${formatDuration(secondsLeft * 1000)})...`,
       )
     },
-    onMatched(ref, runId, status) {
+    onMatched(ref, runId) {
       log.toLog([`Matched ${ref} to run ${runId}`])
-      activeRuns.set(runId, status)
+      activeRuns.add(runId)
     },
     onOutputError(message) {
       log.outcome({failed: false, lines: [log.format(`Could not read the output of some completed runs: ${message}`)], spinner})
+    },
+    onPollScheduled(delayMs) {
+      pollingRuns = delayMs !== undefined
+      nextPollAt = delayMs === undefined ? undefined : Date.now() + delayMs
     },
     onProgress(summary) {
       spinner.update(statusText(summary))
@@ -182,24 +198,17 @@ export function createTriggerReporter({dryRun, initial, log, maxRows, total}: Tr
       log.toLog([`Rate limited by the webhook (HTTP 429), waiting ${formatDuration(waitMs)} before trying again`])
       spinner.countdown(waitMs, (secondsLeft) => `Rate limited by the webhook, resuming in ${secondsLeft}s...`)
     },
-    onRunStatus({finished, runId, status}) {
-      if (!activeRuns.has(runId)) {
-        return
-      }
-
+    onRunStatus({finished, runId}) {
       if (finished) {
         activeRuns.delete(runId)
-      } else {
-        activeRuns.set(runId, status)
       }
-
-      showActiveRuns()
     },
     onSent(ref) {
       log.toLog([dryRun ? `Would trigger ${ref}` : `Triggered ${ref}`])
     },
     stop() {
       activeRuns.clear()
+      pollingRuns = false
       spinner.setDetails([])
       log.attachSpinner()
       spinner.stop()

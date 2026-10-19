@@ -17,7 +17,7 @@ const MIN_COUNTDOWN_MS = 1000
 export class Spinner {
   private countdownBaseMessage?: string
   private countdownTimer?: NodeJS.Timeout
-  private details: string[] = []
+  private details: ((frame: string) => string[]) | string[] = []
   private drawnDetails = 0
   private frameIndex = 0
   private message: string
@@ -96,9 +96,10 @@ export class Spinner {
 
   /**
    * Show rows under the spinner line, replacing any shown before. Only drawn on a TTY, where they can be
-   * redrawn in place; elsewhere there is no way to take a row back, so nothing is written.
+   * redrawn in place; elsewhere there is no way to take a row back, so nothing is written. A function is called
+   * on every redraw with the current spinner frame, for rows that change with time or spin alongside it.
    */
-  setDetails(lines: string[]): void {
+  setDetails(lines: ((frame: string) => string[]) | string[]): void {
     this.details = lines
   }
 
@@ -167,7 +168,8 @@ export class Spinner {
     const frame = FRAMES[this.frameIndex % FRAMES.length]
     this.frameIndex++
     const width = process.stderr.columns
-    const rows = this.details.map((row) => (width ? row.slice(0, width - 1) : row))
+    const lines = typeof this.details === 'function' ? this.details(frame) : this.details
+    const rows = lines.map((row) => (width ? row.slice(0, width - 1) : row))
     const up = this.drawnDetails > 0 ? `\u001B[${this.drawnDetails}A` : ''
     const frameLines = [`${frame} ${this.message}`, ...rows].map((line) => `\r\u001B[K${line}`).join('\n')
     // Rows left over from a longer block sit below the cursor once the last row has been written.
