@@ -180,7 +180,7 @@ describe('flows trigger webhooks', () => {
       expect(await readFile(path.join(runDir, 'failed.jsonl'), 'utf8')).toBe('{"id":2}\n')
       expect(await readFile(path.join(runDir, 'in-progress.jsonl'), 'utf8')).toBe('')
       expect(await readFile(file, 'utf8')).toBe('{"id":1}\n{"id":2}\n')
-      expect(stdout).toContain(`State: ${runDir}`)
+      expect(stdout).toContain(`State folder: ${runDir}`)
     })
 
     it('keeps state in folders when the payloads are a folder of json files', async () => {

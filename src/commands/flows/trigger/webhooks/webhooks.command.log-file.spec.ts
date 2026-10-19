@@ -76,7 +76,7 @@ describe('flows trigger webhooks', () => {
         '[INFO]  Triggered 1, completed 1, failed 1, still running 0',
         expect.stringMatching(/^\[INFO\] {2}Retried 0, rate limited \(429\) 0, paused 0s, elapsed \d+s$/),
       ])
-      expect(stdout).toContain(`Log: ${logFile}`)
+      expect(stdout).toContain(`Log file: ${logFile}`)
     })
 
     it('does not mention a log when no log f.file is given', async () => {

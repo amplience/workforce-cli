@@ -149,7 +149,7 @@ export default class FlowsTriggerWebhooks extends BaseCommandWithProfile<typeof 
     this.log(renderSummary({collecting, dryRun, ...run.sessionCounts(), session, summary}))
 
     if (!dryRun) {
-      this.log(`State: ${run.dir}`)
+      this.log(`State folder: ${run.dir}`)
     }
 
     if (outputs !== undefined) {
@@ -157,7 +157,7 @@ export default class FlowsTriggerWebhooks extends BaseCommandWithProfile<typeof 
     }
 
     if (this.flags['log-file'] !== undefined) {
-      this.log(`Log: ${this.flags['log-file']}`)
+      this.log(`Log file: ${this.flags['log-file']}`)
     }
 
     if (summary.failed > 0) {

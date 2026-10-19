@@ -44,7 +44,6 @@ export function renderSummary({collecting, dryRun, earlier, session, summary, th
         ] as Array<[string, string]>)
       : []),
     ['Retried', String(summary.retried)],
-    ['Rate limited (429)', String(summary.rateLimited)],
     ['Time paused', formatDuration(summary.pausedMs)],
     ['Elapsed', formatDuration(summary.elapsedMs)],
   ]
