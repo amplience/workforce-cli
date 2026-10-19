@@ -34,15 +34,18 @@ describe('createTriggerReporter active runs', () => {
     vi.useRealTimers()
   })
 
-  it('lists a run that is matched while it is in progress, and keeps it while its status changes', () => {
+  it('lists a run with its status, and updates the row as the status changes', () => {
     const reporter = arrange()
 
-    reporter.onMatched('line 1', 'run-1', 'RUNNING')
-    reporter.onRunStatus({finished: false, runId: 'run-1', status: 'RUNNING'})
-    expect(lastRows()).toEqual(['Run run-1 in progress'])
+    reporter.onMatched('line 1', 'run-1', 'QUEUED')
+    reporter.onRunStatus({finished: false, runId: 'run-1', status: 'QUEUED'})
+    expect(lastRows()).toEqual(['Run run-1 queued'])
 
-    reporter.onRunStatus({finished: false, runId: 'run-1', status: 'WAITING'})
-    expect(lastRows()).toEqual(['Run run-1 in progress'])
+    reporter.onRunStatus({finished: false, runId: 'run-1', status: 'RUNNING'})
+    expect(lastRows()).toEqual(['Run run-1 running'])
+
+    reporter.onRunStatus({finished: true, runId: 'run-1', status: 'COMPLETE'})
+    expect(lastRows()).toEqual([])
   })
 
   it('removes a run once it finishes, leaving the others', () => {
@@ -54,7 +57,7 @@ describe('createTriggerReporter active runs', () => {
 
     reporter.onRunStatus({finished: true, runId: 'run-1', status: 'COMPLETE'})
 
-    expect(lastRows()).toEqual(['Run run-2 in progress'])
+    expect(lastRows()).toEqual(['Run run-2 running'])
   })
 
   it('never lists a run that was already finished when it was matched', () => {
@@ -74,14 +77,14 @@ describe('createTriggerReporter active runs', () => {
     expect(lastRows()).toEqual([])
   })
 
-  it('lists every run that is in progress', () => {
+  it('lists every run that has not finished', () => {
     const reporter = arrange()
     for (const id of ['run-1', 'run-2', 'run-3']) {
       reporter.onMatched(id, id, 'RUNNING')
       reporter.onRunStatus({finished: false, runId: id, status: 'RUNNING'})
     }
 
-    expect(lastRows()).toEqual(['Run run-1 in progress', 'Run run-2 in progress', 'Run run-3 in progress'])
+    expect(lastRows()).toEqual(['Run run-1 running', 'Run run-2 running', 'Run run-3 running'])
   })
 
   it('clears the list when it stops', () => {
@@ -101,7 +104,7 @@ describe('createTriggerReporter active runs', () => {
     reporter.onRunStatus({finished: false, runId: 'run-1', status: 'RUNNING'})
 
     reporter.onPollScheduled(2000)
-    expect(lastRows()).toEqual(['⠋ Checking for runs in 2s', 'Run run-1 in progress'])
+    expect(lastRows()).toEqual(['⠋ Checking for runs in 2s', 'Run run-1 running'])
 
     vi.advanceTimersByTime(1000)
     expect(lastRows()[0]).toBe('⠋ Checking for runs in 1s')

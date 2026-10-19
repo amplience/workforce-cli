@@ -146,7 +146,7 @@ export function createTriggerReporter({dryRun, initial, log, total}: TriggerRepo
   log.attachSpinner(spinner)
 
   // Only runs matched by this command are listed, so a status update for any other run is ignored.
-  const activeRuns = new Set<string>()
+  const activeRuns = new Map<string, string>()
   let nextPollAt: number | undefined
   let pollingRuns = false
 
@@ -161,7 +161,7 @@ export function createTriggerReporter({dryRun, initial, log, total}: TriggerRepo
 
   spinner.setDetails((frame) => [
     ...pollRow(frame),
-    ...[...activeRuns].map((runId) => `Run ${runId} in progress`),
+    ...[...activeRuns].map(([runId, status]) => `Run ${runId} ${status.toLowerCase()}`),
   ])
 
   return {
@@ -178,9 +178,9 @@ export function createTriggerReporter({dryRun, initial, log, total}: TriggerRepo
           `Hourly limit for this webhook reached, resuming at ${resumesAt} (in ${formatDuration(secondsLeft * 1000)})...`,
       )
     },
-    onMatched(ref, runId) {
+    onMatched(ref, runId, status) {
       log.toLog([`Matched ${ref} to run ${runId}`])
-      activeRuns.add(runId)
+      activeRuns.set(runId, status)
     },
     onOutputError(message) {
       log.outcome({failed: false, lines: [log.format(`Could not read the output of some completed runs: ${message}`)], spinner})
@@ -196,9 +196,11 @@ export function createTriggerReporter({dryRun, initial, log, total}: TriggerRepo
       log.toLog([`Rate limited by the webhook (HTTP 429), waiting ${formatDuration(waitMs)} before trying again`])
       spinner.countdown(waitMs, (secondsLeft) => `Rate limited by the webhook, resuming in ${secondsLeft}s...`)
     },
-    onRunStatus({finished, runId}) {
+    onRunStatus({finished, runId, status}) {
       if (finished) {
         activeRuns.delete(runId)
+      } else if (activeRuns.has(runId)) {
+        activeRuns.set(runId, status)
       }
     },
     onSent(ref) {
