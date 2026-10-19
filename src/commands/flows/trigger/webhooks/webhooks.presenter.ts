@@ -22,15 +22,28 @@ export type RunReport = {
   dryRun?: boolean
   /** Items started by earlier sessions, by how they stand now, including ones that settled during this session. */
   earlier: SessionCounts
+  /** The log file, when one was requested. */
+  logFile?: string
   /** The session number, when this command had work to do. */
   session?: number
+  /** Where the run's state is kept; shown for a real run only, as a dry run keeps its state in memory. */
+  stateDir?: string
   summary: TriggerSummary
   /** Items started by this session. */
   thisRun: SessionCounts
 }
 
 /** What this command started, then separately what earlier commands started. */
-export function renderSummary({collecting, dryRun, earlier, session, summary, thisRun}: RunReport): string {
+export function renderSummary({
+  collecting,
+  dryRun,
+  earlier,
+  logFile,
+  session,
+  stateDir,
+  summary,
+  thisRun,
+}: RunReport): string {
   const unlessDryRun = (row: [string, string]): Array<[string, string]> => (dryRun ? [] : [row])
   const rows: Array<[string, string]> = [
     [dryRun ? 'Would trigger' : 'Triggered', String(summary.sent)],
@@ -46,6 +59,8 @@ export function renderSummary({collecting, dryRun, earlier, session, summary, th
     ['Retried', String(summary.retried)],
     ['Time paused', formatDuration(summary.pausedMs)],
     ['Elapsed', formatDuration(summary.elapsedMs)],
+    ...(stateDir === undefined || dryRun ? [] : ([['State folder', stateDir]] as Array<[string, string]>)),
+    ...(logFile === undefined ? [] : ([['Log file', logFile]] as Array<[string, string]>)),
   ]
 
   if (session !== undefined && session > 1) {

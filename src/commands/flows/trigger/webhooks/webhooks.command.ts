@@ -147,18 +147,20 @@ export default class FlowsTriggerWebhooks extends BaseCommandWithProfile<typeof 
       await log.close()
     }
 
-    this.log(renderSummary({collecting, dryRun, ...run.sessionCounts(), session, summary}))
-
-    if (!dryRun) {
-      this.log(`State folder: ${run.dir}`)
-    }
+    this.log(
+      renderSummary({
+        collecting,
+        dryRun,
+        ...run.sessionCounts(),
+        logFile: this.flags['log-file'],
+        session,
+        stateDir: run.dir,
+        summary,
+      }),
+    )
 
     if (outputs !== undefined) {
       this.log(`Output: ${outputs.path}`)
-    }
-
-    if (this.flags['log-file'] !== undefined) {
-      this.log(`Log file: ${this.flags['log-file']}`)
     }
 
     if (summary.failed > 0) {

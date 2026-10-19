@@ -161,4 +161,54 @@ describe('renderSummary', () => {
         └───────────────┴───┘"
     `)
   })
+
+  it('ends the table for this run with the state folder and the log file', () => {
+    expect(
+      renderSummary({
+        earlier: {completed: 0, failed: 0, inProgress: 0},
+        logFile: '/tmp/trigger.log',
+        session: 1,
+        stateDir: '/tmp/state/run-1',
+        summary,
+        thisRun: {completed: 3, failed: 1, inProgress: 0},
+      }),
+    ).toMatchInlineSnapshot(`
+      "
+        ┌───────────────┬──────────────────┐
+        │   This run    │                  │
+        ├───────────────┼──────────────────┤
+        │ Triggered     │ 4                │
+        ├───────────────┼──────────────────┤
+        │ Completed     │ 3                │
+        ├───────────────┼──────────────────┤
+        │ Failed        │ 1                │
+        ├───────────────┼──────────────────┤
+        │ Still running │ 0                │
+        ├───────────────┼──────────────────┤
+        │ Retried       │ 2                │
+        ├───────────────┼──────────────────┤
+        │ Time paused   │ 30s              │
+        ├───────────────┼──────────────────┤
+        │ Elapsed       │ 2m 5s            │
+        ├───────────────┼──────────────────┤
+        │ State folder  │ /tmp/state/run-1 │
+        ├───────────────┼──────────────────┤
+        │ Log file      │ /tmp/trigger.log │
+        └───────────────┴──────────────────┘"
+    `)
+  })
+
+  it('leaves out the state folder in a dry run, which keeps no state on disk', () => {
+    const output = renderSummary({
+      dryRun: true,
+      earlier: {completed: 0, failed: 0, inProgress: 0},
+      logFile: '/tmp/trigger.log',
+      stateDir: '/tmp/state/run-1',
+      summary,
+      thisRun: {completed: 0, failed: 1, inProgress: 0},
+    })
+
+    expect(output).not.toContain('State folder')
+    expect(output).toContain('Log file')
+  })
 })
