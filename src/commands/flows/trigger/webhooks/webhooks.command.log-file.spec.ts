@@ -79,6 +79,15 @@ describe('flows trigger webhooks', () => {
       expect(stdout).toContain(`Log file: ${logFile}`)
     })
 
+    it('does not print a line for each matched run when not on a terminal', async () => {
+      mockFetch(rawWebhook(), () => 202)
+
+      const {stderr} = await run()
+
+      expect(stderr).not.toContain('matched')
+      expect(stderr).not.toContain('Waiting for')
+    })
+
     it('does not mention a log when no log f.file is given', async () => {
       mockFetch(rawWebhook(), () => 202)
 

@@ -17,6 +17,8 @@ const MIN_COUNTDOWN_MS = 1000
 export class Spinner {
   private countdownBaseMessage?: string
   private countdownTimer?: NodeJS.Timeout
+  private details: string[] = []
+  private drawnDetails = 0
   private frameIndex = 0
   private message: string
   private stopped = true
@@ -93,6 +95,14 @@ export class Spinner {
   }
 
   /**
+   * Show rows under the spinner line, replacing any shown before. Only drawn on a TTY, where they can be
+   * redrawn in place; elsewhere there is no way to take a row back, so nothing is written.
+   */
+  setDetails(lines: string[]): void {
+    this.details = lines
+  }
+
+  /**
    * Start the spinner. Returns `this` for chaining.
    * On a TTY the spinner animates; on a non-TTY the initial message is printed.
    */
@@ -147,13 +157,22 @@ export class Spinner {
     }
 
     if (this.isLive()) {
-      process.stderr.write('\r\u001B[K')
+      const up = this.drawnDetails > 0 ? `\u001B[${this.drawnDetails}A` : ''
+      this.drawnDetails = 0
+      process.stderr.write(`${up}\r\u001B[J`)
     }
   }
 
   private render(): void {
     const frame = FRAMES[this.frameIndex % FRAMES.length]
     this.frameIndex++
-    process.stderr.write(`\r\u001B[K${frame} ${this.message}`)
+    const width = process.stderr.columns
+    const rows = this.details.map((row) => (width ? row.slice(0, width - 1) : row))
+    const up = this.drawnDetails > 0 ? `\u001B[${this.drawnDetails}A` : ''
+    const frameLines = [`${frame} ${this.message}`, ...rows].map((line) => `\r\u001B[K${line}`).join('\n')
+    // Rows left over from a longer block sit below the cursor once the last row has been written.
+    const clearBelow = this.drawnDetails > rows.length ? '\u001B[J' : ''
+    process.stderr.write(`${up}${frameLines}${clearBelow}`)
+    this.drawnDetails = rows.length
   }
 }

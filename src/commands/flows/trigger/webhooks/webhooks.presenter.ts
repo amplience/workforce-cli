@@ -97,15 +97,14 @@ export function checkLines(target: Pick<WebhookTarget, 'id' | 'name' | 'secret' 
 }
 
 export type TriggerReporter = {
-  onConcurrencyLimit: (status: {active: number; limit: number}) => void
   onFailure: (failure: TriggerFailure) => void
   onHourlyLimit: (waitMs: number) => void
-  onMatched: (ref: string, runId: string) => void
+  onMatched: (ref: string, runId: string, status: string) => void
   onOutputError: (message: string) => void
   onProgress: (summary: TriggerSummary) => void
   onRateLimited: (waitMs: number) => void
+  onRunStatus: (update: {finished: boolean; runId: string; status: string}) => void
   onSent: (ref: string) => void
-  onWaitingForRuns: (status: {active: number}) => void
   stop: () => void
 }
 
@@ -115,6 +114,8 @@ export type TriggerReporterOptions = {
   initial?: Pick<TriggerSummary, 'failed' | 'succeeded'>
   /** Where failures and notable events are also written; it also adds the dry run prefix to what it writes. */
   log: ImportReporter
+  /** The most runs the live list shows, which is the number that can be active at once. */
+  maxRows: number
   total: number
 }
 
@@ -123,17 +124,22 @@ export type TriggerReporterOptions = {
  * happens to a payload, and every pause, is also written to the log file when there is one. The log never
  * includes payloads, headers or secrets.
  */
-export function createTriggerReporter({dryRun, initial, log, total}: TriggerReporterOptions): TriggerReporter {
+export function createTriggerReporter({dryRun, initial, log, maxRows, total}: TriggerReporterOptions): TriggerReporter {
   const statusText = (summary: Pick<TriggerSummary, 'failed' | 'succeeded'>): string =>
     `${dryRun ? 'Previewing webhook trigger' : 'Triggering webhook'}: ${summary.succeeded + summary.failed}/${total} (${summary.succeeded} ${dryRun ? 'would be sent' : 'succeeded'}, ${summary.failed} failed)`
 
   const spinner = new Spinner(statusText(initial ?? {failed: 0, succeeded: 0})).start()
   log.attachSpinner(spinner)
 
+  // Only runs matched by this command are listed, so a status update for any other run is ignored.
+  const activeRuns = new Map<string, string>()
+  const showActiveRuns = (): void => {
+    spinner.setDetails(
+      [...activeRuns].slice(0, maxRows).map(([runId, status]) => `Run ${runId} matched - ${status}`),
+    )
+  }
+
   return {
-    onConcurrencyLimit({active, limit}) {
-      spinner.update(`Waiting for a free slot: ${active} of ${limit} runs active...`)
-    },
     onFailure(failure) {
       const reason = failure.status === undefined ? failure.message : `HTTP ${failure.status}: ${failure.message}`
       log.outcome({failed: true, lines: [log.format(`✗ ${failure.ref}: ${reason}`)], spinner})
@@ -147,8 +153,9 @@ export function createTriggerReporter({dryRun, initial, log, total}: TriggerRepo
           `Hourly limit for this webhook reached, resuming at ${resumesAt} (in ${formatDuration(secondsLeft * 1000)})...`,
       )
     },
-    onMatched(ref, runId) {
+    onMatched(ref, runId, status) {
       log.toLog([`Matched ${ref} to run ${runId}`])
+      activeRuns.set(runId, status)
     },
     onOutputError(message) {
       log.outcome({failed: false, lines: [log.format(`Could not read the output of some completed runs: ${message}`)], spinner})
@@ -160,13 +167,25 @@ export function createTriggerReporter({dryRun, initial, log, total}: TriggerRepo
       log.toLog([`Rate limited by the webhook (HTTP 429), waiting ${formatDuration(waitMs)} before trying again`])
       spinner.countdown(waitMs, (secondsLeft) => `Rate limited by the webhook, resuming in ${secondsLeft}s...`)
     },
+    onRunStatus({finished, runId, status}) {
+      if (!activeRuns.has(runId)) {
+        return
+      }
+
+      if (finished) {
+        activeRuns.delete(runId)
+      } else {
+        activeRuns.set(runId, status)
+      }
+
+      showActiveRuns()
+    },
     onSent(ref) {
       log.toLog([dryRun ? `Would trigger ${ref}` : `Triggered ${ref}`])
     },
-    onWaitingForRuns({active}) {
-      spinner.update(`Waiting for ${active} flow run(s) to finish...`)
-    },
     stop() {
+      activeRuns.clear()
+      spinner.setDetails([])
       log.attachSpinner()
       spinner.stop()
     },

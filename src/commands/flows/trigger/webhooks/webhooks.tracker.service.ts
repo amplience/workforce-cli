@@ -3,14 +3,13 @@ import type {FlowRun, FlowRunEvent} from '../../../../types/flows.js'
 import {fetchFlowRunEvents} from '../../runs/events/events.service.js'
 import {fetchContentFlowRun} from '../../runs/get/get.service.js'
 import {fetchContentFlowRuns} from '../../runs/list/list.service.js'
+import {TERMINAL_RUN_STATUSES} from './webhooks.run-status.service.js'
 import {CORRELATION_ID_FIELD} from './webhooks.service.js'
 
 const RUNS_PAGE_SIZE = 50
 const RUN_EVENT_BATCH_SIZE = 5
 // Run timestamps come from the hub's clock, so allow for it differing from this machine's.
 const CLOCK_SKEW_MS = 60_000
-
-const TERMINAL_RUN_STATUSES = new Set(['ABORTED', 'COMPLETE', 'EXPIRED', 'FAILED', 'PAUSED'])
 
 export type RunUpdate = {ref: string; runId: string; status: string}
 
