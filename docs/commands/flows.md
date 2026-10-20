@@ -9,6 +9,7 @@ Inspect content flows and their runs
 * [`workforce flows get`](#workforce-flows-get)
 * [`workforce flows import`](#workforce-flows-import)
 * [`workforce flows list`](#workforce-flows-list)
+* [`workforce flows runs export`](#workforce-flows-runs-export)
 * [`workforce flows runs get`](#workforce-flows-runs-get)
 * [`workforce flows runs list`](#workforce-flows-runs-list)
 * [`workforce flows update`](#workforce-flows-update)
@@ -229,6 +230,38 @@ EXAMPLES
 ```
 
 _See code: [src/commands/flows/list/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/list/index.ts)_
+
+## `workforce flows runs export`
+
+Export all content flow runs on the hub assigned to the default profile
+
+```
+USAGE
+  $ workforce flows runs export [--verbose] [--profile <value>] [--output ndjson|json | --json]
+
+FLAGS
+  --output=<option>  [default: ndjson] Output format
+                     <options: ndjson|json>
+  --profile=<value>  Profile to use instead of the default profile
+  --verbose          Print the full stack trace when an unexpected error occurs
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Export all content flow runs on the hub assigned to the default profile
+
+EXAMPLES
+  $ workforce flows runs export
+
+  $ workforce flows runs export --output json
+
+  $ workforce flows runs export > export.jsonl
+
+  $ workforce flows runs export --output json > export.json
+```
+
+_See code: [src/commands/flows/runs/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/runs/export/index.ts)_
 
 ## `workforce flows runs get`
 
