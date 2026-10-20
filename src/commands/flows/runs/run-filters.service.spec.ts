@@ -1,7 +1,7 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
 
 import {checkbox} from '../../../lib/prompts.js'
-import {createStatusPrompt, parseStatuses, statusFlag} from './status-filter.service.js'
+import {createStatusPrompt, parseStatuses, statusFlag} from './run-filters.service.js'
 
 vi.mock('../../../lib/prompts.js', () => ({
   checkbox: vi.fn(),

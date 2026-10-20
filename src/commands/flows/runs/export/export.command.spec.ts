@@ -192,4 +192,51 @@ describe('flows runs export', () => {
       expect(checkbox).not.toHaveBeenCalled()
     })
   })
+
+  describe('--flow-id', () => {
+    beforeEach(() => {
+      storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    })
+
+    it('exports the runs of the given flow using the flow query', async () => {
+      const fetchMock = vi.fn(async () => ({
+        json: async () => ({
+          data: {
+            node: {
+              runs: {
+                edges: [{node: flowRun('a')}],
+                pageInfo: {endCursor: null, hasNextPage: false, hasPreviousPage: false, startCursor: null},
+              },
+            },
+          },
+        }),
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+      }))
+      vi.stubGlobal('fetch', fetchMock)
+
+      const {result} = await captureOutput<FlowRun[]>(async () =>
+        FlowsRunsExport.run(['--flow-id', 'flow-1', '--status', 'FAILED', '--json']),
+      )
+
+      const [, init] = fetchMock.mock.calls[0] as unknown as [string, {body: string}]
+      const {query, variables} = JSON.parse(init.body) as {query: string; variables: Record<string, unknown>}
+      expect(query).to.contain('... on ContentFlow')
+      expect(variables).to.include({flowId: 'flow-1'})
+      expect(variables.filter).to.deep.equal({statuses: ['FAILED']})
+      expect(result?.map((r) => r.id)).to.deep.equal(['a'])
+    })
+
+    it('errors when the flow does not exist', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => ({json: async () => ({data: {node: null}}), ok: true, status: 200, statusText: 'OK'})),
+      )
+
+      const {error} = await captureOutput(async () => FlowsRunsExport.run(['--flow-id', 'missing']))
+
+      expect(error?.message).to.contain('No flow found with id "missing"')
+    })
+  })
 })

@@ -237,9 +237,11 @@ Export all content flow runs on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce flows runs export [--verbose] [--profile <value>] [--output ndjson|json | --json] [--status <value>]
+  $ workforce flows runs export [--verbose] [--profile <value>] [--flow-id <value>] [--output ndjson|json | --json]
+    [--status <value>]
 
 FLAGS
+  --flow-id=<value>  Only include runs of the content flow with this id
   --output=<option>  [default: ndjson] Output format
                      <options: ndjson|json>
   --profile=<value>  Profile to use instead of the default profile
@@ -263,6 +265,8 @@ EXAMPLES
   $ workforce flows runs export --output json > export.json
 
   $ workforce flows runs export --status FAILED,ABORTED
+
+  $ workforce flows runs export --flow-id Q29udGVudEZsb3c6YWJjMTIz --status FAILED
 ```
 
 _See code: [src/commands/flows/runs/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/runs/export/index.ts)_
@@ -299,12 +303,13 @@ List runs for content flows on the hub assigned to the default profile
 ```
 USAGE
   $ workforce flows runs list [--json] [--verbose] [--profile <value>] [--after <value>] [--before <value>] [--first
-    <value>] [--last <value>] [--status <value>]
+    <value>] [--last <value>] [--flow-id <value>] [--status <value>]
 
 FLAGS
   --after=<value>    Fetch runs after this cursor
   --before=<value>   Fetch runs before this cursor
   --first=<value>    Number of runs to fetch from the start
+  --flow-id=<value>  Only include runs of the content flow with this id
   --last=<value>     Number of runs to fetch from the end
   --profile=<value>  Profile to use instead of the default profile
   --status=<value>   Only include runs with these statuses, as a comma-separated list (QUEUED, RUNNING, PAUSED,
@@ -327,6 +332,8 @@ EXAMPLES
   $ workforce flows runs list --last 10 --before Y3Vyc29yOjEw
 
   $ workforce flows runs list --status FAILED,ABORTED
+
+  $ workforce flows runs list --flow-id Q29udGVudEZsb3c6YWJjMTIz --status FAILED
 ```
 
 _See code: [src/commands/flows/runs/list/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/runs/list/index.ts)_

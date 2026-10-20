@@ -6,6 +6,12 @@ function mockFetch(response: Partial<Response> & {json: () => Promise<unknown>})
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response))
 }
 
+  function lastRequest(): {query: string; variables: Record<string, unknown>} {
+    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+    const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
+    return JSON.parse(init.body) as {query: string; variables: Record<string, unknown>}
+  }
+
 describe('fetchContentFlowRuns', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -142,5 +148,98 @@ describe('fetchContentFlowRuns', () => {
     })
 
     await expect(fetchContentFlowRuns('token', 'hub-123')).rejects.toThrow('Failed to fetch flow runs: Invalid hub')
+  })
+
+  describe('with a flow id', () => {
+    const emptyPageInfo = {endCursor: null, hasNextPage: false, hasPreviousPage: false, startCursor: null}
+
+    it('queries the runs of the flow instead of the hub', async () => {
+      mockFetch({
+        json: async () => ({
+          data: {
+            node: {
+              runs: {
+                edges: [{node: {id: 'run-1', status: 'FAILED'}}],
+                pageInfo: {...emptyPageInfo, endCursor: 'c1', hasNextPage: true},
+              },
+            },
+          },
+        }),
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+      })
+
+      const page = await fetchContentFlowRuns(
+        'token',
+        'hub-123',
+        {after: 'cursor', first: 5},
+        {flowId: 'flow-1', statuses: ['FAILED']},
+      )
+
+      const {query, variables} = lastRequest()
+      expect(query).to.contain('node(id: $flowId)')
+      expect(query).to.contain('... on ContentFlow')
+      expect(variables).to.deep.equal({
+        after: 'cursor',
+        before: null,
+        filter: {statuses: ['FAILED']},
+        first: 5,
+        flowId: 'flow-1',
+        last: null,
+      })
+      expect(page.runs.map((run) => run.id)).to.deep.equal(['run-1'])
+      expect(page.pageInfo.endCursor).to.equal('c1')
+    })
+
+    it('returns an empty page when the flow has no runs', async () => {
+      mockFetch({
+        json: async () => ({data: {node: {runs: {edges: [], pageInfo: emptyPageInfo}}}}),
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+      })
+
+      const page = await fetchContentFlowRuns('token', 'hub-123', {}, {flowId: 'flow-1'})
+
+      expect(page.runs).to.deep.equal([])
+    })
+
+    it('reports an unknown flow when the node is null', async () => {
+      mockFetch({json: async () => ({data: {node: null}}), ok: true, status: 200, statusText: 'OK'})
+
+      await expect(fetchContentFlowRuns('token', 'hub-123', {}, {flowId: 'flow-1'})).rejects.toThrow(
+        'No flow found with id "flow-1"',
+      )
+    })
+
+    it('reports an unknown flow when the node is not a flow', async () => {
+      mockFetch({json: async () => ({data: {node: {}}}), ok: true, status: 200, statusText: 'OK'})
+
+      await expect(fetchContentFlowRuns('token', 'hub-123', {}, {flowId: 'flow-1'})).rejects.toThrow(
+        'No flow found with id "flow-1"',
+      )
+    })
+
+    it('reports an unknown flow when the API rejects the id', async () => {
+      mockFetch({
+        json: async () => ({errors: [{message: 'Invalid node ID "flow-1"'}]}),
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+      })
+
+      await expect(fetchContentFlowRuns('token', 'hub-123', {}, {flowId: 'flow-1'})).rejects.toThrow(
+        'No flow found with id "flow-1"',
+      )
+    })
+
+    it('rethrows other API errors', async () => {
+      mockFetch({json: async () => ({}), ok: false, status: 500, statusText: 'Server Error'})
+
+      await expect(fetchContentFlowRuns('token', 'hub-123', {}, {flowId: 'flow-1'})).rejects.toThrow(
+        'Failed to fetch flow runs: 500 Server Error',
+      )
+    })
   })
 })

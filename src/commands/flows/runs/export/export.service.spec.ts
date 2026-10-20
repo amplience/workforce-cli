@@ -98,4 +98,33 @@ describe('fetchAllFlowRuns', () => {
     expect(requestVariables(fetchMock, 0).filter).to.deep.equal({statuses: ['FAILED']})
     expect(requestVariables(fetchMock, 1).filter).to.deep.equal({statuses: ['FAILED']})
   })
+
+  it('collects every page of a single flow\'s runs', async () => {
+    const fetchMock = vi.fn()
+    for (const [index, id] of ['a', 'b'].entries()) {
+      fetchMock.mockResolvedValueOnce({
+        json: async () => ({
+          data: {
+            node: {
+              runs: {
+                edges: [{node: run(id)}],
+                pageInfo: {endCursor: `c${index}`, hasNextPage: index === 0, hasPreviousPage: false, startCursor: null},
+              },
+            },
+          },
+        }),
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+      })
+    }
+
+    vi.stubGlobal('fetch', fetchMock)
+
+    const runs = await fetchAllFlowRuns('token', 'hub-1', {flowId: 'flow-1'})
+
+    expect(runs.map((r) => r.id)).to.deep.equal(['a', 'b'])
+    expect(requestVariables(fetchMock, 0)).toMatchObject({after: null, flowId: 'flow-1'})
+    expect(requestVariables(fetchMock, 1)).toMatchObject({after: 'c0', flowId: 'flow-1'})
+  })
 })

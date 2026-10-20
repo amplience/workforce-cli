@@ -30,6 +30,11 @@ function normaliseStatuses(input: string): FlowRunStatus[] {
   return statuses
 }
 
+/** The `--flow-id` flag shared by the flow run commands. Optional, so it is never prompted for. */
+export const flowIdFlag = Flags.string({
+  description: 'Only include runs of the content flow with this id',
+})
+
 /** The `--status` flag shared by the flow run commands; validates and normalises its comma-separated value. */
 export const statusFlag = Flags.string({
   description: `Only include runs with these statuses, as a comma-separated list (${STATUS_LIST}). Prompts when omitted in an interactive terminal`,

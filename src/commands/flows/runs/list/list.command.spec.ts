@@ -49,6 +49,27 @@ function mockFlowRuns(runs: FlowRun[], pageInfo?: Partial<PageInfo>): void {
   vi.stubGlobal('fetch', fetchMock)
 }
 
+  function mockFlowScopedRuns(runs: FlowRun[]): void {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        json: async () => ({
+          data: {
+            node: {
+              runs: {
+                edges: runs.map((run) => ({node: run})),
+                pageInfo: {endCursor: null, hasNextPage: false, hasPreviousPage: false, startCursor: null},
+              },
+            },
+          },
+        }),
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+      })),
+    )
+  }
+
 const sampleRun: FlowRun = {
   attributes: [{key: 'priority', value: 'high'}],
   createdDate: '2026-01-01T00:00:00.000Z',
@@ -221,6 +242,63 @@ describe('flows runs list', () => {
       await captureOutput(async () => FlowsRunsList.run(['--json']))
 
       expect(checkbox).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('--flow-id', () => {
+    beforeEach(() => {
+      storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    })
+
+    afterEach(() => {
+      Object.defineProperty(process.stderr, 'isTTY', {configurable: true, value: undefined})
+    })
+
+    it('lists the runs of the given flow using the flow query', async () => {
+      mockFlowScopedRuns([sampleRun])
+
+      const {result} = await captureOutput<{runs: FlowRun[]}>(async () =>
+        FlowsRunsList.run(['--flow-id', 'flow-1', '--status', 'FAILED', '--json']),
+      )
+
+      const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+      const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
+      const {query, variables} = JSON.parse(init.body) as {query: string; variables: Record<string, unknown>}
+      expect(query).to.contain('... on ContentFlow')
+      expect(variables).to.include({flowId: 'flow-1'})
+      expect(variables.filter).to.deep.equal({statuses: ['FAILED']})
+      expect(variables).not.toHaveProperty('hubId')
+      expect(result?.runs).to.deep.equal([sampleRun])
+    })
+
+    it('uses the hub query when no flow id is given', async () => {
+      mockFlowRuns([sampleRun])
+
+      await captureOutput(async () => FlowsRunsList.run([]))
+
+      expect(requestVariables()).to.include({hubId: 'hub-123'})
+      expect(requestVariables()).not.toHaveProperty('flowId')
+    })
+
+    it('never prompts for a flow id', async () => {
+      Object.defineProperty(process.stderr, 'isTTY', {configurable: true, value: true})
+      vi.mocked(checkbox).mockResolvedValueOnce([] as never)
+      mockFlowRuns([sampleRun])
+
+      await captureOutput(async () => FlowsRunsList.run([]))
+
+      expect(requestVariables()).not.toHaveProperty('flowId')
+    })
+
+    it('errors when the flow does not exist', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => ({json: async () => ({data: {node: null}}), ok: true, status: 200, statusText: 'OK'})),
+      )
+
+      const {error} = await captureOutput(async () => FlowsRunsList.run(['--flow-id', 'missing']))
+
+      expect(error?.message).to.contain('No flow found with id "missing"')
     })
   })
 })

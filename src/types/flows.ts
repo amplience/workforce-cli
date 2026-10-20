@@ -30,6 +30,7 @@ export const FLOW_RUN_STATUSES = ['QUEUED', 'RUNNING', 'PAUSED', 'COMPLETE', 'AB
 export type FlowRunStatus = (typeof FLOW_RUN_STATUSES)[number]
 
 export type FlowRunsFilter = {
+  flowId?: string
   statuses?: FlowRunStatus[]
 }
 

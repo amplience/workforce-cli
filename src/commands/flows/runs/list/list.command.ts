@@ -1,7 +1,7 @@
 import type {FlowRunsPage} from '../../../../types/flows.js'
 
 import {PaginatedListCommand, paginationFlags} from '../../../../base-commands/paginated-list-command.js'
-import {createStatusPrompt, parseStatuses, statusFlag} from '../status-filter.service.js'
+import {createStatusPrompt, flowIdFlag, parseStatuses, statusFlag} from '../run-filters.service.js'
 import {renderRuns} from './list.presenter.js'
 import {fetchContentFlowRuns} from './list.service.js'
 
@@ -14,9 +14,11 @@ export default class FlowsRunsList extends PaginatedListCommand<typeof FlowsRuns
     `<%= config.bin %> <%= command.id %> --first 10 --after Y3Vyc29yOjEw`,
     `<%= config.bin %> <%= command.id %> --last 10 --before Y3Vyc29yOjEw`,
     `<%= config.bin %> <%= command.id %> --status FAILED,ABORTED`,
+    `<%= config.bin %> <%= command.id %> --flow-id Q29udGVudEZsb3c6YWJjMTIz --status FAILED`,
   ]
   static flags = {
     ...paginationFlags('runs'),
+    'flow-id': flowIdFlag,
     status: statusFlag,
   }
 
@@ -28,7 +30,7 @@ export default class FlowsRunsList extends PaginatedListCommand<typeof FlowsRuns
     const {value: status} = await this.resolveFlagValue('status', {
       prompt: createStatusPrompt(this.jsonEnabled() || hasPaginationFlags),
     })
-    const filter = {statuses: parseStatuses(status)}
+    const filter = {flowId: this.flags['flow-id'], statuses: parseStatuses(status)}
 
     return this.paginate({
       fetchPage: (pagination) => fetchContentFlowRuns(token, hubId, pagination, filter),

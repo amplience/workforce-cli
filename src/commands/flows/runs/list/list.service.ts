@@ -1,5 +1,6 @@
 import type {FlowRun, FlowRunsFilter, FlowRunsPage, FlowRunsPagination, PageInfo} from '../../../../types/flows.js'
 
+import {ApiError} from '../../../../lib/api-error.js'
 import {graphqlRequest} from '../../../../lib/graphql.js'
 
 const LIST_CONTENT_FLOW_RUNS_QUERY = `query ListContentFlowRuns(
@@ -41,20 +42,119 @@ const LIST_CONTENT_FLOW_RUNS_QUERY = `query ListContentFlowRuns(
   }
 }`
 
+const LIST_CONTENT_FLOW_RUNS_BY_FLOW_QUERY = `query ListContentFlowRuns(
+  $flowId: ID!
+  $first: Int
+  $last: Int
+  $before: String
+  $after: String
+  $filter: ContentFlowRunFilterInput
+) {
+  node(id: $flowId) {
+    ... on ContentFlow {
+      runs(
+        first: $first
+        last: $last
+        before: $before
+        after: $after
+        filter: $filter
+      ) {
+        pageInfo {
+          hasNextPage
+          hasPreviousPage
+          startCursor
+          endCursor
+        }
+        edges {
+          node {
+            id
+            status
+            label
+            createdDate
+            updatedDate
+            tags
+            attributes { key value }
+          }
+        }
+      }
+    }
+  }
+}`
+
+type RunsConnection = {
+  edges?: Array<{node?: FlowRun}>
+  pageInfo?: PageInfo
+}
+
 type ListContentFlowRunsResponse = {
   node?: {
-    contentFlowRuns?: {
-      edges?: Array<{node?: FlowRun}>
-      pageInfo?: PageInfo
-    }
+    contentFlowRuns?: RunsConnection
   }
 }
 
+type ListContentFlowRunsByFlowResponse = {
+  node?: null | {
+    runs?: RunsConnection
+  }
+}
+
+function flowNotFound(flowId: string): ApiError {
+  return new ApiError(
+    `No flow found with id "${flowId}". Run "workforce flows list" to see available flow IDs.`,
+    'graphql',
+  )
+}
+
+async function fetchFlowRunsConnection(
+  token: string,
+  flowId: string,
+  variables: Record<string, unknown>,
+): Promise<RunsConnection> {
+  let data: ListContentFlowRunsByFlowResponse
+  try {
+    data = await graphqlRequest<ListContentFlowRunsByFlowResponse>(
+      token,
+      LIST_CONTENT_FLOW_RUNS_BY_FLOW_QUERY,
+      'fetch flow runs',
+      {...variables, flowId},
+    )
+  } catch (error) {
+    if (error instanceof ApiError && error.type === 'graphql-invalid-id' && error.message.includes(`"${flowId}"`)) {
+      throw flowNotFound(flowId)
+    }
+
+    throw error
+  }
+
+  // The `... on ContentFlow` fragment leaves `runs` absent when the id is unknown or not a flow.
+  if (!data.node?.runs) {
+    throw flowNotFound(flowId)
+  }
+
+  return data.node.runs
+}
+
+async function fetchHubRunsConnection(
+  token: string,
+  hubId: string,
+  variables: Record<string, unknown>,
+): Promise<RunsConnection | undefined> {
+  const data = await graphqlRequest<ListContentFlowRunsResponse>(
+    token,
+    LIST_CONTENT_FLOW_RUNS_QUERY,
+    'fetch flow runs',
+    {...variables, hubId},
+  )
+
+  return data.node?.contentFlowRuns
+}
+
 /**
- * Fetch a page of content flow runs for the given hub from the Amplience
- * GraphQL API. The returned page exposes the runs along with the cursors needed
- * to navigate to the next or previous page. When `filter.statuses` is
- * non-empty only runs with one of those statuses are returned.
+ * Fetch a page of content flow runs from the Amplience GraphQL API: the runs of
+ * `filter.flowId` when given, otherwise every run on the given hub. The returned
+ * page exposes the runs along with the cursors needed to navigate to the next
+ * or previous page. When `filter.statuses` is non-empty only runs with one of
+ * those statuses are returned.
  */
 export async function fetchContentFlowRuns(
   token: string,
@@ -62,21 +162,18 @@ export async function fetchContentFlowRuns(
   pagination: FlowRunsPagination = {},
   filter: FlowRunsFilter = {},
 ): Promise<FlowRunsPage> {
-  const data = await graphqlRequest<ListContentFlowRunsResponse>(
-    token,
-    LIST_CONTENT_FLOW_RUNS_QUERY,
-    'fetch flow runs',
-    {
-      after: pagination.after ?? null,
-      before: pagination.before ?? null,
-      filter: filter.statuses?.length ? {statuses: filter.statuses} : null,
-      first: pagination.first ?? null,
-      hubId,
-      last: pagination.last ?? null,
-    },
-  )
+  const variables = {
+    after: pagination.after ?? null,
+    before: pagination.before ?? null,
+    filter: filter.statuses?.length ? {statuses: filter.statuses} : null,
+    first: pagination.first ?? null,
+    last: pagination.last ?? null,
+  }
 
-  const connection = data.node?.contentFlowRuns
+  const connection =
+    filter.flowId === undefined
+      ? await fetchHubRunsConnection(token, hubId, variables)
+      : await fetchFlowRunsConnection(token, filter.flowId, variables)
 
   const runs = (connection?.edges ?? []).flatMap((edge) => (edge.node ? [edge.node] : []))
 
