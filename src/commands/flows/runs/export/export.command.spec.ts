@@ -4,7 +4,12 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import type {FlowRun} from '../../../../types/flows.js'
 
+import {checkbox} from '../../../../lib/prompts.js'
 import FlowsRunsExport from './export.command.js'
+
+vi.mock('../../../../lib/prompts.js', () => ({
+  checkbox: vi.fn(),
+}))
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
@@ -60,6 +65,10 @@ function flowRun(id: string): FlowRun {
     tags: ['campaign'],
     updatedDate: '2026-01-02T00:00:00.000Z',
   }
+}
+
+function requestFilters(fetchMock: ReturnType<typeof vi.fn>): unknown[] {
+  return fetchMock.mock.calls.map((call) => (JSON.parse(call[1].body) as {variables: {filter: unknown}}).variables.filter)
 }
 
 describe('flows runs export', () => {
@@ -124,5 +133,63 @@ describe('flows runs export', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(3)
     expect(result?.map((r) => r.id)).to.deep.equal(['a', 'b', 'c'])
+  })
+
+  describe('--status', () => {
+    beforeEach(() => {
+      storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    })
+
+    afterEach(() => {
+      Object.defineProperty(process.stderr, 'isTTY', {configurable: true, value: undefined})
+    })
+
+    it('applies the status filter to every page', async () => {
+      const fetchMock = mockRunPages([[flowRun('a')], [flowRun('b')]])
+
+      await captureOutput(async () => FlowsRunsExport.run(['--status', 'FAILED,EXPIRED']))
+
+      const filter = {statuses: ['FAILED', 'EXPIRED']}
+      expect(requestFilters(fetchMock)).to.deep.equal([filter, filter])
+      expect(checkbox).not.toHaveBeenCalled()
+    })
+
+    it('rejects unknown statuses', async () => {
+      const fetchMock = mockRunPages([[]])
+
+      const {error} = await captureOutput(async () => FlowsRunsExport.run(['--status', 'DONE']))
+
+      expect(error?.message).to.contain('Invalid status "DONE"')
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('sends no filter and does not prompt when not interactive', async () => {
+      const fetchMock = mockRunPages([[flowRun('a')]])
+
+      await captureOutput(async () => FlowsRunsExport.run([]))
+
+      expect(requestFilters(fetchMock)).to.deep.equal([null])
+      expect(checkbox).not.toHaveBeenCalled()
+    })
+
+    it('prompts for statuses in an interactive terminal', async () => {
+      Object.defineProperty(process.stderr, 'isTTY', {configurable: true, value: true})
+      vi.mocked(checkbox).mockResolvedValueOnce(['QUEUED'] as never)
+      const fetchMock = mockRunPages([[flowRun('a')]])
+
+      await captureOutput(async () => FlowsRunsExport.run([]))
+
+      expect(checkbox).toHaveBeenCalledTimes(1)
+      expect(requestFilters(fetchMock)).to.deep.equal([{statuses: ['QUEUED']}])
+    })
+
+    it('does not prompt under --json', async () => {
+      Object.defineProperty(process.stderr, 'isTTY', {configurable: true, value: true})
+      mockRunPages([[flowRun('a')]])
+
+      await captureOutput(async () => FlowsRunsExport.run(['--json']))
+
+      expect(checkbox).not.toHaveBeenCalled()
+    })
   })
 })

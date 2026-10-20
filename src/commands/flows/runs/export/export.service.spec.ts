@@ -86,4 +86,16 @@ describe('fetchAllFlowRuns', () => {
     expect(runs).to.have.length(1)
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
+
+  it('passes the filter on every page request', async () => {
+    const fetchMock = mockPages([
+      {endCursor: 'c1', hasNextPage: true, runs: [run('a')]},
+      {endCursor: 'c2', hasNextPage: false, runs: [run('b')]},
+    ])
+
+    await fetchAllFlowRuns('token', 'hub-1', {statuses: ['FAILED']})
+
+    expect(requestVariables(fetchMock, 0).filter).to.deep.equal({statuses: ['FAILED']})
+    expect(requestVariables(fetchMock, 1).filter).to.deep.equal({statuses: ['FAILED']})
+  })
 })

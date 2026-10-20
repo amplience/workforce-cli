@@ -25,6 +25,14 @@ export type FlowRunsPage = {
   runs: FlowRun[]
 }
 
+export const FLOW_RUN_STATUSES = ['QUEUED', 'RUNNING', 'PAUSED', 'COMPLETE', 'ABORTED', 'EXPIRED', 'FAILED'] as const
+
+export type FlowRunStatus = (typeof FLOW_RUN_STATUSES)[number]
+
+export type FlowRunsFilter = {
+  statuses?: FlowRunStatus[]
+}
+
 export type FlowRunsPagination = {
   after?: string
   before?: string

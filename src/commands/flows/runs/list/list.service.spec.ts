@@ -77,7 +77,47 @@ describe('fetchContentFlowRuns', () => {
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
     const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
     const {variables} = JSON.parse(init.body) as {variables: Record<string, unknown>}
-    expect(variables).to.deep.equal({after: 'cursor', before: null, first: 5, hubId: 'hub-123', last: null})
+    expect(variables).to.deep.equal({
+      after: 'cursor',
+      before: null,
+      filter: null,
+      first: 5,
+      hubId: 'hub-123',
+      last: null,
+    })
+  })
+
+  it('passes a status filter to the request', async () => {
+    mockFetch({
+      json: async () => ({data: {node: {contentFlowRuns: {edges: [], pageInfo: null}}}}),
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+    })
+
+    await fetchContentFlowRuns('token', 'hub-123', {}, {statuses: ['FAILED', 'ABORTED']})
+
+    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+    const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
+    const {query, variables} = JSON.parse(init.body) as {query: string; variables: Record<string, unknown>}
+    expect(query).to.contain('$filter: ContentFlowRunFilterInput')
+    expect(variables.filter).to.deep.equal({statuses: ['FAILED', 'ABORTED']})
+  })
+
+  it('sends no filter when the statuses list is empty', async () => {
+    mockFetch({
+      json: async () => ({data: {node: {contentFlowRuns: {edges: [], pageInfo: null}}}}),
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+    })
+
+    await fetchContentFlowRuns('token', 'hub-123', {}, {statuses: []})
+
+    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+    const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
+    const {variables} = JSON.parse(init.body) as {variables: Record<string, unknown>}
+    expect(variables.filter).to.equal(null)
   })
 
   it('throws when the response is not ok', async () => {
