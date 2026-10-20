@@ -87,7 +87,7 @@
         "description": "Manage extensions that can be used in content flows"
       },
       "flows": {
-        "description": "Inspect content flows and their runs"
+        "description": "Manage content flows, inspect their runs and start runs through webhooks"
       },
       "hubs": {
         "description": "Export and manage entire hubs"

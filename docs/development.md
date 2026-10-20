@@ -35,3 +35,7 @@ This project follows [Conventional Commits](https://www.conventionalcommits.org/
 ## Import/export architecture
 
 See [import-export-architecture.md](development/import-export-architecture.md) for a deep dive into the base command classes, importer contracts, and dependency orchestration behind the `--with-dependencies` import/export commands.
+
+## Trigger webhooks architecture
+
+See [trigger-webhooks-architecture.md](development/trigger-webhooks-architecture.md) for how `flows trigger webhooks` sends payloads, tracks the runs they start, persists state so it can be resumed, and keeps within rate limits. The user-facing behaviour is documented in [trigger-flows-in-bulk.md](guides/trigger-flows-in-bulk.md).
