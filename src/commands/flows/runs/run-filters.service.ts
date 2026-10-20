@@ -30,20 +30,30 @@ function normaliseStatuses(input: string): FlowRunStatus[] {
   return statuses
 }
 
-/** The `--flow-id` flag shared by the flow run commands. Optional, so it is never prompted for. */
+/** The `--flow-id` flag shared by the flow run commands. Optional. */
 export const flowIdFlag = Flags.string({
   description: 'Only include runs of the content flow with this id',
 })
 
-/** The `--status` flag shared by the flow run commands; validates and normalises its comma-separated value. */
-export const statusFlag = Flags.string({
-  description: `Only include runs with these statuses, as a comma-separated list (${STATUS_LIST}). Prompts when omitted in an interactive terminal`,
-  async parse(input) {
-    return normaliseStatuses(input).join(',')
-  },
-})
+/**
+ * Build the `--status` flag shared by the flow run commands; it validates and
+ * normalises the comma-separated value. Pass `prompts` for commands that ask for
+ * statuses when the flag is omitted, so the help text says so.
+ */
+export function createStatusFlag(options: {prompts: boolean}) {
+  const base = `Only include runs with these statuses, as a comma-separated list (${STATUS_LIST})`
 
-/** Convert a resolved `--status` value into the statuses to filter by; empty means no filtering. */
+  return Flags.string({
+    description: options.prompts
+      ? `${base}. Prompts when omitted in an interactive terminal`
+      : `${base}. Runs are not filtered by status when omitted`,
+    async parse(input) {
+      return normaliseStatuses(input).join(',')
+    },
+  })
+}
+
+/** Convert the `--status` flag value into the statuses to filter by; empty means no filtering. */
 export function parseStatuses(value?: string): FlowRunStatus[] {
   return value === undefined ? [] : normaliseStatuses(value)
 }

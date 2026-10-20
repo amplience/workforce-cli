@@ -246,7 +246,7 @@ FLAGS
                      <options: ndjson|json>
   --profile=<value>  Profile to use instead of the default profile
   --status=<value>   Only include runs with these statuses, as a comma-separated list (QUEUED, RUNNING, PAUSED,
-                     COMPLETE, ABORTED, EXPIRED, FAILED). Prompts when omitted in an interactive terminal
+                     COMPLETE, ABORTED, EXPIRED, FAILED). Runs are not filtered by status when omitted
   --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS

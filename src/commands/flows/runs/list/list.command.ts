@@ -1,7 +1,7 @@
 import type {FlowRunsPage} from '../../../../types/flows.js'
 
 import {PaginatedListCommand, paginationFlags} from '../../../../base-commands/paginated-list-command.js'
-import {createStatusPrompt, flowIdFlag, parseStatuses, statusFlag} from '../run-filters.service.js'
+import {createStatusFlag, createStatusPrompt, flowIdFlag, parseStatuses} from '../run-filters.service.js'
 import {renderRuns} from './list.presenter.js'
 import {fetchContentFlowRuns} from './list.service.js'
 
@@ -19,7 +19,7 @@ export default class FlowsRunsList extends PaginatedListCommand<typeof FlowsRuns
   static flags = {
     ...paginationFlags('runs'),
     'flow-id': flowIdFlag,
-    status: statusFlag,
+    status: createStatusFlag({prompts: true}),
   }
 
   async run(): Promise<FlowRunsPage> {

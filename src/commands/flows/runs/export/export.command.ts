@@ -5,7 +5,7 @@ import type {FlowRun} from '../../../../types/flows.js'
 
 import {BaseCommandWithProfile} from '../../../../base-commands/base-command-with-profile.js'
 import {formatExport} from '../../../../lib/export.js'
-import {createStatusPrompt, flowIdFlag, parseStatuses, statusFlag} from '../run-filters.service.js'
+import {createStatusFlag, flowIdFlag, parseStatuses} from '../run-filters.service.js'
 import {fetchAllFlowRuns} from './export.service.js'
 
 export default class FlowsRunsExport extends BaseCommandWithProfile<typeof FlowsRunsExport> {
@@ -27,15 +27,14 @@ export default class FlowsRunsExport extends BaseCommandWithProfile<typeof Flows
       exclusive: ['json'],
       options: ['ndjson', 'json'],
     }),
-    status: statusFlag,
+    status: createStatusFlag({prompts: false}),
   }
 
   async run(): Promise<FlowRun[]> {
     const {hubId, token} = this.profile
     const {value: format} = await this.resolveFlagValue('output', {required: true})
 
-    const {value: status} = await this.resolveFlagValue('status', {prompt: createStatusPrompt(this.jsonEnabled())})
-    const filter = {flowId: this.flags['flow-id'], statuses: parseStatuses(status)}
+    const filter = {flowId: this.flags['flow-id'], statuses: parseStatuses(this.flags.status)}
 
     const runs = await this.withProgress('Exporting flow runs...', () => fetchAllFlowRuns(token, hubId, filter))
 

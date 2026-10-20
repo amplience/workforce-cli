@@ -1,7 +1,7 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
 
 import {checkbox} from '../../../lib/prompts.js'
-import {createStatusPrompt, parseStatuses, statusFlag} from './run-filters.service.js'
+import {createStatusFlag, createStatusPrompt, parseStatuses} from './run-filters.service.js'
 
 vi.mock('../../../lib/prompts.js', () => ({
   checkbox: vi.fn(),
@@ -9,7 +9,7 @@ vi.mock('../../../lib/prompts.js', () => ({
 
 type ParseFn = (input: string) => Promise<string>
 
-const parseFlag = statusFlag.parse as unknown as ParseFn
+const parseFlag = createStatusFlag({prompts: false}).parse as unknown as ParseFn
 
 describe('status filter', () => {
   describe('parseStatuses', () => {
@@ -27,7 +27,12 @@ describe('status filter', () => {
     })
   })
 
-  describe('statusFlag', () => {
+  describe('createStatusFlag', () => {
+    it('describes the prompt only when the command prompts', () => {
+      expect(createStatusFlag({prompts: true}).description).to.contain('Prompts when omitted')
+      expect(createStatusFlag({prompts: false}).description).to.contain('not filtered by status when omitted')
+    })
+
     it('normalises the value when parsing', async () => {
       expect(await parseFlag('running,paused')).to.equal('RUNNING,PAUSED')
     })
@@ -66,7 +71,7 @@ describe('status filter', () => {
       expect(checkbox).not.toHaveBeenCalled()
     })
 
-    it('returns undefined without prompting when JSON output is enabled', async () => {
+    it('returns undefined without prompting when suppressed', async () => {
       Object.defineProperty(process.stderr, 'isTTY', {configurable: true, value: true})
 
       expect(await createStatusPrompt(true)()).toBeUndefined()

@@ -183,7 +183,6 @@ describe('flows runs list', () => {
     })
 
     afterEach(() => {
-      vi.unstubAllEnvs()
       Object.defineProperty(process.stderr, 'isTTY', {configurable: true, value: undefined})
     })
 
@@ -191,7 +190,6 @@ describe('flows runs list', () => {
       await captureOutput(async () => FlowsRunsList.run(['--status', 'failed, ABORTED']))
 
       expect(requestVariables().filter).to.deep.equal({statuses: ['FAILED', 'ABORTED']})
-      expect(checkbox).not.toHaveBeenCalled()
     })
 
     it('rejects unknown statuses', async () => {
@@ -227,14 +225,25 @@ describe('flows runs list', () => {
       expect(requestVariables().filter).to.equal(null)
     })
 
-    it('does not prompt when pagination flags are set', async () => {
+    it('does not prompt when --status is given', async () => {
       Object.defineProperty(process.stderr, 'isTTY', {configurable: true, value: true})
 
-      await captureOutput(async () => FlowsRunsList.run(['--first', '5', '--after', 'cursor-1']))
+      await captureOutput(async () => FlowsRunsList.run(['--status', 'FAILED']))
 
       expect(checkbox).not.toHaveBeenCalled()
-      expect(requestVariables().filter).to.equal(null)
     })
+
+    it.each([['--first', '5'], ['--last', '5'], ['--after', 'c1'], ['--before', 'c1']])(
+      'does not prompt when %s is set',
+      async (flag, value) => {
+        Object.defineProperty(process.stderr, 'isTTY', {configurable: true, value: true})
+
+        await captureOutput(async () => FlowsRunsList.run([flag, value]))
+
+        expect(checkbox).not.toHaveBeenCalled()
+        expect(requestVariables().filter).to.equal(null)
+      },
+    )
 
     it('does not prompt under --json', async () => {
       Object.defineProperty(process.stderr, 'isTTY', {configurable: true, value: true})
@@ -243,15 +252,12 @@ describe('flows runs list', () => {
 
       expect(checkbox).not.toHaveBeenCalled()
     })
+
   })
 
   describe('--flow-id', () => {
     beforeEach(() => {
       storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
-    })
-
-    afterEach(() => {
-      Object.defineProperty(process.stderr, 'isTTY', {configurable: true, value: undefined})
     })
 
     it('lists the runs of the given flow using the flow query', async () => {
@@ -277,16 +283,6 @@ describe('flows runs list', () => {
       await captureOutput(async () => FlowsRunsList.run([]))
 
       expect(requestVariables()).to.include({hubId: 'hub-123'})
-      expect(requestVariables()).not.toHaveProperty('flowId')
-    })
-
-    it('never prompts for a flow id', async () => {
-      Object.defineProperty(process.stderr, 'isTTY', {configurable: true, value: true})
-      vi.mocked(checkbox).mockResolvedValueOnce([] as never)
-      mockFlowRuns([sampleRun])
-
-      await captureOutput(async () => FlowsRunsList.run([]))
-
       expect(requestVariables()).not.toHaveProperty('flowId')
     })
 
