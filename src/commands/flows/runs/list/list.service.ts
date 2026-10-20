@@ -29,12 +29,31 @@ const LIST_CONTENT_FLOW_RUNS_QUERY = `query ListContentFlowRuns(
         edges {
           node {
             id
-            status
             label
+            flow {
+              id
+            }
+            status
             createdDate
             updatedDate
             tags
             attributes { key value }
+            cmsHub {
+              id
+            }
+            organization {
+              id
+            }
+            invoker {
+              ... on User {
+                id
+                __typename
+              }
+              ... on WebhookListener {
+                id
+                __typename
+              }
+            }
           }
         }
       }
@@ -68,12 +87,31 @@ const LIST_CONTENT_FLOW_RUNS_BY_FLOW_QUERY = `query ListContentFlowRuns(
         edges {
           node {
             id
-            status
             label
+            flow {
+              id
+            }
+            status
             createdDate
             updatedDate
             tags
             attributes { key value }
+            cmsHub {
+              id
+            }
+            organization {
+              id
+            }
+            invoker {
+              ... on User {
+                id
+                __typename
+              }
+              ... on WebhookListener {
+                id
+                __typename
+              }
+            }
           }
         }
       }

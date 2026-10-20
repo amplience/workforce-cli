@@ -242,4 +242,35 @@ describe('fetchContentFlowRuns', () => {
       )
     })
   })
+
+  describe('requested fields', () => {
+    const fields = [
+      'flow {\n              id\n            }',
+      'cmsHub {\n              id\n            }',
+      'organization {\n              id\n            }',
+      '... on User {\n                id\n                __typename',
+      '... on WebhookListener {\n                id\n                __typename',
+    ]
+
+    it.each([
+      ['hub', undefined],
+      ['flow', {flowId: 'flow-1'}],
+    ])('requests the flow, hub, organization and invoker fields from the %s query', async (_name, filter) => {
+      mockFetch({
+        json: async () => ({data: {node: {contentFlowRuns: {edges: []}, runs: {edges: []}}}}),
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+      })
+
+      await fetchContentFlowRuns('token', 'hub-123', {}, filter)
+
+      const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+      const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
+      const {query} = JSON.parse(init.body) as {query: string}
+      for (const field of fields) {
+        expect(query).to.contain(field)
+      }
+    })
+  })
 })

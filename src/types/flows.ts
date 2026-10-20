@@ -3,11 +3,22 @@ export type FlowRunAttribute = {
   value: string
 }
 
+export type FlowRunInvoker = {
+  __typename: 'User' | 'WebhookListener'
+  id: string
+}
+
+type FlowRunEntityRef = {id: string}
+
 export type FlowRun = {
   attributes: FlowRunAttribute[]
+  cmsHub?: FlowRunEntityRef
   createdDate: string
+  flow?: FlowRunEntityRef
   id: string
+  invoker?: FlowRunInvoker | null
   label: string
+  organization?: FlowRunEntityRef
   status: string
   tags: string[]
   updatedDate: string
