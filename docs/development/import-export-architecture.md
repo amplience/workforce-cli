@@ -24,7 +24,7 @@ Provides shared functionality for all import commands:
 - `--file/-F` - Path to a .json or .jsonl file, or raw file contents
 - `--dry-run` - Preview changes without applying them
 - `--force/-f` - Skip the confirmation prompt
-- `--log-file` (required) - Append action log to this file in addition to stderr
+- `--log-file` (default: `~/.amplience/workforce/logs/<profile-name>/<command-name>.log`) - Append action log to this file in addition to stderr
 - `--backup`/`--no-backup` (default: on) - Back up entities this import would overwrite, and record every applied change, before importing
 - `--backup-dir` - Directory to write the backup to, instead of the default `~/.amplience/workforce/backups` location
 - `--secrets-file` - Path to a JSON file mapping placeholder tokens to real secret values, applied to the main file (and, with `--with-dependencies`, every dependency file) before parsing; any placeholder left unresolved afterwards is warned about
