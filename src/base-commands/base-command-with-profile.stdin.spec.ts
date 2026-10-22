@@ -77,6 +77,16 @@ class MultiInputCommand extends BaseCommandWithProfile<typeof MultiInputCommand>
   }
 }
 
+class MultiValueCommand extends BaseCommandWithProfile<typeof MultiValueCommand> {
+  static flags = {
+    input: Flags.string({multiple: true}),
+  }
+
+  async run(): Promise<void> {
+    this.log(JSON.stringify(await this.resolveStdin()))
+  }
+}
+
 /**
  * A minimal non-TTY stdin replacement that yields the given piped data once,
  * mirroring how a real piped `process.stdin` is consumed to EOF.
@@ -223,6 +233,15 @@ describe('BaseCommandWithProfile', () => {
       // Terminal was re-attached once, during init(), before run() started.
       expect(openSyncMock).toHaveBeenCalledWith('/dev/tty', 'r')
       expect(openSyncMock).toHaveBeenCalledOnce()
+    })
+
+    it('pre-reads stdin when "-" is one of several values of a multiple flag', async () => {
+      process.stderr.isTTY = false
+      setStdin(fakeStdin('piped contents'))
+
+      const {stdout} = await captureOutput(async () => MultiValueCommand.run(['--input', 'a.json', '--input', '-']))
+
+      expect(JSON.parse(stdout)).toBe('piped contents')
     })
 
     it('does not drain stdin when no flag uses the "-" sentinel', async () => {
