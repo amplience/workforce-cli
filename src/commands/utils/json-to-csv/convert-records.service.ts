@@ -1,4 +1,4 @@
-import type {CellType, Mapping} from '../../../types/csv-to-json.js'
+import type {CellType, ColumnMapping, ColumnsMapping, Mapping} from '../../../types/csv-to-json.js'
 import type {JsonRecord} from '../../../types/json-to-csv.js'
 import type {ExportField} from './export-mapping.service.js'
 
@@ -44,23 +44,28 @@ function toCell(item: unknown, type: CellType, context: CellContext): string {
   return String(convertCell(String(item), type, context))
 }
 
-function toItems(value: unknown): unknown[] {
+function toRawItems(value: unknown): unknown[] {
   if (isMissing(value)) return []
-  const items = Array.isArray(value) ? value : [value]
-  return items.filter((item) => !isMissing(item))
+  return Array.isArray(value) ? value : [value]
 }
 
-function listCells(field: ExportField['field'], key: string, items: unknown[], rowNumber: number): string[] {
-  if ('columns' in field) {
-    if (items.length > field.columns.length) {
-      throw new CsvConversionError(
-        `Row ${rowNumber}: "${key}" has ${items.length} items but only ${field.columns.length} columns are mapped`,
-      )
-    }
+function toItems(value: unknown): unknown[] {
+  return toRawItems(value).filter((item) => !isMissing(item))
+}
 
-    return items.map((item, index) => toCell(item, cellTypeOf(field), {column: field.columns[index], key, rowNumber}))
+function columnsCells(field: ColumnsMapping, key: string, rawItems: unknown[], rowNumber: number): string[] {
+  if (rawItems.length > field.columns.length) {
+    throw new CsvConversionError(
+      `Row ${rowNumber}: "${key}" has ${rawItems.length} items but only ${field.columns.length} columns are mapped`,
+    )
   }
 
+  return rawItems.map((item, index) =>
+    isMissing(item) ? '' : toCell(item, cellTypeOf(field), {column: field.columns[index], key, rowNumber}),
+  )
+}
+
+function listCells(field: ColumnMapping, key: string, items: unknown[], rowNumber: number): string[] {
   const cells = items.map((item) => toCell(item, cellTypeOf(field), {column: field.column, key, rowNumber}))
   if (field.split === undefined) return cells
 
@@ -75,13 +80,17 @@ function listCells(field: ExportField['field'], key: string, items: unknown[], r
 }
 
 function mapFieldToCells({field, key}: ExportField, record: JsonRecord, rowNumber: number): string[] {
-  const items = toItems(getPath(record, key.split('.')))
+  const value = getPath(record, key.split('.'))
+
+  if ('columns' in field) return columnsCells(field, key, toRawItems(value), rowNumber)
+
+  const items = toItems(value)
 
   if (items.length === 0) {
-    return 'column' in field && field.default !== undefined ? [String(field.default)] : []
+    return field.default === undefined ? [] : [String(field.default)]
   }
 
-  if ('column' in field && field.split === undefined && items.length === 1) {
+  if (field.split === undefined && items.length === 1) {
     return [toCell(items[0], cellTypeOf(field), {column: field.column, key, rowNumber})]
   }
 

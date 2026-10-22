@@ -61,7 +61,14 @@ async function readJsonFolder(path: string): Promise<JsonRecord[]> {
     throw new CsvConversionError(`Input folder "${path}" has no .json files`)
   }
 
-  return Promise.all(files.map(async (file) => parseJsonObject(await readFile(file, 'utf8'), `"${file}"`)))
+  const records: JsonRecord[] = []
+  for (const file of files) {
+    // sequential to avoid exhausting open file handles on large folders
+    // eslint-disable-next-line no-await-in-loop
+    records.push(parseJsonObject(await readFile(file, 'utf8'), `"${file}"`))
+  }
+
+  return records
 }
 
 async function readJsonLinesFile(path: string): Promise<JsonRecord[]> {

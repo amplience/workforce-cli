@@ -146,6 +146,21 @@ describe('convertRecords', () => {
       )
     })
 
+    it('keeps null items in position as empty cells', () => {
+      expect(convertRecords([{tags: [null, 'b', 'c']}, {tags: ['a', null, 'c']}, {tags: ['a', null]}], mapping)).toEqual([
+        ['Tag_1', 'Tag_2', 'Tag_3'],
+        ['', 'b', 'c'],
+        ['a', '', 'c'],
+        ['a', '', ''],
+      ])
+    })
+
+    it('counts null items towards the number of columns', () => {
+      expect(() => convertRecords([{tags: [null, null, 'c', null]}], mapping)).toThrow(
+        'Row 1: "tags" has 4 items but only 3 columns are mapped',
+      )
+    })
+
     it('fails when there are more items than columns', () => {
       expect(() => convertRecords([{tags: ['a', 'b', 'c', 'd']}], mapping)).toThrow(
         'Row 1: "tags" has 4 items but only 3 columns are mapped',
