@@ -1,4 +1,5 @@
 import {
+  checkbox as inquirerCheckbox,
   confirm as inquirerConfirm,
   input as inquirerInput,
   password as inquirerPassword,
@@ -18,6 +19,10 @@ import {
  * interactive prompting keeps working even when stdout is redirected.
  */
 const promptContext = {output: process.stderr}
+
+/** `@inquirer/prompts` `checkbox` that renders to stderr. */
+export const checkbox: typeof inquirerCheckbox = (config, context) =>
+  inquirerCheckbox(config, {...promptContext, ...context})
 
 /** `@inquirer/prompts` `confirm` that renders to stderr. */
 export const confirm: typeof inquirerConfirm = (config, context) =>

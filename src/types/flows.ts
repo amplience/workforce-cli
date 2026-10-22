@@ -3,11 +3,22 @@ export type FlowRunAttribute = {
   value: string
 }
 
+export type FlowRunInvoker = {
+  __typename: 'User' | 'WebhookListener'
+  id: string
+}
+
+type FlowRunEntityRef = {id: string}
+
 export type FlowRun = {
   attributes: FlowRunAttribute[]
+  cmsHub?: FlowRunEntityRef
   createdDate: string
+  flow?: FlowRunEntityRef
   id: string
+  invoker?: FlowRunInvoker | null
   label: string
+  organization?: FlowRunEntityRef
   status: string
   tags: string[]
   updatedDate: string
@@ -23,6 +34,15 @@ export type PageInfo = {
 export type FlowRunsPage = {
   pageInfo: PageInfo
   runs: FlowRun[]
+}
+
+export const FLOW_RUN_STATUSES = ['QUEUED', 'RUNNING', 'PAUSED', 'COMPLETE', 'ABORTED', 'EXPIRED', 'FAILED'] as const
+
+export type FlowRunStatus = (typeof FLOW_RUN_STATUSES)[number]
+
+export type FlowRunsFilter = {
+  flowId?: string
+  statuses?: FlowRunStatus[]
 }
 
 export type FlowRunsPagination = {
