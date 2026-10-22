@@ -135,13 +135,11 @@ DESCRIPTION
 EXAMPLES
   $ workforce ai-models import --file ./models.jsonl
 
-  $ workforce ai-models import --file ./models.json
-
   $ workforce ai-models import --file ./models.jsonl --dry-run
 
   $ workforce ai-models import --file ./models.jsonl --force
 
-  $ workforce ai-models import --file ./models.jsonl --log-file ./import.log 2> import.log
+  $ workforce ai-models import --profile target-hub --file ./models.jsonl
 ```
 
 _See code: [src/commands/ai-models/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/ai-models/import/index.ts)_

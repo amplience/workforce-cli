@@ -1,18 +1,17 @@
-`workforce flows`
-=================
+# `workforce flows`
 
 Inspect content flows and their runs
 
-* [`workforce flows create`](#workforce-flows-create)
-* [`workforce flows delete`](#workforce-flows-delete)
-* [`workforce flows export`](#workforce-flows-export)
-* [`workforce flows get`](#workforce-flows-get)
-* [`workforce flows import`](#workforce-flows-import)
-* [`workforce flows list`](#workforce-flows-list)
-* [`workforce flows runs export`](#workforce-flows-runs-export)
-* [`workforce flows runs get`](#workforce-flows-runs-get)
-* [`workforce flows runs list`](#workforce-flows-runs-list)
-* [`workforce flows update`](#workforce-flows-update)
+- [`workforce flows create`](#workforce-flows-create)
+- [`workforce flows delete`](#workforce-flows-delete)
+- [`workforce flows export`](#workforce-flows-export)
+- [`workforce flows get`](#workforce-flows-get)
+- [`workforce flows import`](#workforce-flows-import)
+- [`workforce flows list`](#workforce-flows-list)
+- [`workforce flows runs export`](#workforce-flows-runs-export)
+- [`workforce flows runs get`](#workforce-flows-runs-get)
+- [`workforce flows runs list`](#workforce-flows-runs-list)
+- [`workforce flows update`](#workforce-flows-update)
 
 ## `workforce flows create`
 
@@ -183,15 +182,13 @@ DESCRIPTION
   details.
 
 EXAMPLES
-  $ workforce flows import --file ./export.jsonl --dependencies-dir ./deps --log-file ./import.log
+  $ workforce flows import --file ./flows.jsonl --dependencies-dir ./deps
 
-  $ workforce flows import --file ./export.json --dependencies-dir ./deps --log-file ./import.log
+  $ workforce flows import --file ./flows.jsonl --dependencies-dir ./deps --dry-run
 
-  $ workforce flows import --file ./export.jsonl --dependencies-dir ./deps --dry-run --log-file ./import.log
+  $ workforce flows import --file ./flows.jsonl --with-dependencies --dependencies-dir ./deps --force
 
-  $ workforce flows import --file ./flows.jsonl --with-dependencies --dependencies-dir ./deps --log-file ./import.log
-
-  $ workforce flows import --file ./flows.jsonl --dependencies-dir ./deps --allow-unresolved-dependencies --log-file ./import.log
+  $ workforce flows import --profile target-hub --file ./flows.jsonl --dependencies-dir ./deps --secrets-file ./secrets.json
 ```
 
 _See code: [src/commands/flows/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/import/index.ts)_

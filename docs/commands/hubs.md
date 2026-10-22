@@ -36,9 +36,11 @@ DESCRIPTION
   docs/paradigms/import-export.md for the backup layout.
 
 EXAMPLES
-  $ workforce hubs clean --log-file clean.log
+  $ workforce hubs clean
 
-  $ workforce hubs clean --confirm "My Hub" --log-file clean.log
+  $ workforce hubs clean --confirm "My Hub"
+
+  $ workforce hubs clean --confirm "My Hub" --backup-dir ./hub-backup
 ```
 
 _See code: [src/commands/hubs/clean/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/hubs/clean/index.ts)_
@@ -113,11 +115,13 @@ DESCRIPTION
   details.
 
 EXAMPLES
-  $ workforce hubs import --dir ./hub-backup --log-file ./import.log
+  $ workforce hubs import --dir ./hub-backup
 
-  $ workforce hubs import --dir ./hub-backup --dry-run --log-file ./import.log
+  $ workforce hubs import --dir ./hub-backup --dry-run
 
-  $ workforce hubs import --dir ./hub-backup --secrets-file ./secrets.json --log-file ./import.log
+  $ workforce hubs import --dir ./hub-backup --secrets-file ./secrets.json
+
+  $ workforce hubs import --profile target-hub --dir ./hub-backup --force
 ```
 
 _See code: [src/commands/hubs/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/hubs/import/index.ts)_

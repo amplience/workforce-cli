@@ -181,13 +181,13 @@ DESCRIPTION
   docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.
 
 EXAMPLES
-  $ workforce extensions import --file ./export.jsonl --log-file ./import.log
+  $ workforce extensions import --file ./extensions.jsonl
 
-  $ workforce extensions import --file ./export.jsonl --log-file ./import.log --dry-run
+  $ workforce extensions import --file ./extensions.jsonl --dry-run
 
-  $ workforce extensions import --file ./export.jsonl --log-file ./import.log --force
+  $ workforce extensions import --file ./extensions.jsonl --force
 
-  $ workforce extensions import --file ./export.jsonl --log-file ./import.log 2> import.log
+  $ workforce extensions import --profile target-hub --file ./extensions.jsonl
 ```
 
 _See code: [src/commands/extensions/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/import/index.ts)_
@@ -365,13 +365,13 @@ DESCRIPTION
   docs/paradigms/substitutions.md for details.
 
 EXAMPLES
-  $ workforce extensions instances import --file ./export.jsonl --dependencies-dir ./deps
+  $ workforce extensions instances import --file ./instances.jsonl --dependencies-dir ./deps
 
-  $ workforce extensions instances import --file ./export.jsonl --dependencies-dir ./deps --dry-run
+  $ workforce extensions instances import --file ./instances.jsonl --dependencies-dir ./deps --dry-run
 
-  $ workforce extensions instances import --file ./export.jsonl --with-dependencies --dependencies-dir ./deps
+  $ workforce extensions instances import --file ./instances.jsonl --dependencies-dir ./deps --secrets-file ./secrets.json
 
-  $ workforce extensions instances import --file ./export.jsonl --dependencies-dir ./deps --log-file ./import.log 2> import.log
+  $ workforce extensions instances import --file ./instances.jsonl --with-dependencies --dependencies-dir ./deps --force
 ```
 
 _See code: [src/commands/extensions/instances/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/instances/import/index.ts)_
@@ -648,13 +648,13 @@ DESCRIPTION
   docs/paradigms/import-export.md, docs/paradigms/secrets.md and docs/paradigms/substitutions.md for details.
 
 EXAMPLES
-  $ workforce extensions releases import --file ./export.jsonl --dependencies-dir ./deps
+  $ workforce extensions releases import --file ./releases.jsonl --dependencies-dir ./deps
 
-  $ workforce extensions releases import --file ./export.jsonl --dependencies-dir ./deps --dry-run
+  $ workforce extensions releases import --file ./releases.jsonl --dependencies-dir ./deps --dry-run
 
-  $ workforce extensions releases import --file ./export.jsonl --with-dependencies --dependencies-dir ./deps
+  $ workforce extensions releases import --file ./releases.jsonl --with-dependencies --dependencies-dir ./deps --force
 
-  $ workforce extensions releases import --file ./export.jsonl --dependencies-dir ./deps --log-file ./import.log 2> import.log
+  $ workforce extensions releases import --profile target-hub --file ./releases.jsonl --dependencies-dir ./deps
 ```
 
 _See code: [src/commands/extensions/releases/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/releases/import/index.ts)_

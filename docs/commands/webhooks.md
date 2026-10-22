@@ -177,13 +177,13 @@ DESCRIPTION
   docs/paradigms/import-export.md, docs/paradigms/secrets.md and docs/paradigms/substitutions.md for details.
 
 EXAMPLES
-  $ workforce webhooks import --file ./export.jsonl --log-file ./import.log
+  $ workforce webhooks import --file ./webhooks.jsonl
 
-  $ workforce webhooks import --file ./export.json --log-file ./import.log
+  $ workforce webhooks import --file ./webhooks.jsonl --dry-run
 
-  $ workforce webhooks import --file ./export.jsonl --log-file ./import.log --dry-run
+  $ workforce webhooks import --file ./webhooks.jsonl --secrets-file ./secrets.json
 
-  $ workforce webhooks import --file ./export.jsonl --log-file ./import.log --force
+  $ workforce webhooks import --file ./webhooks.jsonl --force
 ```
 
 _See code: [src/commands/webhooks/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/webhooks/import/index.ts)_

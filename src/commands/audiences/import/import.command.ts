@@ -8,10 +8,10 @@ export default class AudiencesImport extends ImportBaseCommand<typeof AudiencesI
     'Import audiences from a .json or .jsonl file into the hub assigned to the default profile. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.'
   static enableJsonFlag = true
   static examples = [
-    `<%= config.bin %> <%= command.id %> --file ./export.jsonl`,
-    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --dry-run`,
-    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --force`,
-    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --log-file ./import.log 2> import.log`,
+    `<%= config.bin %> <%= command.id %> --file ./audiences.jsonl`,
+    `<%= config.bin %> <%= command.id %> --file ./audiences.jsonl --dry-run`,
+    `<%= config.bin %> <%= command.id %> --file ./audiences.jsonl --force`,
+    `<%= config.bin %> <%= command.id %> --profile target-hub --file ./audiences.jsonl`,
   ]
   static flags = {...importFlags}
 

@@ -141,13 +141,13 @@ DESCRIPTION
   docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.
 
 EXAMPLES
-  $ workforce audiences import --file ./export.jsonl
+  $ workforce audiences import --file ./audiences.jsonl
 
-  $ workforce audiences import --file ./export.jsonl --dry-run
+  $ workforce audiences import --file ./audiences.jsonl --dry-run
 
-  $ workforce audiences import --file ./export.jsonl --force
+  $ workforce audiences import --file ./audiences.jsonl --force
 
-  $ workforce audiences import --file ./export.jsonl --log-file ./import.log 2> import.log
+  $ workforce audiences import --profile target-hub --file ./audiences.jsonl
 ```
 
 _See code: [src/commands/audiences/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/audiences/import/index.ts)_

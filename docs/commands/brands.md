@@ -151,13 +151,13 @@ DESCRIPTION
   from --dependencies-dir. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.
 
 EXAMPLES
-  $ workforce brands import --file ./export.jsonl --dependencies-dir ./deps
+  $ workforce brands import --file ./brands.jsonl --dependencies-dir ./deps
 
-  $ workforce brands import --file ./export.jsonl --dependencies-dir ./deps --dry-run
+  $ workforce brands import --file ./brands.jsonl --dependencies-dir ./deps --dry-run
 
-  $ workforce brands import --file ./export.jsonl --dependencies-dir ./deps --force
+  $ workforce brands import --file ./brands.jsonl --with-dependencies --dependencies-dir ./deps --force
 
-  $ workforce brands import --file ./brands.jsonl --with-dependencies --dependencies-dir ./deps
+  $ workforce brands import --profile target-hub --file ./brands.jsonl --dependencies-dir ./deps
 ```
 
 _See code: [src/commands/brands/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/brands/import/index.ts)_

@@ -9,10 +9,9 @@ export default class AIModelsImport extends ImportBaseCommand<typeof AIModelsImp
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --file ./models.jsonl`,
-    `<%= config.bin %> <%= command.id %> --file ./models.json`,
     `<%= config.bin %> <%= command.id %> --file ./models.jsonl --dry-run`,
     `<%= config.bin %> <%= command.id %> --file ./models.jsonl --force`,
-    `<%= config.bin %> <%= command.id %> --file ./models.jsonl --log-file ./import.log 2> import.log`,
+    `<%= config.bin %> <%= command.id %> --profile target-hub --file ./models.jsonl`,
   ]
   static flags = {...importFlags}
 

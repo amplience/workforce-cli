@@ -8,10 +8,10 @@ export default class BrandsImport extends ImportBaseCommand<typeof BrandsImport>
     'Import brands from a .json or .jsonl file into the hub assigned to the default profile. The tone of voice each brand depends on is resolved by label against the target hub; pass --with-dependencies to also create or update it there from --dependencies-dir. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.'
   static enableJsonFlag = true
   static examples = [
-    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --dependencies-dir ./deps`,
-    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --dependencies-dir ./deps --dry-run`,
-    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --dependencies-dir ./deps --force`,
-    `<%= config.bin %> <%= command.id %> --file ./brands.jsonl --with-dependencies --dependencies-dir ./deps`,
+    `<%= config.bin %> <%= command.id %> --file ./brands.jsonl --dependencies-dir ./deps`,
+    `<%= config.bin %> <%= command.id %> --file ./brands.jsonl --dependencies-dir ./deps --dry-run`,
+    `<%= config.bin %> <%= command.id %> --file ./brands.jsonl --with-dependencies --dependencies-dir ./deps --force`,
+    `<%= config.bin %> <%= command.id %> --profile target-hub --file ./brands.jsonl --dependencies-dir ./deps`,
   ]
   static flags = {
     ...importFlags,

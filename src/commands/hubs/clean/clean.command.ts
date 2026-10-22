@@ -29,8 +29,9 @@ export default class HubsClean extends BaseCommandWithProfile<typeof HubsClean> 
     'Permanently remove every Workforce entity from the hub assigned to the default profile, except globally-managed entities. AI models cannot be removed and are enabled instead. A backup is taken first by default. See docs/paradigms/import-export.md for the backup layout.'
   static enableJsonFlag = true
   static examples = [
-    `<%= config.bin %> <%= command.id %> --log-file clean.log`,
-    `<%= config.bin %> <%= command.id %> --confirm "My Hub" --log-file clean.log`,
+    `<%= config.bin %> <%= command.id %>`,
+    `<%= config.bin %> <%= command.id %> --confirm "My Hub"`,
+    `<%= config.bin %> <%= command.id %> --confirm "My Hub" --backup-dir ./hub-backup`,
   ]
   static flags = {
     backup: Flags.boolean({

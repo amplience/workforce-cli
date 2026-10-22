@@ -10,11 +10,10 @@ export default class FlowsImport extends ImportBaseCommand<typeof FlowsImport> {
     'Import content flows from a .json or .jsonl file into the hub assigned to the default profile. Dependency references (e.g. brands, extensions) are resolved by label against the target hub; pass --with-dependencies to also create or update them there from --dependencies-dir. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.'
   static enableJsonFlag = true
   static examples = [
-    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --dependencies-dir ./deps --log-file ./import.log`,
-    `<%= config.bin %> <%= command.id %> --file ./export.json --dependencies-dir ./deps --log-file ./import.log`,
-    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --dependencies-dir ./deps --dry-run --log-file ./import.log`,
-    `<%= config.bin %> <%= command.id %> --file ./flows.jsonl --with-dependencies --dependencies-dir ./deps --log-file ./import.log`,
-    `<%= config.bin %> <%= command.id %> --file ./flows.jsonl --dependencies-dir ./deps --allow-unresolved-dependencies --log-file ./import.log`,
+    `<%= config.bin %> <%= command.id %> --file ./flows.jsonl --dependencies-dir ./deps`,
+    `<%= config.bin %> <%= command.id %> --file ./flows.jsonl --dependencies-dir ./deps --dry-run`,
+    `<%= config.bin %> <%= command.id %> --file ./flows.jsonl --with-dependencies --dependencies-dir ./deps --force`,
+    `<%= config.bin %> <%= command.id %> --profile target-hub --file ./flows.jsonl --dependencies-dir ./deps --secrets-file ./secrets.json`,
   ]
   static flags = {
     ...importFlags,
