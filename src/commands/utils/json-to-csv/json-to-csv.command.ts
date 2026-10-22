@@ -86,7 +86,10 @@ Output (CSV):
     return this.withProgress('Reading JSON...', async (update) => {
       try {
         const mapping = parseMapping(mappingContents)
-        const records = await readJsonRecords(this.flags.input, () => this.resolveStdin())
+        const records = await readJsonRecords(this.flags.input, async () => {
+          const {value} = await this.resolveFlagFile('input', {required: true})
+          return value
+        })
         update(`Converting ${records.length} record(s)...`)
         const rows = convertRecords(records, mapping)
         return {csv: stringify(rows, {delimiter: ','}), rowCount: records.length}

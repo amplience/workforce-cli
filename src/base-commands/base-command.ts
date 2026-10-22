@@ -310,15 +310,6 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
   }
 
   /**
-   * Piped stdin contents, for commands whose flags take several values and so
-   * can't use `resolveFlagFile`. Pre-read in `init()` whenever a flag uses `-`.
-   */
-  protected async resolveStdin(): Promise<string> {
-    if (this.stdinCache !== undefined) return this.stdinCache
-    return this.readStdin()
-  }
-
-  /**
    * Run `fn` behind a spinner showing `message`, suppressed under `--json`.
    * `fn` receives an `update` callback so it can report incremental progress
    * (e.g. a running count) while it runs.
@@ -358,9 +349,7 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
    * to resolve the stdin flag first.
    */
   private async maybePreReadStdin(): Promise<void> {
-    const hasStdinFlag = Object.values(this.flags as Record<string, unknown>)
-      .flat()
-      .includes('-')
+    const hasStdinFlag = Object.values(this.flags as Record<string, unknown>).includes('-')
     if (hasStdinFlag) {
       this.stdinCache = await this.readStdin()
     }
