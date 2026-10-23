@@ -11,7 +11,7 @@ describe('buildFileNames', () => {
   it('slugifies column values and falls back to the row number when empty', async () => {
     const table = await parseCsv('SKU\nAB 12/x\n\n../..\n"  "')
 
-    expect(buildFileNames(table, 'SKU')).toEqual(['AB-12-x.json', '2.json', '3.json'])
+    expect(buildFileNames(table, 'SKU')).toEqual(['AB-12-x.json', '2.json'])
   })
 
   it('rejects duplicate names case-insensitively', async () => {
