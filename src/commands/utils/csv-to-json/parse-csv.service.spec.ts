@@ -14,6 +14,15 @@ describe('parse-csv', () => {
       ])
     })
 
+    it('skips rows where every field is empty', async () => {
+      const table = await parseCsv('Name,Notes\nSmith,hello\n,\nLee,goodbye')
+
+      expect(table.rows).toEqual([
+        {Name: ['Smith'], Notes: ['hello']},
+        {Name: ['Lee'], Notes: ['goodbye']},
+      ])
+    })
+
     it('collects repeated headings into one column', async () => {
       const table = await parseCsv('URL,Keyword,Keyword,Keyword\n/a,x,y,\n/b,,,z')
 

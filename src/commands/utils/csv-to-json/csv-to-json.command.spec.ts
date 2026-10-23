@@ -114,6 +114,20 @@ describe('utils csv-to-json', () => {
     expect((await readFile(outFile, 'utf8')).trimEnd().split('\n')).toHaveLength(2)
   })
 
+  it('excludes empty rows from terminal and JSON Lines output', async () => {
+    await writeFile(csvPath, 'SKU,Name,Price,Images,Stock\nA1,Shirt,9.99,,yes\n,,,,\nB2,Hat,5,,\n')
+    const outFile = join(dir, 'out.jsonl')
+
+    const {stdout} = await captureOutput(async () => UtilsCsvToJson.run(['--csv', csvPath, '--mapping', mappingPath]))
+    const fileOutput = await captureOutput(async () =>
+      UtilsCsvToJson.run(['--csv', csvPath, '--mapping', mappingPath, '--file', outFile]),
+    )
+
+    expect(stdout.trimEnd().split('\n')).toHaveLength(2)
+    expect(fileOutput.stdout).toBe('')
+    expect((await readFile(outFile, 'utf8')).trimEnd().split('\n')).toHaveLength(2)
+  })
+
   it('writes one JSON file per row named from a column', async () => {
     const outDir = join(dir, 'out')
 
