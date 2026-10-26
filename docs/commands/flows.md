@@ -1,18 +1,17 @@
-`workforce flows`
-=================
+# `workforce flows`
 
 Inspect content flows and their runs
 
-* [`workforce flows create`](#workforce-flows-create)
-* [`workforce flows delete`](#workforce-flows-delete)
-* [`workforce flows export`](#workforce-flows-export)
-* [`workforce flows get`](#workforce-flows-get)
-* [`workforce flows import`](#workforce-flows-import)
-* [`workforce flows list`](#workforce-flows-list)
-* [`workforce flows runs export`](#workforce-flows-runs-export)
-* [`workforce flows runs get`](#workforce-flows-runs-get)
-* [`workforce flows runs list`](#workforce-flows-runs-list)
-* [`workforce flows update`](#workforce-flows-update)
+- [`workforce flows create`](#workforce-flows-create)
+- [`workforce flows delete`](#workforce-flows-delete)
+- [`workforce flows export`](#workforce-flows-export)
+- [`workforce flows get`](#workforce-flows-get)
+- [`workforce flows import`](#workforce-flows-import)
+- [`workforce flows list`](#workforce-flows-list)
+- [`workforce flows runs export`](#workforce-flows-runs-export)
+- [`workforce flows runs get`](#workforce-flows-runs-get)
+- [`workforce flows runs list`](#workforce-flows-runs-list)
+- [`workforce flows update`](#workforce-flows-update)
 
 ## `workforce flows create`
 
@@ -146,8 +145,8 @@ Import content flows from a .json or .jsonl file into the hub assigned to the de
 
 ```
 USAGE
-  $ workforce flows import --log-file <value> [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir
-    <value>] [--dry-run] [-F <value>] [-f] [--secrets-file <value>] [--substitutions-file <value>]
+  $ workforce flows import [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir <value>] [--dry-run]
+    [-F <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>]
     [--substitutions-output <value>] [--allow-unresolved-dependencies] [--dependencies-dir <value>]
     [--with-dependencies]
 
@@ -162,8 +161,8 @@ FLAGS
                                        ~/.amplience/workforce/backups location
       --dependencies-dir=<value>       Directory to read dependencies from (required)
       --dry-run                        Preview the changes without applying them
-      --log-file=<value>               (required) Append the action log to this file, in addition to writing it to
-                                       stderr
+      --log-file=<value>               Append the action log to this file, in addition to writing it to stderr (defaults
+                                       to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)
       --profile=<value>                Profile to use instead of the default profile
       --secrets-file=<value>           Path to a JSON file mapping placeholder tokens to real secret values
       --substitutions-file=<value>     Path to a JSON file mapping arbitrary strings to their replacement values
@@ -183,15 +182,13 @@ DESCRIPTION
   details.
 
 EXAMPLES
-  $ workforce flows import --file ./export.jsonl --dependencies-dir ./deps --log-file ./import.log
+  $ workforce flows import --file ./flows.jsonl --dependencies-dir ./deps
 
-  $ workforce flows import --file ./export.json --dependencies-dir ./deps --log-file ./import.log
+  $ workforce flows import --file ./flows.jsonl --dependencies-dir ./deps --dry-run
 
-  $ workforce flows import --file ./export.jsonl --dependencies-dir ./deps --dry-run --log-file ./import.log
+  $ workforce flows import --file ./flows.jsonl --with-dependencies --dependencies-dir ./deps --force
 
-  $ workforce flows import --file ./flows.jsonl --with-dependencies --dependencies-dir ./deps --log-file ./import.log
-
-  $ workforce flows import --file ./flows.jsonl --dependencies-dir ./deps --allow-unresolved-dependencies --log-file ./import.log
+  $ workforce flows import --profile target-hub --file ./flows.jsonl --dependencies-dir ./deps --secrets-file ./secrets.json
 ```
 
 _See code: [src/commands/flows/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/import/index.ts)_

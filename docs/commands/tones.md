@@ -108,8 +108,8 @@ Import tones of voice from a .json or .jsonl file into the hub assigned to the d
 
 ```
 USAGE
-  $ workforce tones import --log-file <value> [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir
-    <value>] [--dry-run] [-F <value>] [-f] [--secrets-file <value>] [--substitutions-file <value>]
+  $ workforce tones import [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir <value>] [--dry-run]
+    [-F <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>]
     [--substitutions-output <value>]
 
 FLAGS
@@ -120,7 +120,8 @@ FLAGS
       --backup-dir=<value>            Directory to write the backup to, instead of the default
                                       ~/.amplience/workforce/backups location
       --dry-run                       Preview the changes without applying them
-      --log-file=<value>              (required) Append the action log to this file, in addition to writing it to stderr
+      --log-file=<value>              Append the action log to this file, in addition to writing it to stderr (defaults
+                                      to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)
       --profile=<value>               Profile to use instead of the default profile
       --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values
       --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to their replacement values
@@ -137,15 +138,13 @@ DESCRIPTION
   docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.
 
 EXAMPLES
-  $ workforce tones import --file ./export.jsonl
+  $ workforce tones import --file ./tones.jsonl
 
-  $ workforce tones import --file ./export.json
+  $ workforce tones import --file ./tones.jsonl --dry-run
 
-  $ workforce tones import --file ./export.jsonl --dry-run
+  $ workforce tones import --file ./tones.jsonl --force
 
-  $ workforce tones import --file ./export.jsonl --force
-
-  $ workforce tones import --file ./export.jsonl --log-file ./import.log 2> import.log
+  $ workforce tones import --profile target-hub --file ./tones.jsonl
 ```
 
 _See code: [src/commands/tones/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/tones/import/index.ts)_

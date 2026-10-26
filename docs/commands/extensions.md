@@ -151,8 +151,8 @@ Import extensions from a .json or .jsonl file into the hub assigned to the defau
 
 ```
 USAGE
-  $ workforce extensions import --log-file <value> [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir
-    <value>] [--dry-run] [-F <value>] [-f] [--secrets-file <value>] [--substitutions-file <value>]
+  $ workforce extensions import [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir <value>] [--dry-run]
+    [-F <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>]
     [--substitutions-output <value>]
 
 FLAGS
@@ -163,7 +163,8 @@ FLAGS
       --backup-dir=<value>            Directory to write the backup to, instead of the default
                                       ~/.amplience/workforce/backups location
       --dry-run                       Preview the changes without applying them
-      --log-file=<value>              (required) Append the action log to this file, in addition to writing it to stderr
+      --log-file=<value>              Append the action log to this file, in addition to writing it to stderr (defaults
+                                      to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)
       --profile=<value>               Profile to use instead of the default profile
       --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values
       --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to their replacement values
@@ -180,13 +181,13 @@ DESCRIPTION
   docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.
 
 EXAMPLES
-  $ workforce extensions import --file ./export.jsonl --log-file ./import.log
+  $ workforce extensions import --file ./extensions.jsonl
 
-  $ workforce extensions import --file ./export.jsonl --log-file ./import.log --dry-run
+  $ workforce extensions import --file ./extensions.jsonl --dry-run
 
-  $ workforce extensions import --file ./export.jsonl --log-file ./import.log --force
+  $ workforce extensions import --file ./extensions.jsonl --force
 
-  $ workforce extensions import --file ./export.jsonl --log-file ./import.log 2> import.log
+  $ workforce extensions import --profile target-hub --file ./extensions.jsonl
 ```
 
 _See code: [src/commands/extensions/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/import/index.ts)_
@@ -327,8 +328,8 @@ Import extension instances from a .json or .jsonl file into the hub assigned to 
 
 ```
 USAGE
-  $ workforce extensions instances import --log-file <value> [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir
-    <value>] [--dry-run] [-F <value>] [-f] [--secrets-file <value>] [--substitutions-file <value>]
+  $ workforce extensions instances import [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir <value>]
+    [--dry-run] [-F <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>]
     [--substitutions-output <value>] [--allow-unresolved-dependencies] [--dependencies-dir <value>]
     [--with-dependencies]
 
@@ -343,8 +344,8 @@ FLAGS
                                        ~/.amplience/workforce/backups location
       --dependencies-dir=<value>       Directory to read dependencies from (required)
       --dry-run                        Preview the changes without applying them
-      --log-file=<value>               (required) Append the action log to this file, in addition to writing it to
-                                       stderr
+      --log-file=<value>               Append the action log to this file, in addition to writing it to stderr
+                                       (defaults to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)
       --profile=<value>                Profile to use instead of the default profile
       --secrets-file=<value>           Path to a JSON file mapping placeholder tokens to real secret values
       --substitutions-file=<value>     Path to a JSON file mapping arbitrary strings to their replacement values
@@ -364,13 +365,13 @@ DESCRIPTION
   docs/paradigms/substitutions.md for details.
 
 EXAMPLES
-  $ workforce extensions instances import --file ./export.jsonl --dependencies-dir ./deps
+  $ workforce extensions instances import --file ./instances.jsonl --dependencies-dir ./deps
 
-  $ workforce extensions instances import --file ./export.jsonl --dependencies-dir ./deps --dry-run
+  $ workforce extensions instances import --file ./instances.jsonl --dependencies-dir ./deps --dry-run
 
-  $ workforce extensions instances import --file ./export.jsonl --with-dependencies --dependencies-dir ./deps
+  $ workforce extensions instances import --file ./instances.jsonl --dependencies-dir ./deps --secrets-file ./secrets.json
 
-  $ workforce extensions instances import --file ./export.jsonl --dependencies-dir ./deps --log-file ./import.log 2> import.log
+  $ workforce extensions instances import --file ./instances.jsonl --with-dependencies --dependencies-dir ./deps --force
 ```
 
 _See code: [src/commands/extensions/instances/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/instances/import/index.ts)_
@@ -610,8 +611,8 @@ Import extension releases from a .json or .jsonl file into the hub assigned to t
 
 ```
 USAGE
-  $ workforce extensions releases import --log-file <value> [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir
-    <value>] [--dry-run] [-F <value>] [-f] [--secrets-file <value>] [--substitutions-file <value>]
+  $ workforce extensions releases import [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir <value>]
+    [--dry-run] [-F <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>]
     [--substitutions-output <value>] [--allow-unresolved-dependencies] [--dependencies-dir <value>]
     [--with-dependencies]
 
@@ -626,8 +627,8 @@ FLAGS
                                        ~/.amplience/workforce/backups location
       --dependencies-dir=<value>       Directory to read dependencies from (required)
       --dry-run                        Preview the changes without applying them
-      --log-file=<value>               (required) Append the action log to this file, in addition to writing it to
-                                       stderr
+      --log-file=<value>               Append the action log to this file, in addition to writing it to stderr
+                                       (defaults to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)
       --profile=<value>                Profile to use instead of the default profile
       --secrets-file=<value>           Path to a JSON file mapping placeholder tokens to real secret values
       --substitutions-file=<value>     Path to a JSON file mapping arbitrary strings to their replacement values
@@ -647,13 +648,13 @@ DESCRIPTION
   docs/paradigms/import-export.md, docs/paradigms/secrets.md and docs/paradigms/substitutions.md for details.
 
 EXAMPLES
-  $ workforce extensions releases import --file ./export.jsonl --dependencies-dir ./deps
+  $ workforce extensions releases import --file ./releases.jsonl --dependencies-dir ./deps
 
-  $ workforce extensions releases import --file ./export.jsonl --dependencies-dir ./deps --dry-run
+  $ workforce extensions releases import --file ./releases.jsonl --dependencies-dir ./deps --dry-run
 
-  $ workforce extensions releases import --file ./export.jsonl --with-dependencies --dependencies-dir ./deps
+  $ workforce extensions releases import --file ./releases.jsonl --with-dependencies --dependencies-dir ./deps --force
 
-  $ workforce extensions releases import --file ./export.jsonl --dependencies-dir ./deps --log-file ./import.log 2> import.log
+  $ workforce extensions releases import --profile target-hub --file ./releases.jsonl --dependencies-dir ./deps
 ```
 
 _See code: [src/commands/extensions/releases/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/releases/import/index.ts)_

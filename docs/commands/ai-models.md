@@ -103,8 +103,8 @@ Import AI model configurations into the hub assigned to the default profile. Onl
 
 ```
 USAGE
-  $ workforce ai-models import --log-file <value> [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir
-    <value>] [--dry-run] [-F <value>] [-f] [--secrets-file <value>] [--substitutions-file <value>]
+  $ workforce ai-models import [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir <value>] [--dry-run]
+    [-F <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>]
     [--substitutions-output <value>]
 
 FLAGS
@@ -115,7 +115,8 @@ FLAGS
       --backup-dir=<value>            Directory to write the backup to, instead of the default
                                       ~/.amplience/workforce/backups location
       --dry-run                       Preview the changes without applying them
-      --log-file=<value>              (required) Append the action log to this file, in addition to writing it to stderr
+      --log-file=<value>              Append the action log to this file, in addition to writing it to stderr (defaults
+                                      to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)
       --profile=<value>               Profile to use instead of the default profile
       --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values
       --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to their replacement values
@@ -134,13 +135,11 @@ DESCRIPTION
 EXAMPLES
   $ workforce ai-models import --file ./models.jsonl
 
-  $ workforce ai-models import --file ./models.json
-
   $ workforce ai-models import --file ./models.jsonl --dry-run
 
   $ workforce ai-models import --file ./models.jsonl --force
 
-  $ workforce ai-models import --file ./models.jsonl --log-file ./import.log 2> import.log
+  $ workforce ai-models import --profile target-hub --file ./models.jsonl
 ```
 
 _See code: [src/commands/ai-models/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/ai-models/import/index.ts)_

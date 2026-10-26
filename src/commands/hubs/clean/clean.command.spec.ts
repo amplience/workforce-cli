@@ -1,10 +1,12 @@
 import {captureOutput} from '@oclif/test'
+import {readFileSync} from 'node:fs'
 import {mkdir, readdir, readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import type {DependencyCollection} from '../../../lib/dependencies/resolve-dependencies.js'
 import type {HubCleanSummary} from './clean.presenter.js'
 
+import {getDefaultLogFilePath} from '../../../lib/file-logger.js'
 import {input} from '../../../lib/prompts.js'
 import {enableContentGenerationModel} from '../../ai-models/ai-models.service.js'
 import {fetchHubName} from '../../profiles/profiles.service.js'
@@ -157,6 +159,15 @@ describe('hubs clean', () => {
     expect(deleteEntityMock.mock.calls.some((call) => (call[1] as string) === 'extension-release')).toEqual(false)
     expect(result?.entities['extension-release']).toEqual(undefined)
     expect(result?.backup?.snapshots['extension-release']).toEqual(1)
+  })
+
+  it('logs to the default log file when --log-file is omitted', async () => {
+    withProfile()
+    fetchEntireHubMock.mockResolvedValue(fullHubCollection())
+
+    await captureOutput(async () => HubsClean.run(['--confirm', 'My Hub']))
+
+    expect(readFileSync(getDefaultLogFilePath('dev', 'hubsclean'), 'utf8')).toContain('clean hub "My Hub"')
   })
 
   it('aborts without deleting anything when the confirmation phrase does not match', async () => {

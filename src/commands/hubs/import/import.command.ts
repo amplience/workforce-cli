@@ -10,9 +10,10 @@ export default class HubsImport extends ImportBaseCommand<typeof HubsImport> {
     'Import every entity in a directory produced by "hubs export" (one file per entity type) into the hub assigned to the default profile, creating or updating entities by matching on label. Entities are imported in dependency order so references between them resolve. See docs/guides/backup-to-source-control.md and docs/paradigms/import-export.md for details.'
   static enableJsonFlag = true
   static examples = [
-    `<%= config.bin %> <%= command.id %> --dir ./hub-backup --log-file ./import.log`,
-    `<%= config.bin %> <%= command.id %> --dir ./hub-backup --dry-run --log-file ./import.log`,
-    `<%= config.bin %> <%= command.id %> --dir ./hub-backup --secrets-file ./secrets.json --log-file ./import.log`,
+    `<%= config.bin %> <%= command.id %> --dir ./hub-backup`,
+    `<%= config.bin %> <%= command.id %> --dir ./hub-backup --dry-run`,
+    `<%= config.bin %> <%= command.id %> --dir ./hub-backup --secrets-file ./secrets.json`,
+    `<%= config.bin %> <%= command.id %> --profile target-hub --dir ./hub-backup --force`,
   ]
   static flags = {
     backup: importFlags.backup,
