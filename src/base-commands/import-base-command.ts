@@ -31,7 +31,7 @@ import {rewriteItemReferences} from '../lib/import/rewrite-references.js'
 import {scanUnresolvedReferences} from '../lib/import/scan-unresolved.js'
 import {findUnusedMappings, parseSecretsFile, parseSubstitutionsFile} from '../lib/import/substitution-files.js'
 import {Spinner} from '../lib/progress.js'
-import {input} from '../lib/prompts.js'
+import {input, select} from '../lib/prompts.js'
 import {renderKeyValueTable, renderTable} from '../lib/table.js'
 import {BaseCommandWithProfile} from './base-command-with-profile.js'
 
@@ -200,6 +200,14 @@ function recordScannedItem(skipped: SkippedEntities, kind: string, refs: undefin
     recordSkipped(skipped, {kind, label: ref.from}, {dependency: ref, reason: ref.reason ?? ''})
   }
 }
+
+type UnresolvedChoice = 'cancel' | 'display' | 'import'
+
+const UNRESOLVED_CHOICES: Array<{name: string; value: UnresolvedChoice}> = [
+  {name: 'Display unresolved dependencies', value: 'display'},
+  {name: 'Import entities with resolved dependencies only', value: 'import'},
+  {name: 'Cancel import', value: 'cancel'},
+]
 
 /** A one-line counts summary cell for the dependency import table. */
 function countsCell(counts: ImportActionCounts): string {
@@ -723,8 +731,8 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
   }
 
   /**
-   * Report every entity that will be skipped for an unresolved dependency, and ask before continuing,
-   * so the user decides before anything is imported. Under `--dry-run` it only reports.
+   * Tell the user how many entities will be skipped for an unresolved dependency, and let them see which or
+   * cancel before anything is imported. Under `--dry-run` and `--force` there is no prompt, so it only reports.
    */
   private async confirmUnresolvedDependencies(options: {
     record?: ImportRecord
@@ -745,22 +753,31 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       }
     }
 
-    for (const line of lines) {
-      reporter.toTerminalAndLog(line)
-    }
+    // Without a prompt there is nothing to decide, and the table printed after the summary lists the same entities.
+    if (this.dryRun || this.flags.force) {
+      for (const line of lines) {
+        reporter.toTerminalAndLog(line)
+      }
 
-    this.logSkippedEntities(skipped, 'Entities that will be skipped due to unresolved dependencies:')
-
-    if (this.dryRun) {
       return
     }
 
-    const dependencyNoun = dependencies.size === 1 ? 'dependency is' : 'dependencies are'
+    reporter.toLog(lines)
+
+    const dependencyNoun = dependencies.size === 1 ? 'dependency' : 'dependencies'
     const entityNoun = skipped.size === 1 ? 'entity' : 'entities'
-    const confirmed = await this.confirm(
-      `${dependencies.size} ${dependencyNoun} unresolved, affecting ${skipped.size} ${entityNoun}. Continue importing only the entities whose dependencies can be resolved?`,
-    )
-    if (!confirmed) {
+    const message = `${skipped.size} ${entityNoun} will be skipped because of ${dependencies.size} unresolved ${dependencyNoun}.`
+
+    let choice = await select<UnresolvedChoice>({choices: UNRESOLVED_CHOICES, message})
+    if (choice === 'display') {
+      this.logSkippedEntities(skipped, 'Entities that will be skipped due to unresolved dependencies:')
+      choice = await select<UnresolvedChoice>({
+        choices: UNRESOLVED_CHOICES.filter((option) => option.value !== 'display'),
+        message,
+      })
+    }
+
+    if (choice === 'cancel') {
       await reporter.close()
       await record?.finish()
       return this.abort()

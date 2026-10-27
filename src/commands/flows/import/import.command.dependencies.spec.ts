@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import {confirm} from '../../../lib/prompts.js'
+import {confirm, select} from '../../../lib/prompts.js'
 import FlowsImport from './import.command.js'
 
 // Split out of import.command.spec.ts: dependency resolution and backup/log behaviour each make several
@@ -27,9 +27,11 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 vi.mock('../../../lib/prompts.js', () => ({
   confirm: vi.fn(),
   input: vi.fn(),
+  select: vi.fn(),
 }))
 
 const confirmMock = vi.mocked(confirm)
+const selectMock = vi.mocked(select)
 const readFileMock = vi.mocked(readFile)
 const readdirMock = vi.mocked(readdir)
 const statMock = vi.mocked(stat)
@@ -37,7 +39,7 @@ const statMock = vi.mocked(stat)
 const existingFlowId = 'flow-existing'
 
 function unresolvedPrompt(): string | undefined {
-  return confirmMock.mock.calls.map(([config]) => config.message).find((message) => message.includes('unresolved'))
+  return selectMock.mock.calls[0]?.[0].message
 }
 
 function mutations(fetchMock: ReturnType<typeof vi.fn>): unknown[] {
@@ -333,6 +335,10 @@ describe('flows import - dependencies and backups', () => {
   })
 
   describe('unresolved dependencies prompt', () => {
+    beforeEach(() => {
+      confirmMock.mockResolvedValue(true)
+    })
+
     const audienceId = Buffer.from('ContentGenerationAudience:missing').toString('base64')
     const arrangeMissingAudience = (): ReturnType<typeof vi.fn> => {
       setProfile()
@@ -364,7 +370,7 @@ describe('flows import - dependencies and backups', () => {
 
     it('asks before importing and does not mutate anything when declined, with --with-dependencies', async () => {
       const fetchMock = arrangeMissingAudience()
-      confirmMock.mockImplementation(async (config) => !config.message.includes('unresolved'))
+      selectMock.mockResolvedValue('cancel')
 
       const {error, stderr} = await captureOutput(async () =>
         FlowsImport.run([
@@ -379,16 +385,16 @@ describe('flows import - dependencies and backups', () => {
       )
 
       expect(unresolvedPrompt()).to.equal(
-        '1 dependency is unresolved, affecting 1 entity. Continue importing only the entities whose dependencies can be resolved?',
+        '1 entity will be skipped because of 1 unresolved dependency.',
       )
       expect(error?.oclif?.exit).to.equal(130)
       expect(stderr).to.contain('Aborted')
       expect(mutations(fetchMock)).to.have.length(0)
     })
 
-    it('continues, skipping the blocked flow, when accepted', async () => {
+    it('continues, skipping the blocked flow, when importing resolved entities only is chosen', async () => {
       const fetchMock = arrangeMissingAudience()
-      confirmMock.mockResolvedValue(true)
+      selectMock.mockResolvedValue('import')
 
       const {error, stdout} = await captureOutput(async () =>
         FlowsImport.run([
@@ -404,13 +410,13 @@ describe('flows import - dependencies and backups', () => {
 
       expect(error).to.equal(undefined)
       expect(unresolvedPrompt()).to.be.a('string')
-      expect(stdout).to.contain('Entities that will be skipped due to unresolved dependencies:')
+      expect(stdout).to.not.contain('Entities that will be skipped due to unresolved dependencies:')
       expect(mutations(fetchMock)).to.have.length(0)
     })
 
     it('asks after the read-only resolve stages and before importing the flow without --with-dependencies', async () => {
       const fetchMock = arrangeMissingAudience()
-      confirmMock.mockImplementation(async (config) => !config.message.includes('unresolved'))
+      selectMock.mockResolvedValue('cancel')
 
       const {error} = await captureOutput(async () =>
         FlowsImport.run([
@@ -423,7 +429,7 @@ describe('flows import - dependencies and backups', () => {
         ]),
       )
 
-      expect(unresolvedPrompt()).to.contain('1 dependency is unresolved, affecting 1 entity.')
+      expect(unresolvedPrompt()).to.contain('1 entity will be skipped because of 1 unresolved dependency.')
       expect(error?.oclif?.exit).to.equal(130)
       expect(mutations(fetchMock)).to.have.length(0)
     })
@@ -445,6 +451,27 @@ describe('flows import - dependencies and backups', () => {
       )
 
       expect(unresolvedPrompt()).to.equal(undefined)
+    })
+
+    it('does not ask or show the pre-import table under --force', async () => {
+      arrangeMissingAudience()
+
+      const {stdout} = await captureOutput(async () =>
+        FlowsImport.run([
+          '--file',
+          './export.jsonl',
+          '--with-dependencies',
+          '--dependencies-dir',
+          './deps',
+          '--force',
+          '--log-file',
+          path.join(logDir, 'import.log'),
+        ]),
+      )
+
+      expect(unresolvedPrompt()).to.equal(undefined)
+      expect(stdout).to.not.contain('Entities that will be skipped')
+      expect(stdout).to.contain('Entities skipped due to unresolved dependencies:')
     })
   })
 

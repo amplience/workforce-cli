@@ -92,8 +92,11 @@ Each unresolved reference is reported on the terminal and written to the action 
 Unresolved dependencies are gathered **before any entity is created or updated**, so you can decide whether to continue:
 
 1. Every id in the import data (`--dir`, or `--dependencies-dir` plus the imported file) is collected. A reference to an id outside that set is unresolved immediately, and so is a reference to an entity that is itself unresolved, however deep the chain.
-2. The entities that will be skipped are listed in the same table as the one shown after the summary (under "Entities that will be skipped due to unresolved dependencies"), and you're asked, e.g. _"3 dependencies are unresolved, affecting 5 entities. Continue importing only the entities whose dependencies can be resolved?"_ Declining exits without importing anything (exit code 130). Accepting imports only the entities whose dependencies can all be resolved.
-3. The prompt is skipped under `--dry-run` (the entities are only reported), and `--force` continues without asking.
+2. You're told how many entities will be skipped and why, e.g. _"5 entities will be skipped because of 3 unresolved dependencies."_, and choose one of:
+   - **Display unresolved dependencies** - shows the table of skipped entities (the same table shown after the summary), then asks again with the remaining two options.
+   - **Import entities with resolved dependencies only** - continues, skipping the entities with unresolved dependencies.
+   - **Cancel import** - exits without importing anything (exit code 130).
+3. Under `--dry-run` and `--force` there is no prompt and no table beforehand (the one after the summary lists the same entities); `--force` continues as if the second option was chosen.
 
 Without `--with-dependencies`, dependencies are matched by label against the target hub. That matching is read-only, so it runs first and a dependency with no match there is reported in the same prompt, before the imported entities are created or updated.
 
