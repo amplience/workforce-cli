@@ -92,7 +92,7 @@ required even without `--with-dependencies`: every dependency reference is resol
 entity's id, so the reference is never left pointing at an id from the source hub. `--with-dependencies`
 additionally creates/updates each dependency, matched the same way. Either way, a reference that can't be
 resolved (missing from the dependency files, or present but with no match on the target hub) causes the
-entity holding it to be skipped (and the command to exit non-zero) - see
+entity holding it to be skipped (and listed after the summary) - see
 [docs/paradigms/import-export.md](../paradigms/import-export.md#unresolved-reference-reporting).
 `orchestrate()` gates each (non-`resolveOnly`) stage before applying it, and `importWithDependencies`/`importParsed`
 do the same for the main entities, by passing the unresolved references to `importItem()` via `ctx.unresolved`.
@@ -481,7 +481,7 @@ When importing with dependencies:
 
 - No actual mutations (create/update calls skipped)
 - Synthetic placeholder ids used for dry-run-created entities
-- Entities with unresolved dependencies are reported as skipped (no error exit)
+- Entities with unresolved dependencies are reported as skipped
 - Summary shows what _would_ happen
 
 ### 5. **Logging Pattern**

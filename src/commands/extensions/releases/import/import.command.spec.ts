@@ -414,10 +414,11 @@ describe('extensions releases import', () => {
 
     mockFetch()
 
-    const {error} = await captureOutput(async () =>
+    const {error, stderr} = await captureOutput(async () =>
       ExtensionsReleasesImport.run(['--file', './export.jsonl', '--dependencies-dir', './deps', '--force']),
     )
 
-    expect(error?.message).to.contain('could not be resolved to the target hub')
+    expect(error).to.equal(undefined)
+    expect(stderr).to.contain('with unresolved dependencies:')
   })
 })

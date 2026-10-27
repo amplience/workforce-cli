@@ -227,7 +227,7 @@ describe('flows import - dependencies and backups', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
   }
 
-  it('errors on a dependency absent from the dependency files, even with --with-dependencies', async () => {
+  it('skips the flow for a dependency absent from the dependency files, even with --with-dependencies', async () => {
     setProfile()
     mockFetch()
     const audienceId = Buffer.from('ContentGenerationAudience:missing').toString('base64')
@@ -253,7 +253,7 @@ describe('flows import - dependencies and backups', () => {
       return importFileContent
     })
 
-    const {error} = await captureOutput(async () =>
+    const {error, stderr} = await captureOutput(async () =>
       FlowsImport.run([
         '--file',
         './export.jsonl',
@@ -266,8 +266,10 @@ describe('flows import - dependencies and backups', () => {
       ]),
     )
 
-    expect(error?.message).to.contain('could not be resolved to the target hub')
-    expect(error?.message).to.contain(`Unresolved audience dependency "${audienceId}" in flow "New label"`)
+    expect(error).to.equal(undefined)
+    expect(stderr).to.contain('Skipped 1 entity with unresolved dependencies:')
+    expect(stderr).to.contain('flow "New label"')
+    expect(stderr).to.contain(`- audience "${audienceId}" - not found in the dependency files`)
   })
 
   it('does not create the flow when an audience reference is unresolved', async () => {
@@ -311,7 +313,9 @@ describe('flows import - dependencies and backups', () => {
 
     expect(stderr).to.contain(`Unresolved audience dependency "${audienceId}" in flow "New label"`)
     expect(stderr).to.contain('not found in the dependency files')
-    expect(error?.message).to.contain('were not imported')
+    expect(error).to.equal(undefined)
+    expect(stderr).to.contain('Skipped 1 entity with unresolved dependencies:')
+    expect(stderr).to.contain('flow "New label"')
     const created = fetchMock.mock.calls.filter(([, init]) =>
       JSON.parse((init as {body: string}).body).query.includes('CreateContentFlow'),
     )
@@ -470,7 +474,7 @@ describe('flows import - dependencies and backups', () => {
     expect(JSON.parse(variables.flow)).toEqual({webhook: targetWebhookId})
   })
 
-  it('errors when a referenced audience has no match on the target hub without --with-dependencies', async () => {
+  it('skips the flow when a referenced audience has no match on the target hub without --with-dependencies', async () => {
     setProfile()
     mockFetch()
     const audienceId = Buffer.from('ContentGenerationAudience:src').toString('base64')
@@ -506,7 +510,7 @@ describe('flows import - dependencies and backups', () => {
       return importFileContent
     })
 
-    const {error} = await captureOutput(async () =>
+    const {error, stderr} = await captureOutput(async () =>
       FlowsImport.run([
         '--file',
         './export.jsonl',
@@ -518,7 +522,8 @@ describe('flows import - dependencies and backups', () => {
       ]),
     )
 
-    expect(error?.message).to.contain('could not be resolved to the target hub')
+    expect(error).to.equal(undefined)
+    expect(stderr).to.contain('with unresolved dependencies:')
   })
 
   it('logs flow outcomes to a single --log-file', async () => {
