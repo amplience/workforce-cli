@@ -144,6 +144,24 @@ describe('orchestrate', () => {
     expect(result.stages[0].unresolved).toEqual([])
   })
 
+  it('does not report a reference the importer reuses by its stable id', async () => {
+    const extensionId = Buffer.from('Extension:public').toString('base64')
+    const releaseDef = {
+      ...baseDefinition('extension-release', transport({create: vi.fn(async () => ({id: 'release-target', label: 'r'}))})),
+      reusesReference: () => true,
+    }
+    const stages: Stage[] = [
+      {
+        def: releaseDef as unknown as Stage['def'],
+        items: [{extension: {id: extensionId}, id: 'release-source', label: 'r'}],
+      },
+    ]
+
+    const result = await orchestrate(stages, {dryRun: false})
+
+    expect(result.stages[0].unresolved).toEqual([])
+  })
+
   it('reports references whose dependency import fails', async () => {
     const toneId = Buffer.from('ContentGenerationTone:tone').toString('base64')
     const toneDef = baseDefinition(

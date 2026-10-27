@@ -86,6 +86,8 @@ export type ImporterDefinition<I, E extends {id: string}, C = unknown, U = unkno
   /** The match key of an import item: label for most types, id for ai-models. */
   matchKey(item: I): string
   parse(contents: string): I[]
+  /** Optional: true when a reference is reused as-is by its stable source id, so needs no id-map entry. */
+  reusesReference?(item: I, ref: EntityRef): boolean
   /** The source-hub id recorded in the id-map; `undefined` for non-remappable types (ai-model). */
   sourceId(item: I): string | undefined
   transport: ImporterTransport<E, C, U>

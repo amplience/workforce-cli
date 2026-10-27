@@ -148,6 +148,10 @@ export function createExtensionReleaseImporter(
     loadExisting,
     matchKey: (item) => releaseKey(item.extension.id, item.label),
     parse,
+    reusesReference: (item, ref) =>
+      ref.kind === 'extension' &&
+      ref.id === item.extension.id &&
+      (globalExtensionIds.has(item.extension.id) || isExternalReleaseExtension(item)),
     sourceId: (item) => item.id,
     transport,
   }
