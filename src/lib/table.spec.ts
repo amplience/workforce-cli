@@ -79,6 +79,35 @@ describe('table', () => {
       `)
     })
 
+    it('sizes autoWidth columns by the longest line of a multiline cell', () => {
+      vi.stubEnv('COLUMNS', '200')
+      const multiline = [{autoWidth: true, label: 'Reason'}]
+      expect(renderTable(multiline, [['short\na much longer second line']], (r) => r)).toMatchInlineSnapshot(`
+        "
+          ┌───────────────────────────┐
+          │          Reason           │
+          ├───────────────────────────┤
+          │ short                     │
+          │ a much longer second line │
+          └───────────────────────────┘"
+      `)
+    })
+
+    it('fits a multiline cell within a narrow terminal', () => {
+      vi.stubEnv('COLUMNS', '20')
+      const multiline = [{autoWidth: true, label: 'Reason'}]
+      expect(renderTable(multiline, [['short\na much longer second line']], (r) => r)).toMatchInlineSnapshot(`
+        "
+          ┌────────────────┐
+          │     Reason     │
+          ├────────────────┤
+          │ short          │
+          │ a much longer  │
+          │ second line    │
+          └────────────────┘"
+      `)
+    })
+
     it('renders an empty table when there are no rows', () => {
       vi.stubEnv('COLUMNS', '200')
       expect(renderTable(columns, [], rowMapper)).toMatchInlineSnapshot(`
