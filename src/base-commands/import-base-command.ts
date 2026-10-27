@@ -29,7 +29,7 @@ import {rewriteItemReferences} from '../lib/import/rewrite-references.js'
 import {findUnusedMappings, parseSecretsFile, parseSubstitutionsFile} from '../lib/import/substitution-files.js'
 import {Spinner} from '../lib/progress.js'
 import {input} from '../lib/prompts.js'
-import {renderKeyValueTable} from '../lib/table.js'
+import {renderKeyValueTable, renderTable} from '../lib/table.js'
 import {BaseCommandWithProfile} from './base-command-with-profile.js'
 
 /** The flags shared by every import command. Spread into a subclass's `static flags`. */
@@ -153,12 +153,20 @@ type PreparedImport<I> = {
 }
 
 /** The entities skipped for unresolved dependencies, keyed by kind and label, with what each could not resolve. */
-type SkippedEntities = Map<string, {kind: string; label: string; unresolved: string[]}>
+type SkippedEntities = Map<
+  string,
+  {kind: string; label: string; unresolved: Array<{dependency: EntityRef; reason: string}>}
+>
 
-function recordSkipped(skipped: SkippedEntities, kind: string, label: string, dependency: string): void {
+function recordSkipped(
+  skipped: SkippedEntities,
+  entity: {kind: string; label: string},
+  unresolved: {dependency: EntityRef; reason: string},
+): void {
+  const {kind, label} = entity
   const key = `${kind}\0${label}`
   const entry = skipped.get(key) ?? {kind, label, unresolved: []}
-  entry.unresolved.push(dependency)
+  entry.unresolved.push(unresolved)
   skipped.set(key, entry)
 }
 
@@ -312,7 +320,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
         const reason = unresolvedReason(outcomeBySourceId.get(ref.id))
         const message = `Unresolved ${ref.kind} dependency "${ref.id}" in ${stage.kind} "${ref.from}" - ${reason}`
         reporter.toTerminalAndLog(message)
-        recordSkipped(skipped, stage.kind, ref.from, `${ref.kind} "${ref.id}" - ${reason}`)
+        recordSkipped(skipped, {kind: stage.kind, label: ref.from}, {dependency: ref, reason})
       }
     }
 
@@ -523,7 +531,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
         const reason = unresolvedReason(outcomeBySourceId.get(ref.id))
         const message = `Unresolved ${ref.kind} dependency "${ref.id}" in ${stage.kind} "${ref.from}" - ${reason}`
         reporter.toTerminalAndLog(message)
-        recordSkipped(skipped, stage.kind, ref.from, `${ref.kind} "${ref.id}" - ${reason}`)
+        recordSkipped(skipped, {kind: stage.kind, label: ref.from}, {dependency: ref, reason})
       }
     }
 
@@ -535,7 +543,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
         const reason = unresolvedReason(outcomeBySourceId.get(ref.id))
         const message = `Unresolved ${ref.kind} dependency "${ref.id}" in ${entityNoun} "${def.label(value)}" - ${reason}`
         reporter.toTerminalAndLog(message)
-        recordSkipped(skipped, entityNoun, def.label(value), `${ref.kind} "${ref.id}" - ${reason}`)
+        recordSkipped(skipped, {kind: entityNoun, label: def.label(value)}, {dependency: ref, reason})
       }
 
       if (unmapped.length > 0) {
@@ -731,15 +739,23 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       return
     }
 
-    const verb = this.dryRun ? 'Would skip' : 'Skipped'
-    this.logToStderr('')
-    this.logToStderr(`${verb} ${skipped.size} ${skipped.size === 1 ? 'entity' : 'entities'} with unresolved dependencies:`)
-    for (const {kind, label, unresolved} of skipped.values()) {
-      this.logToStderr(`  ${kind} "${label}"`)
-      for (const dependency of unresolved) {
-        this.logToStderr(`    - ${dependency}`)
-      }
-    }
+    const rows = [...skipped.values()].flatMap(({kind, label, unresolved}) =>
+      unresolved.map(({dependency, reason}) => [`${kind}\n${label}`, `${dependency.kind}\n${dependency.id}`, reason]),
+    )
+
+    this.log('')
+    this.log(`${this.dryRun ? '[dry-run] ' : ''}Entities skipped due to unresolved dependencies:`)
+    this.log(
+      renderTable(
+        [
+          {label: 'Entity', neverDrop: true, width: 40},
+          {autoWidth: true, label: 'Dependency', neverDrop: true},
+          {label: 'Reason', width: 40},
+        ],
+        rows,
+        (row) => row,
+      ),
+    )
   }
 
   /**

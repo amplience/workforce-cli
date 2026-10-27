@@ -90,6 +90,7 @@ describe('hubs import', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks()
+    vi.stubEnv("COLUMNS", "200")
     confirmMock.mockResolvedValue(true)
     logDir = await mkdtemp(path.join(tmpdir(), 'hubs-import-'))
 
@@ -221,16 +222,15 @@ describe('hubs import', () => {
       toneFile = JSON.stringify({description: 'Warm', id: 'tone-src', label: 'Friendly'})
       brandFile = JSON.stringify(brand)
 
-      const {error, stderr} = await captureOutput(async () =>
+      const {error, stderr, stdout} = await captureOutput(async () =>
         HubsImport.run(['--dir', './backup', '--force', '--log-file', logFile()]),
       )
 
       const message = `Unresolved tone dependency "${missingToneId}" in brand "Acme Voice" - not found in the dependency files`
       expect(stderr).to.contain(message)
       expect(error).to.equal(undefined)
-      expect(stderr).to.contain('Skipped 1 entity with unresolved dependencies:')
-      expect(stderr).to.contain('brand "Acme Voice"')
-      expect(stderr).to.contain(`- tone "${missingToneId}" - not found in the dependency files`)
+      expect(stdout).to.contain('Entities skipped due to unresolved dependencies:')
+      expect(stdout).to.match(/│ brand\s+│ tone\s+│[^\n]*\n\s*│ Acme Voice\s+│ [^\n]+│/)
       expect(fetchCallsMatching('CreateContentGenerationTone')).to.have.length(1)
       expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
 
@@ -243,12 +243,12 @@ describe('hubs import', () => {
       mockFetch()
       brandFile = JSON.stringify(brand)
 
-      const {error, result, stderr} = await captureOutput<AllStagesImportSummary>(async () =>
+      const {error, result, stdout} = await captureOutput<AllStagesImportSummary>(async () =>
         HubsImport.run(['--dir', './backup', '--dry-run', '--log-file', logFile()]),
       )
 
       expect(error).to.equal(undefined)
-      expect(stderr).to.contain('Would skip 1 entity with unresolved dependencies:')
+      expect(stdout).to.contain('[dry-run] Entities skipped due to unresolved dependencies:')
       expect(result?.counts.brand?.skipped).to.equal(1)
     })
   })

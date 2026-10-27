@@ -425,7 +425,7 @@ describe('extensions instances import', () => {
       return importFileContent
     })
 
-    const {error, result, stderr} = await captureOutput<DependencyImportSummary>(async () =>
+    const {error, result, stdout} = await captureOutput<DependencyImportSummary>(async () =>
       ExtensionsInstancesImport.run([
         '--file',
         './export.jsonl',
@@ -439,8 +439,7 @@ describe('extensions instances import', () => {
     expect(error).to.equal(undefined)
     expect(result?.counts.skipped).to.equal(1)
     expect(result?.counts.created).to.equal(0)
-    expect(stderr).to.contain('Skipped 1 entity with unresolved dependencies:')
-    expect(stderr).to.contain('extension instance "New Instance"')
-    expect(stderr).to.contain(`- extension "${extRefId}" - not found in the dependency files`)
+    expect(stdout).to.contain('Entities skipped due to unresolved dependencies:')
+    expect(stdout).to.match(/│ extension instance\s+│ extension\s+│[^\n]*\n\s*│ New Instance\s+│ [^\n]+│/)
   })
 })

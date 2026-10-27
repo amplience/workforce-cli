@@ -325,12 +325,12 @@ describe('brands import', () => {
 
     const file = JSON.stringify([exportedBrand({tone: {id: TONE_REF_ID}})])
 
-    const {error, stderr} = await captureOutput(async () =>
+    const {error, stdout} = await captureOutput(async () =>
       BrandsImport.run(['--file', file, '--dependencies-dir', './deps', '--force']),
     )
 
     expect(error).to.equal(undefined)
-    expect(stderr).to.contain('with unresolved dependencies:')
+    expect(stdout).to.contain('Entities skipped due to unresolved dependencies:')
     expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
   })
 
@@ -363,12 +363,12 @@ describe('brands import', () => {
 
     const file = JSON.stringify([exportedBrand({tone: {id: TONE_REF_ID}})])
 
-    const {error, stderr} = await captureOutput(async () =>
+    const {error, stdout} = await captureOutput(async () =>
       BrandsImport.run(['--file', file, '--with-dependencies', '--dependencies-dir', './deps', '--force']),
     )
 
     expect(error).to.equal(undefined)
-    expect(stderr).to.contain('with unresolved dependencies:')
+    expect(stdout).to.contain('Entities skipped due to unresolved dependencies:')
     expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
   })
 
