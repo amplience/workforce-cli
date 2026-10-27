@@ -215,7 +215,7 @@ describe('hubs import', () => {
       tone: {id: missingToneId},
     }
 
-    it('skips the entity, imports the rest, logs the unresolved dependency and exits non-zero', async () => {
+    it('skips the entity, imports the rest and lists what was skipped', async () => {
       withProfile()
       mockFetch()
       toneFile = JSON.stringify({description: 'Warm', id: 'tone-src', label: 'Friendly'})
@@ -227,8 +227,10 @@ describe('hubs import', () => {
 
       const message = `Unresolved tone dependency "${missingToneId}" in brand "Acme Voice" - not found in the dependency files`
       expect(stderr).to.contain(message)
-      expect(error?.message).to.contain('were not imported')
-      expect(error?.message).to.contain(message)
+      expect(error).to.equal(undefined)
+      expect(stderr).to.contain('Skipped 1 entity with unresolved dependencies:')
+      expect(stderr).to.contain('brand "Acme Voice"')
+      expect(stderr).to.contain(`- tone "${missingToneId}" - not found in the dependency files`)
       expect(fetchCallsMatching('CreateContentGenerationTone')).to.have.length(1)
       expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
 
@@ -246,7 +248,7 @@ describe('hubs import', () => {
       )
 
       expect(error).to.equal(undefined)
-      expect(stderr).to.contain(`Unresolved tone dependency "${missingToneId}" in brand "Acme Voice"`)
+      expect(stderr).to.contain('Would skip 1 entity with unresolved dependencies:')
       expect(result?.counts.brand?.skipped).to.equal(1)
     })
   })

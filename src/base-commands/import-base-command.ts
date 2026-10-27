@@ -152,6 +152,16 @@ type PreparedImport<I> = {
   transform: ContentTransform
 }
 
+/** The entities skipped for unresolved dependencies, keyed by kind and label, with what each could not resolve. */
+type SkippedEntities = Map<string, {kind: string; label: string; unresolved: string[]}>
+
+function recordSkipped(skipped: SkippedEntities, kind: string, label: string, dependency: string): void {
+  const key = `${kind}\0${label}`
+  const entry = skipped.get(key) ?? {kind, label, unresolved: []}
+  entry.unresolved.push(dependency)
+  skipped.set(key, entry)
+}
+
 /** A one-line counts summary cell for the dependency import table. */
 function countsCell(counts: ImportActionCounts): string {
   return `${counts.created} created, ${counts.updated} updated, ${counts.skipped} skipped, ${counts.failed} failed`
@@ -264,7 +274,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     await this.confirmReplacementIssues(reports)
     this.logAllReplacements(reporter, dir, reports)
 
-    const unresolvedMessages: string[] = []
+    const skipped: SkippedEntities = new Map()
 
     const {outcomeBySourceId, stages: stageResults} = await orchestrate(stages, {
       dryRun,
@@ -302,7 +312,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
         const reason = unresolvedReason(outcomeBySourceId.get(ref.id))
         const message = `Unresolved ${ref.kind} dependency "${ref.id}" in ${stage.kind} "${ref.from}" - ${reason}`
         reporter.toTerminalAndLog(message)
-        unresolvedMessages.push(message)
+        recordSkipped(skipped, stage.kind, ref.from, `${ref.kind} "${ref.id}" - ${reason}`)
       }
     }
 
@@ -319,8 +329,8 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
 
     this.log('')
     this.log(renderAllStagesImportSummary(result))
+    this.logSkippedEntities(skipped)
     this.logBackupHint(backup)
-    this.failOnUnresolvedDependencies(unresolvedMessages)
 
     return result
   }
@@ -497,7 +507,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       resolveOnly,
     })
 
-    const unresolvedMessages: string[] = []
+    const skipped: SkippedEntities = new Map()
 
     for (const stage of stageResults) {
       for (const outcome of stage.outcomes) {
@@ -513,7 +523,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
         const reason = unresolvedReason(outcomeBySourceId.get(ref.id))
         const message = `Unresolved ${ref.kind} dependency "${ref.id}" in ${stage.kind} "${ref.from}" - ${reason}`
         reporter.toTerminalAndLog(message)
-        unresolvedMessages.push(message)
+        recordSkipped(skipped, stage.kind, ref.from, `${ref.kind} "${ref.id}" - ${reason}`)
       }
     }
 
@@ -525,7 +535,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
         const reason = unresolvedReason(outcomeBySourceId.get(ref.id))
         const message = `Unresolved ${ref.kind} dependency "${ref.id}" in ${entityNoun} "${def.label(value)}" - ${reason}`
         reporter.toTerminalAndLog(message)
-        unresolvedMessages.push(message)
+        recordSkipped(skipped, entityNoun, def.label(value), `${ref.kind} "${ref.id}" - ${reason}`)
       }
 
       if (unmapped.length > 0) {
@@ -560,8 +570,8 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
 
     this.log('')
     this.log(renderDependencyImportSummary(entityNoun, result))
+    this.logSkippedEntities(skipped)
     this.logBackupHint(backup)
-    this.failOnUnresolvedDependencies(unresolvedMessages)
 
     return result
   }
@@ -668,25 +678,6 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     }
   }
 
-  /**
-   * Entities with an unresolved dependency are skipped rather than imported: an id from the
-   * source hub left in place would otherwise be re-exported and re-imported as broken as the
-   * id it was meant to replace, since node ids are global but only valid on their own hub.
-   * The run still fails so scripts notice, except under `--dry-run`, which only previews.
-   */
-  private failOnUnresolvedDependencies(messages: string[]): void {
-    if (messages.length === 0 || this.dryRun) {
-      return
-    }
-
-    const shown = messages.slice(0, 5)
-    const more =
-      messages.length > shown.length ? `\n...and ${messages.length - shown.length} more (see the action log)` : ''
-    this.error(
-      `${messages.length} dependency reference(s) could not be resolved to the target hub, so the entities referencing them were not imported:\n${shown.join('\n')}${more}`,
-    )
-  }
-
   private logAllReplacements(reporter: ImportReporter, source: string, reports: ReplacementReports): void {
     this.logReplacements(reporter, {source, type: 'secrets'}, reports.secrets)
     this.logReplacements(reporter, {source, type: 'substitutions'}, reports.substitutions)
@@ -727,6 +718,28 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     }
 
     reporter.toLog([...replaced].map((from) => `Replaced ${noun} "${from}" in ${source}`))
+  }
+
+  /**
+   * Entities with an unresolved dependency are skipped rather than imported: an id from the
+   * source hub left in place would otherwise be re-exported and re-imported as broken as the
+   * id it was meant to replace, since node ids are global but only valid on their own hub.
+   * Listed after the summary so they are not lost among the per-item output.
+   */
+  private logSkippedEntities(skipped: SkippedEntities): void {
+    if (skipped.size === 0) {
+      return
+    }
+
+    const verb = this.dryRun ? 'Would skip' : 'Skipped'
+    this.logToStderr('')
+    this.logToStderr(`${verb} ${skipped.size} ${skipped.size === 1 ? 'entity' : 'entities'} with unresolved dependencies:`)
+    for (const {kind, label, unresolved} of skipped.values()) {
+      this.logToStderr(`  ${kind} "${label}"`)
+      for (const dependency of unresolved) {
+        this.logToStderr(`    - ${dependency}`)
+      }
+    }
   }
 
   /**

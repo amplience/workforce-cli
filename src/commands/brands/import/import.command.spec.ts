@@ -316,7 +316,7 @@ describe('brands import', () => {
     expect(brandCreate.body).not.to.contain(TONE_REF_ID)
   })
 
-  it('errors when a referenced tone has no match on the target hub without --with-dependencies', async () => {
+  it('skips the brand when a referenced tone has no match on the target hub without --with-dependencies', async () => {
     withProfile()
     mockRoutedFetch({existingBrands: [], existingTones: []})
     withDependencyFiles({
@@ -325,11 +325,12 @@ describe('brands import', () => {
 
     const file = JSON.stringify([exportedBrand({tone: {id: TONE_REF_ID}})])
 
-    const {error} = await captureOutput(async () =>
+    const {error, stderr} = await captureOutput(async () =>
       BrandsImport.run(['--file', file, '--dependencies-dir', './deps', '--force']),
     )
 
-    expect(error?.message).to.contain('could not be resolved to the target hub')
+    expect(error).to.equal(undefined)
+    expect(stderr).to.contain('with unresolved dependencies:')
     expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
   })
 
@@ -355,18 +356,19 @@ describe('brands import', () => {
     expect(brandCreate.body).not.to.contain(TONE_REF_ID)
   })
 
-  it('errors when a dependency is absent from the dependency files, even with --with-dependencies', async () => {
+  it('skips the brand when a dependency is absent from the dependency files, even with --with-dependencies', async () => {
     withProfile()
     mockRoutedFetch({existingBrands: [], existingTones: []})
     withDependencyFiles({})
 
     const file = JSON.stringify([exportedBrand({tone: {id: TONE_REF_ID}})])
 
-    const {error} = await captureOutput(async () =>
+    const {error, stderr} = await captureOutput(async () =>
       BrandsImport.run(['--file', file, '--with-dependencies', '--dependencies-dir', './deps', '--force']),
     )
 
-    expect(error?.message).to.contain('could not be resolved to the target hub')
+    expect(error).to.equal(undefined)
+    expect(stderr).to.contain('with unresolved dependencies:')
     expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
   })
 
