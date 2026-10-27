@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {confirm} from '../../../lib/prompts.js'
 import FlowsImport from './import.command.js'
 
 // Split out of import.command.spec.ts: dependency resolution and backup/log behaviour each make several
@@ -28,11 +29,20 @@ vi.mock('../../../lib/prompts.js', () => ({
   input: vi.fn(),
 }))
 
+const confirmMock = vi.mocked(confirm)
 const readFileMock = vi.mocked(readFile)
 const readdirMock = vi.mocked(readdir)
 const statMock = vi.mocked(stat)
 
 const existingFlowId = 'flow-existing'
+
+function unresolvedPrompt(): string | undefined {
+  return confirmMock.mock.calls.map(([config]) => config.message).find((message) => message.includes('unresolved'))
+}
+
+function mutations(fetchMock: ReturnType<typeof vi.fn>): unknown[] {
+  return fetchMock.mock.calls.filter(([, init]) => /mutation/i.test(JSON.parse((init as {body: string}).body).query))
+}
 
 /** Responds to the flow list query and the create/update mutations. */
 function mockFetch(
@@ -320,6 +330,122 @@ describe('flows import - dependencies and backups', () => {
       JSON.parse((init as {body: string}).body).query.includes('CreateContentFlow'),
     )
     expect(created).to.have.length(0)
+  })
+
+  describe('unresolved dependencies prompt', () => {
+    const audienceId = Buffer.from('ContentGenerationAudience:missing').toString('base64')
+    const arrangeMissingAudience = (): ReturnType<typeof vi.fn> => {
+      setProfile()
+      const fetchMock = mockFetch()
+      importFileContent = JSON.stringify({
+        description: 'New description',
+        flow: JSON.stringify({audience: audienceId}),
+        id: 'src-new',
+        label: 'New label',
+      })
+
+      readFileMock.mockImplementation(async (filePath) => {
+        const requested = String(filePath)
+        if (requested.endsWith('credentials.json')) {
+          return storedProfiles as string
+        }
+
+        if (requested.includes('deps')) {
+          const error = new Error('ENOENT') as Error & {code: string}
+          error.code = 'ENOENT'
+          throw error
+        }
+
+        return importFileContent
+      })
+
+      return fetchMock
+    }
+
+    it('asks before importing and does not mutate anything when declined, with --with-dependencies', async () => {
+      const fetchMock = arrangeMissingAudience()
+      confirmMock.mockImplementation(async (config) => !config.message.includes('unresolved'))
+
+      const {error, stderr} = await captureOutput(async () =>
+        FlowsImport.run([
+          '--file',
+          './export.jsonl',
+          '--with-dependencies',
+          '--dependencies-dir',
+          './deps',
+          '--log-file',
+          path.join(logDir, 'import.log'),
+        ]),
+      )
+
+      expect(unresolvedPrompt()).to.equal(
+        '1 dependency is unresolved, affecting 1 entity. Continue importing only the entities whose dependencies can be resolved?',
+      )
+      expect(error?.oclif?.exit).to.equal(130)
+      expect(stderr).to.contain('Aborted')
+      expect(mutations(fetchMock)).to.have.length(0)
+    })
+
+    it('continues, skipping the blocked flow, when accepted', async () => {
+      const fetchMock = arrangeMissingAudience()
+      confirmMock.mockResolvedValue(true)
+
+      const {error, stdout} = await captureOutput(async () =>
+        FlowsImport.run([
+          '--file',
+          './export.jsonl',
+          '--with-dependencies',
+          '--dependencies-dir',
+          './deps',
+          '--log-file',
+          path.join(logDir, 'import.log'),
+        ]),
+      )
+
+      expect(error).to.equal(undefined)
+      expect(unresolvedPrompt()).to.be.a('string')
+      expect(stdout).to.contain('Entities that will be skipped due to unresolved dependencies:')
+      expect(mutations(fetchMock)).to.have.length(0)
+    })
+
+    it('asks after the read-only resolve stages and before importing the flow without --with-dependencies', async () => {
+      const fetchMock = arrangeMissingAudience()
+      confirmMock.mockImplementation(async (config) => !config.message.includes('unresolved'))
+
+      const {error} = await captureOutput(async () =>
+        FlowsImport.run([
+          '--file',
+          './export.jsonl',
+          '--dependencies-dir',
+          './deps',
+          '--log-file',
+          path.join(logDir, 'import.log'),
+        ]),
+      )
+
+      expect(unresolvedPrompt()).to.contain('1 dependency is unresolved, affecting 1 entity.')
+      expect(error?.oclif?.exit).to.equal(130)
+      expect(mutations(fetchMock)).to.have.length(0)
+    })
+
+    it('does not ask under --dry-run', async () => {
+      arrangeMissingAudience()
+
+      await captureOutput(async () =>
+        FlowsImport.run([
+          '--file',
+          './export.jsonl',
+          '--with-dependencies',
+          '--dependencies-dir',
+          './deps',
+          '--dry-run',
+          '--log-file',
+          path.join(logDir, 'import.log'),
+        ]),
+      )
+
+      expect(unresolvedPrompt()).to.equal(undefined)
+    })
   })
 
   it('resolves a referenced audience by label against the target hub without --with-dependencies', async () => {

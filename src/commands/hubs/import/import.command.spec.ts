@@ -23,6 +23,10 @@ vi.mock('../../../lib/prompts.js', () => ({
 const readFileMock = vi.mocked(readFile)
 const confirmMock = vi.mocked(confirm)
 
+function unresolvedPrompt(): string | undefined {
+  return confirmMock.mock.calls.map(([config]) => config.message).find((message) => message.includes('unresolved'))
+}
+
 function enoent(): NodeJS.ErrnoException {
   return Object.assign(new Error('ENOENT: no such file'), {code: 'ENOENT'})
 }
@@ -236,6 +240,62 @@ describe('hubs import', () => {
 
       const log = readFileSync(logFile(), 'utf8')
       expect(log).to.contain(message)
+    })
+
+    it('asks before importing anything, naming how many dependencies are unresolved', async () => {
+      withProfile()
+      mockFetch()
+      toneFile = JSON.stringify({description: 'Warm', id: 'tone-src', label: 'Friendly'})
+      brandFile = JSON.stringify(brand)
+
+      const {error, stdout} = await captureOutput(async () =>
+        HubsImport.run(['--dir', './backup', '--log-file', logFile()]),
+      )
+
+      expect(error).to.equal(undefined)
+      expect(unresolvedPrompt()).to.equal(
+        '1 dependency is unresolved, affecting 1 entity. Continue importing only the entities whose dependencies can be resolved?',
+      )
+      expect(stdout).to.contain('Entities that will be skipped due to unresolved dependencies:')
+      expect(fetchCallsMatching('CreateContentGenerationTone')).to.have.length(1)
+      expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
+    })
+
+    it('aborts before any entity is imported when the unresolved dependencies prompt is declined', async () => {
+      withProfile()
+      mockFetch()
+      toneFile = JSON.stringify({description: 'Warm', id: 'tone-src', label: 'Friendly'})
+      brandFile = JSON.stringify(brand)
+      confirmMock.mockImplementation(async (config) => !config.message.includes('unresolved'))
+
+      const {error, stderr} = await captureOutput(async () =>
+        HubsImport.run(['--dir', './backup', '--log-file', logFile()]),
+      )
+
+      expect(error?.oclif?.exit).to.equal(130)
+      expect(stderr).to.contain('Aborted')
+      expect(fetchCallsMatching('CreateContentGenerationTone')).to.have.length(0)
+      expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
+    })
+
+    it('does not prompt when every dependency resolves', async () => {
+      withProfile()
+      mockFetch()
+      toneFile = JSON.stringify({description: 'Warm', id: 'tone-src', label: 'Friendly'})
+
+      await captureOutput(async () => HubsImport.run(['--dir', './backup', '--log-file', logFile()]))
+
+      expect(unresolvedPrompt()).to.equal(undefined)
+    })
+
+    it('does not prompt under --dry-run', async () => {
+      withProfile()
+      mockFetch()
+      brandFile = JSON.stringify(brand)
+
+      await captureOutput(async () => HubsImport.run(['--dir', './backup', '--dry-run', '--log-file', logFile()]))
+
+      expect(unresolvedPrompt()).to.equal(undefined)
     })
 
     it('reports the same skip under --dry-run without failing', async () => {

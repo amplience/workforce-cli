@@ -94,8 +94,15 @@ additionally creates/updates each dependency, matched the same way. Either way, 
 resolved (missing from the dependency files, or present but with no match on the target hub) causes the
 entity holding it to be skipped (and listed after the summary) - see
 [docs/paradigms/import-export.md](../paradigms/import-export.md#unresolved-reference-reporting).
-`orchestrate()` gates each (non-`resolveOnly`) stage before applying it, and `importWithDependencies`/`importParsed`
-do the same for the main entities, by passing the unresolved references to `importItem()` via `ctx.unresolved`.
+Unresolved references are gathered before any stage runs: `scanUnresolvedReferences()`
+(`src/lib/import/scan-unresolved.ts`) collects every id present in the stages, flags any reference outside that set
+(and any reference to an already-flagged item, transitively), and `ImportBaseCommand.confirmUnresolvedDependencies()`
+reports them and asks the user before continuing (skipped under `--dry-run`, auto-accepted under `--force`). The result
+is passed to `orchestrate()` as `knownUnresolved`. `orchestrate()` gates each (non-`resolveOnly`) stage before applying
+it, still checking the live id-map for anything only a running import can reveal (those are returned in
+`StageResult.unresolved`), and `importWithDependencies`/`importParsed` do the same for the main entities, by passing the
+unresolved references to `importItem()` via `ctx.unresolved`. Without `--with-dependencies` the check for the main
+entities runs after the read-only resolve stages, since a miss on the target hub is only known by querying it.
 Resolve-only dependency stages are never gated, since nothing in them is imported. The read-only matching is
 implemented as a `resolveOnly` mode on `orchestrate()`/`importItem()` (`src/lib/import/engine.ts`): a
 `create`/`update` decision becomes a non-mutating `skipped` outcome instead of calling the transport, reusing

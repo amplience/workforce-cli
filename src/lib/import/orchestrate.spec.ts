@@ -194,6 +194,23 @@ describe('orchestrate', () => {
     expect(result.stages[1].unresolved).toEqual([{from: 'brand', id: toneId, kind: 'tone'}])
   })
 
+  it('gates items in knownUnresolved and does not report them again as discovered at runtime', async () => {
+    const missingToneId = Buffer.from('ContentGenerationTone:missing').toString('base64')
+    const brandCreate = vi.fn(async () => ({id: 'brand-target', label: 'brand'}))
+    const brandDef = baseDefinition('brand', transport({create: brandCreate}))
+    const blocked = {id: 'brand-1', label: 'blocked', tone: {id: missingToneId}}
+    const fine = {id: 'brand-2', label: 'fine'}
+    const stages: Stage[] = [{def: brandDef as unknown as Stage['def'], items: [blocked, fine]}]
+    const known = [{from: 'blocked', id: missingToneId, kind: 'tone' as const, reason: 'pre-scanned'}]
+
+    const result = await orchestrate(stages, {dryRun: false, knownUnresolved: new Map([[blocked, known]])})
+
+    expect(brandCreate).toHaveBeenCalledTimes(1)
+    expect(result.stages[0].outcomes[0]).toMatchObject({action: 'skipped'})
+    expect(result.stages[0].outcomes[1]).toMatchObject({action: 'created'})
+    expect(result.stages[0].unresolved).toEqual([])
+  })
+
   it('skips an item with an unresolved reference instead of importing it, and cascades to its dependants', async () => {
     const missingToneId = Buffer.from('ContentGenerationTone:missing').toString('base64')
     const brandId = Buffer.from('ContentGenerationBrandVoice:src').toString('base64')

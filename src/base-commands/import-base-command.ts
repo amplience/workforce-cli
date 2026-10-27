@@ -7,6 +7,8 @@ import type {EntityKind, EntityRef} from '../lib/dependencies/entity-kinds.js'
 import type {ContentSource, ContentTransform, ReplacementTracker} from '../lib/import/content-transform.js'
 import type {IdMap} from '../lib/import/id-map.js'
 import type {ExistingIndex, ImporterDefinition, ImportOutcome} from '../lib/import/importer.js'
+import type {Stage, StageResult, UnresolvedReference} from '../lib/import/orchestrate.js'
+import type {UnresolvedScan} from '../lib/import/scan-unresolved.js'
 import type {Mapping} from '../lib/import/substitution-files.js'
 import type {ImportActionCounts} from '../types/import.js'
 
@@ -26,6 +28,7 @@ import {planOverwrites, planReuses} from '../lib/import/plan.js'
 import {forEachWithProgress} from '../lib/import/progress-loop.js'
 import {ImportReporter} from '../lib/import/reporter.js'
 import {rewriteItemReferences} from '../lib/import/rewrite-references.js'
+import {scanUnresolvedReferences} from '../lib/import/scan-unresolved.js'
 import {findUnusedMappings, parseSecretsFile, parseSubstitutionsFile} from '../lib/import/substitution-files.js'
 import {Spinner} from '../lib/progress.js'
 import {input} from '../lib/prompts.js'
@@ -170,6 +173,34 @@ function recordSkipped(
   skipped.set(key, entry)
 }
 
+/** Record every stage item the pre-import scan found blocked, so it is reported before the import starts. */
+function recordScannedStages(skipped: SkippedEntities, stages: Stage[], scan: UnresolvedScan): void {
+  for (const stage of stages) {
+    for (const item of stage.items) {
+      recordScannedItem(skipped, stage.def.kind, scan.get(item))
+    }
+  }
+}
+
+/** Scan the dependency stages together with the main entities that are imported after them. */
+function scanDependencyImport<I>(
+  stages: Stage[],
+  items: I[],
+  kind: string,
+  describe: (item: I) => {label: string; references: EntityRef[]},
+): UnresolvedScan {
+  return scanUnresolvedReferences(
+    stages,
+    items.map((item) => ({item, kind, ...describe(item)})),
+  )
+}
+
+function recordScannedItem(skipped: SkippedEntities, kind: string, refs: undefined | UnresolvedReference[]): void {
+  for (const ref of refs ?? []) {
+    recordSkipped(skipped, {kind, label: ref.from}, {dependency: ref, reason: ref.reason ?? ''})
+  }
+}
+
 /** A one-line counts summary cell for the dependency import table. */
 function countsCell(counts: ImportActionCounts): string {
   return `${counts.created} created, ${counts.updated} updated, ${counts.skipped} skipped, ${counts.failed} failed`
@@ -197,6 +228,32 @@ export function renderAllStagesImportSummary(summary: AllStagesImportSummary): s
 
   const title = summary.dryRun ? 'Import summary (dry run)' : 'Import summary'
   return renderKeyValueTable(title, rows)
+}
+
+/** Report each stage's skipped and failed items, and record the unresolved references only discovered by running. */
+function reportStageResults(
+  reporter: ImportReporter,
+  stageResults: StageResult[],
+  outcomeBySourceId: Map<string, ImportOutcome>,
+  skipped: SkippedEntities,
+): void {
+  for (const stage of stageResults) {
+    for (const outcome of stage.outcomes) {
+      const label = outcome.label ?? outcome.sourceId ?? ''
+      if (outcome.action === 'skipped' && outcome.reason !== undefined) {
+        reporter.toTerminal(`Skipped ${stage.kind} "${label}" - ${outcome.reason}`)
+      } else if (outcome.action === 'failed' && outcome.error !== undefined) {
+        reporter.toTerminal(`Failed to import ${stage.kind} "${label}" - ${outcome.error}`)
+      }
+    }
+
+    for (const ref of stage.unresolved) {
+      const reason = ref.reason ?? unresolvedReason(outcomeBySourceId.get(ref.id))
+      const message = `Unresolved ${ref.kind} dependency "${ref.id}" in ${stage.kind} "${ref.from}" - ${reason}`
+      reporter.toTerminalAndLog(message)
+      recordSkipped(skipped, {kind: stage.kind, label: ref.from}, {dependency: ref, reason})
+    }
+  }
 }
 
 /** Explain why a reference could not be mapped to a target-hub id. */
@@ -276,16 +333,20 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       `${dryRun ? 'Previewing import of' : 'Importing'} ${total} entities across ${stages.length} types from ${dir}...`,
     )
 
-    const record = await this.openRecord(stages[0].def.kind as EntityKind)
-
     const reports = this.buildReplacementReports(tracker, secrets, substitutions)
     await this.confirmReplacementIssues(reports)
     this.logAllReplacements(reporter, dir, reports)
 
     const skipped: SkippedEntities = new Map()
+    const knownUnresolved = scanUnresolvedReferences(stages)
+    recordScannedStages(skipped, stages, knownUnresolved)
+    await this.confirmUnresolvedDependencies({reporter, skipped})
+
+    const record = await this.openRecord(stages[0].def.kind as EntityKind)
 
     const {outcomeBySourceId, stages: stageResults} = await orchestrate(stages, {
       dryRun,
+      knownUnresolved,
       onResult(kind, outcome, spinner) {
         record.record(kind, outcome)
         reporter.outcome({
@@ -306,23 +367,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       },
     })
 
-    for (const stage of stageResults) {
-      for (const outcome of stage.outcomes) {
-        const label = outcome.label ?? outcome.sourceId ?? ''
-        if (outcome.action === 'skipped' && outcome.reason !== undefined) {
-          reporter.toTerminal(`Skipped ${stage.kind} "${label}" - ${outcome.reason}`)
-        } else if (outcome.action === 'failed' && outcome.error !== undefined) {
-          reporter.toTerminal(`Failed to import ${stage.kind} "${label}" - ${outcome.error}`)
-        }
-      }
-
-      for (const ref of stage.unresolved) {
-        const reason = unresolvedReason(outcomeBySourceId.get(ref.id))
-        const message = `Unresolved ${ref.kind} dependency "${ref.id}" in ${stage.kind} "${ref.from}" - ${reason}`
-        reporter.toTerminalAndLog(message)
-        recordSkipped(skipped, {kind: stage.kind, label: ref.from}, {dependency: ref, reason})
-      }
-    }
+    reportStageResults(reporter, stageResults, outcomeBySourceId, skipped)
 
     await reporter.close()
 
@@ -337,7 +382,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
 
     this.log('')
     this.log(renderAllStagesImportSummary(result))
-    this.logSkippedEntities(skipped)
+    this.logSkippedEntities(skipped, 'Entities skipped due to unresolved dependencies:')
     this.logBackupHint(backup)
 
     return result
@@ -463,8 +508,6 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       `${dryRun ? 'Previewing import of' : 'Importing'} ${items.length} ${entityNoun}(s)${dependenciesSuffix} from ${source}...`,
     )
 
-    const record = await this.openRecord(def.kind as EntityKind)
-
     const seeds = items.flatMap(
       (item) => options.dependencyReferences?.(item) ?? collectReferences(item, def.sourceId(item)),
     )
@@ -484,12 +527,34 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
 
     this.logAllReplacements(reporter, source, reports)
 
+    const skipped: SkippedEntities = new Map()
+
+    // Without --with-dependencies nothing in the dependency files is imported, so what can't be resolved
+    // is only known once they have been matched against the target hub (read-only), further below.
+    const knownUnresolved = resolveOnly
+      ? new Map<unknown, UnresolvedReference[]>()
+      : scanDependencyImport(stages, items, entityNoun, (item) => ({
+          label: def.label(item),
+          references: options.dependencyReferences?.(item) ?? collectReferences(item, def.sourceId(item)),
+        }))
+    recordScannedStages(skipped, stages, knownUnresolved)
+    for (const item of items) {
+      recordScannedItem(skipped, entityNoun, knownUnresolved.get(item))
+    }
+
+    if (!resolveOnly) {
+      await this.confirmUnresolvedDependencies({reporter, skipped})
+    }
+
+    const record = await this.openRecord(def.kind as EntityKind)
+
     const {
       idMap,
       outcomeBySourceId,
       stages: stageResults,
     } = await orchestrate(stages, {
       dryRun,
+      knownUnresolved,
       onResult(kind, outcome, spinner) {
         record.record(kind, outcome)
         reporter.outcome({
@@ -515,43 +580,23 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       resolveOnly,
     })
 
-    const skipped: SkippedEntities = new Map()
+    reportStageResults(reporter, stageResults, outcomeBySourceId, skipped)
 
-    for (const stage of stageResults) {
-      for (const outcome of stage.outcomes) {
-        const label = outcome.label ?? outcome.sourceId ?? ''
-        if (outcome.action === 'skipped' && outcome.reason !== undefined) {
-          reporter.toTerminal(`Skipped ${stage.kind} "${label}" - ${outcome.reason}`)
-        } else if (outcome.action === 'failed' && outcome.error !== undefined) {
-          reporter.toTerminal(`Failed to import ${stage.kind} "${label}" - ${outcome.error}`)
-        }
-      }
-
-      for (const ref of stage.unresolved) {
-        const reason = unresolvedReason(outcomeBySourceId.get(ref.id))
-        const message = `Unresolved ${ref.kind} dependency "${ref.id}" in ${stage.kind} "${ref.from}" - ${reason}`
-        reporter.toTerminalAndLog(message)
-        recordSkipped(skipped, {kind: stage.kind, label: ref.from}, {dependency: ref, reason})
-      }
-    }
-
-    const blocked = new Map<I, EntityRef[]>()
-    const rewritten = items.map((item) => {
-      const {unmapped, value} =
-        options.rewriteDependencies?.(item, idMap) ?? rewriteItemReferences(item, idMap, def.sourceId(item))
-      for (const ref of unmapped) {
-        const reason = unresolvedReason(outcomeBySourceId.get(ref.id))
-        const message = `Unresolved ${ref.kind} dependency "${ref.id}" in ${entityNoun} "${def.label(value)}" - ${reason}`
-        reporter.toTerminalAndLog(message)
-        recordSkipped(skipped, {kind: entityNoun, label: def.label(value)}, {dependency: ref, reason})
-      }
-
-      if (unmapped.length > 0) {
-        blocked.set(value, unmapped)
-      }
-
-      return value
+    const {blocked, rewritten} = this.rewriteMainItems(items, {
+      announce: !resolveOnly,
+      def,
+      entityNoun,
+      idMap,
+      knownUnresolved,
+      outcomeBySourceId,
+      reporter,
+      rewriteDependencies: options.rewriteDependencies,
+      skipped,
     })
+
+    if (resolveOnly) {
+      await this.confirmUnresolvedDependencies({record, reporter, skipped})
+    }
 
     reporter.toTerminalAndLog(`Importing ${rewritten.length} ${entityNoun}(s)...`)
 
@@ -578,7 +623,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
 
     this.log('')
     this.log(renderDependencyImportSummary(entityNoun, result))
-    this.logSkippedEntities(skipped)
+    this.logSkippedEntities(skipped, 'Entities skipped due to unresolved dependencies:')
     this.logBackupHint(backup)
 
     return result
@@ -677,6 +722,51 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     }
   }
 
+  /**
+   * Report every entity that will be skipped for an unresolved dependency, and ask before continuing,
+   * so the user decides before anything is imported. Under `--dry-run` it only reports.
+   */
+  private async confirmUnresolvedDependencies(options: {
+    record?: ImportRecord
+    reporter: ImportReporter
+    skipped: SkippedEntities
+  }): Promise<void> {
+    const {record, reporter, skipped} = options
+    if (skipped.size === 0) {
+      return
+    }
+
+    const dependencies = new Set<string>()
+    const lines: string[] = []
+    for (const {kind, label, unresolved} of skipped.values()) {
+      for (const {dependency, reason} of unresolved) {
+        dependencies.add(`${dependency.kind}\0${dependency.id}`)
+        lines.push(`Unresolved ${dependency.kind} dependency "${dependency.id}" in ${kind} "${label}" - ${reason}`)
+      }
+    }
+
+    for (const line of lines) {
+      reporter.toTerminalAndLog(line)
+    }
+
+    this.logSkippedEntities(skipped, 'Entities that will be skipped due to unresolved dependencies:')
+
+    if (this.dryRun) {
+      return
+    }
+
+    const dependencyNoun = dependencies.size === 1 ? 'dependency is' : 'dependencies are'
+    const entityNoun = skipped.size === 1 ? 'entity' : 'entities'
+    const confirmed = await this.confirm(
+      `${dependencies.size} ${dependencyNoun} unresolved, affecting ${skipped.size} ${entityNoun}. Continue importing only the entities whose dependencies can be resolved?`,
+    )
+    if (!confirmed) {
+      await reporter.close()
+      await record?.finish()
+      return this.abort()
+    }
+  }
+
   /** Prompt the user to continue if any values could not be replaced; errors on refusal. */
   private async confirmUnused(count: number, noun: string): Promise<void> {
     if (count === 0 || this.dryRun) return
@@ -734,7 +824,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
    * id it was meant to replace, since node ids are global but only valid on their own hub.
    * Listed after the summary so they are not lost among the per-item output.
    */
-  private logSkippedEntities(skipped: SkippedEntities): void {
+  private logSkippedEntities(skipped: SkippedEntities, heading: string): void {
     if (skipped.size === 0) {
       return
     }
@@ -744,7 +834,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     )
 
     this.log('')
-    this.log(`${this.dryRun ? '[dry-run] ' : ''}Entities skipped due to unresolved dependencies:`)
+    this.log(`${this.dryRun ? '[dry-run] ' : ''}${heading}`)
     this.log(
       renderTable(
         [
@@ -927,6 +1017,52 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
 
   private resolveSubstitutions(): Promise<Mapping[]> {
     return this.resolveMappingFile('substitutions-file', parseSubstitutionsFile)
+  }
+
+  /**
+   * Remap the main entities' references and work out which are blocked. References the pre-import scan already
+   * covered are not recorded again; the rest were only discovered by running, and are reported as they are found.
+   */
+  private rewriteMainItems<I, E extends {id: string}, C, U>(
+    items: I[],
+    options: {
+      announce: boolean
+      def: ImporterDefinition<I, E, C, U>
+      entityNoun: string
+      idMap: IdMap
+      knownUnresolved: Map<unknown, UnresolvedReference[]>
+      outcomeBySourceId: Map<string, ImportOutcome>
+      reporter: ImportReporter
+      rewriteDependencies?: (item: I, idMap: IdMap) => {unmapped: EntityRef[]; value: I}
+      skipped: SkippedEntities
+    },
+  ): {blocked: Map<I, EntityRef[]>; rewritten: I[]} {
+    const {announce, def, entityNoun, idMap, knownUnresolved, outcomeBySourceId, reporter, skipped} = options
+    const blocked = new Map<I, EntityRef[]>()
+
+    const rewritten = items.map((item) => {
+      const {unmapped, value} =
+        options.rewriteDependencies?.(item, idMap) ?? rewriteItemReferences(item, idMap, def.sourceId(item))
+      const known = knownUnresolved.get(item)
+      for (const ref of known === undefined ? unmapped : []) {
+        const reason = unresolvedReason(outcomeBySourceId.get(ref.id))
+        recordSkipped(skipped, {kind: entityNoun, label: def.label(value)}, {dependency: ref, reason})
+        if (announce) {
+          reporter.toTerminalAndLog(
+            `Unresolved ${ref.kind} dependency "${ref.id}" in ${entityNoun} "${def.label(value)}" - ${reason}`,
+          )
+        }
+      }
+
+      const refs = known ?? unmapped
+      if (refs.length > 0) {
+        blocked.set(value, refs)
+      }
+
+      return value
+    })
+
+    return {blocked, rewritten}
   }
 
   /** Plan and snapshot the existing entities a batch of items would overwrite or reuse, and report the outcome. */

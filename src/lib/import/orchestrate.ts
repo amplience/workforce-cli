@@ -23,6 +23,7 @@ export type StageResult = {
   counts: ImportActionCounts
   kind: string
   outcomes: ImportOutcome[]
+  /** References found unresolved while running that the caller's `knownUnresolved` did not already cover. */
   unresolved: UnresolvedReference[]
 }
 
@@ -32,10 +33,19 @@ export type OrchestrationResult = {
   stages: StageResult[]
 }
 
-export type UnresolvedReference = EntityRef & {from: string}
+export type UnresolvedReference = EntityRef & {
+  from: string
+  /** Why the reference is unresolved, when already known (otherwise derived from the dependency's outcome). */
+  reason?: string
+}
 
 export type OrchestrateOptions = {
   dryRun: boolean
+  /**
+   * Items already known to be unresolved before any stage runs (e.g. from `scanUnresolvedReferences`),
+   * keyed by the original stage item. They are skipped without being re-discovered or re-reported.
+   */
+  knownUnresolved?: Map<unknown, UnresolvedReference[]>
   /** Called after each item resolves, e.g. to log or persist a result line. */
   onResult?: (kind: string, outcome: ImportOutcome, spinner: Spinner) => void
   /** Called once per stage, after all its items have been processed and its spinner has stopped. */
@@ -78,11 +88,19 @@ export async function orchestrate(stages: Stage[], options: OrchestrateOptions):
 
     // A resolve-only stage never imports its items, so their own references cannot be broken by it.
     const unresolvedByItem = new Map<unknown, UnresolvedReference[]>()
+    const discovered: UnresolvedReference[] = []
     if (!options.resolveOnly) {
       for (const [index, item] of items.entries()) {
+        const known = options.knownUnresolved?.get(stage.items[index])
+        if (known !== undefined) {
+          unresolvedByItem.set(item, known)
+          continue
+        }
+
         const refs = collectUnresolvedReferences(stage.items[index], def, idMap)
         if (refs.length > 0) {
           unresolvedByItem.set(item, refs)
+          discovered.push(...refs)
         }
       }
     }
@@ -153,7 +171,7 @@ export async function orchestrate(stages: Stage[], options: OrchestrateOptions):
       }
     }
 
-    results.push({counts, kind: def.kind, outcomes, unresolved: [...unresolvedByItem.values()].flat()})
+    results.push({counts, kind: def.kind, outcomes, unresolved: discovered})
   }
 
   return {idMap, outcomeBySourceId, stages: results}

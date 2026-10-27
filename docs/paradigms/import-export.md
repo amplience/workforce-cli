@@ -87,6 +87,18 @@ A dependency reference that can't be resolved — missing from `--dependencies-d
 
 Each unresolved reference is reported on the terminal and written to the action log (`--log-file`), naming the dependency (kind and id), the entity that references it (kind and label), and why it couldn't be resolved. Under `--dry-run` the same entities are reported, with the heading prefixed `[dry-run]`.
 
+#### Checked before anything is imported
+
+Unresolved dependencies are gathered **before any entity is created or updated**, so you can decide whether to continue:
+
+1. Every id in the import data (`--dir`, or `--dependencies-dir` plus the imported file) is collected. A reference to an id outside that set is unresolved immediately, and so is a reference to an entity that is itself unresolved, however deep the chain.
+2. The entities that will be skipped are listed in the same table as the one shown after the summary (under "Entities that will be skipped due to unresolved dependencies"), and you're asked, e.g. _"3 dependencies are unresolved, affecting 5 entities. Continue importing only the entities whose dependencies can be resolved?"_ Declining exits without importing anything (exit code 130). Accepting imports only the entities whose dependencies can all be resolved.
+3. The prompt is skipped under `--dry-run` (the entities are only reported), and `--force` continues without asking.
+
+Without `--with-dependencies`, dependencies are matched by label against the target hub. That matching is read-only, so it runs first and a dependency with no match there is reported in the same prompt, before the imported entities are created or updated.
+
+A few cases can only be seen while importing, such as a dependency whose own create/update fails or whose label is ambiguous. Those entities are still skipped and are reported as they're discovered, and in the table after the summary.
+
 An unreplaced [secret](secrets.md) or [substitution](substitutions.md) placeholder is handled differently: it's printed as a warning and the entity is still imported/created with the placeholder left as-is, and you're asked to confirm before continuing if anything was left unresolved or unused (skipped automatically under `--dry-run`, and skippable with `--force`).
 
 ### Automatic backups
