@@ -124,16 +124,16 @@ describe('engine', () => {
       expect(outcome.reason).toContain('more than once in the import data')
     })
 
-    it('records an unresolved placeholder when a dependency is skipped', async () => {
+    it('records no id when a dependency is skipped', async () => {
       const def = definition()
       const ctx = makeContext({importAmbiguous: new Set(['a'])})
 
       await importItem(def, {id: 'src', label: 'a'}, ctx, emptyCounts())
 
-      expect(ctx.idMap.get('src')).toEqual('__workforce-unresolved__:src')
+      expect(ctx.idMap.has('src')).toEqual(false)
     })
 
-    it('records an unresolved placeholder when a dependency fails', async () => {
+    it('records no id when a dependency fails', async () => {
       const create = vi.fn(async () => {
         throw new Error('boom')
       })
@@ -142,7 +142,21 @@ describe('engine', () => {
 
       await importItem(def, {id: 'src', label: 'a'}, ctx, emptyCounts())
 
-      expect(ctx.idMap.get('src')).toEqual('__workforce-unresolved__:src')
+      expect(ctx.idMap.has('src')).toEqual(false)
+    })
+
+    it('skips an item with unresolved dependencies without creating it', async () => {
+      const create = vi.fn(async () => ({id: 'created-id', label: 'a'}))
+      const def = definition({transport: transport({create})})
+      const counts = emptyCounts()
+      const ctx = makeContext({unresolved: () => [{id: 'tone-1', kind: 'tone'}]})
+
+      const outcome = await importItem(def, {id: 'src', label: 'a'}, ctx, counts)
+
+      expect(create).not.toHaveBeenCalled()
+      expect(outcome).toMatchObject({action: 'skipped', reason: 'has unresolved dependencies - tone "tone-1"'})
+      expect(counts.skipped).toEqual(1)
+      expect(ctx.idMap.has('src')).toEqual(false)
     })
 
     it('returns the cached outcome for a repeated source id (import-once)', async () => {

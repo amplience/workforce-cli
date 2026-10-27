@@ -21,7 +21,6 @@ import {getDefaultLogFilePath} from '../lib/file-logger.js'
 import {createMappingTransform, createReplacementTracker} from '../lib/import/content-transform.js'
 import {countsLine, emptyCounts} from '../lib/import/counts.js'
 import {findAmbiguousImportKeys, importItem} from '../lib/import/engine.js'
-import {unresolvedId} from '../lib/import/id-map.js'
 import {loadIndex, orchestrate} from '../lib/import/orchestrate.js'
 import {planOverwrites, planReuses} from '../lib/import/plan.js'
 import {forEachWithProgress} from '../lib/import/progress-loop.js'
@@ -82,11 +81,6 @@ export const importFlags = {
  * Spread into a subclass's `static flags` alongside `importFlags`.
  */
 export const dependencyImportFlags = {
-  'allow-unresolved-dependencies': Flags.boolean({
-    default: false,
-    description:
-      'Import even when some dependency references could not be resolved to the target hub, leaving them as an unresolved placeholder',
-  }),
   'dependencies-dir': Flags.string({
     description: 'Directory to read dependencies from (required)',
   }),
@@ -204,22 +198,6 @@ function unresolvedReason(outcome: ImportOutcome | undefined): string {
   return 'could not be mapped to the target hub'
 }
 
-function markMissingDependencies<I, E extends {id: string}, C, U>(
-  items: I[],
-  def: ImporterDefinition<I, E, C, U>,
-  dependencyReferences: ((item: I) => EntityRef[]) | undefined,
-  idMap: IdMap,
-): void {
-  for (const item of items) {
-    const refs = dependencyReferences?.(item) ?? collectReferences(item, def.sourceId(item))
-    for (const ref of refs) {
-      if (ref.kind !== 'ai-model' && !idMap.has(ref.id)) {
-        idMap.set(ref.id, unresolvedId(ref.id))
-      }
-    }
-  }
-}
-
 /** The filename for the main entity's `--substitutions-output` copy: the original basename when `--file` was a path, else `<entityNoun>.json`. */
 function deriveMainFilename(source: string, entityNoun: string): string {
   const match = /^"(.+)"$/.exec(source)
@@ -286,6 +264,8 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     await this.confirmReplacementIssues(reports)
     this.logAllReplacements(reporter, dir, reports)
 
+    const unresolvedMessages: string[] = []
+
     const {outcomeBySourceId, stages: stageResults} = await orchestrate(stages, {
       dryRun,
       onResult(kind, outcome, spinner) {
@@ -320,7 +300,9 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
 
       for (const ref of stage.unresolved) {
         const reason = unresolvedReason(outcomeBySourceId.get(ref.id))
-        reporter.toTerminal(`Unresolved ${ref.kind} dependency "${ref.id}" in ${stage.kind} "${ref.from}" - ${reason}`)
+        const message = `Unresolved ${ref.kind} dependency "${ref.id}" in ${stage.kind} "${ref.from}" - ${reason}`
+        reporter.toTerminalAndLog(message)
+        unresolvedMessages.push(message)
       }
     }
 
@@ -338,6 +320,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     this.log('')
     this.log(renderAllStagesImportSummary(result))
     this.logBackupHint(backup)
+    this.failOnUnresolvedDependencies(unresolvedMessages)
 
     return result
   }
@@ -345,20 +328,29 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
   protected async importParsed<I, E extends {id: string}, C, U>(
     def: ImporterDefinition<I, E, C, U>,
     items: I[],
-    options: {confirm?: boolean; entityNoun: string; record?: ImportRecord; reporter?: ImportReporter},
+    options: {
+      confirm?: boolean
+      entityNoun: string
+      record?: ImportRecord
+      reporter?: ImportReporter
+      /** The unresolved dependency references of an item; any item with some is skipped rather than imported. */
+      unresolved?: (item: I) => EntityRef[]
+    },
   ): Promise<GenericImportSummary> {
     const {entityNoun} = options
     const {dryRun} = this
     const total = items.length
 
-    const index = await loadIndex(def, items)
-    const importAmbiguous = findAmbiguousImportKeys(items, def.matchKey, def.sourceId)
+    // Blocked items are never imported, so they must not feed lookups or backups with source-hub ids.
+    const importable = items.filter((item) => (options.unresolved?.(item) ?? []).length === 0)
+    const index = await loadIndex(def, importable)
+    const importAmbiguous = findAmbiguousImportKeys(importable, def.matchKey, def.sourceId)
 
     if ((options.confirm ?? true) && !dryRun) {
-      const toCreate = items.filter(
+      const toCreate = importable.filter(
         (item) => !importAmbiguous.has(def.matchKey(item)) && index.get(def.matchKey(item)) === undefined,
       ).length
-      const toUpdate = items.filter(
+      const toUpdate = importable.filter(
         (item) => !importAmbiguous.has(def.matchKey(item)) && index.get(def.matchKey(item)) !== undefined,
       ).length
       const toSkip = total - toCreate - toUpdate
@@ -377,7 +369,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     // A caller-supplied record spans multiple phases too (dependencies then the main entities); this call
     // only finishes (writes the manifest, closes the journal) the record it opened itself.
     const record = options.record ?? (await this.openRecord(def.kind as EntityKind))
-    await this.snapshotOverwrites({def, importAmbiguous, index, items, record, reporter})
+    await this.snapshotOverwrites({def, importAmbiguous, index, items: importable, record, reporter})
 
     const counts = emptyCounts()
     const ctx = {
@@ -386,6 +378,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       idMap: new Map<string, string>(),
       importAmbiguous,
       index,
+      unresolved: options.unresolved as ((item: unknown) => EntityRef[]) | undefined,
     }
 
     const outcomes = await forEachWithProgress<I, ImportOutcome>(items, {
@@ -519,31 +512,38 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       for (const ref of stage.unresolved) {
         const reason = unresolvedReason(outcomeBySourceId.get(ref.id))
         const message = `Unresolved ${ref.kind} dependency "${ref.id}" in ${stage.kind} "${ref.from}" - ${reason}`
-        reporter.toTerminal(message)
+        reporter.toTerminalAndLog(message)
         unresolvedMessages.push(message)
       }
     }
 
-    markMissingDependencies(items, def, options.dependencyReferences, idMap)
-
+    const blocked = new Map<I, EntityRef[]>()
     const rewritten = items.map((item) => {
       const {unmapped, value} =
         options.rewriteDependencies?.(item, idMap) ?? rewriteItemReferences(item, idMap, def.sourceId(item))
       for (const ref of unmapped) {
         const reason = unresolvedReason(outcomeBySourceId.get(ref.id))
         const message = `Unresolved ${ref.kind} dependency "${ref.id}" in ${entityNoun} "${def.label(value)}" - ${reason}`
-        reporter.toTerminal(message)
+        reporter.toTerminalAndLog(message)
         unresolvedMessages.push(message)
+      }
+
+      if (unmapped.length > 0) {
+        blocked.set(value, unmapped)
       }
 
       return value
     })
 
-    this.assertNoUnresolvedDependencies(unresolvedMessages)
-
     reporter.toTerminalAndLog(`Importing ${rewritten.length} ${entityNoun}(s)...`)
 
-    const summary = await this.importParsed(def, rewritten, {confirm: false, entityNoun, record, reporter})
+    const summary = await this.importParsed(def, rewritten, {
+      confirm: false,
+      entityNoun,
+      record,
+      reporter,
+      unresolved: (item) => blocked.get(item) ?? [],
+    })
 
     reporter.toTerminalAndLog(`Imported ${summary.total} ${entityNoun}(s): ${countsLine(summary.counts)}`)
 
@@ -561,6 +561,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     this.log('')
     this.log(renderDependencyImportSummary(entityNoun, result))
     this.logBackupHint(backup)
+    this.failOnUnresolvedDependencies(unresolvedMessages)
 
     return result
   }
@@ -611,29 +612,6 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     this.logBackupHint(summary.backup)
 
     return summary
-  }
-
-  /**
-   * Never leave a dependency reference unresolved unless the caller opts in: an id from the
-   * source hub left in place would otherwise be re-exported and re-imported as broken as the
-   * id it was meant to replace, since node ids are global but only valid on their own hub.
-   * Skipped under `--dry-run`, like every other unresolved/unused confirmation in this class -
-   * nothing is mutated, so there is nothing to gate.
-   */
-  private assertNoUnresolvedDependencies(messages: string[]): void {
-    if (
-      messages.length === 0 ||
-      this.dryRun ||
-      (this.flags as {'allow-unresolved-dependencies'?: boolean})['allow-unresolved-dependencies']
-    ) {
-      return
-    }
-
-    const shown = messages.slice(0, 5)
-    const more = messages.length > shown.length ? `\n...and ${messages.length - shown.length} more` : ''
-    this.error(
-      `${messages.length} dependency reference(s) could not be resolved to the target hub:\n${shown.join('\n')}${more}\nRe-run with --allow-unresolved-dependencies to import anyway.`,
-    )
   }
 
   /** Derive final `unused` mappings now that every source (main file + dependencies) has run. */
@@ -688,6 +666,25 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     if (!confirmed) {
       return this.abort()
     }
+  }
+
+  /**
+   * Entities with an unresolved dependency are skipped rather than imported: an id from the
+   * source hub left in place would otherwise be re-exported and re-imported as broken as the
+   * id it was meant to replace, since node ids are global but only valid on their own hub.
+   * The run still fails so scripts notice, except under `--dry-run`, which only previews.
+   */
+  private failOnUnresolvedDependencies(messages: string[]): void {
+    if (messages.length === 0 || this.dryRun) {
+      return
+    }
+
+    const shown = messages.slice(0, 5)
+    const more =
+      messages.length > shown.length ? `\n...and ${messages.length - shown.length} more (see the action log)` : ''
+    this.error(
+      `${messages.length} dependency reference(s) could not be resolved to the target hub, so the entities referencing them were not imported:\n${shown.join('\n')}${more}`,
+    )
   }
 
   private logAllReplacements(reporter: ImportReporter, source: string, reports: ReplacementReports): void {

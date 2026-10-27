@@ -91,9 +91,12 @@ required even without `--with-dependencies`: every dependency reference is resol
 **target hub's existing entities** (read-only - never created or updated) and rewritten to the matching
 entity's id, so the reference is never left pointing at an id from the source hub. `--with-dependencies`
 additionally creates/updates each dependency, matched the same way. Either way, a reference that can't be
-resolved (missing from the dependency files, or present but with no match on the target hub) makes the
-import error unless `--allow-unresolved-dependencies` is passed - see
-[docs/paradigms/import-export.md](../paradigms/import-export.md#unresolved-reference-reporting). This is
+resolved (missing from the dependency files, or present but with no match on the target hub) causes the
+entity holding it to be skipped (and the command to exit non-zero) - see
+[docs/paradigms/import-export.md](../paradigms/import-export.md#unresolved-reference-reporting).
+`orchestrate()` gates each (non-`resolveOnly`) stage before applying it, and `importWithDependencies`/`importParsed`
+do the same for the main entities, by passing the unresolved references to `importItem()` via `ctx.unresolved`.
+Resolve-only dependency stages are never gated, since nothing in them is imported. The read-only matching is
 implemented as a `resolveOnly` mode on `orchestrate()`/`importItem()` (`src/lib/import/engine.ts`): a
 `create`/`update` decision becomes a non-mutating `skipped` outcome instead of calling the transport, reusing
 the same `decideFor()`/existing-index matching (and each importer's custom `decide()`, e.g. the
@@ -139,7 +142,7 @@ export default class AudiencesImport extends ImportBaseCommand<typeof AudiencesI
 ```typescript
 static flags = {
   ...importFlags,
-  ...dependencyImportFlags, // 'dependencies-dir', 'with-dependencies', 'allow-unresolved-dependencies'
+  ...dependencyImportFlags, // 'dependencies-dir', 'with-dependencies'
 }
 
 async run(): Promise<DependencyImportSummary> {
@@ -242,7 +245,6 @@ private flowSeeds(flows: Flow[]): EntityRef[] {
 6. **id-map.ts** - Source→target id remapping
    - `recordId()` - Store successful mapping
    - `dryRunPlaceholderId()` - Synthetic id for dry-run created entities (so dependants don't reference source)
-   - `unresolvedId()` - Placeholder for unresolved dependencies (so obviously broken)
 
 7. **rewrite-references.ts** - Reference remapping
    - `rewriteReferences()` - Recursively replace all string values that are source ids with their target ids
@@ -473,13 +475,13 @@ When importing with dependencies:
 1. Dependencies are imported first in dependency order
 2. Their source→target id mappings accumulate in a shared `idMap`
 3. Before importing the main entities, all their references are rewritten using the `idMap`
-4. Unmapped references (dependencies that failed/were skipped) are reported as unresolved
+4. Unmapped references (dependencies that failed/were skipped) are reported as unresolved, and the entity holding them is skipped rather than imported
 
 ### 4. **Dry-Run Semantics**
 
 - No actual mutations (create/update calls skipped)
 - Synthetic placeholder ids used for dry-run-created entities
-- Unresolved placeholders for failed dependencies
+- Entities with unresolved dependencies are reported as skipped (no error exit)
 - Summary shows what _would_ happen
 
 ### 5. **Logging Pattern**

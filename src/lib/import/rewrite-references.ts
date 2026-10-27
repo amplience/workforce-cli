@@ -2,7 +2,6 @@ import type {EntityRef} from '../dependencies/entity-kinds.js'
 import type {IdMap} from './id-map.js'
 
 import {collectReferences, extractReferences} from '../dependencies/extract-references.js'
-import {isUnresolvedId} from './id-map.js'
 
 /**
  * Recursively replace every mapped source id inside a parsed value with its
@@ -62,15 +61,12 @@ export function rewriteFlowDefinition(flowJson: string, idMap: IdMap): {json: st
 
   // AI-model ids are global and stable across hubs, so they are deliberately
   // never remapped (absent from the id-map) and must not be reported as unresolved.
-  // A reference mapped to an `unresolved-` placeholder is still reported as
-  // unmapped so the caller can warn about the broken dependency.
   const unmapped = extractReferences(flowJson).filter((ref) => {
     if (ref.kind === 'ai-model') {
       return false
     }
 
-    const mapped = idMap.get(ref.id)
-    return mapped === undefined || isUnresolvedId(mapped)
+    return !idMap.has(ref.id)
   })
   const rewritten = rewrite(parsed, idMap)
 
@@ -80,7 +76,7 @@ export function rewriteFlowDefinition(flowJson: string, idMap: IdMap): {json: st
 /**
  * Rewrite the dependency ids inside a parsed entity (e.g. a brand or custom
  * template) with the id-map, and report the references that could not be mapped
- * to a target-hub id, so the caller can warn and continue. AI-model ids are
+ * to a target-hub id, so the caller can skip the entity and report them. AI-model ids are
  * global and stable across hubs, so they are never remapped and are excluded
  * from the unmapped list. `selfId` is the entity's own id, excluded so an entity
  * is never reported as an unresolved dependency of itself. Returns a new value;
@@ -92,8 +88,7 @@ export function rewriteItemReferences<T>(item: T, idMap: IdMap, selfId?: string)
       return false
     }
 
-    const mapped = idMap.get(ref.id)
-    return mapped === undefined || isUnresolvedId(mapped)
+    return !idMap.has(ref.id)
   })
 
   return {unmapped, value: rewrite(item, idMap) as T}
