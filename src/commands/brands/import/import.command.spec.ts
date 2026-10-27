@@ -370,28 +370,21 @@ describe('brands import', () => {
     expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
   })
 
-  it('imports the brand with an unresolved tone reference when --allow-unresolved-dependencies is passed', async () => {
+  it('skips the brand and reports the unresolved tone under --dry-run without failing', async () => {
     withProfile()
     mockRoutedFetch({existingBrands: [], existingTones: []})
     withDependencyFiles({})
 
     const file = JSON.stringify([exportedBrand({tone: {id: TONE_REF_ID}})])
 
-    const {result, stderr} = await captureOutput<DependencyImportSummary>(async () =>
-      BrandsImport.run([
-        '--file',
-        file,
-        '--with-dependencies',
-        '--dependencies-dir',
-        './deps',
-        '--allow-unresolved-dependencies',
-        '--force',
-      ]),
+    const {error, result, stderr} = await captureOutput<DependencyImportSummary>(async () =>
+      BrandsImport.run(['--file', file, '--with-dependencies', '--dependencies-dir', './deps', '--dry-run']),
     )
 
-    expect(result?.counts.created).to.equal(1)
-    expect(result?.dependencies).to.deep.equal({})
+    expect(error).to.equal(undefined)
+    expect(result?.counts.skipped).to.equal(1)
+    expect(result?.counts.created).to.equal(0)
     expect(stderr).to.contain('Unresolved tone dependency')
-    expect(fetchCallsMatching('createContentGenerationTone')).to.have.length(0)
+    expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
   })
 })

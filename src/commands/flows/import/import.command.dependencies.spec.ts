@@ -270,7 +270,7 @@ describe('flows import - dependencies and backups', () => {
     expect(error?.message).to.contain(`Unresolved audience dependency "${audienceId}" in flow "New label"`)
   })
 
-  it('imports the flow with an unresolved audience reference when --allow-unresolved-dependencies is passed', async () => {
+  it('does not create the flow when an audience reference is unresolved', async () => {
     setProfile()
     const fetchMock = mockFetch()
     const audienceId = Buffer.from('ContentGenerationAudience:missing').toString('base64')
@@ -296,14 +296,13 @@ describe('flows import - dependencies and backups', () => {
       return importFileContent
     })
 
-    const {stderr} = await captureOutput(async () =>
+    const {error, stderr} = await captureOutput(async () =>
       FlowsImport.run([
         '--file',
         './export.jsonl',
         '--with-dependencies',
         '--dependencies-dir',
         './deps',
-        '--allow-unresolved-dependencies',
         '--force',
         '--log-file',
         path.join(logDir, 'import.log'),
@@ -312,11 +311,11 @@ describe('flows import - dependencies and backups', () => {
 
     expect(stderr).to.contain(`Unresolved audience dependency "${audienceId}" in flow "New label"`)
     expect(stderr).to.contain('not found in the dependency files')
-    const [, createRequest] = fetchMock.mock.calls.find(([, init]) =>
+    expect(error?.message).to.contain('were not imported')
+    const created = fetchMock.mock.calls.filter(([, init]) =>
       JSON.parse((init as {body: string}).body).query.includes('CreateContentFlow'),
-    ) as [unknown, {body: string}]
-    const {variables} = JSON.parse(createRequest.body) as {variables: {flow: string}}
-    expect(JSON.parse(variables.flow)).toEqual({audience: `__workforce-unresolved__:${audienceId}`})
+    )
+    expect(created).to.have.length(0)
   })
 
   it('resolves a referenced audience by label against the target hub without --with-dependencies', async () => {

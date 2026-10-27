@@ -50,6 +50,8 @@ export type ImportContext<E> = {
   index: ExistingIndex<E>
   /** When true, a `create`/`update` decision is never applied — only matched/reused ids are recorded. */
   resolveOnly?: boolean
+  /** The dependency references of an item that could not be resolved; any such item is skipped, never imported. */
+  unresolved?(item: unknown): EntityRef[]
 }
 
 /**

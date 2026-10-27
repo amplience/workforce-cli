@@ -1,4 +1,5 @@
 import {captureOutput} from '@oclif/test'
+import {readFileSync} from 'node:fs'
 import {mkdtemp, readFile, rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
@@ -39,7 +40,9 @@ function mockFetch(): void {
       const {query} = JSON.parse(init.body) as {query: string}
 
       let data: unknown
-      if (query.includes('GetContentGenerationTones')) {
+      if (query.includes('ListContentGenerationBrandVoices')) {
+        data = {node: {contentGenerationBrandVoices: {edges: []}}}
+      } else if (query.includes('GetContentGenerationTones')) {
         data = {
           node: {
             contentGenerationTones: {
@@ -82,6 +85,7 @@ describe('hubs import', () => {
   let storedProfiles: string | undefined
   let toneFile: string | undefined
   let audienceFile: string | undefined
+  let brandFile: string | undefined
   let logDir: string
 
   beforeEach(async () => {
@@ -106,6 +110,11 @@ describe('hubs import', () => {
         return audienceFile
       }
 
+      if (p.endsWith('brands.jsonl')) {
+        if (brandFile === undefined) throw enoent()
+        return brandFile
+      }
+
       throw enoent()
     })
   })
@@ -116,6 +125,7 @@ describe('hubs import', () => {
     storedProfiles = undefined
     toneFile = undefined
     audienceFile = undefined
+    brandFile = undefined
     await rm(logDir, {force: true, recursive: true})
   })
 
@@ -190,5 +200,54 @@ describe('hubs import', () => {
     expect(stderr).to.contain('Aborted')
     expect(error?.oclif?.exit).to.equal(130)
     expect(fetchCallsMatching('CreateContentGenerationTone')).to.have.length(0)
+  })
+
+  describe('unresolved dependencies', () => {
+    const missingToneId = Buffer.from('ContentGenerationTone:missing').toString('base64')
+    const brand = {
+      brandName: 'Acme',
+      brandRuleExclusions: [],
+      brandRuleSubstitutions: [],
+      brandValues: [],
+      id: 'brand-src',
+      label: 'Acme Voice',
+      locale: 'en_GB',
+      tone: {id: missingToneId},
+    }
+
+    it('skips the entity, imports the rest, logs the unresolved dependency and exits non-zero', async () => {
+      withProfile()
+      mockFetch()
+      toneFile = JSON.stringify({description: 'Warm', id: 'tone-src', label: 'Friendly'})
+      brandFile = JSON.stringify(brand)
+
+      const {error, stderr} = await captureOutput(async () =>
+        HubsImport.run(['--dir', './backup', '--force', '--log-file', logFile()]),
+      )
+
+      const message = `Unresolved tone dependency "${missingToneId}" in brand "Acme Voice" - not found in the dependency files`
+      expect(stderr).to.contain(message)
+      expect(error?.message).to.contain('were not imported')
+      expect(error?.message).to.contain(message)
+      expect(fetchCallsMatching('CreateContentGenerationTone')).to.have.length(1)
+      expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
+
+      const log = readFileSync(logFile(), 'utf8')
+      expect(log).to.contain(message)
+    })
+
+    it('reports the same skip under --dry-run without failing', async () => {
+      withProfile()
+      mockFetch()
+      brandFile = JSON.stringify(brand)
+
+      const {error, result, stderr} = await captureOutput<AllStagesImportSummary>(async () =>
+        HubsImport.run(['--dir', './backup', '--dry-run', '--log-file', logFile()]),
+      )
+
+      expect(error).to.equal(undefined)
+      expect(stderr).to.contain(`Unresolved tone dependency "${missingToneId}" in brand "Acme Voice"`)
+      expect(result?.counts.brand?.skipped).to.equal(1)
+    })
   })
 })

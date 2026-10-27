@@ -399,7 +399,7 @@ describe('extensions instances import', () => {
     expect(result?.dryRun).to.equal(true)
   })
 
-  it('errors on unresolved dependencies outside a dry run, unless overridden', async () => {
+  it('skips and errors on unresolved dependencies outside a dry run', async () => {
     withProfile()
     mockFetch()
 
@@ -438,19 +438,7 @@ describe('extensions instances import', () => {
 
     expect(error?.message).to.contain('could not be resolved to the target hub')
 
-    const {result, stderr} = await captureOutput<DependencyImportSummary>(async () =>
-      ExtensionsInstancesImport.run([
-        '--file',
-        './export.jsonl',
-        '--with-dependencies',
-        '--dependencies-dir',
-        './deps',
-        '--allow-unresolved-dependencies',
-        '--force',
-      ]),
-    )
-
-    expect(stderr).to.contain(`Unresolved extension dependency "${extRefId}"`)
-    expect(result?.counts.created).to.equal(1)
+    expect(error?.message).to.contain('were not imported')
+    expect(error?.message).to.contain(`Unresolved extension dependency "${extRefId}"`)
   })
 })

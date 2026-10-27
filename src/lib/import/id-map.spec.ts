@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {isUnresolvedId, recordId, unresolvedId} from './id-map.js'
+import {recordId} from './id-map.js'
 
 describe('id-map', () => {
   it('records a source → target mapping', () => {
@@ -19,12 +19,5 @@ describe('id-map', () => {
     const map = new Map<string, string>()
     recordId(map, 'src')
     expect(map.size).toEqual(0)
-  })
-
-  it('builds and detects an unresolved placeholder id', () => {
-    const placeholder = unresolvedId('src')
-    expect(placeholder).toEqual('__workforce-unresolved__:src')
-    expect(isUnresolvedId(placeholder)).toEqual(true)
-    expect(isUnresolvedId('src')).toEqual(false)
   })
 })
