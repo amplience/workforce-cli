@@ -20,6 +20,22 @@ describe('extension-instance importer', () => {
     })
   })
 
+  it('reuses the extension and release references of a globally managed extension', () => {
+    const def = createExtensionInstanceImporter(noopTransport(), 'hub-1', () => [], new Set(['ext-global']))
+    const item = {env: {}, extension: {id: 'ext-global'}, extensionRelease: {id: 'rel-global'}, label: 'I'}
+
+    expect(def.reusesReference?.(item, {id: 'ext-global', kind: 'extension'})).toBe(true)
+    expect(def.reusesReference?.(item, {id: 'rel-global', kind: 'extension-release'})).toBe(true)
+    expect(def.reusesReference?.(item, {id: 'other', kind: 'extension'})).toBe(false)
+  })
+
+  it('does not reuse references of an extension that is not globally managed', () => {
+    const def = createExtensionInstanceImporter(noopTransport(), 'hub-1', () => [])
+    const item = {env: {}, extension: {id: 'ext-a'}, extensionRelease: {id: 'rel-a'}, label: 'I'}
+
+    expect(def.reusesReference?.(item, {id: 'ext-a', kind: 'extension'})).toBe(false)
+  })
+
   it('does not treat same-labelled instances of different extensions as duplicates', () => {
     const def = createExtensionInstanceImporter(noopTransport(), 'hub-1', () => [])
     const items = [

@@ -54,11 +54,15 @@ function toItem(parsed: unknown, location: string): InstanceImportItem {
  * together, since a label is only unique within its extension. The `extension.id`
  * and `extensionRelease.id` references are remapped by the orchestrator before the
  * payload is built; `env` (which may contain secret placeholders) is sent as-is.
+ * An instance of an extension in `globalExtensionIds` references that extension and
+ * its release by their stable ids, as they are installed on every hub and so are
+ * never in the dependencies directory.
  */
 export function createExtensionInstanceImporter(
   transport: InstanceTransport,
   hubId: string,
   parse: (contents: string) => InstanceImportItem[],
+  globalExtensionIds: Set<string> = new Set(),
 ): ImporterDefinition<InstanceImportItem, ExtensionInstance, InstanceCreateInput, InstanceUpdateInput> {
   return {
     buildCreate: (item) => ({
@@ -81,6 +85,10 @@ export function createExtensionInstanceImporter(
     label: (item) => item.label,
     matchKey: (item) => instanceKey(item.extension.id, item.label),
     parse,
+    reusesReference: (item, ref) =>
+      globalExtensionIds.has(item.extension.id) &&
+      ((ref.kind === 'extension' && ref.id === item.extension.id) ||
+        (ref.kind === 'extension-release' && ref.id === item.extensionRelease.id)),
     sourceId: (item) => item.id,
     transport,
   }

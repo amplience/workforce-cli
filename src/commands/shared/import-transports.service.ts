@@ -286,6 +286,7 @@ export function buildImporter(
           parseImportFile(contents, toInstanceItem, {
             arrayTypeError: 'File must contain a JSON array of extension instances',
           }),
+        globalExtensionIds,
       )
     }
 
