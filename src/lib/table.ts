@@ -32,7 +32,8 @@ function fitColumns(
   termWidth: number,
 ): {activeIndices: number[]; fittedDefs: Array<{align: string; value: string; width: number}>; tableWidth: number} {
   const naturalWidth = (col: ColumnDef, i: number): number => {
-    const widestValue = mappedRows.length > 0 ? Math.max(...mappedRows.map((row) => (row[i] ?? '').length)) : 0
+    const lineWidth = (value: string): number => Math.max(...value.split('\n').map((line) => line.length))
+    const widestValue = mappedRows.length > 0 ? Math.max(...mappedRows.map((row) => lineWidth(row[i] ?? ''))) : 0
     return Math.max(col.label.length, widestValue) + 2
   }
 

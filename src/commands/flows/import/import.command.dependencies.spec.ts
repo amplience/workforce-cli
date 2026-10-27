@@ -186,6 +186,7 @@ describe('flows import - dependencies and backups', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks()
+    vi.stubEnv("COLUMNS", "200")
     importFileContent = makeJsonl()
     logDir = await mkdtemp(path.join(tmpdir(), 'flows-import-'))
 
@@ -253,7 +254,7 @@ describe('flows import - dependencies and backups', () => {
       return importFileContent
     })
 
-    const {error, stderr} = await captureOutput(async () =>
+    const {error, stdout} = await captureOutput(async () =>
       FlowsImport.run([
         '--file',
         './export.jsonl',
@@ -267,9 +268,8 @@ describe('flows import - dependencies and backups', () => {
     )
 
     expect(error).to.equal(undefined)
-    expect(stderr).to.contain('Skipped 1 entity with unresolved dependencies:')
-    expect(stderr).to.contain('flow "New label"')
-    expect(stderr).to.contain(`- audience "${audienceId}" - not found in the dependency files`)
+    expect(stdout).to.contain('Entities skipped due to unresolved dependencies:')
+    expect(stdout).to.match(/│ flow\s+│ audience\s+│[^\n]*\n\s*│ New label\s+│ [^\n]+│/)
   })
 
   it('does not create the flow when an audience reference is unresolved', async () => {
@@ -298,7 +298,7 @@ describe('flows import - dependencies and backups', () => {
       return importFileContent
     })
 
-    const {error, stderr} = await captureOutput(async () =>
+    const {error, stderr, stdout} = await captureOutput(async () =>
       FlowsImport.run([
         '--file',
         './export.jsonl',
@@ -314,8 +314,8 @@ describe('flows import - dependencies and backups', () => {
     expect(stderr).to.contain(`Unresolved audience dependency "${audienceId}" in flow "New label"`)
     expect(stderr).to.contain('not found in the dependency files')
     expect(error).to.equal(undefined)
-    expect(stderr).to.contain('Skipped 1 entity with unresolved dependencies:')
-    expect(stderr).to.contain('flow "New label"')
+    expect(stdout).to.contain('Entities skipped due to unresolved dependencies:')
+    expect(stdout).to.match(/│ flow\s+│[^\n]*\n\s*│ New label\s+│/)
     const created = fetchMock.mock.calls.filter(([, init]) =>
       JSON.parse((init as {body: string}).body).query.includes('CreateContentFlow'),
     )
@@ -510,7 +510,7 @@ describe('flows import - dependencies and backups', () => {
       return importFileContent
     })
 
-    const {error, stderr} = await captureOutput(async () =>
+    const {error, stdout} = await captureOutput(async () =>
       FlowsImport.run([
         '--file',
         './export.jsonl',
@@ -523,7 +523,7 @@ describe('flows import - dependencies and backups', () => {
     )
 
     expect(error).to.equal(undefined)
-    expect(stderr).to.contain('with unresolved dependencies:')
+    expect(stdout).to.contain('Entities skipped due to unresolved dependencies:')
   })
 
   it('logs flow outcomes to a single --log-file', async () => {

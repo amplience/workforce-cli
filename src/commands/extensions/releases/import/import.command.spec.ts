@@ -414,11 +414,11 @@ describe('extensions releases import', () => {
 
     mockFetch()
 
-    const {error, stderr} = await captureOutput(async () =>
+    const {error, stdout} = await captureOutput(async () =>
       ExtensionsReleasesImport.run(['--file', './export.jsonl', '--dependencies-dir', './deps', '--force']),
     )
 
     expect(error).to.equal(undefined)
-    expect(stderr).to.contain('with unresolved dependencies:')
+    expect(stdout).to.contain('Entities skipped due to unresolved dependencies:')
   })
 })
