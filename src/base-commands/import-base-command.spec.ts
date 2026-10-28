@@ -10,6 +10,7 @@ import type {ImporterDefinition} from '../lib/import/importer.js'
 
 import {buildDependencyStages} from '../commands/shared/import-transports.service.js'
 import * as credentials from '../lib/credentials.js'
+import {getDefaultLogFilePath} from '../lib/file-logger.js'
 import {confirm} from '../lib/prompts.js'
 import {ImportBaseCommand, importFlags} from './import-base-command.js'
 
@@ -210,6 +211,15 @@ describe('ImportBaseCommand secrets handling', () => {
       // The warning line-wraps at the terminal width, so assert on shorter fragments either side of it.
       expect(stderr).to.contain('Secret {{WORKFORCE_CLI:WEBHOOKS:X:SECRET}} in the provided')
       expect(stderr).to.contain('was not replaced by --secrets-file')
+    })
+
+    it('logs to the default log file when --log-file is omitted', async () => {
+      await captureOutput(async () =>
+        TestImportCommand.run(['--file', JSON.stringify([{label: 'Item 1'}]), '--force']),
+      )
+
+      const contents = readFileSync(getDefaultLogFilePath('test-profile', 'testimportcommand'), 'utf8')
+      expect(contents).toContain('Item 1')
     })
 
     it('logs a placeholder left unresolved in a dependency file', async () => {

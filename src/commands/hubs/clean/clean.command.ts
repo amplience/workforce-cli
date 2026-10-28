@@ -12,6 +12,7 @@ import type {CleanEntity, CleanTargets, DeletableKind} from './clean.service.js'
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
 import {ImportRecord} from '../../../lib/backup/import-record.js'
 import {redactArgv} from '../../../lib/error-report.js'
+import {getDefaultLogFilePath} from '../../../lib/file-logger.js'
 import {emptyCounts, tally} from '../../../lib/import/counts.js'
 import {forEachWithProgress} from '../../../lib/import/progress-loop.js'
 import {ImportReporter} from '../../../lib/import/reporter.js'
@@ -28,8 +29,9 @@ export default class HubsClean extends BaseCommandWithProfile<typeof HubsClean> 
     'Permanently remove every Workforce entity from the hub assigned to the default profile, except globally-managed entities. AI models cannot be removed and are enabled instead. A backup is taken first by default. See docs/paradigms/import-export.md for the backup layout.'
   static enableJsonFlag = true
   static examples = [
-    `<%= config.bin %> <%= command.id %> --log-file clean.log`,
-    `<%= config.bin %> <%= command.id %> --confirm "My Hub" --log-file clean.log`,
+    `<%= config.bin %> <%= command.id %>`,
+    `<%= config.bin %> <%= command.id %> --confirm "My Hub"`,
+    `<%= config.bin %> <%= command.id %> --confirm "My Hub" --backup-dir ./hub-backup`,
   ]
   static flags = {
     backup: Flags.boolean({
@@ -44,8 +46,8 @@ export default class HubsClean extends BaseCommandWithProfile<typeof HubsClean> 
       description: 'The exact hub name, for non-interactive use',
     }),
     'log-file': Flags.string({
-      description: 'Append the action log to this file, in addition to writing it to stderr',
-      required: true,
+      description:
+        'Append the action log to this file, in addition to writing it to stderr (defaults to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)',
     }),
     output: Flags.string({
       default: 'ndjson',
@@ -288,7 +290,7 @@ export default class HubsClean extends BaseCommandWithProfile<typeof HubsClean> 
   private openReporter(header: string): ImportReporter {
     return ImportReporter.open({
       header,
-      logFile: this.flags['log-file'],
+      logFile: this.flags['log-file'] ?? getDefaultLogFilePath(this.profile.name, this.id ?? 'hubs clean'),
       mode: 'live',
       stderr: (message) => this.logToStderr(message),
     })

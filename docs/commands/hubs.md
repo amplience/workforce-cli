@@ -13,14 +13,15 @@ Permanently remove every Workforce entity from the hub assigned to the default p
 
 ```
 USAGE
-  $ workforce hubs clean --log-file <value> [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir
-    <value>] [--confirm <value>] [--output ndjson|json]
+  $ workforce hubs clean [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir <value>] [--confirm
+    <value>] [--log-file <value>] [--output ndjson|json]
 
 FLAGS
   --[no-]backup         Back up every entity this run removes, and record every applied change, before cleaning
   --backup-dir=<value>  Directory to write the backup to, instead of the default ~/.amplience/workforce/backups location
   --confirm=<value>     The exact hub name, for non-interactive use
-  --log-file=<value>    (required) Append the action log to this file, in addition to writing it to stderr
+  --log-file=<value>    Append the action log to this file, in addition to writing it to stderr (defaults to
+                        ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)
   --output=<option>     [default: ndjson] Output format for the backup files
                         <options: ndjson|json>
   --profile=<value>     Profile to use instead of the default profile
@@ -35,9 +36,11 @@ DESCRIPTION
   docs/paradigms/import-export.md for the backup layout.
 
 EXAMPLES
-  $ workforce hubs clean --log-file clean.log
+  $ workforce hubs clean
 
-  $ workforce hubs clean --confirm "My Hub" --log-file clean.log
+  $ workforce hubs clean --confirm "My Hub"
+
+  $ workforce hubs clean --confirm "My Hub" --backup-dir ./hub-backup
 ```
 
 _See code: [src/commands/hubs/clean/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/hubs/clean/index.ts)_
@@ -81,8 +84,8 @@ Import every entity in a directory produced by "hubs export" (one file per entit
 
 ```
 USAGE
-  $ workforce hubs import --log-file <value> [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir
-    <value>] [--dir <value>] [--dry-run] [-f] [--secrets-file <value>] [--substitutions-file <value>]
+  $ workforce hubs import [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir <value>] [--dir
+    <value>] [--dry-run] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>]
     [--substitutions-output <value>]
 
 FLAGS
@@ -93,7 +96,8 @@ FLAGS
                                       ~/.amplience/workforce/backups location
       --dir=<value>                   Directory to read the hub export from (the layout "hubs export --outdir" writes)
       --dry-run                       Preview the changes without applying them
-      --log-file=<value>              (required) Append the action log to this file, in addition to writing it to stderr
+      --log-file=<value>              Append the action log to this file, in addition to writing it to stderr (defaults
+                                      to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)
       --profile=<value>               Profile to use instead of the default profile
       --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values
       --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to their replacement values
@@ -111,11 +115,13 @@ DESCRIPTION
   details.
 
 EXAMPLES
-  $ workforce hubs import --dir ./hub-backup --log-file ./import.log
+  $ workforce hubs import --dir ./hub-backup
 
-  $ workforce hubs import --dir ./hub-backup --dry-run --log-file ./import.log
+  $ workforce hubs import --dir ./hub-backup --dry-run
 
-  $ workforce hubs import --dir ./hub-backup --secrets-file ./secrets.json --log-file ./import.log
+  $ workforce hubs import --dir ./hub-backup --secrets-file ./secrets.json
+
+  $ workforce hubs import --profile target-hub --dir ./hub-backup --force
 ```
 
 _See code: [src/commands/hubs/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/hubs/import/index.ts)_

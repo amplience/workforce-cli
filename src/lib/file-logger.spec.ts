@@ -1,9 +1,9 @@
 import {mkdtemp, readFile, rm} from 'node:fs/promises'
-import {tmpdir} from 'node:os'
+import {homedir, tmpdir} from 'node:os'
 import path from 'node:path'
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
 
-import {FileLogger} from './file-logger.js'
+import {FileLogger, getDefaultLogFilePath} from './file-logger.js'
 
 describe('FileLogger', () => {
   let dir: string
@@ -14,6 +14,20 @@ describe('FileLogger', () => {
 
   afterEach(async () => {
     await rm(dir, {force: true, recursive: true})
+  })
+
+  describe('getDefaultLogFilePath', () => {
+    it('builds a log path in the home directory from a profile name and spaced command id', () => {
+      expect(getDefaultLogFilePath('dev', 'extensions instances import')).toBe(
+        path.join(homedir(), '.amplience', 'workforce', 'logs', 'dev', 'extensions-instances-import.log'),
+      )
+    })
+
+    it('builds a log path from a colon-separated command id', () => {
+      expect(getDefaultLogFilePath('dev', 'hubs:clean')).toBe(
+        path.join(homedir(), '.amplience', 'workforce', 'logs', 'dev', 'hubs-clean.log'),
+      )
+    })
   })
 
   it('returns undefined when no log file is given', () => {

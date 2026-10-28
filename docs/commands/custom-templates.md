@@ -143,8 +143,8 @@ Import custom templates from a .json or .jsonl file into the hub assigned to the
 
 ```
 USAGE
-  $ workforce custom-templates import --log-file <value> [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir
-    <value>] [--dry-run] [-F <value>] [-f] [--secrets-file <value>] [--substitutions-file <value>]
+  $ workforce custom-templates import [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir <value>] [--dry-run]
+    [-F <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>]
     [--substitutions-output <value>] [--allow-unresolved-dependencies] [--dependencies-dir <value>]
     [--with-dependencies]
 
@@ -159,7 +159,8 @@ FLAGS
                                       ~/.amplience/workforce/backups location
       --dependencies-dir=<value>      Directory to read dependencies from (required)
       --dry-run                       Preview the changes without applying them
-      --log-file=<value>              (required) Append the action log to this file, in addition to writing it to stderr
+      --log-file=<value>              Append the action log to this file, in addition to writing it to stderr (defaults
+                                      to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)
       --profile=<value>               Profile to use instead of the default profile
       --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values
       --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to their replacement values
@@ -178,13 +179,13 @@ DESCRIPTION
   from --dependencies-dir. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.
 
 EXAMPLES
-  $ workforce custom-templates import --file ./export.jsonl --dependencies-dir ./deps
+  $ workforce custom-templates import --file ./templates.jsonl --dependencies-dir ./deps
 
-  $ workforce custom-templates import --file ./export.jsonl --dependencies-dir ./deps --dry-run
+  $ workforce custom-templates import --file ./templates.jsonl --dependencies-dir ./deps --dry-run
 
-  $ workforce custom-templates import --file ./export.jsonl --dependencies-dir ./deps --force
+  $ workforce custom-templates import --file ./templates.jsonl --with-dependencies --dependencies-dir ./deps --force
 
-  $ workforce custom-templates import --file ./templates.jsonl --with-dependencies --dependencies-dir ./deps
+  $ workforce custom-templates import --profile target-hub --file ./templates.jsonl --dependencies-dir ./deps
 ```
 
 _See code: [src/commands/custom-templates/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/custom-templates/import/index.ts)_

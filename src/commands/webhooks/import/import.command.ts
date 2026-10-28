@@ -8,10 +8,10 @@ export default class WebhooksImport extends ImportBaseCommand<typeof WebhooksImp
     'Import webhooks from a .json or .jsonl file into the hub assigned to the default profile. See docs/paradigms/import-export.md, docs/paradigms/secrets.md and docs/paradigms/substitutions.md for details.'
   static enableJsonFlag = true
   static examples = [
-    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --log-file ./import.log`,
-    `<%= config.bin %> <%= command.id %> --file ./export.json --log-file ./import.log`,
-    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --log-file ./import.log --dry-run`,
-    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --log-file ./import.log --force`,
+    `<%= config.bin %> <%= command.id %> --file ./webhooks.jsonl`,
+    `<%= config.bin %> <%= command.id %> --file ./webhooks.jsonl --dry-run`,
+    `<%= config.bin %> <%= command.id %> --file ./webhooks.jsonl --secrets-file ./secrets.json`,
+    `<%= config.bin %> <%= command.id %> --file ./webhooks.jsonl --force`,
   ]
   static flags = {...importFlags}
 

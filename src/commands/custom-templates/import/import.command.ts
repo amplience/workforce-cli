@@ -8,10 +8,10 @@ export default class CustomTemplatesImport extends ImportBaseCommand<typeof Cust
 'Import custom templates from a .json or .jsonl file into the hub assigned to the default profile. AI model dependencies are resolved by their global id against the target hub; pass --with-dependencies to also create or update them from --dependencies-dir. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.'
   static enableJsonFlag = true
   static examples = [
-    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --dependencies-dir ./deps`,
-    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --dependencies-dir ./deps --dry-run`,
-    `<%= config.bin %> <%= command.id %> --file ./export.jsonl --dependencies-dir ./deps --force`,
-    `<%= config.bin %> <%= command.id %> --file ./templates.jsonl --with-dependencies --dependencies-dir ./deps`,
+    `<%= config.bin %> <%= command.id %> --file ./templates.jsonl --dependencies-dir ./deps`,
+    `<%= config.bin %> <%= command.id %> --file ./templates.jsonl --dependencies-dir ./deps --dry-run`,
+    `<%= config.bin %> <%= command.id %> --file ./templates.jsonl --with-dependencies --dependencies-dir ./deps --force`,
+    `<%= config.bin %> <%= command.id %> --profile target-hub --file ./templates.jsonl --dependencies-dir ./deps`,
   ]
   static flags = {
     ...importFlags,

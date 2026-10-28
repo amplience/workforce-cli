@@ -111,8 +111,8 @@ Import audiences from a .json or .jsonl file into the hub assigned to the defaul
 
 ```
 USAGE
-  $ workforce audiences import --log-file <value> [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir
-    <value>] [--dry-run] [-F <value>] [-f] [--secrets-file <value>] [--substitutions-file <value>]
+  $ workforce audiences import [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir <value>] [--dry-run]
+    [-F <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>]
     [--substitutions-output <value>]
 
 FLAGS
@@ -123,7 +123,8 @@ FLAGS
       --backup-dir=<value>            Directory to write the backup to, instead of the default
                                       ~/.amplience/workforce/backups location
       --dry-run                       Preview the changes without applying them
-      --log-file=<value>              (required) Append the action log to this file, in addition to writing it to stderr
+      --log-file=<value>              Append the action log to this file, in addition to writing it to stderr (defaults
+                                      to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)
       --profile=<value>               Profile to use instead of the default profile
       --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values
       --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to their replacement values
@@ -140,13 +141,13 @@ DESCRIPTION
   docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.
 
 EXAMPLES
-  $ workforce audiences import --file ./export.jsonl
+  $ workforce audiences import --file ./audiences.jsonl
 
-  $ workforce audiences import --file ./export.jsonl --dry-run
+  $ workforce audiences import --file ./audiences.jsonl --dry-run
 
-  $ workforce audiences import --file ./export.jsonl --force
+  $ workforce audiences import --file ./audiences.jsonl --force
 
-  $ workforce audiences import --file ./export.jsonl --log-file ./import.log 2> import.log
+  $ workforce audiences import --profile target-hub --file ./audiences.jsonl
 ```
 
 _See code: [src/commands/audiences/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/audiences/import/index.ts)_

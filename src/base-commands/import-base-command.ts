@@ -17,6 +17,7 @@ import {prepareOutputDir} from '../lib/dependencies/dependency-writer.js'
 import {ENTITY_FILE_BASENAME} from '../lib/dependencies/entity-kinds.js'
 import {collectReferences} from '../lib/dependencies/extract-references.js'
 import {redactArgv} from '../lib/error-report.js'
+import {getDefaultLogFilePath} from '../lib/file-logger.js'
 import {createMappingTransform, createReplacementTracker} from '../lib/import/content-transform.js'
 import {countsLine, emptyCounts} from '../lib/import/counts.js'
 import {findAmbiguousImportKeys, importItem} from '../lib/import/engine.js'
@@ -57,8 +58,8 @@ export const importFlags = {
     required: false,
   }),
   'log-file': Flags.string({
-    description: 'Append the action log to this file, in addition to writing it to stderr',
-    required: true,
+    description:
+      'Append the action log to this file, in addition to writing it to stderr (defaults to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)',
   }),
   'secrets-file': Flags.string({
     description: 'Path to a JSON file mapping placeholder tokens to real secret values',
@@ -767,7 +768,8 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
   private openReporter(header: string): ImportReporter {
     return ImportReporter.open({
       header,
-      logFile: (this.flags as ImportFlagValues)['log-file'],
+      logFile:
+        (this.flags as ImportFlagValues)['log-file'] ?? getDefaultLogFilePath(this.profile.name, this.id ?? 'import'),
       mode: this.dryRun ? 'dry-run' : 'live',
       stderr: (message) => this.logToStderr(message),
     })
