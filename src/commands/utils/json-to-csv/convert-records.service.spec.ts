@@ -34,6 +34,17 @@ describe('convertRecords', () => {
     expect(convertRecords([{}], {'constructor.name': {column: 'X'}})).toEqual([['X'], ['']])
   })
 
+  it('reads own properties named like prototype keys without touching the prototype', () => {
+    const record = JSON.parse('{"__proto__": {"x": "own"}}')
+
+    expect(convertRecords([record, {}], {'__proto__.x': {column: 'X'}, 'toString': {column: 'T'}})).toEqual([
+      ['X', 'T'],
+      ['own', ''],
+      ['', ''],
+    ])
+    expect(({} as Record<string, unknown>).x).toBeUndefined()
+  })
+
   it('ignores value mappings', () => {
     expect(convertRecords([{a: '1'}], {a: {column: 'A'}, channel: {value: 'web'}})).toEqual([['A'], ['1']])
   })

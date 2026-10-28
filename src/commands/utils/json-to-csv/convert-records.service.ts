@@ -23,8 +23,8 @@ function getPath(record: JsonRecord, segments: string[]): unknown {
   let current: unknown = record
 
   for (const segment of segments) {
-    if (!isRecord(current) || !Object.hasOwn(current, segment)) return undefined
-    current = current[segment]
+    if (!isRecord(current)) return undefined
+    current = Object.getOwnPropertyDescriptor(current, segment)?.value
   }
 
   return current
