@@ -1,8 +1,9 @@
 import {Flags} from '@oclif/core'
 
-import type {AllStagesImportSummary} from '../../../base-commands/import-base-command.js'
+import type {AllStagesImportSummary} from '../../../types/import.js'
 
-import {ImportBaseCommand, importFlags} from '../../../base-commands/import-base-command.js'
+import {ImportBaseCommand} from '../../../base-commands/import-base-command.js'
+import {importFlags} from '../../../base-commands/import-flags.js'
 import {input} from '../../../lib/prompts.js'
 
 export default class HubsImport extends ImportBaseCommand<typeof HubsImport> {

@@ -2,8 +2,8 @@ import {captureOutput} from '@oclif/test'
 import {readFile, stat, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import type {GenericImportSummary} from '../../../base-commands/import-base-command.js'
 import type {Audience} from '../../../types/audiences.js'
+import type {GenericImportSummary} from '../../../types/import.js'
 
 import {confirm} from '../../../lib/prompts.js'
 import AudiencesImport from './import.command.js'

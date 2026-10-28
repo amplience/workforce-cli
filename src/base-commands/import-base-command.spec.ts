@@ -12,7 +12,8 @@ import {buildDependencyStages} from '../commands/shared/import-transports.servic
 import * as credentials from '../lib/credentials.js'
 import {getDefaultLogFilePath} from '../lib/file-logger.js'
 import {confirm} from '../lib/prompts.js'
-import {ImportBaseCommand, importFlags} from './import-base-command.js'
+import {ImportBaseCommand} from './import-base-command.js'
+import {importFlags} from './import-flags.js'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()

@@ -17,9 +17,11 @@ The workforce-cli project uses a sophisticated, modular architecture for importi
 
 **Location:** [src/base-commands/import-base-command.ts](src/base-commands/import-base-command.ts)
 
-Provides shared functionality for all import commands:
+Provides shared functionality for all import commands. The class only holds what needs the command's flags,
+profile and prompts; the rest lives in `src/lib/import/` (`skipped-entities`, `replacement-reports`,
+`orchestration-hooks`, `snapshot`, `substitutions-output`, `summary-render`, `rewrite-main-items`).
 
-**Shared Flags** (via `importFlags`):
+**Shared Flags** (via `importFlags` / `dependencyImportFlags` in [src/base-commands/import-flags.ts](src/base-commands/import-flags.ts)):
 
 - `--file/-F` - Path to a .json or .jsonl file, or raw file contents
 - `--dry-run` - Preview changes without applying them
@@ -552,7 +554,7 @@ Clear separation of concerns:
 - `*.service.ts` in entity directories: GraphQL fetch/mutation logic
 - `src/lib/import/importers/*.ts`: Entity-specific parsers and transport wiring
 - `src/lib/import/*.ts`: Generic, reusable engine and orchestration
-- `src/base-commands/import-base-command.ts`: Command framework
+- `src/base-commands/import-base-command.ts`: Command framework; `import-flags.ts` holds the shared flag definitions
 
 ### 4. **Flag Resolution Helpers**
 
