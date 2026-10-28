@@ -12,8 +12,8 @@ export default class AudiencesDelete extends BaseCommandWithProfile<typeof Audie
     `<%= config.bin %> <%= command.id %> --id Q29udGVudEdlbmVyYXRpb25BdWRpZW5jZTox --force`,
   ]
   static flags = {
-    force: Flags.boolean({description: 'Skip the confirmation prompt'}),
-    id: Flags.string({char: 'i', description: 'The id of the audience to delete'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
+    id: Flags.string({description: 'The id of the audience to delete'}),
   }
 
   async run(): Promise<{deleted: boolean; id: string}> {

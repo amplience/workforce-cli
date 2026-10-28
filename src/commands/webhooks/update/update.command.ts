@@ -31,12 +31,11 @@ export default class WebhooksUpdate extends BaseCommandWithProfile<typeof Webhoo
   ]
   static flags = {
     file: Flags.string({
-      char: 'F',
       description:
         'Path to a JSON file (or the raw contents) containing the webhook data to update, instead of passing the other flags',
       exclusive: ['id', 'label', 'schema', 'security-type', 'hmac-header', 'hmac-algorithm', 'hmac-encoding'],
     }),
-    force: Flags.boolean({description: 'Skip the confirmation prompt'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
     'hmac-algorithm': Flags.string({
       description: 'The new HMAC algorithm used to sign the webhook payload',
       exclusive: ['file'],
@@ -51,10 +50,9 @@ export default class WebhooksUpdate extends BaseCommandWithProfile<typeof Webhoo
       description: 'The new HTTP header used to send the HMAC signature',
       exclusive: ['file'],
     }),
-    id: Flags.string({char: 'i', description: 'The id of the webhook to update', exclusive: ['file']}),
-    label: Flags.string({char: 'l', description: 'The new label of the webhook', exclusive: ['file']}),
+    id: Flags.string({description: 'The id of the webhook to update', exclusive: ['file']}),
+    label: Flags.string({description: 'The new label of the webhook', exclusive: ['file']}),
     schema: Flags.string({
-      char: 's',
       description: 'Path to a JSON file (or the raw JSON) containing the new webhook payload schema',
       exclusive: ['file'],
     }),

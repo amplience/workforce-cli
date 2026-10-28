@@ -12,8 +12,8 @@ export default class TonesDelete extends BaseCommandWithProfile<typeof TonesDele
     `<%= config.bin %> <%= command.id %> --id Q29udGVudEdlbmVyYXRpb25Ub25lOjMwZmI= --force`,
   ]
   static flags = {
-    force: Flags.boolean({description: 'Skip the confirmation prompt'}),
-    id: Flags.string({char: 'i', description: 'The id of the tone of voice to delete'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
+    id: Flags.string({description: 'The id of the tone of voice to delete'}),
   }
 
   async run(): Promise<{deleted: boolean; id: string}> {

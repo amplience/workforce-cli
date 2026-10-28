@@ -41,21 +41,19 @@ export default class ExtensionsReleasesUpdate extends BaseCommandWithProfile<typ
       description: 'Whether the release is a draft. Use --no-draft to publish it',
     }),
     file: Flags.string({
-      char: 'F',
       description:
         'Path to a JSON file (or the raw contents) containing the release data to update, instead of passing the other flags',
       exclusive: ['deprecated', 'draft', 'id', 'label', 'latest', 'release-notes', 'source-files'],
     }),
-    force: Flags.boolean({description: 'Skip the confirmation prompt'}),
-    id: Flags.string({char: 'i', description: 'The id of the extension release to update'}),
-    label: Flags.string({char: 'l', description: 'The new label of the release'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
+    id: Flags.string({description: 'The id of the extension release to update'}),
+    label: Flags.string({description: 'The new label of the release'}),
     latest: Flags.boolean({
       allowNo: true,
       description: 'Whether the release is the latest. Use --latest to mark it as latest',
     }),
-    'release-notes': Flags.string({char: 'n', description: 'The new release notes for the release'}),
+    'release-notes': Flags.string({description: 'The new release notes for the release'}),
     'source-files': Flags.string({
-      char: 's',
       description: 'Path to a JSON file (or the raw JSON) containing an array of {path, content} source files',
     }),
   }

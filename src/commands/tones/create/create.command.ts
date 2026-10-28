@@ -15,14 +15,13 @@ export default class TonesCreate extends BaseCommandWithProfile<typeof TonesCrea
     `<%= config.bin %> <%= command.id %> --label "The Label" --description "The description"`,
   ]
   static flags = {
-    description: Flags.string({char: 'd', description: 'The description of the tone of voice', exclusive: ['file']}),
+    description: Flags.string({description: 'The description of the tone of voice', exclusive: ['file']}),
     file: Flags.string({
-      char: 'F',
       description: 'Path to an exported tone JSON file (or the raw contents) containing the label and description',
       exclusive: ['description', 'label'],
     }),
-    force: Flags.boolean({description: 'Skip the confirmation prompt'}),
-    label: Flags.string({char: 'l', description: 'The label of the tone of voice', exclusive: ['file']}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
+    label: Flags.string({description: 'The label of the tone of voice', exclusive: ['file']}),
   }
 
   async run(): Promise<Tone> {

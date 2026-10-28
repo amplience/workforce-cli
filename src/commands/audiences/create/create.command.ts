@@ -25,16 +25,15 @@ export default class AudiencesCreate extends BaseCommandWithProfile<typeof Audie
   static flags = {
     'age-range-max': Flags.integer({description: 'The maximum age of the audience', exclusive: ['file']}),
     'age-range-min': Flags.integer({description: 'The minimum age of the audience', exclusive: ['file']}),
-    description: Flags.string({char: 'd', description: 'The description of the audience', exclusive: ['file']}),
+    description: Flags.string({description: 'The description of the audience', exclusive: ['file']}),
     file: Flags.string({
-      char: 'F',
       description:
         'Path to an audience JSON file (as produced by "audiences list --json" or "audiences export"), or the raw contents',
       exclusive: ['age-range-max', 'age-range-min', 'description', 'gender', 'label'],
     }),
-    force: Flags.boolean({description: 'Skip the confirmation prompt'}),
-    gender: Flags.string({char: 'g', description: 'The gender of the audience', exclusive: ['file']}),
-    label: Flags.string({char: 'l', description: 'The label of the audience', exclusive: ['file']}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
+    gender: Flags.string({description: 'The gender of the audience', exclusive: ['file']}),
+    label: Flags.string({description: 'The label of the audience', exclusive: ['file']}),
   }
 
   async run(): Promise<Audience> {

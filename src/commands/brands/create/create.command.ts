@@ -27,20 +27,18 @@ export default class BrandsCreate extends BaseCommandWithProfile<typeof BrandsCr
   static flags = {
     'brand-name': Flags.string({description: 'The brand name of the brand', exclusive: ['file']}),
     file: Flags.string({
-      char: 'F',
       description:
         'Path to a brand JSON file (as produced by "brands list --json" or "brands export"), or the raw contents',
       exclusive: ['brand-name', 'label', 'locale', 'tone'],
     }),
-    force: Flags.boolean({description: 'Skip the confirmation prompt'}),
-    label: Flags.string({char: 'l', description: 'The label of the brand', exclusive: ['file']}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
+    label: Flags.string({description: 'The label of the brand', exclusive: ['file']}),
     locale: Flags.string({
-      char: 'o',
       description: 'The locale of the brand',
       exclusive: ['file'],
       options: [...BRAND_LOCALES],
     }),
-    tone: Flags.string({char: 't', description: 'The id of the tone of voice to assign', exclusive: ['file']}),
+    tone: Flags.string({description: 'The id of the tone of voice to assign', exclusive: ['file']}),
   }
 
   async run(): Promise<Brand> {

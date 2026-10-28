@@ -15,7 +15,7 @@ export default class WebhooksGet extends BaseCommandWithProfile<typeof WebhooksG
     `<%= config.bin %> <%= command.id %> --id V2ViaG9va0xpc3RlbmVyOjMwZmI= --json > webhook.json`,
   ]
   static flags = {
-    id: Flags.string({char: 'i', description: 'The id of the webhook to fetch'}),
+    id: Flags.string({description: 'The id of the webhook to fetch'}),
   }
 
   async run(): Promise<WebhookListener> {

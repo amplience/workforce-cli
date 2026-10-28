@@ -12,8 +12,8 @@ export default class CustomTemplatesDelete extends BaseCommandWithProfile<typeof
     `<%= config.bin %> <%= command.id %> --id Q29udGVudEdlbmVyYXRpb25CcmllZlRlbXBsYXRlOjUwMzY5Mjc3 --force`,
   ]
   static flags = {
-    force: Flags.boolean({description: 'Skip the confirmation prompt'}),
-    id: Flags.string({char: 'i', description: 'The id of the custom template to delete'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
+    id: Flags.string({description: 'The id of the custom template to delete'}),
   }
 
   async run(): Promise<{deleted: boolean; id: string}> {

@@ -30,20 +30,19 @@ export default class CustomTemplatesUpdate extends BaseCommandWithProfile<typeof
     `<%= config.bin %> <%= command.id %> --file ./template.json`,
   ]
   static flags = {
-    category: Flags.string({char: 'c', description: 'The new category of the template'}),
-    'default-model-id': Flags.string({char: 'm', description: 'The new default model id of the template'}),
-    description: Flags.string({char: 'd', description: 'The new description of the template'}),
+    category: Flags.string({description: 'The new category of the template'}),
+    'default-model-id': Flags.string({description: 'The new default model id of the template'}),
+    description: Flags.string({description: 'The new description of the template'}),
     file: Flags.string({
-      char: 'F',
       description:
         'Path to a custom template JSON file (as produced by "custom-templates get --json" or "custom-templates export"), or the raw contents, to update from instead of the other flags',
       exclusive: ['category', 'default-model-id', 'description', 'id', 'image-url', 'instructions', 'label'],
     }),
-    force: Flags.boolean({description: 'Skip the confirmation prompt'}),
-    id: Flags.string({char: 'i', description: 'The id of the custom template to update'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
+    id: Flags.string({description: 'The id of the custom template to update'}),
     'image-url': Flags.string({description: 'The new image URL of the template'}),
-    instructions: Flags.string({char: 'n', description: 'The new instructions for the template'}),
-    label: Flags.string({char: 'l', description: 'The new label of the template'}),
+    instructions: Flags.string({description: 'The new instructions for the template'}),
+    label: Flags.string({description: 'The new label of the template'}),
   }
 
   async run(): Promise<CustomTemplate> {

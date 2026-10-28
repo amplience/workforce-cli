@@ -17,14 +17,14 @@ Add a profile to store credentials for later CLI use
 
 ```
 USAGE
-  $ workforce profiles add [--verbose] [--hub <value>] [-n <value>] [--token <value> | --token-file <value>]
+  $ workforce profiles add [--verbose] [--hub <value>] [--name <value>] [--token <value> | --token-file <value>]
 
 FLAGS
-  -n, --name=<value>        Name of the profile
-      --hub=<value>         ID of the hub to assign to the profile
-      --token=<value>       Personal access token but cannot be provided directly; use --token-file instead
-      --token-file=<value>  Path to a file containing the personal access token, or "-" to read it from stdin
-      --verbose             Print the full stack trace when an unexpected error occurs
+  --hub=<value>         ID of the hub to assign to the profile
+  --name=<value>        Name of the profile
+  --token=<value>       Personal access token but cannot be provided directly; use --token-file instead
+  --token-file=<value>  Path to a file containing the personal access token, or "-" to read it from stdin
+  --verbose             Print the full stack trace when an unexpected error occurs
 
 DESCRIPTION
   Add a profile to store credentials for later CLI use
@@ -68,11 +68,11 @@ Remove a profile
 
 ```
 USAGE
-  $ workforce profiles remove [--verbose] [-f] [-n <value>]
+  $ workforce profiles remove [--verbose] [-f] [--name <value>]
 
 FLAGS
   -f, --force         Skip the confirmation prompt
-  -n, --name=<value>  Name of the profile to remove
+      --name=<value>  Name of the profile to remove
       --verbose       Print the full stack trace when an unexpected error occurs
 
 DESCRIPTION
@@ -94,12 +94,12 @@ Assign an Amplience hub to a profile
 
 ```
 USAGE
-  $ workforce profiles set-hub [--verbose] [--hub <value>] [-n <value>]
+  $ workforce profiles set-hub [--verbose] [--hub <value>] [--name <value>]
 
 FLAGS
-  -n, --name=<value>  Name of the profile to assign the hub to
-      --hub=<value>   ID of the hub to assign to the profile
-      --verbose       Print the full stack trace when an unexpected error occurs
+  --hub=<value>   ID of the hub to assign to the profile
+  --name=<value>  Name of the profile to assign the hub to
+  --verbose       Print the full stack trace when an unexpected error occurs
 
 DESCRIPTION
   Assign an Amplience hub to a profile
@@ -120,11 +120,11 @@ Set the default profile used when commands are run
 
 ```
 USAGE
-  $ workforce profiles use [--verbose] [-n <value>]
+  $ workforce profiles use [--verbose] [--name <value>]
 
 FLAGS
-  -n, --name=<value>  Name of the profile to use as the default
-      --verbose       Print the full stack trace when an unexpected error occurs
+  --name=<value>  Name of the profile to use as the default
+  --verbose       Print the full stack trace when an unexpected error occurs
 
 DESCRIPTION
   Set the default profile used when commands are run

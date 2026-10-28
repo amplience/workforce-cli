@@ -14,25 +14,22 @@ export default class FlowsCreate extends BaseCommandWithProfile<typeof FlowsCrea
   ]
   static flags = {
     description: Flags.string({
-      char: 'd',
       description: 'The description of the content flow',
       exclusive: ['file'],
     }),
     file: Flags.string({
-      char: 'F',
       description: 'Path to an exported flow JSON file containing the label, description and flow',
       exclusive: ['description', 'flow', 'label'],
     }),
     flow: Flags.string({
-      char: 'f',
       description: 'The flow definition as an escaped JSON string, or a path to a file containing it',
       exclusive: ['file'],
     }),
     force: Flags.boolean({
+      char: 'f',
       description: 'Skip the confirmation prompt',
     }),
     label: Flags.string({
-      char: 'l',
       description: 'The label of the content flow',
       exclusive: ['file'],
     }),

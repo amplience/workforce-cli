@@ -22,19 +22,16 @@ export default class ExtensionsReleasesCreate extends BaseCommandWithProfile<typ
       exclusive: ['file'],
     }),
     'extension-id': Flags.string({
-      char: 'e',
       description: 'The id of the extension to create the release for',
       exclusive: ['file'],
     }),
     file: Flags.string({
-      char: 'F',
       description:
         'Path to an exported release JSON file (or the raw contents) containing extensionId, label, sourceFiles and optionally releaseNotes, draft and latest',
       exclusive: ['draft', 'extension-id', 'label', 'latest', 'release-notes', 'source-files'],
     }),
-    force: Flags.boolean({description: 'Skip the confirmation prompt'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
     label: Flags.string({
-      char: 'l',
       description: 'The label of the release (e.g. a version number)',
       exclusive: ['file'],
     }),
@@ -43,9 +40,8 @@ export default class ExtensionsReleasesCreate extends BaseCommandWithProfile<typ
       description: 'Whether to mark the release as latest (defaults to false)',
       exclusive: ['file'],
     }),
-    'release-notes': Flags.string({char: 'n', description: 'Release notes for the release', exclusive: ['file']}),
+    'release-notes': Flags.string({description: 'Release notes for the release', exclusive: ['file']}),
     'source-files': Flags.string({
-      char: 's',
       description: 'Path to a JSON file (or the raw JSON) containing an array of {path, content} source files',
       exclusive: ['file'],
     }),

@@ -21,16 +21,15 @@ export default class TonesUpdate extends BaseCommandWithProfile<typeof TonesUpda
     `<%= config.bin %> <%= command.id %> --file ./tone.json`,
   ]
   static flags = {
-    description: Flags.string({char: 'd', description: 'The new description of the tone of voice'}),
+    description: Flags.string({description: 'The new description of the tone of voice'}),
     file: Flags.string({
-      char: 'F',
       description:
         'Path to a JSON file (or the raw contents) containing the tone data to update, instead of passing the other flags',
       exclusive: ['description', 'id', 'label'],
     }),
-    force: Flags.boolean({description: 'Skip the confirmation prompt'}),
-    id: Flags.string({char: 'i', description: 'The id of the tone of voice to update'}),
-    label: Flags.string({char: 'l', description: 'The new label of the tone of voice'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
+    id: Flags.string({description: 'The id of the tone of voice to update'}),
+    label: Flags.string({description: 'The new label of the tone of voice'}),
   }
 
   async run(): Promise<Tone> {

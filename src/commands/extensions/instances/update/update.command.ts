@@ -29,24 +29,21 @@ export default class ExtensionsInstancesUpdate extends BaseCommandWithProfile<ty
     `<%= config.bin %> <%= command.id %> --file ./instance.json`,
   ]
   static flags = {
-    description: Flags.string({char: 'd', description: 'The new description of the instance'}),
+    description: Flags.string({description: 'The new description of the instance'}),
     env: Flags.string({
-      char: 'v',
       description: 'Path to a JSON file (or the raw JSON) containing the new env configuration for the instance',
     }),
     'extension-release-id': Flags.string({
-      char: 'r',
       description: 'The id of the extension release to pin the instance to',
     }),
     file: Flags.string({
-      char: 'F',
       description:
         'Path to a JSON file (or the raw contents) containing the instance data to update, instead of passing the other flags',
       exclusive: ['description', 'env', 'extension-release-id', 'id', 'label'],
     }),
-    force: Flags.boolean({description: 'Skip the confirmation prompt'}),
-    id: Flags.string({char: 'i', description: 'The id of the extension instance to update'}),
-    label: Flags.string({char: 'l', description: 'The new label of the instance'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
+    id: Flags.string({description: 'The id of the extension instance to update'}),
+    label: Flags.string({description: 'The new label of the instance'}),
   }
 
   async run(): Promise<ExtensionInstance> {

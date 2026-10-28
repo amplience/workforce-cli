@@ -12,8 +12,8 @@ export default class ExtensionsReleasesDelete extends BaseCommandWithProfile<typ
     `<%= config.bin %> <%= command.id %> --id RXh0ZW5zaW9uUmVsZWFzZTozMGZi --force`,
   ]
   static flags = {
-    force: Flags.boolean({description: 'Skip the confirmation prompt'}),
-    id: Flags.string({char: 'i', description: 'The id of the extension release to delete'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
+    id: Flags.string({description: 'The id of the extension release to delete'}),
   }
 
   async run(): Promise<{deleted: boolean; id: string}> {

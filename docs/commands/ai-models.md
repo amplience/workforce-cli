@@ -15,12 +15,12 @@ Disable an AI model on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce ai-models disable [--json] [--verbose] [--profile <value>] [--force] [-i <value>]
+  $ workforce ai-models disable [--json] [--verbose] [-p <value>] [-f] [--id <value>]
 
 FLAGS
-  -i, --id=<value>       The id of the AI model to disable
-      --force            Skip the confirmation prompt
-      --profile=<value>  Profile to use instead of the default profile
+  -f, --force            Skip the confirmation prompt
+  -p, --profile=<value>  Profile to use instead of the default profile
+      --id=<value>       The id of the AI model to disable
       --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -43,12 +43,12 @@ Enable an AI model on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce ai-models enable [--json] [--verbose] [--profile <value>] [--force] [-i <value>]
+  $ workforce ai-models enable [--json] [--verbose] [-p <value>] [-f] [--id <value>]
 
 FLAGS
-  -i, --id=<value>       The id of the AI model to enable
-      --force            Skip the confirmation prompt
-      --profile=<value>  Profile to use instead of the default profile
+  -f, --force            Skip the confirmation prompt
+  -p, --profile=<value>  Profile to use instead of the default profile
+      --id=<value>       The id of the AI model to enable
       --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -71,13 +71,13 @@ Export all AI model configurations on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce ai-models export [--verbose] [--profile <value>] [--output ndjson|json | --json]
+  $ workforce ai-models export [--verbose] [-p <value>] [--output ndjson|json | --json]
 
 FLAGS
-  --output=<option>  [default: ndjson] Output format
-                     <options: ndjson|json>
-  --profile=<value>  Profile to use instead of the default profile
-  --verbose          Print the full stack trace when an unexpected error occurs
+  -p, --profile=<value>  Profile to use instead of the default profile
+      --output=<option>  [default: ndjson] Output format
+                         <options: ndjson|json>
+      --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -103,21 +103,21 @@ Import AI model configurations into the hub assigned to the default profile. Onl
 
 ```
 USAGE
-  $ workforce ai-models import [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir <value>] [--dry-run]
-    [-F <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>]
-    [--substitutions-output <value>]
+  $ workforce ai-models import [--json] [--verbose] [-p <value>] [--backup] [--backup-dir <value>] [--dry-run] [--file
+    <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>] [--substitutions-output
+    <value>]
 
 FLAGS
-  -F, --file=<value>                  Path to a .json or .jsonl file, or the raw file contents, to import
   -f, --force                         Skip the confirmation prompt
+  -p, --profile=<value>               Profile to use instead of the default profile
       --[no-]backup                   Back up the entities this import would overwrite, and record every applied change,
                                       before importing
       --backup-dir=<value>            Directory to write the backup to, instead of the default
                                       ~/.amplience/workforce/backups location
       --dry-run                       Preview the changes without applying them
+      --file=<value>                  Path to a .json or .jsonl file, or the raw file contents, to import
       --log-file=<value>              Append the action log to this file, in addition to writing it to stderr (defaults
                                       to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)
-      --profile=<value>               Profile to use instead of the default profile
       --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values
       --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to their replacement values
       --substitutions-output=<value>  Write the substituted (but not secret-replaced) import contents to this directory,
@@ -150,11 +150,11 @@ List AI models available to the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce ai-models list [--json] [--verbose] [--profile <value>]
+  $ workforce ai-models list [--json] [--verbose] [-p <value>]
 
 FLAGS
-  --profile=<value>  Profile to use instead of the default profile
-  --verbose          Print the full stack trace when an unexpected error occurs
+  -p, --profile=<value>  Profile to use instead of the default profile
+      --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
   --json  Format output as json.

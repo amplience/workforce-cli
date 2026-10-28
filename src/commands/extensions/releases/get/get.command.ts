@@ -15,7 +15,7 @@ export default class ExtensionsReleasesGet extends BaseCommandWithProfile<typeof
     `<%= config.bin %> <%= command.id %> --id RXh0ZW5zaW9uUmVsZWFzZTozMGZi --json > release.json`,
   ]
   static flags = {
-    id: Flags.string({char: 'i', description: 'The id of the extension release to fetch'}),
+    id: Flags.string({description: 'The id of the extension release to fetch'}),
   }
 
   async run(): Promise<ExtensionRelease> {

@@ -9,7 +9,7 @@ export default class ProfilesUse extends BaseCommand {
   static description = 'Set the default profile used when commands are run'
   static examples = [`<%= config.bin %> <%= command.id %>`, `<%= config.bin %> <%= command.id %> --name dev`]
   static flags = {
-    name: Flags.string({char: 'n', description: 'Name of the profile to use as the default', required: false}),
+    name: Flags.string({description: 'Name of the profile to use as the default', required: false}),
   }
 
   async run(): Promise<void> {

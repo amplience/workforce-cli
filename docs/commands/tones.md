@@ -16,16 +16,16 @@ Create a tone of voice for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce tones create [--json] [--verbose] [--profile <value>] [-d <value> | -F <value>] [--force] [-l
-    <value> | ]
+  $ workforce tones create [--json] [--verbose] [-p <value>] [--description <value> | --file <value>] [-f]
+    [--label <value> | ]
 
 FLAGS
-  -F, --file=<value>         Path to an exported tone JSON file (or the raw contents) containing the label and
+  -f, --force                Skip the confirmation prompt
+  -p, --profile=<value>      Profile to use instead of the default profile
+      --description=<value>  The description of the tone of voice
+      --file=<value>         Path to an exported tone JSON file (or the raw contents) containing the label and
                              description
-  -d, --description=<value>  The description of the tone of voice
-  -l, --label=<value>        The label of the tone of voice
-      --force                Skip the confirmation prompt
-      --profile=<value>      Profile to use instead of the default profile
+      --label=<value>        The label of the tone of voice
       --verbose              Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -48,12 +48,12 @@ Delete a tone of voice for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce tones delete [--json] [--verbose] [--profile <value>] [--force] [-i <value>]
+  $ workforce tones delete [--json] [--verbose] [-p <value>] [-f] [--id <value>]
 
 FLAGS
-  -i, --id=<value>       The id of the tone of voice to delete
-      --force            Skip the confirmation prompt
-      --profile=<value>  Profile to use instead of the default profile
+  -f, --force            Skip the confirmation prompt
+  -p, --profile=<value>  Profile to use instead of the default profile
+      --id=<value>       The id of the tone of voice to delete
       --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -76,13 +76,13 @@ Export all tones of voice on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce tones export [--verbose] [--profile <value>] [--output ndjson|json | --json]
+  $ workforce tones export [--verbose] [-p <value>] [--output ndjson|json | --json]
 
 FLAGS
-  --output=<option>  [default: ndjson] Output format
-                     <options: ndjson|json>
-  --profile=<value>  Profile to use instead of the default profile
-  --verbose          Print the full stack trace when an unexpected error occurs
+  -p, --profile=<value>  Profile to use instead of the default profile
+      --output=<option>  [default: ndjson] Output format
+                         <options: ndjson|json>
+      --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -108,21 +108,21 @@ Import tones of voice from a .json or .jsonl file into the hub assigned to the d
 
 ```
 USAGE
-  $ workforce tones import [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir <value>] [--dry-run]
-    [-F <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>]
-    [--substitutions-output <value>]
+  $ workforce tones import [--json] [--verbose] [-p <value>] [--backup] [--backup-dir <value>] [--dry-run] [--file
+    <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>] [--substitutions-output
+    <value>]
 
 FLAGS
-  -F, --file=<value>                  Path to a .json or .jsonl file, or the raw file contents, to import
   -f, --force                         Skip the confirmation prompt
+  -p, --profile=<value>               Profile to use instead of the default profile
       --[no-]backup                   Back up the entities this import would overwrite, and record every applied change,
                                       before importing
       --backup-dir=<value>            Directory to write the backup to, instead of the default
                                       ~/.amplience/workforce/backups location
       --dry-run                       Preview the changes without applying them
+      --file=<value>                  Path to a .json or .jsonl file, or the raw file contents, to import
       --log-file=<value>              Append the action log to this file, in addition to writing it to stderr (defaults
                                       to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)
-      --profile=<value>               Profile to use instead of the default profile
       --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values
       --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to their replacement values
       --substitutions-output=<value>  Write the substituted (but not secret-replaced) import contents to this directory,
@@ -155,16 +155,16 @@ List tones of voice on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce tones list [--json] [--verbose] [--profile <value>] [--after <value>] [--before <value>] [--first
+  $ workforce tones list [--json] [--verbose] [-p <value>] [--after <value>] [--before <value>] [--first
     <value>] [--last <value>]
 
 FLAGS
-  --after=<value>    Fetch tones after this cursor
-  --before=<value>   Fetch tones before this cursor
-  --first=<value>    Number of tones to fetch from the start
-  --last=<value>     Number of tones to fetch from the end
-  --profile=<value>  Profile to use instead of the default profile
-  --verbose          Print the full stack trace when an unexpected error occurs
+  -p, --profile=<value>  Profile to use instead of the default profile
+      --after=<value>    Fetch tones after this cursor
+      --before=<value>   Fetch tones before this cursor
+      --first=<value>    Number of tones to fetch from the start
+      --last=<value>     Number of tones to fetch from the end
+      --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -190,17 +190,17 @@ Update a tone of voice for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce tones update [--json] [--verbose] [--profile <value>] [-F <value> | -d <value> | -i <value> | -l
-    <value>] [--force]
+  $ workforce tones update [--json] [--verbose] [-p <value>] [--file <value> | --description <value> | --id
+    <value> | --label <value>] [-f]
 
 FLAGS
-  -F, --file=<value>         Path to a JSON file (or the raw contents) containing the tone data to update, instead of
+  -f, --force                Skip the confirmation prompt
+  -p, --profile=<value>      Profile to use instead of the default profile
+      --description=<value>  The new description of the tone of voice
+      --file=<value>         Path to a JSON file (or the raw contents) containing the tone data to update, instead of
                              passing the other flags
-  -d, --description=<value>  The new description of the tone of voice
-  -i, --id=<value>           The id of the tone of voice to update
-  -l, --label=<value>        The new label of the tone of voice
-      --force                Skip the confirmation prompt
-      --profile=<value>      Profile to use instead of the default profile
+      --id=<value>           The id of the tone of voice to update
+      --label=<value>        The new label of the tone of voice
       --verbose              Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS

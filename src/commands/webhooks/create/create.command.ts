@@ -26,12 +26,11 @@ export default class WebhooksCreate extends BaseCommandWithProfile<typeof Webhoo
   ]
   static flags = {
     file: Flags.string({
-      char: 'F',
       description:
         'Path to a JSON file (or the raw contents) containing label, schema and security, instead of passing the other flags. The webhook secret must still be provided interactively unless included directly in the file',
       exclusive: ['label', 'schema', 'security-type', 'hmac-header', 'hmac-algorithm', 'hmac-encoding'],
     }),
-    force: Flags.boolean({description: 'Skip the confirmation prompt'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
     'hmac-algorithm': Flags.string({
       description: 'The HMAC algorithm used to sign the webhook payload',
       exclusive: ['file'],
@@ -46,9 +45,8 @@ export default class WebhooksCreate extends BaseCommandWithProfile<typeof Webhoo
       description: 'The HTTP header used to send the HMAC signature',
       exclusive: ['file'],
     }),
-    label: Flags.string({char: 'l', description: 'The label of the webhook', exclusive: ['file']}),
+    label: Flags.string({description: 'The label of the webhook', exclusive: ['file']}),
     schema: Flags.string({
-      char: 's',
       description: 'Path to a JSON file (or the raw JSON) containing the webhook payload schema',
       exclusive: ['file'],
     }),
