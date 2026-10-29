@@ -1,8 +1,9 @@
 import type {ImportActionCounts} from '../../types/import.js'
+import type {EntityRef} from '../dependencies/entity-kinds.js'
 import type {Decision, ExistingIndex, ImportContext, ImporterDefinition, ImportOutcome} from './importer.js'
 
 import {tally} from './counts.js'
-import {dryRunPlaceholderId, recordId, unresolvedId} from './id-map.js'
+import {dryRunPlaceholderId, recordId} from './id-map.js'
 
 /**
  * Build a match index from the entities that already exist on the hub. A key
@@ -141,7 +142,11 @@ export async function importItem<I, E extends {id: string}, C, U>(
   }
 
   const key = def.matchKey(item)
-  const outcome = await resolveOutcome(def, item, key, ctx)
+  const unresolved = ctx.unresolved?.(item) ?? []
+  const outcome =
+    unresolved.length > 0
+      ? {action: 'skipped' as const, reason: describeUnresolved(unresolved)}
+      : await resolveOutcome(def, item, key, ctx)
   const result: ImportOutcome = {...outcome, label: def.label(item), sourceId}
 
   // In a dry run nothing is created, so a created entity has no real target id.
@@ -153,15 +158,7 @@ export async function importItem<I, E extends {id: string}, C, U>(
     result.targetId = dryRunPlaceholderId(sourceId)
   }
 
-  // A dependency that could not be resolved (skipped or failed, so no target id)
-  // is recorded under an `unresolved-` placeholder. Dependants then reference an
-  // obviously-broken id rather than the source hub's id, which — because node ids
-  // are global — would otherwise resolve to the wrong hub.
-  if (result.targetId === undefined && sourceId !== undefined) {
-    ctx.idMap.set(sourceId, unresolvedId(sourceId))
-  } else {
-    recordId(ctx.idMap, sourceId, result.targetId)
-  }
+  recordId(ctx.idMap, sourceId, result.targetId)
 
   tally(counts, result.action)
   if (sourceId !== undefined) {
@@ -169,6 +166,11 @@ export async function importItem<I, E extends {id: string}, C, U>(
   }
 
   return result
+}
+
+/** The skip reason for an item that references dependencies which could not be resolved. */
+export function describeUnresolved(refs: EntityRef[]): string {
+  return `has unresolved dependencies - ${refs.map((ref) => `${ref.kind} "${ref.id}"`).join(', ')}`
 }
 
 /**

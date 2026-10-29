@@ -115,7 +115,8 @@
     "commitlint": "commitlint --edit",
     "docs:build": "oclif readme --multi --dir docs/commands",
     "prepare": "husky",
-    "workforce": "./bin/dev.js"
+    "workforce": "./bin/dev.js",
+    "wf": "./bin/dev.js"
   },
   "types": "dist/index.d.ts"
 }

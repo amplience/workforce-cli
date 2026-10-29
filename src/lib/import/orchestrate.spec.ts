@@ -194,6 +194,47 @@ describe('orchestrate', () => {
     expect(result.stages[1].unresolved).toEqual([{from: 'brand', id: toneId, kind: 'tone'}])
   })
 
+  it('skips an item with an unresolved reference instead of importing it, and cascades to its dependants', async () => {
+    const missingToneId = Buffer.from('ContentGenerationTone:missing').toString('base64')
+    const brandId = Buffer.from('ContentGenerationBrandVoice:src').toString('base64')
+    const brandCreate = vi.fn(async () => ({id: 'brand-target', label: 'brand'}))
+    const brandList = vi.fn(async () => [])
+    const brandDef = baseDefinition('brand', transport({create: brandCreate, list: brandList}))
+    const flowCreate = vi.fn(async () => ({id: 'flow-target', label: 'flow'}))
+    const flowDef = baseDefinition('flow', transport({create: flowCreate}))
+    const stages: Stage[] = [
+      {
+        def: brandDef as unknown as Stage['def'],
+        items: [{id: brandId, label: 'brand', tone: {id: missingToneId}}],
+      },
+      {def: flowDef as unknown as Stage['def'], items: [{brand: {id: brandId}, id: 'flow-source', label: 'flow'}]},
+    ]
+
+    const result = await orchestrate(stages, {dryRun: false})
+
+    expect(brandCreate).not.toHaveBeenCalled()
+    expect(flowCreate).not.toHaveBeenCalled()
+    expect(result.stages[0].outcomes[0]).toMatchObject({action: 'skipped'})
+    expect(result.stages[0].counts.skipped).toEqual(1)
+    expect(result.idMap.has(brandId)).toEqual(false)
+  })
+
+  it('does not gate stages that only resolve their items', async () => {
+    const missingToneId = Buffer.from('ContentGenerationTone:missing').toString('base64')
+    const brandDef = baseDefinition('brand', transport({list: vi.fn(async () => [{id: 'brand-existing', label: 'brand'}])}))
+    const stages: Stage[] = [
+      {
+        def: brandDef as unknown as Stage['def'],
+        items: [{id: 'brand-source', label: 'brand', tone: {id: missingToneId}}],
+      },
+    ]
+
+    const result = await orchestrate(stages, {dryRun: false, resolveOnly: true})
+
+    expect(result.stages[0].unresolved).toEqual([])
+    expect(result.idMap.get('brand-source')).toEqual('brand-existing')
+  })
+
   it('remaps references before loadExisting runs so it sees target ids', async () => {
     const childDef = baseDefinition(
       'child',

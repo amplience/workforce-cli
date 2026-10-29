@@ -2,7 +2,7 @@ import type {ExtensionRelease, ExtensionReleaseSourceFile} from '../../../types/
 import type {Decision, ExistingIndex, ImporterDefinition, ImporterTransport} from '../importer.js'
 
 import {buildExistingIndex} from '../engine.js'
-import {isDryRunPlaceholderId, isUnresolvedId} from '../id-map.js'
+import {isDryRunPlaceholderId} from '../id-map.js'
 
 /** An extension release as read from an exported dependency file. */
 export type ReleaseImportItem = {
@@ -82,10 +82,9 @@ export function createExtensionReleaseImporter(
   async function loadExisting(items: ReleaseImportItem[]): Promise<ExistingIndex<ExtensionRelease>> {
     const extensionIds = [...new Set(items.map((item) => item.extension.id))].filter((id) => {
       // A placeholder id belongs to an extension "created" earlier in this dry
-      // run, and an unresolved id to one that could not be imported; neither
-      // exists on the target hub, so it can have no existing releases. A public
+      // run, which does not exist on the target hub, so it can have no existing releases. A public
       // extension's releases are reused as-is, so are never listed either.
-      if (globalExtensionIds.has(id) || isDryRunPlaceholderId(id) || isUnresolvedId(id)) {
+      if (globalExtensionIds.has(id) || isDryRunPlaceholderId(id)) {
         return false
       }
 

@@ -8,7 +8,6 @@ import {Spinner} from '../progress.js'
 import {describeRateLimitWait, setRateLimitListener} from '../rate-limiter.js'
 import {emptyCounts} from './counts.js'
 import {buildExistingIndex, findAmbiguousImportKeys, importItem} from './engine.js'
-import {isUnresolvedId} from './id-map.js'
 import {planOverwrites, planReuses} from './plan.js'
 import {forEachWithProgress} from './progress-loop.js'
 import {rewriteReferences} from './rewrite-references.js'
@@ -76,7 +75,22 @@ export async function orchestrate(stages: Stage[], options: OrchestrateOptions):
     // that are valid on the target hub. Safe because stages are ordered so an item
     // never references another item in the same stage.
     const items = stage.items.map((item) => rewriteReferences(item, idMap))
-    const importAmbiguous = findAmbiguousImportKeys(items, def.matchKey, def.sourceId)
+
+    // A resolve-only stage never imports its items, so their own references cannot be broken by it.
+    const unresolvedByItem = new Map<unknown, UnresolvedReference[]>()
+    if (!options.resolveOnly) {
+      for (const [index, item] of items.entries()) {
+        const refs = collectUnresolvedReferences(stage.items[index], def, idMap)
+        if (refs.length > 0) {
+          unresolvedByItem.set(item, refs)
+        }
+      }
+    }
+
+    // Blocked items are never imported, so they must not feed ambiguity checks, existing-entity
+    // lookups or backups with ids that belong to the source hub.
+    const importable = items.filter((item) => !unresolvedByItem.has(item))
+    const importAmbiguous = findAmbiguousImportKeys(importable, def.matchKey, def.sourceId)
     const counts = emptyCounts()
 
     const verb = options.resolveOnly ? 'Resolving' : 'Importing'
@@ -90,7 +104,7 @@ export async function orchestrate(stages: Stage[], options: OrchestrateOptions):
       options.onStageStart?.(def.kind, items.length, spinner)
 
       // eslint-disable-next-line no-await-in-loop
-      const index = await loadIndex(def, items)
+      const index = await loadIndex(def, importable)
 
       // A reused entity (e.g. a globally-managed custom template) is never overwritten,
       // but a restore built from this stage's snapshot still needs it on record, or a
@@ -98,7 +112,10 @@ export async function orchestrate(stages: Stage[], options: OrchestrateOptions):
       // eslint-disable-next-line no-await-in-loop
       await options.onStagePlanned?.(
         def.kind,
-        [...planOverwrites(def, items, index, importAmbiguous), ...planReuses(def, items, index, importAmbiguous)],
+        [
+          ...planOverwrites(def, importable, index, importAmbiguous),
+          ...planReuses(def, importable, index, importAmbiguous),
+        ],
         spinner,
       )
 
@@ -110,7 +127,15 @@ export async function orchestrate(stages: Stage[], options: OrchestrateOptions):
           importItem(
             def,
             item,
-            {cache, dryRun: options.dryRun, idMap, importAmbiguous, index, resolveOnly: options.resolveOnly},
+            {
+              cache,
+              dryRun: options.dryRun,
+              idMap,
+              importAmbiguous,
+              index,
+              resolveOnly: options.resolveOnly,
+              unresolved: (item) => unresolvedByItem.get(item) ?? [],
+            },
             counts,
           ),
         spinner,
@@ -128,31 +153,19 @@ export async function orchestrate(stages: Stage[], options: OrchestrateOptions):
       }
     }
 
-    results.push({counts, kind: def.kind, outcomes, unresolved: []})
-  }
-
-  for (const [index, stage] of stages.entries()) {
-    const def = stage.def as ImporterDefinition<unknown, {id: string}, unknown, unknown>
-    results[index].unresolved = collectUnresolvedReferences(stage.items, def, idMap)
+    results.push({counts, kind: def.kind, outcomes, unresolved: [...unresolvedByItem.values()].flat()})
   }
 
   return {idMap, outcomeBySourceId, stages: results}
 }
 
 function collectUnresolvedReferences(
-  items: unknown[],
+  item: unknown,
   def: ImporterDefinition<unknown, {id: string}, unknown, unknown>,
   idMap: IdMap,
 ): UnresolvedReference[] {
-  return items.flatMap((item) =>
-    (def.dependencyReferences?.(item) ?? collectReferences(item, def.sourceId(item))).flatMap((ref) => {
-      if (ref.kind === 'ai-model') {
-        return []
-      }
-
-      const targetId = idMap.get(ref.id)
-      return targetId === undefined || isUnresolvedId(targetId) ? [{...ref, from: def.label(item)}] : []
-    }),
+  return (def.dependencyReferences?.(item) ?? collectReferences(item, def.sourceId(item))).flatMap((ref) =>
+    ref.kind === 'ai-model' || idMap.has(ref.id) ? [] : [{...ref, from: def.label(item)}],
   )
 }
 

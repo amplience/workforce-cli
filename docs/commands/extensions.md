@@ -330,14 +330,12 @@ Import extension instances from a .json or .jsonl file into the hub assigned to 
 USAGE
   $ workforce extensions instances import [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir <value>]
     [--dry-run] [-F <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>]
-    [--substitutions-output <value>] [--allow-unresolved-dependencies] [--dependencies-dir <value>]
+    [--substitutions-output <value>] [--dependencies-dir <value>]
     [--with-dependencies]
 
 FLAGS
   -F, --file=<value>                   Path to a .json or .jsonl file, or the raw file contents, to import
   -f, --force                          Skip the confirmation prompt
-      --allow-unresolved-dependencies  Import even when some dependency references could not be resolved to the target
-                                       hub, leaving them as an unresolved placeholder
       --[no-]backup                    Back up the entities this import would overwrite, and record every applied
                                        change, before importing
       --backup-dir=<value>             Directory to write the backup to, instead of the default
@@ -613,14 +611,12 @@ Import extension releases from a .json or .jsonl file into the hub assigned to t
 USAGE
   $ workforce extensions releases import [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir <value>]
     [--dry-run] [-F <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>]
-    [--substitutions-output <value>] [--allow-unresolved-dependencies] [--dependencies-dir <value>]
+    [--substitutions-output <value>] [--dependencies-dir <value>]
     [--with-dependencies]
 
 FLAGS
   -F, --file=<value>                   Path to a .json or .jsonl file, or the raw file contents, to import
   -f, --force                          Skip the confirmation prompt
-      --allow-unresolved-dependencies  Import even when some dependency references could not be resolved to the target
-                                       hub, leaving them as an unresolved placeholder
       --[no-]backup                    Back up the entities this import would overwrite, and record every applied
                                        change, before importing
       --backup-dir=<value>             Directory to write the backup to, instead of the default
