@@ -13,6 +13,7 @@
     "@oclif/plugin-help": "^6",
     "@oclif/plugin-plugins": "^5",
     "csv-parse": "^7.0.3",
+    "csv-stringify": "^6.9.0",
     "tty-table": "^5.0.0",
     "zod": "^4.6.7"
   },
