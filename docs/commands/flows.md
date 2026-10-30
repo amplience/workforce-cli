@@ -49,7 +49,7 @@ _See code: [src/commands/flows/create/index.ts](https://github.com/amplience/wor
 
 ## `workforce flows delete`
 
-Delete a content flow for the hub assigned to the default profile
+Delete a content flow for the hub assigned to the default profile. An enabled flow is disabled before it is deleted.
 
 ```
 USAGE
@@ -65,7 +65,7 @@ GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  Delete a content flow for the hub assigned to the default profile
+  Delete a content flow for the hub assigned to the default profile. An enabled flow is disabled before it is deleted.
 
 EXAMPLES
   $ workforce flows delete --id Q29udGVudEZsb3c6MzBjOTIxMGY=

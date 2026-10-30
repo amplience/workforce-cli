@@ -1,4 +1,5 @@
 import {graphqlRequest} from '../../../lib/graphql.js'
+import {setContentFlowStatus} from '../flows.service.js'
 
 type DeleteContentFlowResponse = {
   deleteContentFlow?: boolean
@@ -20,4 +21,24 @@ export async function deleteContentFlow(token: string, id: string): Promise<bool
   })
 
   return data.deleteContentFlow ?? false
+}
+
+type DeletableFlow = {id: string; status?: string}
+
+export type DisableAndDeleteResult = {deleted: boolean; disabled: boolean}
+
+/**
+ * Delete a content flow, disabling it first when it is enabled — the API refuses to
+ * delete an enabled flow. The flow is left disabled if the delete then fails.
+ */
+export async function disableAndDeleteContentFlow(token: string, flow: DeletableFlow): Promise<DisableAndDeleteResult> {
+  const disabled = flow.status === 'ENABLED'
+
+  if (disabled) {
+    await setContentFlowStatus(token, flow.id, 'DISABLED')
+  }
+
+  const deleted = await deleteContentFlow(token, flow.id)
+
+  return {deleted, disabled}
 }

@@ -8,8 +8,7 @@ import {deleteBrand} from '../../brands/delete/delete.service.js'
 import {deleteCustomTemplate} from '../../custom-templates/delete/delete.service.js'
 import {deleteExtension} from '../../extensions/delete/delete.service.js'
 import {deleteExtensionInstance} from '../../extensions/instances/delete/delete.service.js'
-import {deleteContentFlow} from '../../flows/delete/delete.service.js'
-import {setContentFlowStatus} from '../../flows/flows.service.js'
+import {disableAndDeleteContentFlow} from '../../flows/delete/delete.service.js'
 import {deleteContentGenerationTone} from '../../tones/delete/delete.service.js'
 import {deleteWebhookListener} from '../../webhooks/webhooks.service.js'
 import {collectCleanTargets, createCollectionSnapshotter, deleteEntity} from './clean.service.js'
@@ -21,8 +20,9 @@ vi.mock('../../extensions/delete/delete.service.js', () => ({deleteExtension: vi
 vi.mock('../../extensions/instances/delete/delete.service.js', () => ({
   deleteExtensionInstance: vi.fn(async () => true),
 }))
-vi.mock('../../flows/delete/delete.service.js', () => ({deleteContentFlow: vi.fn(async () => true)}))
-vi.mock('../../flows/flows.service.js', () => ({setContentFlowStatus: vi.fn(async () => true)}))
+vi.mock('../../flows/delete/delete.service.js', () => ({
+  disableAndDeleteContentFlow: vi.fn(async () => ({deleted: true, disabled: false})),
+}))
 vi.mock('../../tones/delete/delete.service.js', () => ({deleteContentGenerationTone: vi.fn(async () => true)}))
 vi.mock('../../webhooks/webhooks.service.js', () => ({deleteWebhookListener: vi.fn(async () => true)}))
 
@@ -31,8 +31,7 @@ const deleteBrandMock = vi.mocked(deleteBrand)
 const deleteCustomTemplateMock = vi.mocked(deleteCustomTemplate)
 const deleteExtensionMock = vi.mocked(deleteExtension)
 const deleteExtensionInstanceMock = vi.mocked(deleteExtensionInstance)
-const deleteContentFlowMock = vi.mocked(deleteContentFlow)
-const setContentFlowStatusMock = vi.mocked(setContentFlowStatus)
+const disableAndDeleteContentFlowMock = vi.mocked(disableAndDeleteContentFlow)
 const deleteContentGenerationToneMock = vi.mocked(deleteContentGenerationTone)
 const deleteWebhookListenerMock = vi.mocked(deleteWebhookListener)
 
@@ -153,18 +152,21 @@ describe('hubs clean service', () => {
   })
 
   describe('deleteEntity', () => {
-    it('disables a flow before deleting it when it is not already disabled', async () => {
-      await deleteEntity('token', 'flow', {id: 'flow-1', status: 'ENABLED'})
+    it('disables (when enabled) and deletes a flow via the shared flow helper', async () => {
+      const flow = {id: 'flow-1', status: 'ENABLED'}
 
-      expect(setContentFlowStatusMock).toHaveBeenCalledExactlyOnceWith('token', 'flow-1', 'DISABLED')
-      expect(deleteContentFlowMock).toHaveBeenCalledExactlyOnceWith('token', 'flow-1')
+      const deleted = await deleteEntity('token', 'flow', flow)
+
+      expect(deleted).toBe(true)
+      expect(disableAndDeleteContentFlowMock).toHaveBeenCalledExactlyOnceWith('token', flow)
     })
 
-    it('does not re-disable a flow that is already disabled', async () => {
-      await deleteEntity('token', 'flow', {id: 'flow-1', status: 'DISABLED'})
+    it('reports a flow that was not deleted', async () => {
+      disableAndDeleteContentFlowMock.mockResolvedValueOnce({deleted: false, disabled: true})
 
-      expect(setContentFlowStatusMock).not.toHaveBeenCalled()
-      expect(deleteContentFlowMock).toHaveBeenCalledExactlyOnceWith('token', 'flow-1')
+      const deleted = await deleteEntity('token', 'flow', {id: 'flow-1', status: 'ENABLED'})
+
+      expect(deleted).toBe(false)
     })
 
     it.each([
