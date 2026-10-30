@@ -1,6 +1,7 @@
-import type {GenericImportSummary} from '../../../base-commands/import-base-command.js'
+import type {GenericImportSummary} from '../../../types/import.js'
 
-import {ImportBaseCommand, importFlags} from '../../../base-commands/import-base-command.js'
+import {ImportBaseCommand} from '../../../base-commands/import-base-command.js'
+import {importFlags} from '../../../base-commands/import-flags.js'
 import {buildImporter} from '../../shared/import-transports.service.js'
 
 export default class WebhooksImport extends ImportBaseCommand<typeof WebhooksImport> {

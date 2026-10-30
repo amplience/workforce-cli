@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import type {AllStagesImportSummary} from '../../../base-commands/import-base-command.js'
+import type {AllStagesImportSummary} from '../../../types/import.js'
 
 import {confirm, select} from '../../../lib/prompts.js'
 import HubsImport from './import.command.js'

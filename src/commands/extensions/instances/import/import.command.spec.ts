@@ -2,7 +2,7 @@ import {captureOutput} from '@oclif/test'
 import {readdir, readFile, stat, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import type {DependencyImportSummary} from '../../../../base-commands/import-base-command.js'
+import type {DependencyImportSummary} from '../../../../types/import.js'
 
 import {confirm} from '../../../../lib/prompts.js'
 import ExtensionsInstancesImport from './import.command.js'

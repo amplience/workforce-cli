@@ -1,6 +1,7 @@
-import type {DependencyImportSummary} from '../../../../base-commands/import-base-command.js'
+import type {DependencyImportSummary} from '../../../../types/import.js'
 
-import {dependencyImportFlags, ImportBaseCommand, importFlags} from '../../../../base-commands/import-base-command.js'
+import {ImportBaseCommand} from '../../../../base-commands/import-base-command.js'
+import {dependencyImportFlags, importFlags} from '../../../../base-commands/import-flags.js'
 import {buildImporter} from '../../../shared/import-transports.service.js'
 
 export default class ExtensionsInstancesImport extends ImportBaseCommand<typeof ExtensionsInstancesImport> {

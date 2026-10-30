@@ -2,8 +2,8 @@ import {captureOutput} from '@oclif/test'
 import {readFile, stat, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import type {DependencyImportSummary} from '../../../base-commands/import-base-command.js'
 import type {CustomTemplate} from '../../../types/custom-templates.js'
+import type {DependencyImportSummary} from '../../../types/import.js'
 
 import {confirm} from '../../../lib/prompts.js'
 import {buildDependencyStages} from '../../shared/import-transports.service.js'

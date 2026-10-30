@@ -62,3 +62,29 @@ export function planReuses<I, E extends {id: string}, C, U>(
 
   return reuses
 }
+
+/**
+ * How many of `total` items a run would create, update and skip. Items outside `importable`
+ * (e.g. blocked by unresolved dependencies) and ambiguous ones are counted as skipped.
+ */
+export function countPlannedActions<I, E extends {id: string}, C, U>(
+  def: ImporterDefinition<I, E, C, U>,
+  importable: I[],
+  options: {importAmbiguous: Set<string>; index: ExistingIndex<E>; total: number},
+): {toCreate: number; toSkip: number; toUpdate: number} {
+  const {importAmbiguous, index, total} = options
+  let toCreate = 0
+  let toUpdate = 0
+
+  for (const item of importable) {
+    const key = def.matchKey(item)
+    if (importAmbiguous.has(key)) continue
+    if (index.get(key) === undefined) {
+      toCreate++
+    } else {
+      toUpdate++
+    }
+  }
+
+  return {toCreate, toSkip: total - toCreate - toUpdate, toUpdate}
+}
