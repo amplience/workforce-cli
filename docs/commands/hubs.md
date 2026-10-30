@@ -48,7 +48,7 @@ _See code: [src/commands/hubs/clean/index.ts](https://github.com/amplience/workf
 
 ## `workforce hubs export`
 
-Export every entity on the hub assigned to the default profile into a directory, one file per entity type. The layout matches the export commands, so the result can be re-imported (e.g. with "flows import --with-dependencies"). See docs/guides/backup-to-source-control.md and docs/paradigms/import-export.md for details.
+Export every entity on the hub assigned to the default profile into a directory, one file per entity type. The layout matches the export commands, so the result can be re-imported (e.g. with "flows import --with-dependencies"). See docs/user-guides/backup-and-restore.md and docs/paradigms/import-export.md for details.
 
 ```
 USAGE
@@ -68,7 +68,7 @@ GLOBAL FLAGS
 DESCRIPTION
   Export every entity on the hub assigned to the default profile into a directory, one file per entity type. The layout
   matches the export commands, so the result can be re-imported (e.g. with "flows import --with-dependencies"). See
-  docs/guides/backup-to-source-control.md and docs/paradigms/import-export.md for details.
+  docs/user-guides/backup-and-restore.md and docs/paradigms/import-export.md for details.
 
 EXAMPLES
   $ workforce hubs export --output ./hub-backup
@@ -82,7 +82,7 @@ _See code: [src/commands/hubs/export/index.ts](https://github.com/amplience/work
 
 ## `workforce hubs import`
 
-Import every entity in a directory produced by "hubs export" (one file per entity type) into the hub assigned to the default profile, creating or updating entities by matching on label. Entities are imported in dependency order so references between them resolve. See docs/guides/backup-to-source-control.md and docs/paradigms/import-export.md for details.
+Import every entity in a directory produced by "hubs export" (one file per entity type) into the hub assigned to the default profile, creating or updating entities by matching on label. Entities are imported in dependency order so references between them resolve. See docs/user-guides/backup-and-restore.md and docs/paradigms/import-export.md for details.
 
 ```
 USAGE
@@ -114,7 +114,7 @@ GLOBAL FLAGS
 DESCRIPTION
   Import every entity in a directory produced by "hubs export" (one file per entity type) into the hub assigned to the
   default profile, creating or updating entities by matching on label. Entities are imported in dependency order so
-  references between them resolve. See docs/guides/backup-to-source-control.md and docs/paradigms/import-export.md for
+  references between them resolve. See docs/user-guides/backup-and-restore.md and docs/paradigms/import-export.md for
   details.
 
 EXAMPLES

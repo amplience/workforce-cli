@@ -9,8 +9,8 @@ A CLI for [Amplience Workforce](https://amplience.com/developers/docs/workforce/
   - [Requirements](#requirements)
   - [Installation](#installation)
   - [Local installation, development and validation](#local-installation-development-and-validation)
-  - [Command Topics](#command-topics)
-  - [Guides](#guides)
+- [Command Topics](#command-topics)
+  - [User guides and recipes](#user-guides-and-recipes)
   - [Development](#development)
   - [Troubleshooting](#troubleshooting)
 
@@ -33,7 +33,10 @@ The command principles are common to most actions, of course there are some anom
 
 ## Installation
 
+Start with the [local tarball installation and first-use guide](docs/user-guides/getting-started.md) to install the CLI and connect to a hub.
+
 <!-- usage -->
+
 ```sh-session
 $ npm install -g workforce-cli
 $ workforce COMMAND
@@ -45,6 +48,7 @@ USAGE
   $ workforce COMMAND
 ...
 ```
+
 <!-- usagestop -->
 
 ### Shell autocomplete
@@ -68,34 +72,31 @@ New terminals pick it up automatically afterwards. Run `workforce autocomplete -
 For [local installation](docs/development.md#development), [package validation](docs/development.md#packaging) and general developer guidance please refere to [`docs/development.md`](docs/development.md)
 
 <!-- commands -->
-# Command Topics
 
-* [`workforce ai-models`](docs/commands/ai-models.md) - Manage AI models available to content generation
-* [`workforce audiences`](docs/commands/audiences.md) - Manage content generation audiences
-* [`workforce autocomplete`](docs/commands/autocomplete.md) - Display autocomplete installation instructions.
-* [`workforce brands`](docs/commands/brands.md) - Manage brands (content generation brand voices)
-* [`workforce custom-templates`](docs/commands/custom-templates.md) - Manage custom templates (content generation brief templates)
-* [`workforce exports`](docs/commands/exports.md) - Work with data produced by export commands, such as secret placeholders
-* [`workforce extensions`](docs/commands/extensions.md) - Manage extensions that can be used in content flows
-* [`workforce flows`](docs/commands/flows.md) - Manage content flows, inspect their runs and start runs through webhooks
-* [`workforce help`](docs/commands/help.md) - Display help for workforce.
-* [`workforce hubs`](docs/commands/hubs.md) - Export and manage entire hubs
-* [`workforce plugins`](docs/commands/plugins.md) - List installed plugins.
-* [`workforce profiles`](docs/commands/profiles.md) - Manage profiles that store credentials for CLI use — see docs/paradigms/profiles.md
-* [`workforce tones`](docs/commands/tones.md) - Manage tones of voice
-* [`workforce utils`](docs/commands/utils.md) - Utilities to support core commands
-* [`workforce webhooks`](docs/commands/webhooks.md) - Manage webhooks that notify external systems of hub events
-* [`workforce whoami`](docs/commands/whoami.md) - Show the user and hub for the default profile
+## Command Topics
+
+- [`workforce ai-models`](docs/commands/ai-models.md) - Manage AI models available to content generation
+- [`workforce audiences`](docs/commands/audiences.md) - Manage content generation audiences
+- [`workforce autocomplete`](docs/commands/autocomplete.md) - Display autocomplete installation instructions.
+- [`workforce brands`](docs/commands/brands.md) - Manage brands (content generation brand voices)
+- [`workforce custom-templates`](docs/commands/custom-templates.md) - Manage custom templates (content generation brief templates)
+- [`workforce exports`](docs/commands/exports.md) - Work with data produced by export commands, such as secret placeholders
+- [`workforce extensions`](docs/commands/extensions.md) - Manage extensions that can be used in content flows
+- [`workforce flows`](docs/commands/flows.md) - Manage content flows, inspect their runs and start runs through webhooks
+- [`workforce help`](docs/commands/help.md) - Display help for workforce.
+- [`workforce hubs`](docs/commands/hubs.md) - Export and manage entire hubs
+- [`workforce plugins`](docs/commands/plugins.md) - List installed plugins.
+- [`workforce profiles`](docs/commands/profiles.md) - Manage profiles that store credentials for CLI use — see docs/paradigms/profiles.md
+- [`workforce tones`](docs/commands/tones.md) - Manage tones of voice
+- [`workforce utils`](docs/commands/utils.md) - Utilities to support core commands
+- [`workforce webhooks`](docs/commands/webhooks.md) - Manage webhooks that notify external systems of hub events
+- [`workforce whoami`](docs/commands/whoami.md) - Show the user and hub for the default profile
 
 <!-- commandsstop -->
 
-## Guides
+## User guides and recipes
 
-Step-by-step walkthroughs for common tasks:
-
-- [Back up a hub to source control](docs/guides/backup-to-source-control.md)
-- [Migrate content to another hub](docs/guides/migrate-to-another-hub.md)
-- [Trigger flow runs in bulk from a file of payloads](docs/guides/trigger-flows-in-bulk.md)
+New to the CLI? Follow the [user guides and recipes](docs/user-guides/README.md) for step-by-step instructions.
 
 ## Development
 

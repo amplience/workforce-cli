@@ -9,7 +9,7 @@ import {input} from '../../../lib/prompts.js'
 
 export default class HubsImport extends ImportBaseCommand<typeof HubsImport> {
   static description =
-    'Import every entity in a directory produced by "hubs export" (one file per entity type) into the hub assigned to the default profile, creating or updating entities by matching on label. Entities are imported in dependency order so references between them resolve. See docs/guides/backup-to-source-control.md and docs/paradigms/import-export.md for details.'
+    'Import every entity in a directory produced by "hubs export" (one file per entity type) into the hub assigned to the default profile, creating or updating entities by matching on label. Entities are imported in dependency order so references between them resolve. See docs/user-guides/backup-and-restore.md and docs/paradigms/import-export.md for details.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --dir ./hub-backup`,
