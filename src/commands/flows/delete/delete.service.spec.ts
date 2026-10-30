@@ -4,11 +4,20 @@ import {disableAndDeleteContentFlow} from './delete.service.js'
 
 type GraphqlBody = {query: string; variables: Record<string, unknown>}
 
-function stubFetch(responses: {delete?: unknown; deleteError?: boolean}): ReturnType<typeof vi.fn> {
+function stubFetch(responses: {
+  delete?: unknown
+  deleteError?: boolean
+  setStatus?: boolean
+}): ReturnType<typeof vi.fn> {
   const fetchMock = vi.fn(async (_url: string, init: {body: string}) => {
     const {query} = JSON.parse(init.body) as GraphqlBody
     if (query.includes('setContentFlowStatus')) {
-      return {json: async () => ({data: {setContentFlowStatus: true}}), ok: true, status: 200, statusText: 'OK'}
+      return {
+        json: async () => ({data: {setContentFlowStatus: responses.setStatus ?? true}}),
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+      }
     }
 
     if (responses.deleteError) {
@@ -59,6 +68,17 @@ describe('disableAndDeleteContentFlow', () => {
     const requests = sentRequests(fetchMock)
     expect(requests).toHaveLength(1)
     expect(requests[0].query).to.contain('deleteContentFlow')
+  })
+
+  it('does not delete when disabling reports failure', async () => {
+    const fetchMock = stubFetch({setStatus: false})
+
+    const result = await disableAndDeleteContentFlow('token', {id: 'flow-1', status: 'ENABLED'})
+
+    expect(result).toEqual({deleted: false, disabled: false})
+    const requests = sentRequests(fetchMock)
+    expect(requests).toHaveLength(1)
+    expect(requests[0].query).to.contain('setContentFlowStatus')
   })
 
   it('leaves the flow disabled when the delete reports failure', async () => {

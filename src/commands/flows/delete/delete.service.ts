@@ -32,13 +32,17 @@ export type DisableAndDeleteResult = {deleted: boolean; disabled: boolean}
  * delete an enabled flow. The flow is left disabled if the delete then fails.
  */
 export async function disableAndDeleteContentFlow(token: string, flow: DeletableFlow): Promise<DisableAndDeleteResult> {
-  const disabled = flow.status === 'ENABLED'
+  const needsDisabling = flow.status === 'ENABLED'
 
-  if (disabled) {
-    await setContentFlowStatus(token, flow.id, 'DISABLED')
+  if (needsDisabling) {
+    const disabled = await setContentFlowStatus(token, flow.id, 'DISABLED')
+
+    if (!disabled) {
+      return {deleted: false, disabled: false}
+    }
   }
 
   const deleted = await deleteContentFlow(token, flow.id)
 
-  return {deleted, disabled}
+  return {deleted, disabled: needsDisabling}
 }
