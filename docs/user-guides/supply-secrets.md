@@ -25,7 +25,34 @@ workforce exports secrets generate \
 
 Open `secrets.json` in an editor. The generated structure has a `secrets` array with `from` and `to` for each placeholder. Keep every generated `from` unchanged and fill each `to` with the correct destination value.
 
-Treat the populated file as confidential. Do not commit it, paste it into chat, or put real values in command arguments. Keep JSON valid: quotes, backslashes, and newlines in values require JSON escaping. See [Secrets](../paradigms/secrets.md) for the literal replacement rules and more advanced secret-manager workflows.
+Treat the populated file as confidential. Do not commit it, paste it into chat, or put real values in command arguments.
+
+Replacement happens on the **raw export text before JSON parsing**, so there are two escaping layers:
+
+1. Encode the secret as JSON string contents, without the surrounding quotes. A quote becomes `\"`, a backslash becomes `\\`, and a newline becomes `\n`.
+2. Encode that replacement text again as the `to` string in `secrets.json`. Its backslashes must be escaped for the mapping file's own JSON.
+
+For example, this fictitious secret contains a quote, a backslash, and a newline:
+
+```text
+demo"key\path
+end
+```
+
+Its replacement text is `demo\"key\\path\nend`. The mapping file must therefore contain:
+
+```json
+{
+  "secrets": [
+    {
+      "from": "{{WORKFORCE_CLI:WEBHOOKS:Example webhook:SECRET}}",
+      "to": "demo\\\"key\\\\path\\nend"
+    }
+  ]
+}
+```
+
+Use your generated `from`, not this example placeholder. Merely making the mapping file valid JSON is not enough: missing the first escaping layer can break the exported JSON or change the secret's value. When generating mappings programmatically, use `JSON.stringify(secret).slice(1, -1)` as the replacement text, then serialize the mapping object with `JSON.stringify()` for the second layer. See [Secrets](../paradigms/secrets.md) for the literal replacement rules and more advanced secret-manager workflows.
 
 ## 3. Preview with the mapping
 

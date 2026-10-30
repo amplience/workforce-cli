@@ -47,9 +47,11 @@ workforce extensions import \
   --substitutions-output ./preview --dry-run
 ```
 
-Open the files written under `preview` and check that only the intended text changed. This mode writes a preview instead of importing; it is **not** the full import-action preview. It runs before secret replacement and requires `--dry-run`.
+Open the files written under `preview` and check that only the intended text changed. `--substitutions-output` writes these additional files after substitutions but before secret replacement, then continues through secret replacement and normal import-action planning. It requires `--dry-run`, so no hub changes are applied. Review the proposed actions in the terminal too.
 
-## 4. Preview import actions
+## 4. Repeat the preview with a log (optional)
+
+The previous command already previews import actions. To repeat that preview and save an action log without writing another set of intermediate files:
 
 ```sh
 workforce extensions import \
@@ -57,7 +59,7 @@ workforce extensions import \
   --dry-run --log-file ./preview.log
 ```
 
-Remove `--substitutions-output` so the normal dry run can show the proposed changes. Resolve replacement warnings and check that only intended target definitions will be created or updated.
+Omitting `--substitutions-output` only skips writing the additional files; it does not enable or change the action preview. Resolve replacement warnings and check that only intended target definitions will be created or updated.
 
 ## 5. Import and verify
 
