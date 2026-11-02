@@ -3,7 +3,7 @@ import {describe, expect, it} from 'vitest'
 import type {ImporterDefinition, ImporterTransport} from './importer.js'
 
 import {buildExistingIndex} from './engine.js'
-import {planOverwrites, planReuses} from './plan.js'
+import {countPlannedActions, planOverwrites, planReuses} from './plan.js'
 
 type Item = {id?: string; label: string}
 type Entity = {id: string; label: string}
@@ -32,6 +32,28 @@ function definition(overrides: Partial<ImporterDefinition<Item, Entity>> = {}): 
 }
 
 describe('plan', () => {
+  describe('countPlannedActions', () => {
+    it('counts creates and updates, and treats everything else as skipped', () => {
+      const index = buildExistingIndex<Entity>(
+        [
+          {id: 'existing-a', label: 'a'},
+          {id: 'dup-1', label: 'amb'},
+          {id: 'dup-2', label: 'amb'},
+        ],
+        (e) => e.label,
+      )
+      const importable: Item[] = [{label: 'a'}, {label: 'b'}, {label: 'amb'}]
+
+      const result = countPlannedActions(definition(), importable, {
+        importAmbiguous: new Set(['amb']),
+        index,
+        total: 4, // one more item than importable: blocked by an unresolved dependency
+      })
+
+      expect(result).toEqual({toCreate: 1, toSkip: 2, toUpdate: 1})
+    })
+  })
+
   describe('planOverwrites', () => {
     it('includes only items that would update an existing entity', () => {
       const index = buildExistingIndex<Entity>([{id: 'existing-a', label: 'a'}], (e) => e.label)

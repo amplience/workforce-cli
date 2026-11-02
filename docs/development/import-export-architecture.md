@@ -17,9 +17,11 @@ The workforce-cli project uses a sophisticated, modular architecture for importi
 
 **Location:** [src/base-commands/import-base-command.ts](src/base-commands/import-base-command.ts)
 
-Provides shared functionality for all import commands:
+Provides shared functionality for all import commands. The class only holds what needs the command's flags,
+profile and prompts; the rest lives in `src/lib/import/` (`skipped-entities`, `replacement-reports`,
+`orchestration-hooks`, `snapshot`, `substitutions-output`, `summary-render`, `rewrite-main-items`).
 
-**Shared Flags** (via `importFlags`):
+**Shared Flags** (via `importFlags` / `dependencyImportFlags` in [src/base-commands/import-flags.ts](src/base-commands/import-flags.ts)):
 
 - `--file/-F` - Path to a .json or .jsonl file, or raw file contents
 - `--dry-run` - Preview changes without applying them
@@ -94,8 +96,15 @@ additionally creates/updates each dependency, matched the same way. Either way, 
 resolved (missing from the dependency files, or present but with no match on the target hub) causes the
 entity holding it to be skipped (and listed after the summary) - see
 [docs/paradigms/import-export.md](../paradigms/import-export.md#unresolved-reference-reporting).
-`orchestrate()` gates each (non-`resolveOnly`) stage before applying it, and `importWithDependencies`/`importParsed`
-do the same for the main entities, by passing the unresolved references to `importItem()` via `ctx.unresolved`.
+Unresolved references are gathered before any stage runs: `scanUnresolvedReferences()`
+(`src/lib/import/scan-unresolved.ts`) collects every id present in the stages, flags any reference outside that set
+(and any reference to an already-flagged item, transitively), and `ImportBaseCommand.confirmUnresolvedDependencies()`
+tells the user how many entities will be skipped and offers to display them, continue with the resolved entities only, or cancel (no prompt or pre-import table under `--dry-run`/`--force`). The result
+is passed to `orchestrate()` as `knownUnresolved`. `orchestrate()` gates each (non-`resolveOnly`) stage before applying
+it, still checking the live id-map for anything only a running import can reveal (those are returned in
+`StageResult.unresolved`), and `importWithDependencies`/`importParsed` do the same for the main entities, by passing the
+unresolved references to `importItem()` via `ctx.unresolved`. Without `--with-dependencies` the check for the main
+entities runs after the read-only resolve stages, since a miss on the target hub is only known by querying it.
 Resolve-only dependency stages are never gated, since nothing in them is imported. The read-only matching is
 implemented as a `resolveOnly` mode on `orchestrate()`/`importItem()` (`src/lib/import/engine.ts`): a
 `create`/`update` decision becomes a non-mutating `skipped` outcome instead of calling the transport, reusing
@@ -545,7 +554,7 @@ Clear separation of concerns:
 - `*.service.ts` in entity directories: GraphQL fetch/mutation logic
 - `src/lib/import/importers/*.ts`: Entity-specific parsers and transport wiring
 - `src/lib/import/*.ts`: Generic, reusable engine and orchestration
-- `src/base-commands/import-base-command.ts`: Command framework
+- `src/base-commands/import-base-command.ts`: Command framework; `import-flags.ts` holds the shared flag definitions
 
 ### 4. **Flag Resolution Helpers**
 

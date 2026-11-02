@@ -5,9 +5,9 @@ import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import type {AllStagesImportSummary} from '../../../base-commands/import-base-command.js'
+import type {AllStagesImportSummary} from '../../../types/import.js'
 
-import {confirm} from '../../../lib/prompts.js'
+import {confirm, select} from '../../../lib/prompts.js'
 import HubsImport from './import.command.js'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
@@ -18,10 +18,16 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 vi.mock('../../../lib/prompts.js', () => ({
   confirm: vi.fn(),
   input: vi.fn(),
+  select: vi.fn(),
 }))
 
 const readFileMock = vi.mocked(readFile)
 const confirmMock = vi.mocked(confirm)
+const selectMock = vi.mocked(select)
+
+function unresolvedPrompt(): string | undefined {
+  return selectMock.mock.calls[0]?.[0].message
+}
 
 function enoent(): NodeJS.ErrnoException {
   return Object.assign(new Error('ENOENT: no such file'), {code: 'ENOENT'})
@@ -236,6 +242,108 @@ describe('hubs import', () => {
 
       const log = readFileSync(logFile(), 'utf8')
       expect(log).to.contain(message)
+    })
+
+    it('asks before importing anything, naming how many entities are skipped for how many dependencies', async () => {
+      withProfile()
+      mockFetch()
+      selectMock.mockResolvedValue('import')
+      toneFile = JSON.stringify({description: 'Warm', id: 'tone-src', label: 'Friendly'})
+      brandFile = JSON.stringify(brand)
+
+      const {error, stdout} = await captureOutput(async () =>
+        HubsImport.run(['--dir', './backup', '--log-file', logFile()]),
+      )
+
+      expect(error).to.equal(undefined)
+      expect(unresolvedPrompt()).to.equal(
+        '1 entity will be skipped because of 1 unresolved dependency.',
+      )
+      expect(selectMock.mock.calls[0][0].choices).toEqual([
+        {name: 'Display unresolved dependencies', value: 'display'},
+        {name: 'Import entities with resolved dependencies only', value: 'import'},
+        {name: 'Cancel import', value: 'cancel'},
+      ])
+      expect(stdout).to.not.contain('Entities that will be skipped due to unresolved dependencies:')
+      expect(fetchCallsMatching('CreateContentGenerationTone')).to.have.length(1)
+      expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
+    })
+
+    it('aborts before any entity is imported when the import is cancelled', async () => {
+      withProfile()
+      mockFetch()
+      toneFile = JSON.stringify({description: 'Warm', id: 'tone-src', label: 'Friendly'})
+      brandFile = JSON.stringify(brand)
+      selectMock.mockResolvedValue('cancel')
+
+      const {error, stderr} = await captureOutput(async () =>
+        HubsImport.run(['--dir', './backup', '--log-file', logFile()]),
+      )
+
+      expect(error?.oclif?.exit).to.equal(130)
+      expect(stderr).to.contain('Aborted')
+      expect(fetchCallsMatching('CreateContentGenerationTone')).to.have.length(0)
+      expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
+    })
+
+    it('shows the unresolved dependencies on request, then asks again without that option', async () => {
+      withProfile()
+      mockFetch()
+      toneFile = JSON.stringify({description: 'Warm', id: 'tone-src', label: 'Friendly'})
+      brandFile = JSON.stringify(brand)
+      selectMock.mockResolvedValueOnce('display').mockResolvedValueOnce('import')
+
+      const {error, stdout} = await captureOutput(async () =>
+        HubsImport.run(['--dir', './backup', '--log-file', logFile()]),
+      )
+
+      expect(error).to.equal(undefined)
+      expect(selectMock).toHaveBeenCalledTimes(2)
+      expect(selectMock.mock.calls[1][0].choices).toEqual([
+        {name: 'Import entities with resolved dependencies only', value: 'import'},
+        {name: 'Cancel import', value: 'cancel'},
+      ])
+      expect(stdout).to.contain('Entities that will be skipped due to unresolved dependencies:')
+      expect(stdout).to.match(/│ brand\s+│ tone\s+│[^\n]*\n\s*│ Acme Voice\s+│ [^\n]+│/)
+      expect(fetchCallsMatching('CreateContentGenerationTone')).to.have.length(1)
+      expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
+    })
+
+    it('can be cancelled after displaying the unresolved dependencies', async () => {
+      withProfile()
+      mockFetch()
+      toneFile = JSON.stringify({description: 'Warm', id: 'tone-src', label: 'Friendly'})
+      brandFile = JSON.stringify(brand)
+      selectMock.mockResolvedValueOnce('display').mockResolvedValueOnce('cancel')
+
+      const {error} = await captureOutput(async () => HubsImport.run(['--dir', './backup', '--log-file', logFile()]))
+
+      expect(error?.oclif?.exit).to.equal(130)
+      expect(fetchCallsMatching('CreateContentGenerationTone')).to.have.length(0)
+    })
+
+    it('does not prompt when every dependency resolves', async () => {
+      withProfile()
+      mockFetch()
+      toneFile = JSON.stringify({description: 'Warm', id: 'tone-src', label: 'Friendly'})
+
+      await captureOutput(async () => HubsImport.run(['--dir', './backup', '--log-file', logFile()]))
+
+      expect(unresolvedPrompt()).to.equal(undefined)
+    })
+
+    it('does not prompt under --dry-run', async () => {
+      withProfile()
+      mockFetch()
+      brandFile = JSON.stringify(brand)
+
+      const {stdout} = await captureOutput(async () =>
+        HubsImport.run(['--dir', './backup', '--dry-run', '--log-file', logFile()]),
+      )
+
+      expect(unresolvedPrompt()).to.equal(undefined)
+      expect(stdout).to.not.contain('Entities that will be skipped')
+      expect(stdout).to.contain('[dry-run] Entities skipped due to unresolved dependencies:')
     })
 
     it('reports the same skip under --dry-run without failing', async () => {

@@ -2,8 +2,8 @@ import {captureOutput} from '@oclif/test'
 import {readFile, stat, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import type {DependencyImportSummary} from '../../../base-commands/import-base-command.js'
 import type {Brand} from '../../../types/brands.js'
+import type {DependencyImportSummary} from '../../../types/import.js'
 import type {Tone} from '../../../types/tones.js'
 
 import {confirm} from '../../../lib/prompts.js'
