@@ -31,21 +31,31 @@ function mockApi(
 
     const data = query.includes('GetViewer')
       ? {viewer}
-      : query.includes('GetWebhookListener')
+      : query.includes('ListWebhookListeners')
         ? {
-            node: webhookExists
-              ? {
-                  cmsHub: {id: webhookHubId},
-                  createdDate: '2026-01-01T00:00:00.000Z',
-                  id: 'webhook-1',
-                  label: 'Orders',
-                  organization: {id: 'org-1'},
-                  schema: '{}',
-                  security: {__typename: 'WebhookListenerSecurityNone'},
-                  updatedDate: '2026-01-02T00:00:00.000Z',
-                  url: 'https://hooks.example.com/orders',
-                }
-              : null,
+            node: {
+              webhookListeners: {
+                edges:
+                  webhookExists && webhookHubId === 'hub-123'
+                    ? [
+                        {
+                          node: {
+                            cmsHub: {id: webhookHubId},
+                            createdDate: '2026-01-01T00:00:00.000Z',
+                            id: 'webhook-1',
+                            label: 'Orders',
+                            organization: {id: 'org-1'},
+                            schema: '{}',
+                            security: {__typename: 'WebhookListenerSecurityNone'},
+                            updatedDate: '2026-01-02T00:00:00.000Z',
+                            url: 'https://hooks.example.com/orders',
+                          },
+                        },
+                      ]
+                    : [],
+                pageInfo: {endCursor: null, hasNextPage: false, hasPreviousPage: false, startCursor: null},
+              },
+            },
           }
         : {viewer: {organizations: {edges: [{node: {cmsHubs: hubs, id: 'org-1', name: 'Acme Org'}}]}}}
 
@@ -225,7 +235,7 @@ describe('whoami', () => {
     expect(result).not.toHaveProperty('webhooks')
     expect(stdout).not.toContain('orders')
     const queries = fetchMock.mock.calls.map(([, init]) => (JSON.parse(init.body) as {query: string}).query)
-    expect(queries.some((query) => query.includes('GetWebhookListener'))).toBe(false)
+    expect(queries.some((query) => query.includes('ListWebhookListeners'))).toBe(false)
   })
 
   it('includes configured webhooks without exposing their secrets', async () => {

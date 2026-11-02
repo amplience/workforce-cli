@@ -5,7 +5,7 @@ import type {ProfileWebhook} from '../../types/profiles.js'
 import {BaseCommand} from '../../base-commands/base-command.js'
 import {ApiError} from '../../lib/api-error.js'
 import {getDefaultProfile, getProfile} from '../../lib/credentials.js'
-import {fetchWebhookListener} from '../webhooks/get/get.service.js'
+import {fetchAllWebhookListeners} from '../webhooks/webhooks.service.js'
 import {renderHub, renderUser, renderWebhooks, type WhoamiResult, type WhoamiWebhook} from './whoami.presenter.js'
 import {fetchHubsWithOrganizations, fetchViewer} from './whoami.service.js'
 
@@ -64,23 +64,32 @@ export default class Whoami extends BaseCommand<typeof Whoami> {
     return result
   }
 
-  private fetchProfileWebhooks(profile: {hubId?: string; token: string; webhooks?: Record<string, ProfileWebhook>}): Promise<WhoamiWebhook[]> {
-    return this.withProgress('Fetching webhooks...', () =>
-      Promise.all(
-        Object.entries(profile.webhooks ?? {}).map(async ([name, webhook]) => {
-          const fetched = await fetchWebhookListener(profile.token, webhook.id)
-          const listener = fetched?.cmsHub.id === profile.hubId ? fetched : undefined
+  private fetchProfileWebhooks(profile: {
+    hubId?: string
+    token: string
+    webhooks?: Record<string, ProfileWebhook>
+  }): Promise<WhoamiWebhook[]> {
+    const profileWebhooks = Object.entries(profile.webhooks ?? {})
 
-          return {
-            exists: listener !== undefined,
-            id: webhook.id,
-            limitPerHour: webhook.limitPerHour,
-            name,
-            security: listener?.security.type ?? null,
-            url: listener?.url ?? null,
-          }
-        }),
-      ),
-    )
+    return this.withProgress('Fetching webhooks...', async () => {
+      const listeners =
+        profile.hubId === undefined || profileWebhooks.length === 0
+          ? []
+          : await fetchAllWebhookListeners(profile.token, profile.hubId)
+      const listenersById = new Map(listeners.map((listener) => [listener.id, listener]))
+
+      return profileWebhooks.map(([name, webhook]) => {
+        const listener = listenersById.get(webhook.id)
+
+        return {
+          exists: listener !== undefined,
+          id: webhook.id,
+          limitPerHour: webhook.limitPerHour,
+          name,
+          security: listener?.security.type ?? null,
+          url: listener?.url ?? null,
+        }
+      })
+    })
   }
 }
