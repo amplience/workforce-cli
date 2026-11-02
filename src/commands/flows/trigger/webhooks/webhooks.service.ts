@@ -164,6 +164,10 @@ async function readErrorBody(response: Response): Promise<string> {
   return (text.trim() || response.statusText).slice(0, MAX_ERROR_BODY_LENGTH)
 }
 
+function signatureRejectedMessage(webhookName: string): string {
+  return `Workforce rejected the signature (401 Unauthorized): the secret saved for webhook "${webhookName}" in the profile does not match the secret configured in Workforce. Remove it and add it again with "workforce profiles webhooks add".`
+}
+
 /**
  * Send each payload to the webhook one at a time. Every request first takes a slot from the webhook's hourly
  * allowance, 429s are backed off, and transient failures are retried.
@@ -383,6 +387,10 @@ export async function triggerPayloads(
         // eslint-disable-next-line no-await-in-loop
         await waitOutRateLimit()
         continue
+      }
+
+      if (status === 401 && target.security.type === 'hmac') {
+        return {message: signatureRejectedMessage(target.name), ref, status}
       }
 
       const retryable = status === undefined || status >= 500
