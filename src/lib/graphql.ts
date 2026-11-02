@@ -76,7 +76,6 @@ export async function graphqlRequest<T>(
 
   let response: Response
   for (let attempt = 0; ; attempt += 1) {
-    // eslint-disable-next-line no-await-in-loop
     response = await performRequest()
 
     if (response.status !== TOO_MANY_REQUESTS) {
@@ -86,7 +85,6 @@ export async function graphqlRequest<T>(
     const notifyBackoffWait = (waitMs: number): void =>
       notifyRateLimitListener({attempt, maxRetries: limiter.maxRetries, waitMs})
 
-    // eslint-disable-next-line no-await-in-loop
     if (!(await limiter.handleRateLimited(attempt, notifyBackoffWait))) {
       break
     }

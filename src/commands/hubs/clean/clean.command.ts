@@ -100,7 +100,6 @@ export default class HubsClean extends BaseCommandWithProfile<typeof HubsClean> 
 
       reporter.toTerminalAndLog(`Deleting ${items.length} ${kind}(s)...`)
 
-      // eslint-disable-next-line no-await-in-loop
       entities[kind] = await this.deleteStage({items, kind, record, reporter, token})
     }
 
@@ -317,7 +316,6 @@ export default class HubsClean extends BaseCommandWithProfile<typeof HubsClean> 
           continue
         }
 
-        // eslint-disable-next-line no-await-in-loop
         const outcome = await record.snapshot(kind, entities, ({index, label, ref, total: kindTotal}) => {
           const percent = Math.round(((index + 1) / kindTotal) * 100)
           spinner.update(`[${percent}%] Backing up ${kind} "${label ?? ref.id}"`)

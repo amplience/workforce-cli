@@ -253,7 +253,6 @@ export async function fetchAllContentFlows(token: string, hubId: string): Promis
   // Keep requesting pages until the API reports that no further pages remain.
   let hasNextPage = true
   while (hasNextPage) {
-    // eslint-disable-next-line no-await-in-loop
     const page = await fetchContentFlows(token, hubId, {after, first: EXPORT_PAGE_SIZE})
 
     flows.push(...page.flows)

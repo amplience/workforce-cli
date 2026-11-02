@@ -155,14 +155,13 @@ function folderCollector(runDir: string): OutputCollector {
 
       for (const ref of new Set(incoming.map((record) => record.ref))) {
         const file = path.join(dir, ref)
-        // eslint-disable-next-line no-await-in-loop
+
         const previous = parseJson(await readFile(file, 'utf8').catch(() => ''))
         const records = Array.isArray(previous) ? previous.filter((value) => isRecord(value)) : []
         const seen = new Set(records.map((record) => keyOf(record)))
         const fresh = incoming.filter((record) => record.ref === ref && !seen.has(keyOf(record)))
 
         if (fresh.length > 0) {
-          // eslint-disable-next-line no-await-in-loop
           await writeFileAtomic(file, JSON.stringify([...records, ...fresh], null, 2))
           written += fresh.length
         }
@@ -196,7 +195,6 @@ export function createRunOutputs({collector, fetchEvents, names}: RunOutputsOpti
         const batch = runs.slice(start, start + RUN_BATCH_SIZE)
 
         try {
-          // eslint-disable-next-line no-await-in-loop
           const eventsByRun = await fetchEvents(batch.map((run) => run.runId))
 
           for (const {correlationId, ref, runId} of batch) {
@@ -205,7 +203,6 @@ export function createRunOutputs({collector, fetchEvents, names}: RunOutputsOpti
               result.missing++
             }
 
-            // eslint-disable-next-line no-await-in-loop
             result.collected += await collector.collect(
               outputs.map(({data, name}) => ({correlationId, data, name, ref, runId})),
             )

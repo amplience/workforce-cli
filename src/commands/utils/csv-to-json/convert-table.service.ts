@@ -104,7 +104,6 @@ export async function convertTable(
     const converted = index + 1
     if (converted % ROWS_PER_TICK === 0) {
       onProgress?.(converted / table.rows.length)
-      // eslint-disable-next-line no-await-in-loop -- yielding lets the spinner animate on large tables
       await yieldToEventLoop()
     }
   }

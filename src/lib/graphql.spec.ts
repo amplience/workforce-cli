@@ -279,7 +279,6 @@ describe('graphqlRequest', () => {
 
     // Exhaust the burst allowance so the next request is paced rather than immediate.
     for (let i = 0; i < 30; i++) {
-      // eslint-disable-next-line no-await-in-loop
       await freshGraphql.graphqlRequest('token', 'query', 'fetch hubs')
     }
 

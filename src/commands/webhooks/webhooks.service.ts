@@ -288,7 +288,6 @@ export async function fetchAllWebhookListeners(token: string, hubId: string): Pr
 
   let hasNextPage = true
   while (hasNextPage) {
-    // eslint-disable-next-line no-await-in-loop
     const page = await fetchWebhookListeners(token, hubId, {after, first: EXPORT_PAGE_SIZE})
 
     webhookListeners.push(...page.webhookListeners)

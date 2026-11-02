@@ -88,7 +88,6 @@ export async function fetchAllContentGenerationTones(token: string, hubId: strin
   // Keep requesting pages until the API reports that no further pages remain.
   let hasNextPage = true
   while (hasNextPage) {
-    // eslint-disable-next-line no-await-in-loop
     const page = await fetchContentGenerationTones(token, hubId, {after, first: EXPORT_PAGE_SIZE})
 
     tones.push(...page.tones)

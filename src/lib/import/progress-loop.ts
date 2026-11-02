@@ -43,7 +43,6 @@ export async function forEachWithProgress<TItem, TResult>(
       const progress = `[${percent}%]`.padStart(6)
       spinner.update(`${progress} ${label(item, index)}`)
 
-      // eslint-disable-next-line no-await-in-loop
       const result = await process(item, index)
       results.push(result)
       onResult?.(result, item, index, spinner)

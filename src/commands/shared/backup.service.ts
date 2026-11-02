@@ -39,7 +39,6 @@ export function createSnapshotter(token: string, hubId: string): Snapshotter {
     for (const [index, ref] of refs.entries()) {
       onProgress?.({index, ref, total: refs.length})
 
-      // eslint-disable-next-line no-await-in-loop
       const data = await resolvers[ref.kind](ref.id)
 
       if (data === undefined) {
