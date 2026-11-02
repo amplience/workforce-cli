@@ -4,6 +4,9 @@ Manage content flows, inspect their runs and start runs through webhooks
 
 - [`workforce flows create`](#workforce-flows-create)
 - [`workforce flows delete`](#workforce-flows-delete)
+- [`workforce flows disable`](#workforce-flows-disable)
+- [`workforce flows duplicate`](#workforce-flows-duplicate)
+- [`workforce flows enable`](#workforce-flows-enable)
 - [`workforce flows export`](#workforce-flows-export)
 - [`workforce flows get`](#workforce-flows-get)
 - [`workforce flows import`](#workforce-flows-import)
@@ -74,6 +77,31 @@ EXAMPLES
 
 _See code: [src/commands/flows/delete/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/delete/index.ts)_
 
+## `workforce flows disable`
+
+Disable a content flow for the hub assigned to the default profile.
+
+```
+USAGE
+  $ workforce flows disable [--json] [--verbose] [--profile <value>] [-i <value>]
+
+FLAGS
+  -i, --id=<value>       The id of the content flow to disable
+      --profile=<value>  Profile to use instead of the default profile
+      --verbose          Print the full stack trace when an unexpected error occurs
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Disable a content flow for the hub assigned to the default profile.
+
+EXAMPLES
+  $ workforce flows disable --id Q29udGVudEZsb3c6MzBjOTIxMGY=
+```
+
+_See code: [src/commands/flows/disable/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/disable/index.ts)_
+
 ## `workforce flows duplicate`
 
 Duplicate a content flow within the hub assigned to the default profile
@@ -104,6 +132,31 @@ EXAMPLES
 ```
 
 _See code: [src/commands/flows/duplicate/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/duplicate/index.ts)_
+
+## `workforce flows enable`
+
+Enable a content flow for the hub assigned to the default profile.
+
+```
+USAGE
+  $ workforce flows enable [--json] [--verbose] [--profile <value>] [-i <value>]
+
+FLAGS
+  -i, --id=<value>       The id of the content flow to enable
+      --profile=<value>  Profile to use instead of the default profile
+      --verbose          Print the full stack trace when an unexpected error occurs
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Enable a content flow for the hub assigned to the default profile.
+
+EXAMPLES
+  $ workforce flows enable --id Q29udGVudEZsb3c6MzBjOTIxMGY=
+```
+
+_See code: [src/commands/flows/enable/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/enable/index.ts)_
 
 ## `workforce flows export`
 

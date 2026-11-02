@@ -1,0 +1,126 @@
+import {captureOutput} from '@oclif/test'
+import {readFile, writeFile} from 'node:fs/promises'
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+
+import FlowsDisable from './disable.command.js'
+
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs/promises')>()
+  return {
+    ...actual,
+    mkdir: vi.fn(),
+    readFile: vi.fn(),
+    writeFile: vi.fn(),
+  }
+})
+
+vi.mock('../../../lib/prompts.js', () => ({
+  confirm: vi.fn(),
+  input: vi.fn(),
+}))
+
+const readFileMock = vi.mocked(readFile)
+const writeFileMock = vi.mocked(writeFile)
+
+type GraphqlBody = {query: string; variables: Record<string, unknown>}
+
+function jsonResponse(body: unknown) {
+  return {json: async () => body, ok: true, status: 200, statusText: 'OK'}
+}
+
+function mockFlowApi(options: {flow?: null | {id: string; status: string}; updated?: boolean} = {}): void {
+  const {flow = {id: 'flow-1', status: 'ENABLED'}, updated = true} = options
+  const fetchMock = vi.fn(async (_url: string, init: {body: string}) => {
+    const {query} = JSON.parse(init.body) as GraphqlBody
+    if (query.includes('GetContentFlow')) return jsonResponse({data: {node: flow}})
+    return jsonResponse({data: {setContentFlowStatus: updated}})
+  })
+  vi.stubGlobal('fetch', fetchMock)
+}
+
+function mutationRequests(): GraphqlBody[] {
+  const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+  return fetchMock.mock.calls
+    .map(([, init]) => JSON.parse((init as {body: string}).body) as GraphqlBody)
+    .filter((request) => request.query.trimStart().startsWith('mutation'))
+}
+
+describe('flows disable', () => {
+  let storedProfiles: string | undefined
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+
+    readFileMock.mockImplementation(async () => {
+      if (storedProfiles === undefined) {
+        const error = new Error('ENOENT') as Error & {code: string}
+        error.code = 'ENOENT'
+        throw error
+      }
+
+      return storedProfiles
+    })
+
+    writeFileMock.mockImplementation(async (_path, data) => {
+      storedProfiles = data as string
+    })
+  })
+
+  afterEach(() => {
+    vi.clearAllMocks()
+    vi.unstubAllGlobals()
+    storedProfiles = undefined
+  })
+
+  it('errors when no default profile is set', async () => {
+    storedProfiles = undefined
+    const {error} = await captureOutput(async () => FlowsDisable.run(['--id', 'flow-1']))
+    expect(error?.message).to.contain('No default profile is set')
+  })
+
+  it('disables an enabled flow', async () => {
+    mockFlowApi()
+
+    const {error, stdout} = await captureOutput(async () => FlowsDisable.run(['--id', 'flow-1']))
+
+    expect(error).toBeUndefined()
+    expect(stdout).toContain('Disabled flow "flow-1"')
+    expect(mutationRequests()).toHaveLength(1)
+    expect(mutationRequests()[0].variables).toEqual({input: {id: 'flow-1', status: 'DISABLED'}})
+  })
+
+  it('does nothing when the flow is already disabled', async () => {
+    mockFlowApi({flow: {id: 'flow-1', status: 'DISABLED'}})
+
+    const {error, stdout} = await captureOutput(async () => FlowsDisable.run(['--id', 'flow-1']))
+
+    expect(error).toBeUndefined()
+    expect(stdout).toContain('Flow "flow-1" is already disabled')
+    expect(mutationRequests()).toHaveLength(0)
+  })
+
+  it('errors when the flow does not exist', async () => {
+    mockFlowApi({flow: null})
+
+    const {error} = await captureOutput(async () => FlowsDisable.run(['--id', 'flow-1']))
+
+    expect(error?.message).to.contain('Flow "flow-1" not found')
+  })
+
+  it('errors when the API does not confirm the change', async () => {
+    mockFlowApi({updated: false})
+
+    const {error} = await captureOutput(async () => FlowsDisable.run(['--id', 'flow-1']))
+
+    expect(error?.message).to.contain('Failed to set flow "flow-1" to DISABLED')
+  })
+
+  it('returns the result under --json', async () => {
+    mockFlowApi()
+
+    const {stdout} = await captureOutput(async () => FlowsDisable.run(['--id', 'flow-1', '--json']))
+
+    expect(JSON.parse(stdout)).toEqual({changed: true, id: 'flow-1', status: 'DISABLED'})
+  })
+})
