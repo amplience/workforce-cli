@@ -12,9 +12,9 @@ import {fetchHubsWithOrganizations, fetchViewer} from './whoami.service.js'
 export default class Whoami extends BaseCommand<typeof Whoami> {
   static description = 'Show the user and hub for the default profile'
   static enableJsonFlag = true
-  static examples = [`<%= config.bin %> <%= command.id %>`, `<%= config.bin %> <%= command.id %> --with-webhooks`]
+  static examples = [`<%= config.bin %> <%= command.id %>`, `<%= config.bin %> <%= command.id %> --all`]
   static flags = {
-    'with-webhooks': Flags.boolean({description: 'Also fetch and show the webhooks configured on the profile'}),
+    'all': Flags.boolean({description: 'Also fetch and show the webhooks configured on the profile'}),
   }
 
   protected async catch(err: Error & {exitCode?: number}): Promise<unknown> {
@@ -51,7 +51,7 @@ export default class Whoami extends BaseCommand<typeof Whoami> {
       }
     }
 
-    const webhooks = this.flags['with-webhooks'] ? await this.fetchProfileWebhooks(profile) : undefined
+    const webhooks = this.flags.all ? await this.fetchProfileWebhooks(profile) : undefined
 
     const result: WhoamiResult = {hub, profile: profileName, user, ...(webhooks && {webhooks})}
 

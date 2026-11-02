@@ -210,16 +210,16 @@ describe('whoami', () => {
     })
   })
 
-  it('returns an empty webhook list when --with-webhooks is passed and none are configured', async () => {
+  it('returns an empty webhook list when --all is passed and none are configured', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockApi({email: 'ada@example.com', id: 'user-1', name: 'Ada Lovelace'}, [{id: 'hub-123', name: 'Production Hub'}])
 
-    const {result} = await captureOutput<{webhooks: unknown[]}>(async () => Whoami.run(['--json', '--with-webhooks']))
+    const {result} = await captureOutput<{webhooks: unknown[]}>(async () => Whoami.run(['--json', '--all']))
 
     expect(result?.webhooks).toEqual([])
   })
 
-  it('does not fetch or show webhooks unless --with-webhooks is passed', async () => {
+  it('does not fetch or show webhooks unless --all is passed', async () => {
     storedProfiles = JSON.stringify({
       default: 'dev',
       profiles: {
@@ -260,7 +260,7 @@ describe('whoami', () => {
         security: null | string
         url: null | string
       }>
-    }>(async () => Whoami.run(['--json', '--with-webhooks']))
+    }>(async () => Whoami.run(['--json', '--all']))
 
     expect(result?.webhooks).toEqual([
       {
@@ -291,7 +291,7 @@ describe('whoami', () => {
       webhookExists: false,
     })
 
-    const {result} = await captureOutput<{webhooks: Array<Record<string, unknown>>}>(async () => Whoami.run(['--json', '--with-webhooks']))
+    const {result} = await captureOutput<{webhooks: Array<Record<string, unknown>>}>(async () => Whoami.run(['--json', '--all']))
 
     expect(result?.webhooks).toEqual([
       {
@@ -320,7 +320,7 @@ describe('whoami', () => {
       webhookHubId: 'other-hub',
     })
 
-    const {result} = await captureOutput<{webhooks: Array<Record<string, unknown>>}>(async () => Whoami.run(['--json', '--with-webhooks']))
+    const {result} = await captureOutput<{webhooks: Array<Record<string, unknown>>}>(async () => Whoami.run(['--json', '--all']))
 
     expect(result?.webhooks).toEqual([
       {
@@ -349,7 +349,7 @@ describe('whoami', () => {
       webhookExists: false,
     })
 
-    const {stdout} = await captureOutput(async () => Whoami.run(['--with-webhooks']))
+    const {stdout} = await captureOutput(async () => Whoami.run(['--all']))
 
     expect(stdout).toContain('WARNING: exists in the profile but not on the hub')
   })
