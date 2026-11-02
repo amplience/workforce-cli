@@ -18,7 +18,7 @@ export default class WebhooksDelete extends BaseCommandWithProfile<typeof Webhoo
 
   async run(): Promise<{deleted: boolean; id: string}> {
     const {value: id} = await this.resolveFlagValue('id', {
-      prompt: () => input({message: 'Id'}),
+      prompt: () => input({message: 'Webhook ID'}),
       required: true,
     })
 

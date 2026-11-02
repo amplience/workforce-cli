@@ -18,7 +18,7 @@ export default class BrandsDelete extends BaseCommandWithProfile<typeof BrandsDe
 
   async run(): Promise<{deleted: boolean; id: string}> {
     const {value: id} = await this.resolveFlagValue('id', {
-      prompt: () => input({message: 'Id'}),
+      prompt: () => input({message: 'Brand ID'}),
       required: true,
     })
 

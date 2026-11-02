@@ -20,7 +20,7 @@ export default class AIModelsDisable extends BaseCommandWithProfile<typeof AIMod
     const {hubId, token} = this.profile
 
     const {value: id} = await this.resolveFlagValue('id', {
-      prompt: () => input({message: 'Id'}),
+      prompt: () => input({message: 'AI model ID'}),
       required: true,
     })
 

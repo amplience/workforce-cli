@@ -18,7 +18,7 @@ export default class ExtensionsReleasesDelete extends BaseCommandWithProfile<typ
 
   async run(): Promise<{deleted: boolean; id: string}> {
     const {value: id} = await this.resolveFlagValue('id', {
-      prompt: () => input({message: 'Id'}),
+      prompt: () => input({message: 'Extension release ID'}),
       required: true,
     })
 

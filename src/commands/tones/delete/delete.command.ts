@@ -18,7 +18,7 @@ export default class TonesDelete extends BaseCommandWithProfile<typeof TonesDele
 
   async run(): Promise<{deleted: boolean; id: string}> {
     const {value: id} = await this.resolveFlagValue('id', {
-      prompt: () => input({message: 'Id'}),
+      prompt: () => input({message: 'Tone ID'}),
       required: true,
     })
 

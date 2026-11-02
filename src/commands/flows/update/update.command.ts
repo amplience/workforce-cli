@@ -117,7 +117,7 @@ export default class FlowsUpdate extends BaseCommandWithProfile<typeof FlowsUpda
     let {description, flow, label} = this.flags
 
     const {value: id} = await this.resolveFlagValue('id', {
-      prompt: () => input({message: 'Id'}),
+      prompt: () => input({message: 'Flow ID'}),
       required: true,
     })
 

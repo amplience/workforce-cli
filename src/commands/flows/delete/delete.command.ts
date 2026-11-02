@@ -20,7 +20,7 @@ export default class FlowsDelete extends BaseCommandWithProfile<typeof FlowsDele
 
   async run(): Promise<{deleted: boolean; disabled: boolean; id: string}> {
     const {value: id} = await this.resolveFlagValue('id', {
-      prompt: () => input({message: 'Id'}),
+      prompt: () => input({message: 'Flow ID'}),
       required: true,
     })
 

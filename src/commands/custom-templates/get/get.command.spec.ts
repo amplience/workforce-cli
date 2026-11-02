@@ -171,6 +171,6 @@ describe('custom-templates get', () => {
 
     await captureOutput(async () => CustomTemplatesGet.run([]))
 
-    expect(inputMock).toHaveBeenCalledWith({message: 'Id'})
+    expect(inputMock).toHaveBeenCalledWith({message: 'Custom template ID'})
   })
 })

@@ -161,6 +161,6 @@ describe('webhooks get', () => {
 
     await captureOutput(async () => WebhooksGet.run([]))
 
-    expect(inputMock).toHaveBeenCalledWith({message: 'Id'})
+    expect(inputMock).toHaveBeenCalledWith({message: 'Webhook ID'})
   })
 })

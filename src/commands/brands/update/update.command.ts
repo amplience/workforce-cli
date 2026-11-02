@@ -162,7 +162,7 @@ export default class BrandsUpdate extends BaseCommandWithProfile<typeof BrandsUp
    */
   private async resolveFromFlags(): Promise<ResolvedUpdate> {
     const {value: id} = await this.resolveFlagValue('id', {
-      prompt: () => input({message: 'Id'}),
+      prompt: () => input({message: 'Brand ID'}),
       required: true,
     })
 

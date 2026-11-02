@@ -18,7 +18,7 @@ export default class ExtensionsInstancesDelete extends BaseCommandWithProfile<ty
 
   async run(): Promise<{deleted: boolean; id: string}> {
     const {value: id} = await this.resolveFlagValue('id', {
-      prompt: () => input({message: 'Id'}),
+      prompt: () => input({message: 'Extension instance ID'}),
       required: true,
     })
 
