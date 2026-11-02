@@ -2,9 +2,11 @@ import {Flags} from '@oclif/core'
 
 import type {WrittenFile} from '../../../lib/dependencies/dependency-writer.js'
 import type {ExportFormat} from '../../../lib/export.js'
+import type {Flow} from '../../../types/flows.js'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
 import {writeDependencies} from '../../../lib/dependencies/dependency-writer.js'
+import {pruneVirtualActions} from '../../../lib/dependencies/prune-virtual-actions.js'
 import {fetchEntireHub} from '../../shared/dependencies.service.js'
 
 /** The machine-readable result of a full-hub export. */
@@ -48,6 +50,13 @@ export default class HubsExport extends BaseCommandWithProfile<typeof HubsExport
     })
 
     const collection = await this.withProgress('Exporting hub...', (update) => fetchEntireHub(token, hubId, update))
+
+    // Matches `flows export`: virtualActions is hub-wide editor metadata, not what the flow uses.
+    const flows = collection.get('flow') ?? new Map<string, unknown>()
+    for (const [id, flow] of flows) {
+      const {flow: definition, ...rest} = flow as Flow
+      flows.set(id, {...rest, flow: pruneVirtualActions(definition)})
+    }
 
     const files = await writeDependencies(outdir, collection, format as ExportFormat)
     const total = files.reduce((sum, file) => sum + file.count, 0)

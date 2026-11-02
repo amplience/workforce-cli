@@ -22,14 +22,14 @@ const readFileMock = vi.mocked(readFile)
 const writeFileMock = vi.mocked(writeFile)
 
 /** Mock fetch so only the flows list returns data; every other query is empty. */
-function mockHubWithOneFlow(): void {
+function mockHubWithOneFlow(flow = '{}'): void {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (_url: string, init: {body: string}) => {
       const {query} = JSON.parse(init.body) as {query: string}
 
       const data = query.includes('contentFlows')
-        ? {node: {contentFlows: {edges: [{node: {flow: '{}', id: 'flow-1', label: 'Flow', status: 'ENABLED'}}]}}}
+        ? {node: {contentFlows: {edges: [{node: {flow, id: 'flow-1', label: 'Flow', status: 'ENABLED'}}]}}}
         : {}
 
       return {json: async () => ({data}), ok: true, status: 200, statusText: 'OK'}
@@ -98,6 +98,28 @@ describe('hubs export', () => {
     expect(result?.total).to.equal(1)
     expect(result?.outdir).to.equal('./out')
     expect(result?.files.map((file) => file.kind)).to.deep.equal(['flow'])
+  })
+
+  it('prunes unused virtualActions from exported flows', async () => {
+    withProfile()
+    mockHubWithOneFlow(
+      JSON.stringify({
+        actions: [{action: 'webhook-trigger', config: {'amp:webhookId': 'used-webhook'}}],
+        virtualActions: [
+          {
+            baseAction: 'webhook-trigger-base',
+            data: {webhookListeners: [{webhookId: 'used-webhook'}, {webhookId: 'unused-webhook'}]},
+            name: 'webhook-trigger',
+          },
+        ],
+      }),
+    )
+
+    await captureOutput(async () => HubsExport.run(['--outdir', './out']))
+
+    const flowWrite = writeFileMock.mock.calls.find(([path]) => String(path).endsWith('flows.jsonl'))
+    expect(String(flowWrite?.[1])).to.contain('used-webhook')
+    expect(String(flowWrite?.[1])).to.not.contain('unused-webhook')
   })
 
   it('reports the entity and file counts to stderr', async () => {
