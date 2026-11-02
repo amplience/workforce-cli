@@ -25,7 +25,7 @@ export type WhoamiResult = {
     id: string
     name: string
   }
-  webhooks: WhoamiWebhook[]
+  webhooks?: WhoamiWebhook[]
 }
 
 export function renderUser(result: WhoamiResult): string {
@@ -57,7 +57,7 @@ export function renderHub(hub: WhoamiResult['hub'], hubId: string | undefined): 
   ])
 }
 
-export function renderWebhooks(webhooks: WhoamiResult['webhooks']): string {
+export function renderWebhooks(webhooks: WhoamiWebhook[]): string {
   return renderTable(
     [
       {autoWidth: true, label: 'Webhook', neverDrop: true},

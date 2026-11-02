@@ -24,7 +24,7 @@ function mockApi(
   viewer: ViewerData,
   hubs: HubData[],
   options: {webhookExists?: boolean; webhookHubId?: string} = {},
-): void {
+) {
   const {webhookExists = true, webhookHubId = 'hub-123'} = options
   const fetchMock = vi.fn(async (_url: string, init: {body: string}) => {
     const {query} = JSON.parse(init.body) as {query: string}
@@ -57,6 +57,8 @@ function mockApi(
     }
   })
   vi.stubGlobal('fetch', fetchMock)
+
+  return fetchMock
 }
 
 describe('whoami', () => {
@@ -195,8 +197,35 @@ describe('whoami', () => {
       hub: {id: 'hub-123', name: 'Production Hub', organization: {id: 'org-1', name: 'Acme Org'}},
       profile: 'dev',
       user: {email: 'ada@example.com', id: 'user-1', name: 'Ada Lovelace'},
-      webhooks: [],
     })
+  })
+
+  it('returns an empty webhook list when --with-webhooks is passed and none are configured', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockApi({email: 'ada@example.com', id: 'user-1', name: 'Ada Lovelace'}, [{id: 'hub-123', name: 'Production Hub'}])
+
+    const {result} = await captureOutput<{webhooks: unknown[]}>(async () => Whoami.run(['--json', '--with-webhooks']))
+
+    expect(result?.webhooks).toEqual([])
+  })
+
+  it('does not fetch or show webhooks unless --with-webhooks is passed', async () => {
+    storedProfiles = JSON.stringify({
+      default: 'dev',
+      profiles: {
+        dev: {hubId: 'hub-123', token: 'abc123', webhooks: {orders: {id: 'webhook-1', limitPerHour: 100}}},
+      },
+    })
+    const fetchMock = mockApi({email: 'ada@example.com', id: 'user-1', name: 'Ada Lovelace'}, [
+      {id: 'hub-123', name: 'Production Hub'},
+    ])
+
+    const {result, stdout} = await captureOutput<Record<string, unknown>>(async () => Whoami.run(['--json']))
+
+    expect(result).not.toHaveProperty('webhooks')
+    expect(stdout).not.toContain('orders')
+    const queries = fetchMock.mock.calls.map(([, init]) => (JSON.parse(init.body) as {query: string}).query)
+    expect(queries.some((query) => query.includes('GetWebhookListener'))).toBe(false)
   })
 
   it('includes configured webhooks without exposing their secrets', async () => {
@@ -221,7 +250,7 @@ describe('whoami', () => {
         security: null | string
         url: null | string
       }>
-    }>(async () => Whoami.run(['--json']))
+    }>(async () => Whoami.run(['--json', '--with-webhooks']))
 
     expect(result?.webhooks).toEqual([
       {
@@ -252,7 +281,7 @@ describe('whoami', () => {
       webhookExists: false,
     })
 
-    const {result} = await captureOutput<{webhooks: Array<Record<string, unknown>>}>(async () => Whoami.run(['--json']))
+    const {result} = await captureOutput<{webhooks: Array<Record<string, unknown>>}>(async () => Whoami.run(['--json', '--with-webhooks']))
 
     expect(result?.webhooks).toEqual([
       {
@@ -281,7 +310,7 @@ describe('whoami', () => {
       webhookHubId: 'other-hub',
     })
 
-    const {result} = await captureOutput<{webhooks: Array<Record<string, unknown>>}>(async () => Whoami.run(['--json']))
+    const {result} = await captureOutput<{webhooks: Array<Record<string, unknown>>}>(async () => Whoami.run(['--json', '--with-webhooks']))
 
     expect(result?.webhooks).toEqual([
       {
@@ -310,7 +339,7 @@ describe('whoami', () => {
       webhookExists: false,
     })
 
-    const {stdout} = await captureOutput(async () => Whoami.run([]))
+    const {stdout} = await captureOutput(async () => Whoami.run(['--with-webhooks']))
 
     expect(stdout).toContain('WARNING: exists in the profile but not on the hub')
   })

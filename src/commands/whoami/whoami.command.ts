@@ -1,14 +1,21 @@
+import {Flags} from '@oclif/core'
+
+import type {ProfileWebhook} from '../../types/profiles.js'
+
 import {BaseCommand} from '../../base-commands/base-command.js'
 import {ApiError} from '../../lib/api-error.js'
 import {getDefaultProfile, getProfile} from '../../lib/credentials.js'
 import {fetchWebhookListener} from '../webhooks/get/get.service.js'
-import {renderHub, renderUser, renderWebhooks, type WhoamiResult} from './whoami.presenter.js'
+import {renderHub, renderUser, renderWebhooks, type WhoamiResult, type WhoamiWebhook} from './whoami.presenter.js'
 import {fetchHubsWithOrganizations, fetchViewer} from './whoami.service.js'
 
-export default class Whoami extends BaseCommand {
+export default class Whoami extends BaseCommand<typeof Whoami> {
   static description = 'Show the user and hub for the default profile'
   static enableJsonFlag = true
-  static examples = [`<%= config.bin %> <%= command.id %>`]
+  static examples = [`<%= config.bin %> <%= command.id %>`, `<%= config.bin %> <%= command.id %> --with-webhooks`]
+  static flags = {
+    'with-webhooks': Flags.boolean({description: 'Also fetch and show the webhooks configured on the profile'}),
+  }
 
   protected async catch(err: Error & {exitCode?: number}): Promise<unknown> {
     if (err instanceof ApiError && (err.statusCode === 401 || err.statusCode === 403)) {
@@ -19,8 +26,6 @@ export default class Whoami extends BaseCommand {
   }
 
   async run(): Promise<WhoamiResult> {
-    await this.parse(Whoami)
-
     const profileName = await getDefaultProfile()
 
     if (profileName === undefined) {
@@ -46,7 +51,21 @@ export default class Whoami extends BaseCommand {
       }
     }
 
-    const webhooks = await this.withProgress('Fetching webhooks...', () =>
+    const webhooks = this.flags['with-webhooks'] ? await this.fetchProfileWebhooks(profile) : undefined
+
+    const result: WhoamiResult = {hub, profile: profileName, user, ...(webhooks && {webhooks})}
+
+    this.log(renderUser(result))
+    this.log(renderHub(result.hub, profile.hubId))
+    if (webhooks !== undefined && webhooks.length > 0) {
+      this.log(renderWebhooks(webhooks))
+    }
+
+    return result
+  }
+
+  private fetchProfileWebhooks(profile: {hubId?: string; token: string; webhooks?: Record<string, ProfileWebhook>}): Promise<WhoamiWebhook[]> {
+    return this.withProgress('Fetching webhooks...', () =>
       Promise.all(
         Object.entries(profile.webhooks ?? {}).map(async ([name, webhook]) => {
           const fetched = await fetchWebhookListener(profile.token, webhook.id)
@@ -63,15 +82,5 @@ export default class Whoami extends BaseCommand {
         }),
       ),
     )
-
-    const result: WhoamiResult = {hub, profile: profileName, user, webhooks}
-
-    this.log(renderUser(result))
-    this.log(renderHub(result.hub, profile.hubId))
-    if (webhooks.length > 0) {
-      this.log(renderWebhooks(webhooks))
-    }
-
-    return result
   }
 }
