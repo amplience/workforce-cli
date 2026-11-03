@@ -44,10 +44,18 @@ describe('scanUnresolvedReferences', () => {
     expect(scan.size).toEqual(0)
   })
 
-  it('ignores ai-model references and an item referencing itself', () => {
-    const brand = {id: brandId('b'), label: 'Brand', model: {id: modelId}, self: {id: brandId('b')}}
+  it('ignores an item referencing itself', () => {
+    const brand = {id: brandId('b'), label: 'Brand', self: {id: brandId('b')}}
 
     expect(scanUnresolvedReferences([stage('brand', [brand])]).size).toEqual(0)
+  })
+
+  it('flags a reference to an ai-model absent from every stage, like any other id', () => {
+    const brand = {id: brandId('b'), label: 'Brand', model: {id: modelId}}
+
+    expect(scanUnresolvedReferences([stage('brand', [brand])]).get(brand)).toEqual([
+      {from: 'Brand', id: modelId, kind: 'ai-model', reason: NOT_IN_DEPENDENCY_FILES},
+    ])
   })
 
   it('blocks dependants of a blocked item, however deep', () => {

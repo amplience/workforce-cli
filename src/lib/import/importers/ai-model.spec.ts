@@ -46,9 +46,22 @@ describe('ai-model importer', () => {
       action: 'skipped',
       label: 'm1',
       reason: 'matched an existing entity on the target hub - not modified (re-run with --with-dependencies to update it)',
+      sourceId: 'm1',
       targetId: 'm1',
     })
     expect(update).not.toHaveBeenCalled()
+  })
+
+  it('maps a matched model to its own id, but not a model that is skipped', async () => {
+    const def = createAiModelImporter(noopTransport(), 'hub-1', () => [])
+    const index = buildExistingIndex([aiModel('m1', true), retiredAiModel('m2', true)], (m) => m.id)
+    const context = ctx(index)
+
+    await importItem(def, {enabled: true, id: 'm1'}, context, emptyCounts())
+    await importItem(def, {enabled: true, id: 'm2'}, context, emptyCounts())
+    await importItem(def, {enabled: true, id: 'missing'}, context, emptyCounts())
+
+    expect([...context.idMap]).toEqual([['m1', 'm1']])
   })
 
   it('skips a model that is not on the hub', async () => {

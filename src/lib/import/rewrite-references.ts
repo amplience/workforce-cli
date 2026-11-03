@@ -59,15 +59,7 @@ export function rewriteFlowDefinition(flowJson: string, idMap: IdMap): {json: st
     throw new Error('The flow definition is not valid JSON')
   }
 
-  // AI-model ids are global and stable across hubs, so they are deliberately
-  // never remapped (absent from the id-map) and must not be reported as unresolved.
-  const unmapped = extractReferences(flowJson).filter((ref) => {
-    if (ref.kind === 'ai-model') {
-      return false
-    }
-
-    return !idMap.has(ref.id)
-  })
+  const unmapped = extractReferences(flowJson).filter((ref) => !idMap.has(ref.id))
   const rewritten = rewrite(parsed, idMap)
 
   return {json: JSON.stringify(rewritten), unmapped}
@@ -76,20 +68,12 @@ export function rewriteFlowDefinition(flowJson: string, idMap: IdMap): {json: st
 /**
  * Rewrite the dependency ids inside a parsed entity (e.g. a brand or custom
  * template) with the id-map, and report the references that could not be mapped
- * to a target-hub id, so the caller can skip the entity and report them. AI-model ids are
- * global and stable across hubs, so they are never remapped and are excluded
- * from the unmapped list. `selfId` is the entity's own id, excluded so an entity
+ * to a target-hub id, so the caller can skip the entity and report them. `selfId` is the entity's own id, excluded so an entity
  * is never reported as an unresolved dependency of itself. Returns a new value;
  * the input is not mutated.
  */
 export function rewriteItemReferences<T>(item: T, idMap: IdMap, selfId?: string): {unmapped: EntityRef[]; value: T} {
-  const unmapped = collectReferences(item, selfId).filter((ref) => {
-    if (ref.kind === 'ai-model') {
-      return false
-    }
-
-    return !idMap.has(ref.id)
-  })
+  const unmapped = collectReferences(item, selfId).filter((ref) => !idMap.has(ref.id))
 
   return {unmapped, value: rewrite(item, idMap) as T}
 }

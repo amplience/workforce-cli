@@ -30,8 +30,8 @@ function toItem(parsed: unknown, location: string): AiModelImportItem {
 }
 
 /**
- * Importer for AI models — matched by global id. Models are never created or
- * remapped; only their per-hub `enabled` state is applied. A model absent from
+ * Importer for AI models — matched by global id, so a matched model maps to its own id. Models are never created;
+ * only their per-hub `enabled` state is applied. A model absent from
  * the hub, or RETIRED, is skipped with a warning.
  */
 export function createAiModelImporter(
@@ -75,8 +75,7 @@ export function createAiModelImporter(
     label: (item) => item.label ?? item.id,
     matchKey: (item) => item.id,
     parse,
-    // AI-model ids are global and stable — never remapped.
-    sourceId: (): string | undefined => undefined,
+    sourceId: (item) => item.id,
     transport,
   }
 }

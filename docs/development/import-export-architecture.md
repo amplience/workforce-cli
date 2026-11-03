@@ -76,10 +76,10 @@ Currently **9 import commands**, all following the same pattern:
 
 | Command                       | Location                                    | Supports Dependencies                                                                                |
 | ----------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `ai-models import`            | `src/commands/ai-models/import/`            | No (ai-models are not remappable)                                                                    |
+| `ai-models import`            | `src/commands/ai-models/import/`            | No (ai-models have no dependencies)                                                                  |
 | `audiences import`            | `src/commands/audiences/import/`            | No                                                                                                   |
 | `brands import`               | `src/commands/brands/import/`               | Yes - `--dependencies-dir` always required (see below)                                               |
-| `custom-templates import`     | `src/commands/custom-templates/import/`     | Yes, but only AI models (global ids) - `--dependencies-dir` always required                         |
+| `custom-templates import`     | `src/commands/custom-templates/import/`     | Yes, but only AI models - `--dependencies-dir` always required                                       |
 | `extensions import`           | `src/commands/extensions/import/`           | No (an extension has no dependency fields of its own)                                                |
 | `extensions instances import` | `src/commands/extensions/instances/import/` | Yes - `--dependencies-dir` always required (see below)                                               |
 | `extensions releases import`  | `src/commands/extensions/releases/import/`  | Yes - `--dependencies-dir` always required (see below)                                               |
@@ -98,7 +98,7 @@ entity holding it to be skipped (and listed after the summary) - see
 [docs/paradigms/import-export.md](../paradigms/import-export.md#unresolved-reference-reporting).
 Unresolved references are gathered before any stage runs: `scanUnresolvedReferences()`
 (`src/lib/import/scan-unresolved.ts`) collects every id present in the stages, flags any reference outside that set
-(and any reference to an already-flagged item, transitively; a reference to a deprecated AI model is flagged too), and `ImportBaseCommand.confirmUnresolvedDependencies()`
+(and any reference to an already-flagged item, transitively; a deprecated AI model counts as flagged from the start, since it can't be enabled or disabled; without `--with-dependencies` this is instead discovered when the model stage resolves, like any other unmapped reference), and `ImportBaseCommand.confirmUnresolvedDependencies()`
 tells the user how many entities will be skipped and offers to display them, continue with the resolved entities only, or cancel (no prompt or pre-import table under `--dry-run`/`--force`). The result
 is passed to `orchestrate()` as `knownUnresolved`. `orchestrate()` gates each (non-`resolveOnly`) stage before applying
 it, still checking the live id-map for anything only a running import can reveal (those are returned in
@@ -285,7 +285,7 @@ private flowSeeds(flows: Flow[]): EntityRef[] {
 Each entity type has its own importer factory:
 
 ```
-ai-model.ts                - AI models (not remappable, uses id as match key)
+ai-model.ts                - AI models (uses the global id as match key; a matched model maps to its own id)
 audience.ts                - Audiences
 brand.ts                   - Brands
 custom-template.ts         - Custom templates

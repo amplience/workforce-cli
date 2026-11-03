@@ -57,15 +57,17 @@ describe('rewrite-references', () => {
       expect(() => rewriteFlowDefinition('not json', new Map())).toThrow('not valid JSON')
     })
 
-    it('does not report global ai-model ids as unresolved', () => {
+    it('treats ai-model ids like any other id', () => {
       // A ContentGenerationModel global id: base64("ContentGenerationModel:key").
       const modelId = Buffer.from('ContentGenerationModel:abc').toString('base64')
       const flowJson = JSON.stringify({steps: [{model: modelId}]})
 
-      const {json, unmapped} = rewriteFlowDefinition(flowJson, new Map())
+      const mapped = rewriteFlowDefinition(flowJson, new Map([[modelId, modelId]]))
+      expect(JSON.parse(mapped.json)).toEqual({steps: [{model: modelId}]})
+      expect(mapped.unmapped).toEqual([])
 
-      expect(JSON.parse(json)).toEqual({steps: [{model: modelId}]})
-      expect(unmapped).toEqual([])
+      const {unmapped} = rewriteFlowDefinition(flowJson, new Map())
+      expect(unmapped).toEqual([{id: modelId, kind: 'ai-model'}])
     })
   })
 })
