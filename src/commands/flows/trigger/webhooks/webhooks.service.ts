@@ -4,6 +4,7 @@ import type {Profile} from '../../../../lib/credentials.js'
 import type {PayloadSource} from '../../../../lib/payload-source.js'
 import type {RateLimiter} from '../../../../lib/rate-limiter.js'
 import type {WebhookListenerSecurity} from '../../../../types/webhooks.js'
+import type {RunTracker} from './webhooks.tracker.service.js'
 
 import {createRateLimiter} from '../../../../lib/rate-limiter.js'
 import {UserInputError} from '../../../../lib/user-input-error.js'
@@ -21,6 +22,7 @@ const RATE_LIMIT_MAX_MS = 15 * 60_000
 const RATE_LIMIT_JITTER = 0.2
 const MAX_ERROR_BODY_LENGTH = 500
 const HOUR_MS = 60 * 60_000
+const CONCURRENCY_POLL_MS = 5000
 
 export type WebhookTarget = {
   limitPerHour: number
@@ -46,11 +48,19 @@ export type TriggerSummary = {
 }
 
 export type TriggerOptions = {
+  /** When set, no webhook is sent while `limit` runs are still active, and each sent webhook is matched to its run. */
+  concurrency?: {
+    limit: number
+    matchTimeoutMs: number
+    pollIntervalMs?: number
+    tracker: RunTracker
+  }
   fetch?: typeof fetch
   /** Overrides the hourly limiter, which is otherwise created from the webhook's `limitPerHour`. */
   limiter?: Pick<RateLimiter, 'throttle'>
   maxRetries?: number
   now?: () => number
+  onConcurrencyLimit?: (status: {active: number; limit: number}) => void
   onFailure?: (failure: TriggerFailure) => void
   /** Called with the wait before sending pauses because the webhook's hourly allowance is used up. */
   onHourlyLimit?: (waitMs: number) => void
@@ -168,6 +178,42 @@ export async function triggerPayloads(
     await sleep(waitMs)
   }
 
+  /**
+   * Concurrency limit: runs started by this command that haven't finished must stay below `limit`, so sending
+   * holds until one finishes. A webhook the hub accepts but that never produces a run is given up on after
+   * `matchTimeoutMs`, otherwise it would hold its slot forever.
+   */
+  const waitForFreeSlot = async (): Promise<void> => {
+    const {concurrency} = options
+    if (concurrency === undefined) {
+      return
+    }
+
+    const {limit, matchTimeoutMs, tracker} = concurrency
+    const pollIntervalMs = concurrency.pollIntervalMs ?? CONCURRENCY_POLL_MS
+    const waitStartedAt = now()
+
+    while (tracker.activeCount() >= limit) {
+      options.onConcurrencyLimit?.({active: tracker.activeCount(), limit})
+      // eslint-disable-next-line no-await-in-loop
+      await sleep(pollIntervalMs)
+      // eslint-disable-next-line no-await-in-loop
+      await tracker.refresh()
+
+      for (const ref of tracker.expireStale(matchTimeoutMs)) {
+        // It was counted as succeeded when the hub accepted it, so move it across rather than counting it twice.
+        counts.succeeded--
+        counts.failed++
+        options.onFailure?.({
+          message: `No run was found for this webhook within ${Math.round(matchTimeoutMs / 60_000)} minute(s)`,
+          ref,
+        })
+      }
+    }
+
+    counts.pausedMs += now() - waitStartedAt
+  }
+
   const send = async (
     ref: string,
     body: string,
@@ -230,8 +276,11 @@ export async function triggerPayloads(
     if ('error' in item) {
       failure = {message: item.error, ref: item.ref}
     } else {
+      await waitForFreeSlot()
+
+      const correlationId = randomUUID()
       // Signed after injecting the correlation id so the signature covers the exact bytes sent.
-      const body = JSON.stringify({...item.payload, [CORRELATION_ID_FIELD]: randomUUID()})
+      const body = JSON.stringify({...item.payload, [CORRELATION_ID_FIELD]: correlationId})
       const headers: Record<string, string> = {'content-type': 'application/json'}
 
       if (target.security.type === 'hmac' && target.secret !== undefined) {
@@ -240,6 +289,10 @@ export async function triggerPayloads(
       }
 
       failure = await send(item.ref, body, headers)
+
+      if (failure === undefined) {
+        options.concurrency?.tracker.track(correlationId, item.ref)
+      }
     }
 
     if (failure === undefined) {

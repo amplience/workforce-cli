@@ -127,6 +127,28 @@ describe('flows trigger webhooks', () => {
     expect(error?.message).toContain('No saved webhook "nope"')
   })
 
+  it.each(['--max-concurrency', '--match-timeout'])('rejects a %s below 1', async (flag) => {
+    const bodies = mockFetch(rawWebhook(), () => 202)
+
+    const {error} = await captureOutput(async () =>
+      FlowsTriggerWebhooks.run(['--name', 'orders', '--payloads', file, flag, '0']),
+    )
+
+    expect(error?.message).toContain(flag)
+    expect(bodies).toEqual([])
+  })
+
+  it('accepts a concurrency limit above the number of payloads', async () => {
+    const bodies = mockFetch(rawWebhook(), () => 202)
+
+    const {error} = await captureOutput(async () =>
+      FlowsTriggerWebhooks.run(['--name', 'orders', '--payloads', file, '--max-concurrency', '5']),
+    )
+
+    expect(error).toBeUndefined()
+    expect(bodies).toHaveLength(2)
+  })
+
   it('errors when the input has no payloads', async () => {
     mockFetch(rawWebhook(), () => 202)
     await writeFile(file, '\n')

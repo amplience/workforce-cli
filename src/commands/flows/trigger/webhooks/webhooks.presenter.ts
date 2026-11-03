@@ -25,6 +25,7 @@ export function renderSummary(summary: TriggerSummary): string {
 }
 
 export type TriggerReporter = {
+  onConcurrencyLimit: (status: {active: number; limit: number}) => void
   onFailure: (failure: TriggerFailure) => void
   onHourlyLimit: (waitMs: number) => void
   onProgress: (summary: TriggerSummary) => void
@@ -40,6 +41,9 @@ export function createTriggerReporter(total: number): TriggerReporter {
   const spinner = new Spinner(statusText({failed: 0, succeeded: 0})).start()
 
   return {
+    onConcurrencyLimit({active, limit}) {
+      spinner.update(`Waiting for a free slot: ${active} of ${limit} runs active...`)
+    },
     onFailure(failure) {
       const reason = failure.status === undefined ? failure.message : `HTTP ${failure.status}: ${failure.message}`
       spinner.persist(`✗ ${failure.ref}: ${reason}`)

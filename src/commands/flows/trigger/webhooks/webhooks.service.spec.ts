@@ -75,6 +75,31 @@ function arrange(responses: Array<Error | Response>) {
   return {fetchMock, options, sleeps, throttle}
 }
 
+function arrangeTracker(expired: string[] = []) {
+  let active = 0
+  const tracked: Array<{correlationId: string; ref: string}> = []
+  const tracker = {
+    activeCount: () => active,
+    expireStale: vi.fn((_timeoutMs: number) => expired),
+    // Each refresh finds one run has finished.
+    refresh: vi.fn(async () => {
+      active = Math.max(0, active - 1)
+    }),
+    track: vi.fn((correlationId: string, ref: string) => {
+      tracked.push({correlationId, ref})
+      active++
+    }),
+  }
+
+  return {tracked, tracker}
+}
+
+const twoPayloads = () =>
+  sourceOf([
+    {payload: {}, ref: 'line 1'},
+    {payload: {}, ref: 'line 2'},
+  ])
+
 describe('webhooks service', () => {
   describe('resolveWebhookTarget', () => {
     beforeEach(() => {
@@ -364,6 +389,93 @@ describe('webhooks service', () => {
       )
 
       expect(progress).toEqual([1, 2])
+    })
+
+    describe('concurrency', () => {
+      it('holds the next webhook until a run finishes once the limit is reached', async () => {
+        const {fetchMock, options, sleeps} = arrange([])
+        const {tracker} = arrangeTracker()
+        const limitStatuses: unknown[] = []
+
+        await triggerPayloads(target, twoPayloads(), {
+          ...options,
+          concurrency: {limit: 1, matchTimeoutMs: 600_000, tracker},
+          onConcurrencyLimit: (status) => limitStatuses.push(status),
+        })
+
+        expect(fetchMock).toHaveBeenCalledTimes(2)
+        expect(tracker.refresh).toHaveBeenCalledTimes(1)
+        expect(sleeps).toEqual([5000])
+        expect(limitStatuses).toEqual([{active: 1, limit: 1}])
+      })
+
+      it('does not wait while below the limit', async () => {
+        const {fetchMock, options, sleeps} = arrange([])
+        const {tracker} = arrangeTracker()
+
+        await triggerPayloads(target, twoPayloads(), {
+          ...options,
+          concurrency: {limit: 2, matchTimeoutMs: 600_000, tracker},
+        })
+
+        expect(fetchMock).toHaveBeenCalledTimes(2)
+        expect(tracker.refresh).not.toHaveBeenCalled()
+        expect(sleeps).toEqual([])
+      })
+
+      it('tracks each accepted webhook by the correlation id it was sent with', async () => {
+        const {fetchMock, options} = arrange([])
+        const {tracked, tracker} = arrangeTracker()
+
+        await triggerPayloads(target, sourceOf([{payload: {}, ref: 'line 1'}]), {
+          ...options,
+          concurrency: {limit: 5, matchTimeoutMs: 600_000, tracker},
+        })
+
+        const [, init] = fetchMock.mock.calls[0] as unknown as [string, FetchInit]
+        const sent = JSON.parse(init.body as string) as Record<string, string>
+        expect(tracked).toEqual([{correlationId: sent[CORRELATION_ID_FIELD], ref: 'line 1'}])
+      })
+
+      it('does not track a webhook that failed to send', async () => {
+        const {options} = arrange([response(400, 'bad payload')])
+        const {tracker} = arrangeTracker()
+
+        await triggerPayloads(target, sourceOf([{payload: {}, ref: 'line 1'}]), {
+          ...options,
+          concurrency: {limit: 5, matchTimeoutMs: 600_000, tracker},
+        })
+
+        expect(tracker.track).not.toHaveBeenCalled()
+      })
+
+      it('counts a webhook that never produces a run as failed, once, and frees its slot', async () => {
+        const {options} = arrange([])
+        const {tracker} = arrangeTracker(['line 1'])
+        const failures: unknown[] = []
+
+        const summary = await triggerPayloads(target, twoPayloads(), {
+          ...options,
+          concurrency: {limit: 1, matchTimeoutMs: 600_000, tracker},
+          onFailure: (failure) => failures.push(failure),
+        })
+
+        expect(tracker.expireStale).toHaveBeenCalledWith(600_000)
+        expect(summary).toMatchObject({failed: 1, succeeded: 1})
+        expect(failures).toEqual([{message: 'No run was found for this webhook within 10 minute(s)', ref: 'line 1'}])
+      })
+
+      it('polls at the configured interval', async () => {
+        const {options, sleeps} = arrange([])
+        const {tracker} = arrangeTracker()
+
+        await triggerPayloads(target, twoPayloads(), {
+          ...options,
+          concurrency: {limit: 1, matchTimeoutMs: 600_000, pollIntervalMs: 250, tracker},
+        })
+
+        expect(sleeps).toEqual([250])
+      })
     })
   })
 })
