@@ -35,8 +35,7 @@ function mockFlowApi(options: {flow?: null | {id: string; status: string}; updat
   const {flow = {id: 'flow-1', status: 'ENABLED'}, updated = true} = options
   const fetchMock = vi.fn(async (_url: string, init: {body: string}) => {
     const {query} = JSON.parse(init.body) as GraphqlBody
-    if (query.includes('GetContentFlowHub')) return jsonResponse({data: {node: flow && {cmsHub: {id: hubId}}}})
-    if (query.includes('GetContentFlow')) return jsonResponse({data: {node: flow}})
+    if (query.includes('GetContentFlow')) return jsonResponse({data: {node: flow && {...flow, cmsHub: {id: hubId}}}})
     return jsonResponse({data: {setContentFlowStatus: updated}})
   })
   vi.stubGlobal('fetch', fetchMock)

@@ -1,6 +1,6 @@
 import type {FlowStatus} from '../../types/flows.js'
 
-import {fetchContentFlow, fetchContentFlowHubId, setContentFlowStatus} from './flows.service.js'
+import {fetchContentFlowWithHubId, setContentFlowStatus} from './flows.service.js'
 
 export type SetStatusResult = {
   changed: boolean
@@ -30,14 +30,14 @@ export async function setFlowStatus(
   id: string,
   status: FlowStatus,
 ): Promise<SetStatusResult> {
-  const flow = await fetchContentFlow(token, id)
+  const result = await fetchContentFlowWithHubId(token, id)
 
   // A flow in another hub is reported as not found so its existence isn't leaked
-  if (!flow || (await fetchContentFlowHubId(token, id)) !== hubId) {
+  if (!result || result.hubId !== hubId) {
     throw new FlowNotFoundError(id)
   }
 
-  if (flow.status === status) {
+  if (result.flow.status === status) {
     return {changed: false, id, status}
   }
 
