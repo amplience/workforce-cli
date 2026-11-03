@@ -16,6 +16,8 @@ export function formatDuration(ms: number): string {
 }
 
 export type RunReport = {
+  /** Output was collected, or in a dry run would have been. */
+  collecting?: boolean
   /** Nothing was sent, so nothing can have started or finished. */
   dryRun?: boolean
   /** Items started by earlier sessions, by how they stand now, including ones that settled during this session. */
@@ -28,13 +30,19 @@ export type RunReport = {
 }
 
 /** What this command started, then separately what earlier commands started. */
-export function renderSummary({dryRun, earlier, session, summary, thisRun}: RunReport): string {
+export function renderSummary({collecting, dryRun, earlier, session, summary, thisRun}: RunReport): string {
   const unlessDryRun = (row: [string, string]): Array<[string, string]> => (dryRun ? [] : [row])
   const rows: Array<[string, string]> = [
     [dryRun ? 'Would trigger' : 'Triggered', String(summary.sent)],
     ...unlessDryRun(['Completed', String(thisRun.completed)]),
     ['Failed', String(thisRun.failed)],
     ...unlessDryRun(['Still running', String(thisRun.inProgress)]),
+    ...(collecting && !dryRun
+      ? ([
+          ['Outputs collected', String(summary.outputsCollected)],
+          ['Runs without output', String(summary.outputsMissing)],
+        ] as Array<[string, string]>)
+      : []),
     ['Retried', String(summary.retried)],
     ['Rate limited (429)', String(summary.rateLimited)],
     ['Time paused', formatDuration(summary.pausedMs)],
@@ -61,13 +69,19 @@ export function renderSummary({dryRun, earlier, session, summary, thisRun}: RunR
 }
 
 /** One line per fact, for the end of the log file. */
-export function summaryLogLines({dryRun, summary, thisRun}: Pick<RunReport, 'dryRun' | 'summary' | 'thisRun'>): string[] {
+export function summaryLogLines({
+  collecting,
+  dryRun,
+  summary,
+  thisRun,
+}: Pick<RunReport, 'collecting' | 'dryRun' | 'summary' | 'thisRun'>): string[] {
   if (dryRun) {
     return [`Would trigger ${summary.sent}, failed ${thisRun.failed}`]
   }
 
   return [
     `Triggered ${summary.sent}, completed ${thisRun.completed}, failed ${thisRun.failed}, still running ${thisRun.inProgress}`,
+    ...(collecting ? [`Outputs collected ${summary.outputsCollected}, runs without output ${summary.outputsMissing}`] : []),
     `Retried ${summary.retried}, rate limited (429) ${summary.rateLimited}, paused ${formatDuration(summary.pausedMs)}, elapsed ${formatDuration(summary.elapsedMs)}`,
   ]
 }
@@ -88,6 +102,7 @@ export type TriggerReporter = {
   onFailure: (failure: TriggerFailure) => void
   onHourlyLimit: (waitMs: number) => void
   onMatched: (ref: string, runId: string) => void
+  onOutputError: (message: string) => void
   onProgress: (summary: TriggerSummary) => void
   onRateLimited: (waitMs: number) => void
   onSent: (ref: string) => void
@@ -135,6 +150,9 @@ export function createTriggerReporter({dryRun, initial, log, total}: TriggerRepo
     },
     onMatched(ref, runId) {
       log.toLog([`Matched ${ref} to run ${runId}`])
+    },
+    onOutputError(message) {
+      log.outcome({failed: false, lines: [log.format(`Could not read the output of some completed runs: ${message}`)], spinner})
     },
     onProgress(summary) {
       spinner.update(statusText(summary))

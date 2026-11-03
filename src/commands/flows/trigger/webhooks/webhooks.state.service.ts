@@ -51,7 +51,12 @@ export type RunCounts = {completed: number; failed: number; inProgress: number; 
 
 export type SessionCounts = {completed: number; failed: number; inProgress: number}
 
-export type SessionSettings = {matchTimeoutMinutes: number; maxConcurrency: number}
+export type SessionSettings = {
+  /** The `--collect-output` names, when output was collected. */
+  collectOutput?: {names: string[]}
+  matchTimeoutMinutes: number
+  maxConcurrency: number
+}
 
 /** What a session did that cannot be worked out from the item states. */
 export type SessionTotals = {elapsedMs: number; pausedMs: number; rateLimited: number; retried: number; sent: number}
@@ -147,7 +152,7 @@ export function runDirFor({inputPath, profile, stateDir, webhook}: RunOptions): 
   return path.join(stateDir, 'trigger', slugify(profile), `${slugify(webhook)}-${hash}`)
 }
 
-async function writeFileAtomic(file: string, content: string): Promise<void> {
+export async function writeFileAtomic(file: string, content: string): Promise<void> {
   const temporary = `${file}.tmp`
   await writeFile(temporary, content)
   await rename(temporary, file)

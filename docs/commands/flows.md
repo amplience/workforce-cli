@@ -11,6 +11,7 @@ Inspect content flows and their runs
 - [`workforce flows runs export`](#workforce-flows-runs-export)
 - [`workforce flows runs get`](#workforce-flows-runs-get)
 - [`workforce flows runs list`](#workforce-flows-runs-list)
+- [`workforce flows trigger webhooks`](#workforce-flows-trigger-webhooks)
 - [`workforce flows update`](#workforce-flows-update)
 
 ## `workforce flows create`
@@ -332,6 +333,68 @@ EXAMPLES
 ```
 
 _See code: [src/commands/flows/runs/list/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/runs/list/index.ts)_
+
+## `workforce flows trigger webhooks`
+
+Send each record of a .jsonl file, or each .json file in a folder, to a saved webhook that starts a flow run. A unique "amp:flow-cli:id" is added to every payload and used to find the flow run each webhook starts. Requests are sent one at a time, kept within the saved hourly limit for the webhook, and back off when the webhook responds with 429. No more webhooks are sent while the maximum number of runs started by this command are still active. Not suitable for flows with human reviews. A record of the progress of each payload is kept in the state directory, so a run that is interrupted can be resumed by running the same command again. Pass --collect-output to also write the output of completed runs, with the correlation id and payload each came from, to the run directory, in the shape of the input: output.jsonl for a .jsonl file, an output folder with a file per payload file for a folder of .json files. Your own files are never changed or moved.
+
+```
+USAGE
+  $ workforce flows trigger webhooks [--verbose] [--profile <value>] [--collect-output <value>...] [--dry-run] [--log-file
+    <value>] [--match-timeout <value>] [--max-concurrency <value>] [-n <value>] [-p <value>] [--restart] [--state-dir
+    <value>]
+
+FLAGS
+  -n, --name=<value>               Name of a saved webhook (see "profiles webhooks add") or its id
+  -p, --payloads=<value>           Path to a .jsonl file, or a folder of .json files, whose contents are sent as webhook
+                                   payloads
+      --collect-output=<value>...  Collect the output of completed runs: the last of the final 5 events of a run whose
+                                   input is named this (inMessages.in.name, the name set on the flow action) is
+                                   collected, if its output is JSON. The output is written to the run directory in the
+                                   shape of the input: a .jsonl file gives output.jsonl, a folder of .json files gives
+                                   an output folder with a file of the same name for each. Can be passed more than once.
+      --dry-run                    Do everything except send the webhooks: check the webhook and payloads and show what
+                                   would be sent. Run state is not changed.
+      --log-file=<value>           Append the action log to this file, in addition to writing it to stderr
+      --match-timeout=<value>      [default: 10] Minutes to wait for a sent webhook to start a run before counting the
+                                   payload as failed
+      --max-concurrency=<value>    [default: 10] Maximum number of runs started by this command that may be active at
+                                   once
+      --profile=<value>            Profile to use instead of the default profile
+      --restart                    Do not resume a previous run of these payloads: archive it and send everything again
+                                   from the start
+      --state-dir=<value>          Directory to keep run state in, instead of the default ~/.amplience/workforce. Holds
+                                   the in-progress, completed and failed payloads and a state file for each one.
+      --verbose                    Print the full stack trace when an unexpected error occurs
+
+DESCRIPTION
+  Send each record of a .jsonl file, or each .json file in a folder, to a saved webhook that starts a flow run. A unique
+  "amp:flow-cli:id" is added to every payload and used to find the flow run each webhook starts. Requests are sent one
+  at a time, kept within the saved hourly limit for the webhook, and back off when the webhook responds with 429. No
+  more webhooks are sent while the maximum number of runs started by this command are still active. Not suitable for
+  flows with human reviews. A record of the progress of each payload is kept in the state directory, so a run that is
+  interrupted can be resumed by running the same command again. Pass --collect-output to also write the output of
+  completed runs, with the correlation id and payload each came from, to the run directory, in the shape of the input:
+  output.jsonl for a .jsonl file, an output folder with a file per payload file for a folder of .json files. Your own
+  files are never changed or moved.
+
+EXAMPLES
+  $ workforce flows trigger webhooks --name orders --payloads ./payloads.jsonl
+
+  $ workforce flows trigger webhooks --name orders --payloads ./payloads
+
+  $ workforce flows trigger webhooks --name orders --payloads ./payloads.jsonl --max-concurrency 3 --match-timeout 5
+
+  $ workforce flows trigger webhooks --name orders --payloads ./payloads.jsonl --restart
+
+  $ workforce flows trigger webhooks --name orders --payloads ./payloads.jsonl --log-file ./trigger.log
+
+  $ workforce flows trigger webhooks --name orders --payloads ./payloads.jsonl --dry-run
+
+  $ workforce flows trigger webhooks --name orders --payloads ./payloads.jsonl --collect-output "Product description"
+```
+
+_See code: [src/commands/flows/trigger/webhooks/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/trigger/webhooks/index.ts)_
 
 ## `workforce flows update`
 

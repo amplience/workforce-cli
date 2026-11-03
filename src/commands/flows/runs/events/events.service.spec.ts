@@ -37,14 +37,27 @@ describe('fetchFlowRunEvents', () => {
   it('requests every run in one query with the page size as a variable', async () => {
     const fetchMock = stubFetch({run0: null, run1: null})
 
-    await fetchFlowRunEvents('token', ['run-a', 'run-b'], 3)
+    await fetchFlowRunEvents('token', ['run-a', 'run-b'], {first: 3})
 
     const {query, variables} = request(fetchMock)
     expect(variables).toEqual({first: 3, runId0: 'run-a', runId1: 'run-b'})
     expect(query).toContain('$first: Int, $runId0: ID!, $runId1: ID!')
+    expect(query).toContain('events(first: $first)')
     expect(query).toContain('run0: node(id: $runId0)')
     expect(query).toContain('run1: node(id: $runId1)')
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('requests the last events when asked to', async () => {
+    const fetchMock = stubFetch({run0: null})
+
+    await fetchFlowRunEvents('token', ['run-a'], {last: 5})
+
+    const {query, variables} = request(fetchMock)
+    expect(variables).toEqual({last: 5, runId0: 'run-a'})
+    expect(query).toContain('$last: Int, $runId0: ID!')
+    expect(query).toContain('events(last: $last)')
+    expect(query).not.toContain('$first')
   })
 
   it("returns each run's events in sequence order, keyed by run id", async () => {

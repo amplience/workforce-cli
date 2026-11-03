@@ -8,6 +8,8 @@ Manage profiles that store credentials for CLI use — see docs/paradigms/profil
 * [`workforce profiles remove`](#workforce-profiles-remove)
 * [`workforce profiles set-hub`](#workforce-profiles-set-hub)
 * [`workforce profiles use`](#workforce-profiles-use)
+* [`workforce profiles webhooks add`](#workforce-profiles-webhooks-add)
+* [`workforce profiles webhooks remove`](#workforce-profiles-webhooks-remove)
 
 ## `workforce profiles add`
 
@@ -134,3 +136,55 @@ EXAMPLES
 ```
 
 _See code: [src/commands/profiles/use/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/profiles/use/index.ts)_
+
+## `workforce profiles webhooks add`
+
+Add a webhook configuration to the default profile
+
+```
+USAGE
+  $ workforce profiles webhooks add [--verbose] [--profile <value>] [--id <value>] [--limit-per-hour <value>] [--name
+    <value>] [--secret <value>]
+
+FLAGS
+  --id=<value>              Webhook ID
+  --limit-per-hour=<value>  [default: 100] Maximum webhook requests per hour
+  --name=<value>            Name for the webhook configuration
+  --profile=<value>         Profile to use instead of the default profile
+  --secret=<value>          Webhook signing secret
+  --verbose                 Print the full stack trace when an unexpected error occurs
+
+DESCRIPTION
+  Add a webhook configuration to the default profile
+
+EXAMPLES
+  $ workforce profiles webhooks add --name orders --id webhook-123
+
+  $ workforce profiles webhooks add --name orders --id webhook-123 --secret secret --limit-per-hour 50
+```
+
+_See code: [src/commands/profiles/webhooks/add/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/profiles/webhooks/add/index.ts)_
+
+## `workforce profiles webhooks remove`
+
+Remove a webhook configuration from the default profile
+
+```
+USAGE
+  $ workforce profiles webhooks remove --name <value> [--verbose] [-f]
+
+FLAGS
+  -f, --force         Skip the confirmation prompt
+      --name=<value>  (required) Name of the webhook configuration to remove
+      --verbose       Print the full stack trace when an unexpected error occurs
+
+DESCRIPTION
+  Remove a webhook configuration from the default profile
+
+EXAMPLES
+  $ workforce profiles webhooks remove --name orders
+
+  $ workforce profiles webhooks remove --name orders --force
+```
+
+_See code: [src/commands/profiles/webhooks/remove/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/profiles/webhooks/remove/index.ts)_

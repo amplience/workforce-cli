@@ -4,21 +4,26 @@ import {graphqlRequest} from '../../../../lib/graphql.js'
 
 type RunEventsResponse = Record<string, null | undefined | {events?: {edges?: Array<{node?: FlowRunEvent}>}}>
 
+export type EventsPaging = {first: number} | {last: number}
+
+const DEFAULT_PAGING: EventsPaging = {first: 5}
+
 /**
- * Fetch the first events of several runs in a single request, keyed by run id and ordered by sequence.
- * A run that can't be resolved yields an empty list.
+ * Fetch the first (default) or last events of several runs in a single request, keyed by run id and ordered by
+ * sequence. A run that can't be resolved yields an empty list.
  */
 export async function fetchFlowRunEvents(
   token: string,
   runIds: readonly string[],
-  first = 5,
+  paging: EventsPaging = DEFAULT_PAGING,
 ): Promise<Map<string, FlowRunEvent[]>> {
   if (runIds.length === 0) {
     return new Map()
   }
 
-  const variables: Record<string, number | string> = {first}
-  const variableDefinitions = ['$first: Int']
+  const [pagingName, pagingSize] = 'last' in paging ? (['last', paging.last] as const) : (['first', paging.first] as const)
+  const variables: Record<string, number | string> = {[pagingName]: pagingSize}
+  const variableDefinitions = [`$${pagingName}: Int`]
   const selections: string[] = []
 
   for (const [index, runId] of runIds.entries()) {
@@ -26,7 +31,7 @@ export async function fetchFlowRunEvents(
     variableDefinitions.push(`$runId${index}: ID!`)
     selections.push(`run${index}: node(id: $runId${index}) {
       ... on ContentFlowRun {
-        events(first: $first) {
+        events(${pagingName}: $${pagingName}) {
           edges {
             node {
               eventId
