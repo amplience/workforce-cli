@@ -143,16 +143,16 @@ Add a webhook configuration to the default profile
 
 ```
 USAGE
-  $ workforce profiles webhooks add [--verbose] [--profile <value>] [--id <value>] [--limit-per-hour <value>] [--name
-    <value>] [--secret <value>]
+  $ workforce profiles webhooks add [--verbose] [-p <value>] [--id <value>] [--limit-per-hour <value>] [--name <value>]
+    [--secret <value>]
 
 FLAGS
-  --id=<value>              Webhook ID
-  --limit-per-hour=<value>  [default: 100] Maximum webhook requests per hour
-  --name=<value>            Name for the webhook configuration
-  --profile=<value>         Profile to use instead of the default profile
-  --secret=<value>          Webhook signing secret
-  --verbose                 Print the full stack trace when an unexpected error occurs
+  -p, --profile=<value>         Profile to use instead of the default profile
+      --id=<value>              Webhook ID
+      --limit-per-hour=<value>  [default: 100] Maximum webhook requests per hour
+      --name=<value>            Name for the webhook configuration
+      --secret=<value>          Webhook signing secret
+      --verbose                 Print the full stack trace when an unexpected error occurs
 
 DESCRIPTION
   Add a webhook configuration to the default profile

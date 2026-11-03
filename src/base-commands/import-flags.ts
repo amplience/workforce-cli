@@ -15,7 +15,6 @@ export const importFlags = {
     required: false,
   }),
   file: Flags.string({
-    char: 'F',
     description: 'Path to a .json or .jsonl file, or the raw file contents, to import',
     required: false,
   }),

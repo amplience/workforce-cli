@@ -1,14 +1,14 @@
-# `workforce brands`
+`workforce brands`
+==================
 
 Manage brands (content generation brand voices)
 
-- [`workforce brands`](#workforce-brands)
-  - [`workforce brands create`](#workforce-brands-create)
-  - [`workforce brands delete`](#workforce-brands-delete)
-  - [`workforce brands export`](#workforce-brands-export)
-  - [`workforce brands import`](#workforce-brands-import)
-  - [`workforce brands list`](#workforce-brands-list)
-  - [`workforce brands update`](#workforce-brands-update)
+* [`workforce brands create`](#workforce-brands-create)
+* [`workforce brands delete`](#workforce-brands-delete)
+* [`workforce brands export`](#workforce-brands-export)
+* [`workforce brands import`](#workforce-brands-import)
+* [`workforce brands list`](#workforce-brands-list)
+* [`workforce brands update`](#workforce-brands-update)
 
 ## `workforce brands create`
 
@@ -115,29 +115,29 @@ Import brands from a .json or .jsonl file into the hub assigned to the default p
 
 ```
 USAGE
-  $ workforce brands import [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir <value>] [--dry-run]
-    [-F <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>]
-    [--substitutions-output <value>] [--dependencies-dir <value>]
-    [--with-dependencies]
+  $ workforce brands import [--json] [--verbose] [-p <value>] [--backup] [--backup-dir <value>] [--dry-run] [--file
+    <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>] [--substitutions-output
+    <value>] [--dependencies-dir <value>] [--with-dependencies]
 
 FLAGS
-  -f, --force                          Skip the confirmation prompt
-      --[no-]backup                    Back up the entities this import would overwrite, and record every applied
-                                       change, before importing
-      --backup-dir=<value>             Directory to write the backup to, instead of the default
-                                       ~/.amplience/workforce/backups location
-      --dependencies-dir=<value>       Directory to read dependencies from (required)
-      --dry-run                        Preview the changes without applying them
-      --file=<value>                   Path to a .json or .jsonl file, or the raw file contents, to import
-      --log-file=<value>               Append the action log to this file, in addition to writing it to stderr (defaults
-                                       to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)
-      --secrets-file=<value>           Path to a JSON file mapping placeholder tokens to real secret values
-      --substitutions-file=<value>     Path to a JSON file mapping arbitrary strings to their replacement values
-      --substitutions-output=<value>   Write the substituted (but not secret-replaced) import contents to this
-                                       directory, including any --dependencies-dir files when --with-dependencies is
-                                       used. Requires --dry-run
-      --verbose                        Print the full stack trace when an unexpected error occurs
-      --with-dependencies              Also create or update each dependency in the target hub, from --dependencies-dir
+  -f, --force                         Skip the confirmation prompt
+  -p, --profile=<value>               Profile to use instead of the default profile
+      --[no-]backup                   Back up the entities this import would overwrite, and record every applied change,
+                                      before importing
+      --backup-dir=<value>            Directory to write the backup to, instead of the default
+                                      ~/.amplience/workforce/backups location
+      --dependencies-dir=<value>      Directory to read dependencies from (required)
+      --dry-run                       Preview the changes without applying them
+      --file=<value>                  Path to a .json or .jsonl file, or the raw file contents, to import
+      --log-file=<value>              Append the action log to this file, in addition to writing it to stderr (defaults
+                                      to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)
+      --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values
+      --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to their replacement values
+      --substitutions-output=<value>  Write the substituted (but not secret-replaced) import contents to this directory,
+                                      including any --dependencies-dir files when --with-dependencies is used. Requires
+                                      --dry-run
+      --verbose                       Print the full stack trace when an unexpected error occurs
+      --with-dependencies             Also create or update each dependency in the target hub, from --dependencies-dir
 
 GLOBAL FLAGS
   --json  Format output as json.

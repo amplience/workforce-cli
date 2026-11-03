@@ -1,19 +1,19 @@
-# `workforce flows`
+`workforce flows`
+=================
 
 Manage content flows, inspect their runs and start runs through webhooks
 
-- [`workforce flows`](#workforce-flows)
-  - [`workforce flows create`](#workforce-flows-create)
-  - [`workforce flows delete`](#workforce-flows-delete)
-  - [`workforce flows export`](#workforce-flows-export)
-  - [`workforce flows get`](#workforce-flows-get)
-  - [`workforce flows import`](#workforce-flows-import)
-  - [`workforce flows list`](#workforce-flows-list)
-  - [`workforce flows runs export`](#workforce-flows-runs-export)
-  - [`workforce flows runs get`](#workforce-flows-runs-get)
-  - [`workforce flows runs list`](#workforce-flows-runs-list)
-  - [`workforce flows trigger webhooks`](#workforce-flows-trigger-webhooks)
-  - [`workforce flows update`](#workforce-flows-update)
+* [`workforce flows create`](#workforce-flows-create)
+* [`workforce flows delete`](#workforce-flows-delete)
+* [`workforce flows export`](#workforce-flows-export)
+* [`workforce flows get`](#workforce-flows-get)
+* [`workforce flows import`](#workforce-flows-import)
+* [`workforce flows list`](#workforce-flows-list)
+* [`workforce flows runs export`](#workforce-flows-runs-export)
+* [`workforce flows runs get`](#workforce-flows-runs-get)
+* [`workforce flows runs list`](#workforce-flows-runs-list)
+* [`workforce flows trigger webhooks`](#workforce-flows-trigger-webhooks)
+* [`workforce flows update`](#workforce-flows-update)
 
 ## `workforce flows create`
 
@@ -147,29 +147,29 @@ Import content flows from a .json or .jsonl file into the hub assigned to the de
 
 ```
 USAGE
-  $ workforce flows import [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir <value>] [--dry-run]
-    [-F <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>]
-    [--substitutions-output <value>] [--dependencies-dir <value>]
-    [--with-dependencies]
+  $ workforce flows import [--json] [--verbose] [-p <value>] [--backup] [--backup-dir <value>] [--dry-run] [--file
+    <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>] [--substitutions-output
+    <value>] [--dependencies-dir <value>] [--with-dependencies]
 
 FLAGS
-  -f, --force                          Skip the confirmation prompt
-      --[no-]backup                    Back up the entities this import would overwrite, and record every applied
-                                       change, before importing
-      --backup-dir=<value>             Directory to write the backup to, instead of the default
-                                       ~/.amplience/workforce/backups location
-      --dependencies-dir=<value>       Directory to read dependencies from (required)
-      --dry-run                        Preview the changes without applying them
-      --file=<value>                   Path to a .json or .jsonl file, or the raw file contents, to import
-      --log-file=<value>               Append the action log to this file, in addition to writing it to stderr (defaults
-                                       to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)
-      --secrets-file=<value>           Path to a JSON file mapping placeholder tokens to real secret values
-      --substitutions-file=<value>     Path to a JSON file mapping arbitrary strings to their replacement values
-      --substitutions-output=<value>   Write the substituted (but not secret-replaced) import contents to this
-                                       directory, including any --dependencies-dir files when --with-dependencies is
-                                       used. Requires --dry-run
-      --verbose                        Print the full stack trace when an unexpected error occurs
-      --with-dependencies              Also create or update each dependency in the target hub, from --dependencies-dir
+  -f, --force                         Skip the confirmation prompt
+  -p, --profile=<value>               Profile to use instead of the default profile
+      --[no-]backup                   Back up the entities this import would overwrite, and record every applied change,
+                                      before importing
+      --backup-dir=<value>            Directory to write the backup to, instead of the default
+                                      ~/.amplience/workforce/backups location
+      --dependencies-dir=<value>      Directory to read dependencies from (required)
+      --dry-run                       Preview the changes without applying them
+      --file=<value>                  Path to a .json or .jsonl file, or the raw file contents, to import
+      --log-file=<value>              Append the action log to this file, in addition to writing it to stderr (defaults
+                                      to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)
+      --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values
+      --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to their replacement values
+      --substitutions-output=<value>  Write the substituted (but not secret-replaced) import contents to this directory,
+                                      including any --dependencies-dir files when --with-dependencies is used. Requires
+                                      --dry-run
+      --verbose                       Print the full stack trace when an unexpected error occurs
+      --with-dependencies             Also create or update each dependency in the target hub, from --dependencies-dir
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -340,14 +340,12 @@ Send each record of a .jsonl file, or each .json file in a folder, to a saved we
 
 ```
 USAGE
-  $ workforce flows trigger webhooks [--verbose] [--profile <value>] [--collect-output <value>...] [--dry-run] [--log-file
-    <value>] [--match-timeout <value>] [--max-concurrency <value>] [-n <value>] [-p <value>] [--restart] [--state-dir
+  $ workforce flows trigger webhooks [--verbose] [-p <value>] [--collect-output <value>...] [--dry-run] [--log-file <value>]
+    [--match-timeout <value>] [--max-concurrency <value>] [--name <value>] [--payloads <value>] [--restart] [--state-dir
     <value>]
 
 FLAGS
-  -n, --name=<value>               Name of a saved webhook (see "profiles webhooks add") or its id
-  -p, --payloads=<value>           Path to a .jsonl file, or a folder of .json files, whose contents are sent as webhook
-                                   payloads
+  -p, --profile=<value>            Profile to use instead of the default profile
       --collect-output=<value>...  Collect the output of completed runs: the last of the final 5 events of a run whose
                                    input is named this (inMessages.in.name, the name set on the flow action) is
                                    collected, if its output is JSON. The output is written to the run directory in the
@@ -360,7 +358,9 @@ FLAGS
                                    payload as failed
       --max-concurrency=<value>    [default: 10] Maximum number of runs started by this command that may be active at
                                    once
-      --profile=<value>            Profile to use instead of the default profile
+      --name=<value>               Name of a saved webhook (see "profiles webhooks add") or its id
+      --payloads=<value>           Path to a .jsonl file, or a folder of .json files, whose contents are sent as webhook
+                                   payloads
       --restart                    Do not resume a previous run of these payloads: archive it and send everything again
                                    from the start
       --state-dir=<value>          Directory to keep run state in, instead of the default ~/.amplience/workforce. Holds
@@ -374,9 +374,9 @@ DESCRIPTION
   more webhooks are sent while the maximum number of runs started by this command are still active. Not suitable for
   flows with human reviews. A record of the progress of each payload is kept in the state directory, so a run that is
   interrupted can be resumed by running the same command again. Pass --collect-output to also write the output of
-  completed runs, with the correlation id and the line or file each came from, to the run directory, in the shape of
-  the input: output.jsonl for a .jsonl file, an output folder with a file per payload file for a folder of .json files.
-  Your own files are never changed or   moved. See docs/guides/trigger-flows-in-bulk.md for details.
+  completed runs, with the correlation id and the line or file each came from, to the run directory, in the shape of the
+  input: output.jsonl for a .jsonl file, an output folder with a file per payload file for a folder of .json files. Your
+  own files are never changed or moved. See docs/guides/trigger-flows-in-bulk.md for details.
 
 EXAMPLES
   $ workforce flows trigger webhooks --name orders --payloads ./payloads.jsonl

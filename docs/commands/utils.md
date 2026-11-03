@@ -1,10 +1,10 @@
-# `workforce utils`
+`workforce utils`
+=================
 
 Utilities to support core commands
 
-- [`workforce utils`](#workforce-utils)
-  - [`workforce utils csv-to-json`](#workforce-utils-csv-to-json)
-  - [`workforce utils json-to-csv`](#workforce-utils-json-to-csv)
+* [`workforce utils csv-to-json`](#workforce-utils-csv-to-json)
+* [`workforce utils json-to-csv`](#workforce-utils-json-to-csv)
 
 ## `workforce utils csv-to-json`
 
@@ -92,8 +92,10 @@ FLAGS
 DESCRIPTION
   Convert a JSON Lines file or a folder of JSON files into a CSV file using a mapping file.
 
-  The input is a .jsonl file (one JSON object per line) or a folder of .json files (one JSON object per file). Use "-" to read JSON Lines from stdin.
-  The CSV has a heading row, uses "," as the delimiter and contains a single sheet of data. Cells are quoted when needed.
+  The input is a .jsonl file (one JSON object per line) or a folder of .json files (one JSON object per file). Use "-"
+  to read JSON Lines from stdin.
+  The CSV has a heading row, uses "," as the delimiter and contains a single sheet of data. Cells are quoted when
+  needed.
   No profile or authentication is required.
 
   The mapping file is the same format used by "utils csv-to-json": a JSON object of JSON paths to field mappings.
