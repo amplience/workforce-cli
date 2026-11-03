@@ -161,6 +161,9 @@ async function interruptedRun(runOptions: CreateRunOptions) {
 
 const collecting = (collect: RunOutputs['collect']): RunOutputs => ({collect, path: ''})
 
+const collectedBatches = (collect: {mock: {calls: Array<[CompletedRun[]]>}}, pick: (run: CompletedRun) => object | string) =>
+  collect.mock.calls.map(([runs]) => runs.map((run) => pick(run)))
+
 describe('webhooks service', () => {
   describe('resolveWebhookTarget', () => {
     beforeEach(() => {
@@ -293,6 +296,43 @@ describe('webhooks service', () => {
       expect(sleeps).toEqual([])
       expect(summary).toMatchObject({failed: 1, retried: 0, succeeded: 0})
       expect(failures).toEqual([{message: 'bad payload', ref: 'a.json', status: 400}])
+    })
+
+    it('explains a 401 from a signed webhook as a secret mismatch without retrying', async () => {
+      const {fetchMock, options, sleeps} = arrange([response(401, 'Unauthorized')])
+      const failures: unknown[] = []
+      const signed: WebhookTarget = {
+        ...target,
+        secret: 'shh',
+        security: {algorithm: 'SHA256', digestPrefix: null, encoding: 'HEX', header: 'x-sig', type: 'hmac'},
+      }
+
+      await triggerPayloads(signed, sourceOf([{payload: {}, ref: 'a.json'}]), {
+        ...options,
+        onFailure: (failure) => failures.push(failure),
+      })
+
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      expect(sleeps).toEqual([])
+      expect(failures).toEqual([
+        {
+          message: expect.stringContaining('does not match the secret configured in Workforce'),
+          ref: 'a.json',
+          status: 401,
+        },
+      ])
+    })
+
+    it('keeps the response body for a 401 from a webhook without security', async () => {
+      const {options} = arrange([response(401, 'Unauthorized')])
+      const failures: unknown[] = []
+
+      await triggerPayloads(target, sourceOf([{payload: {}, ref: 'a.json'}]), {
+        ...options,
+        onFailure: (failure) => failures.push(failure),
+      })
+
+      expect(failures).toEqual([{message: 'Unauthorized', ref: 'a.json', status: 401}])
     })
 
     it('retries 5xx and network errors with exponential backoff until they succeed', async () => {
@@ -862,7 +902,7 @@ describe('webhooks service', () => {
             state: store,
           })
 
-          expect(collect.mock.calls.map(([runs]) => runs.map(({ref, runId}) => ({ref, runId})))).toEqual([
+          expect(collectedBatches(collect, ({ref, runId}) => ({ref, runId}))).toEqual([
             [{ref: 'line 1', runId: 'run-1'}],
             [{ref: 'line 2', runId: 'run-2'}],
           ])
@@ -888,7 +928,7 @@ describe('webhooks service', () => {
             state: store,
           })
 
-          expect(collect.mock.calls.map(([runs]) => runs.map(({ref}) => ref))).toEqual([['line 2']])
+          expect(collectedBatches(collect, ({ref}) => ref)).toEqual([['line 2']])
         })
 
         it('counts runs without output and reports a read error, and still completes the items', async () => {
