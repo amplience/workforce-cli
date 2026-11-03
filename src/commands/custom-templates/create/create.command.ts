@@ -25,23 +25,21 @@ export default class CustomTemplatesCreate extends BaseCommandWithProfile<typeof
     `<%= config.bin %> <%= command.id %> --label "My Template" --description "A template" --category "General Purpose" --instructions "Write copy" --default-model-id <model-id>`,
   ]
   static flags = {
-    category: Flags.string({char: 'c', description: 'The category of the template', exclusive: ['file']}),
+    category: Flags.string({description: 'The category of the template', exclusive: ['file']}),
     'default-model-id': Flags.string({
-      char: 'm',
       description: 'The id of the default model to use',
       exclusive: ['file'],
     }),
-    description: Flags.string({char: 'd', description: 'The description of the template', exclusive: ['file']}),
+    description: Flags.string({description: 'The description of the template', exclusive: ['file']}),
     file: Flags.string({
-      char: 'F',
       description:
         'Path to a custom template JSON file (as produced by "custom-templates get --json" or "custom-templates export"), or the raw contents',
       exclusive: ['category', 'default-model-id', 'description', 'image-url', 'instructions', 'label'],
     }),
-    force: Flags.boolean({description: 'Skip the confirmation prompt'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
     'image-url': Flags.string({description: 'The image URL of the template', exclusive: ['file']}),
-    instructions: Flags.string({char: 'n', description: 'The instructions for the template', exclusive: ['file']}),
-    label: Flags.string({char: 'l', description: 'The label of the template', exclusive: ['file']}),
+    instructions: Flags.string({description: 'The instructions for the template', exclusive: ['file']}),
+    label: Flags.string({description: 'The label of the template', exclusive: ['file']}),
   }
 
   async run(): Promise<CustomTemplate> {

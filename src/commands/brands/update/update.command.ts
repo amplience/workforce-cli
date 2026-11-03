@@ -38,16 +38,15 @@ export default class BrandsUpdate extends BaseCommandWithProfile<typeof BrandsUp
   static flags = {
     'brand-name': Flags.string({description: 'The new brand name of the brand'}),
     file: Flags.string({
-      char: 'F',
       description:
         'Path to a brand JSON file (or the raw contents) containing the brand data to update, instead of passing the other flags',
       exclusive: ['brand-name', 'id', 'label', 'locale', 'tone'],
     }),
-    force: Flags.boolean({description: 'Skip the confirmation prompt'}),
-    id: Flags.string({char: 'i', description: 'The id of the brand to update'}),
-    label: Flags.string({char: 'l', description: 'The new label of the brand'}),
-    locale: Flags.string({char: 'o', description: 'The new locale of the brand', options: [...BRAND_LOCALES]}),
-    tone: Flags.string({char: 't', description: 'The new tone of voice id to assign'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
+    id: Flags.string({description: 'The id of the brand to update'}),
+    label: Flags.string({description: 'The new label of the brand'}),
+    locale: Flags.string({description: 'The new locale of the brand', options: [...BRAND_LOCALES]}),
+    tone: Flags.string({description: 'The new tone of voice id to assign'}),
   }
 
   async run(): Promise<Brand> {

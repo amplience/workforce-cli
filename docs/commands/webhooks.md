@@ -17,23 +17,23 @@ Create a webhook on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce webhooks create [--json] [--verbose] [--profile <value>] [-F <value> | -l <value> | -s <value> |
-    --security-type hmac|none | --hmac-header <value> | --hmac-algorithm SHA1|SHA256|SHA512 | --hmac-encoding
-    BASE64|HEX] [--force]
+  $ workforce webhooks create [--json] [--verbose] [-p <value>] [--file <value> | --label <value> | --schema <value>
+    | --security-type hmac|none | --hmac-header <value> | --hmac-algorithm SHA1|SHA256|SHA512 | --hmac-encoding
+    BASE64|HEX] [-f]
 
 FLAGS
-  -F, --file=<value>             Path to a JSON file (or the raw contents) containing label, schema and security,
+  -f, --force                    Skip the confirmation prompt
+  -p, --profile=<value>          Profile to use instead of the default profile
+      --file=<value>             Path to a JSON file (or the raw contents) containing label, schema and security,
                                  instead of passing the other flags. The webhook secret must still be provided
                                  interactively unless included directly in the file
-  -l, --label=<value>            The label of the webhook
-  -s, --schema=<value>           Path to a JSON file (or the raw JSON) containing the webhook payload schema
-      --force                    Skip the confirmation prompt
       --hmac-algorithm=<option>  The HMAC algorithm used to sign the webhook payload
                                  <options: SHA1|SHA256|SHA512>
       --hmac-encoding=<option>   The encoding of the HMAC digest
                                  <options: BASE64|HEX>
       --hmac-header=<value>      The HTTP header used to send the HMAC signature
-      --profile=<value>          Profile to use instead of the default profile
+      --label=<value>            The label of the webhook
+      --schema=<value>           Path to a JSON file (or the raw JSON) containing the webhook payload schema
       --security-type=<option>   The type of security for the webhook
                                  <options: hmac|none>
       --verbose                  Print the full stack trace when an unexpected error occurs
@@ -60,12 +60,12 @@ Delete a webhook on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce webhooks delete [--json] [--verbose] [--profile <value>] [--force] [-i <value>]
+  $ workforce webhooks delete [--json] [--verbose] [-p <value>] [-f] [--id <value>]
 
 FLAGS
-  -i, --id=<value>       The id of the webhook to delete
-      --force            Skip the confirmation prompt
-      --profile=<value>  Profile to use instead of the default profile
+  -f, --force            Skip the confirmation prompt
+  -p, --profile=<value>  Profile to use instead of the default profile
+      --id=<value>       The id of the webhook to delete
       --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -88,13 +88,13 @@ Export all webhooks on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce webhooks export [--verbose] [--profile <value>] [--output ndjson|json | --json]
+  $ workforce webhooks export [--verbose] [-p <value>] [--output ndjson|json | --json]
 
 FLAGS
-  --output=<option>  [default: ndjson] Output format
-                     <options: ndjson|json>
-  --profile=<value>  Profile to use instead of the default profile
-  --verbose          Print the full stack trace when an unexpected error occurs
+  -p, --profile=<value>  Profile to use instead of the default profile
+      --output=<option>  [default: ndjson] Output format
+                         <options: ndjson|json>
+      --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -120,11 +120,11 @@ Get a webhook by id for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce webhooks get [--json] [--verbose] [--profile <value>] [-i <value>]
+  $ workforce webhooks get [--json] [--verbose] [-p <value>] [--id <value>]
 
 FLAGS
-  -i, --id=<value>       The id of the webhook to fetch
-      --profile=<value>  Profile to use instead of the default profile
+  -p, --profile=<value>  Profile to use instead of the default profile
+      --id=<value>       The id of the webhook to fetch
       --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -147,21 +147,21 @@ Import webhooks from a .json or .jsonl file into the hub assigned to the default
 
 ```
 USAGE
-  $ workforce webhooks import [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir <value>] [--dry-run]
-    [-F <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>]
-    [--substitutions-output <value>]
+  $ workforce webhooks import [--json] [--verbose] [-p <value>] [--backup] [--backup-dir <value>] [--dry-run] [--file
+    <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>] [--substitutions-output
+    <value>]
 
 FLAGS
-  -F, --file=<value>                  Path to a .json or .jsonl file, or the raw file contents, to import
   -f, --force                         Skip the confirmation prompt
+  -p, --profile=<value>               Profile to use instead of the default profile
       --[no-]backup                   Back up the entities this import would overwrite, and record every applied change,
                                       before importing
       --backup-dir=<value>            Directory to write the backup to, instead of the default
                                       ~/.amplience/workforce/backups location
       --dry-run                       Preview the changes without applying them
+      --file=<value>                  Path to a .json or .jsonl file, or the raw file contents, to import
       --log-file=<value>              Append the action log to this file, in addition to writing it to stderr (defaults
                                       to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)
-      --profile=<value>               Profile to use instead of the default profile
       --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values
       --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to their replacement values
       --substitutions-output=<value>  Write the substituted (but not secret-replaced) import contents to this directory,
@@ -194,16 +194,16 @@ List webhooks on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce webhooks list [--json] [--verbose] [--profile <value>] [--after <value>] [--before <value>] [--first
+  $ workforce webhooks list [--json] [--verbose] [-p <value>] [--after <value>] [--before <value>] [--first
     <value>] [--last <value>]
 
 FLAGS
-  --after=<value>    Fetch webhooks after this cursor
-  --before=<value>   Fetch webhooks before this cursor
-  --first=<value>    Number of webhooks to fetch from the start
-  --last=<value>     Number of webhooks to fetch from the end
-  --profile=<value>  Profile to use instead of the default profile
-  --verbose          Print the full stack trace when an unexpected error occurs
+  -p, --profile=<value>  Profile to use instead of the default profile
+      --after=<value>    Fetch webhooks after this cursor
+      --before=<value>   Fetch webhooks before this cursor
+      --first=<value>    Number of webhooks to fetch from the start
+      --last=<value>     Number of webhooks to fetch from the end
+      --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -229,23 +229,23 @@ Update a webhook on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce webhooks update [--json] [--verbose] [--profile <value>] [-F <value> | -i <value> | -l <value> | -s
-    <value> | --security-type hmac|none | --hmac-header <value> | --hmac-algorithm SHA1|SHA256|SHA512 | --hmac-encoding
-    BASE64|HEX] [--force]
+  $ workforce webhooks update [--json] [--verbose] [-p <value>] [--file <value> | --id <value> | --label <value> |
+    --schema <value> | --security-type hmac|none | --hmac-header <value> | --hmac-algorithm SHA1|SHA256|SHA512 |
+    --hmac-encoding BASE64|HEX] [-f]
 
 FLAGS
-  -F, --file=<value>             Path to a JSON file (or the raw contents) containing the webhook data to update,
+  -f, --force                    Skip the confirmation prompt
+  -p, --profile=<value>          Profile to use instead of the default profile
+      --file=<value>             Path to a JSON file (or the raw contents) containing the webhook data to update,
                                  instead of passing the other flags
-  -i, --id=<value>               The id of the webhook to update
-  -l, --label=<value>            The new label of the webhook
-  -s, --schema=<value>           Path to a JSON file (or the raw JSON) containing the new webhook payload schema
-      --force                    Skip the confirmation prompt
       --hmac-algorithm=<option>  The new HMAC algorithm used to sign the webhook payload
                                  <options: SHA1|SHA256|SHA512>
       --hmac-encoding=<option>   The new encoding of the HMAC digest
                                  <options: BASE64|HEX>
       --hmac-header=<value>      The new HTTP header used to send the HMAC signature
-      --profile=<value>          Profile to use instead of the default profile
+      --id=<value>               The id of the webhook to update
+      --label=<value>            The new label of the webhook
+      --schema=<value>           Path to a JSON file (or the raw JSON) containing the new webhook payload schema
       --security-type=<option>   The new type of security for the webhook. For "hmac", only the fields provided via
                                  --hmac-* are changed; the rest are left as-is
                                  <options: hmac|none>

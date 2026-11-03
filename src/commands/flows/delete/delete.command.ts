@@ -12,8 +12,8 @@ export default class FlowsDelete extends BaseCommandWithProfile<typeof FlowsDele
     `<%= config.bin %> <%= command.id %> --id Q29udGVudEZsb3c6MzBjOTIxMGY= --force`,
   ]
   static flags = {
-    force: Flags.boolean({description: 'Skip the confirmation prompt'}),
-    id: Flags.string({char: 'i', description: 'The id of the content flow to delete'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
+    id: Flags.string({description: 'The id of the content flow to delete'}),
   }
 
   async run(): Promise<{deleted: boolean; id: string}> {

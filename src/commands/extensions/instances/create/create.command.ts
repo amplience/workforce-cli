@@ -16,30 +16,26 @@ export default class ExtensionsInstancesCreate extends BaseCommandWithProfile<ty
     `<%= config.bin %> <%= command.id %> --extension-id RXh0ZW5zaW9uOjMwZmI= --label "My instance" --env '{"key":"value"}' --extension-release-id RXh0ZW5zaW9uUmVsZWFzZTozMGZi`,
   ]
   static flags = {
-    description: Flags.string({char: 'd', description: 'The description of the instance', exclusive: ['file']}),
+    description: Flags.string({description: 'The description of the instance', exclusive: ['file']}),
     env: Flags.string({
-      char: 'v',
       description: 'Path to a JSON file (or the raw JSON) containing the env configuration for the instance',
       exclusive: ['file'],
     }),
     'extension-id': Flags.string({
-      char: 'e',
       description: 'The id of the extension to create the instance for',
       exclusive: ['file'],
     }),
     'extension-release-id': Flags.string({
-      char: 'r',
       description: 'The id of the extension release to pin the instance to',
       exclusive: ['file'],
     }),
     file: Flags.string({
-      char: 'F',
       description:
         'Path to an exported instance JSON file (or the raw contents) containing extensionId, label, env and optionally description and extensionReleaseId',
       exclusive: ['description', 'env', 'extension-id', 'extension-release-id', 'label'],
     }),
-    force: Flags.boolean({description: 'Skip the confirmation prompt'}),
-    label: Flags.string({char: 'l', description: 'The label of the instance', exclusive: ['file']}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
+    label: Flags.string({description: 'The label of the instance', exclusive: ['file']}),
   }
 
   async run(): Promise<ExtensionInstance> {

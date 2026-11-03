@@ -16,7 +16,7 @@ export default class ProfilesSetHub extends BaseCommand {
   ]
   static flags = {
     hub: Flags.string({description: 'ID of the hub to assign to the profile', required: false}),
-    name: Flags.string({char: 'n', description: 'Name of the profile to assign the hub to', required: false}),
+    name: Flags.string({description: 'Name of the profile to assign the hub to', required: false}),
   }
 
   async run(): Promise<void> {

@@ -16,31 +16,27 @@ export default class ExtensionsCreate extends BaseCommandWithProfile<typeof Exte
   ]
   static flags = {
     description: Flags.string({
-      char: 'd',
       description: 'The description of the extension',
       exclusive: ['file'],
     }),
     file: Flags.string({
-      char: 'F',
       description:
         'Path to an exported extension JSON file (or the raw contents) containing the label, description, url and icon',
       exclusive: ['description', 'icon', 'label', 'url'],
     }),
     force: Flags.boolean({
+      char: 'f',
       description: 'Skip the confirmation prompt',
     }),
     icon: Flags.string({
-      char: 'c',
       description: 'The icon URL of the extension',
       exclusive: ['file'],
     }),
     label: Flags.string({
-      char: 'l',
       description: 'The label of the extension',
       exclusive: ['file'],
     }),
     url: Flags.string({
-      char: 'u',
       description: 'The URL of the extension',
       exclusive: ['file'],
     }),

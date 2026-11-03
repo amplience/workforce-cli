@@ -11,7 +11,7 @@ export default class FlowsRunsGet extends BaseCommandWithProfile<typeof FlowsRun
   static enableJsonFlag = true
   static examples = [`<%= config.bin %> <%= command.id %> --id Q29udGVudEZsb3dSdW46MzBjOTIxMGY=`]
   static flags = {
-    id: Flags.string({char: 'i', description: 'The id of the content flow run to fetch'}),
+    id: Flags.string({description: 'The id of the content flow run to fetch'}),
   }
 
   async run(): Promise<FlowRun> {

@@ -36,17 +36,16 @@ export default class AudiencesUpdate extends BaseCommandWithProfile<typeof Audie
   static flags = {
     'age-range-max': Flags.integer({description: 'The new maximum age of the audience'}),
     'age-range-min': Flags.integer({description: 'The new minimum age of the audience'}),
-    description: Flags.string({char: 'd', description: 'The new description of the audience'}),
+    description: Flags.string({description: 'The new description of the audience'}),
     file: Flags.string({
-      char: 'F',
       description:
         'Path to an audience JSON file (or the raw contents) containing the audience data to update, instead of passing the other flags',
       exclusive: ['age-range-max', 'age-range-min', 'description', 'gender', 'id', 'label'],
     }),
-    force: Flags.boolean({description: 'Skip the confirmation prompt'}),
-    gender: Flags.string({char: 'g', description: 'The new gender of the audience'}),
-    id: Flags.string({char: 'i', description: 'The id of the audience to update'}),
-    label: Flags.string({char: 'l', description: 'The new label of the audience'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
+    gender: Flags.string({description: 'The new gender of the audience'}),
+    id: Flags.string({description: 'The id of the audience to update'}),
+    label: Flags.string({description: 'The new label of the audience'}),
   }
 
   async run(): Promise<Audience> {

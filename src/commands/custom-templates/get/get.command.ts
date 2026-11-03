@@ -15,7 +15,7 @@ export default class CustomTemplatesGet extends BaseCommandWithProfile<typeof Cu
     `<%= config.bin %> <%= command.id %> --id Q29udGVudEdlbmVyYXRpb25CcmllZlRlbXBsYXRlOjVhZTc4YjQ1 --json > template.json`,
   ]
   static flags = {
-    id: Flags.string({char: 'i', description: 'The id of the custom template to fetch'}),
+    id: Flags.string({description: 'The id of the custom template to fetch'}),
   }
 
   async run(): Promise<CustomTemplate> {

@@ -12,8 +12,8 @@ export default class WebhooksDelete extends BaseCommandWithProfile<typeof Webhoo
     `<%= config.bin %> <%= command.id %> --id V2ViaG9va0xpc3RlbmVyOjMwZmI= --force`,
   ]
   static flags = {
-    force: Flags.boolean({description: 'Skip the confirmation prompt'}),
-    id: Flags.string({char: 'i', description: 'The id of the webhook to delete'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
+    id: Flags.string({description: 'The id of the webhook to delete'}),
   }
 
   async run(): Promise<{deleted: boolean; id: string}> {

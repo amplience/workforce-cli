@@ -16,7 +16,7 @@ export default class ProfilesAdd extends BaseCommand<typeof ProfilesAdd> {
   ]
   static flags = {
     hub: Flags.string({description: 'ID of the hub to assign to the profile', required: false}),
-    name: Flags.string({char: 'n', description: 'Name of the profile', required: false}),
+    name: Flags.string({description: 'Name of the profile', required: false}),
     token: Flags.string({
       description: 'Personal access token but cannot be provided directly; use --token-file instead',
       exclusive: ['token-file'],

@@ -18,7 +18,7 @@ export default class ExtensionsReleasesList extends PaginatedListCommand<typeof 
   ]
   static flags = {
     ...paginationFlags('releases'),
-    'extension-id': Flags.string({char: 'e', description: 'The id of the extension to list releases for'}),
+    'extension-id': Flags.string({description: 'The id of the extension to list releases for'}),
   }
 
   async run(): Promise<ExtensionReleasesPage> {

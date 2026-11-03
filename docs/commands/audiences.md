@@ -16,19 +16,19 @@ Create an audience for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce audiences create [--json] [--verbose] [--profile <value>] [--age-range-max <value> | -F <value>]
-    [--age-range-min <value> | ] [-d <value> | ] [--force] [-g <value> | ] [-l <value> | ]
+  $ workforce audiences create [--json] [--verbose] [-p <value>] [--age-range-max <value> | --file <value>]
+    [--age-range-min <value> | ] [--description <value> | ] [-f] [--gender <value> | ] [--label <value> | ]
 
 FLAGS
-  -F, --file=<value>           Path to an audience JSON file (as produced by "audiences list --json" or "audiences
-                               export"), or the raw contents
-  -d, --description=<value>    The description of the audience
-  -g, --gender=<value>         The gender of the audience
-  -l, --label=<value>          The label of the audience
+  -f, --force                  Skip the confirmation prompt
+  -p, --profile=<value>        Profile to use instead of the default profile
       --age-range-max=<value>  The maximum age of the audience
       --age-range-min=<value>  The minimum age of the audience
-      --force                  Skip the confirmation prompt
-      --profile=<value>        Profile to use instead of the default profile
+      --description=<value>    The description of the audience
+      --file=<value>           Path to an audience JSON file (as produced by "audiences list --json" or "audiences
+                               export"), or the raw contents
+      --gender=<value>         The gender of the audience
+      --label=<value>          The label of the audience
       --verbose                Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -51,12 +51,12 @@ Delete an audience for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce audiences delete [--json] [--verbose] [--profile <value>] [--force] [-i <value>]
+  $ workforce audiences delete [--json] [--verbose] [-p <value>] [-f] [--id <value>]
 
 FLAGS
-  -i, --id=<value>       The id of the audience to delete
-      --force            Skip the confirmation prompt
-      --profile=<value>  Profile to use instead of the default profile
+  -f, --force            Skip the confirmation prompt
+  -p, --profile=<value>  Profile to use instead of the default profile
+      --id=<value>       The id of the audience to delete
       --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -79,13 +79,13 @@ Export all audiences on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce audiences export [--verbose] [--profile <value>] [--output ndjson|json | --json]
+  $ workforce audiences export [--verbose] [-p <value>] [--output ndjson|json | --json]
 
 FLAGS
-  --output=<option>  [default: ndjson] Output format
-                     <options: ndjson|json>
-  --profile=<value>  Profile to use instead of the default profile
-  --verbose          Print the full stack trace when an unexpected error occurs
+  -p, --profile=<value>  Profile to use instead of the default profile
+      --output=<option>  [default: ndjson] Output format
+                         <options: ndjson|json>
+      --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -111,21 +111,21 @@ Import audiences from a .json or .jsonl file into the hub assigned to the defaul
 
 ```
 USAGE
-  $ workforce audiences import [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir <value>] [--dry-run]
-    [-F <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>]
-    [--substitutions-output <value>]
+  $ workforce audiences import [--json] [--verbose] [-p <value>] [--backup] [--backup-dir <value>] [--dry-run] [--file
+    <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>] [--substitutions-output
+    <value>]
 
 FLAGS
-  -F, --file=<value>                  Path to a .json or .jsonl file, or the raw file contents, to import
   -f, --force                         Skip the confirmation prompt
+  -p, --profile=<value>               Profile to use instead of the default profile
       --[no-]backup                   Back up the entities this import would overwrite, and record every applied change,
                                       before importing
       --backup-dir=<value>            Directory to write the backup to, instead of the default
                                       ~/.amplience/workforce/backups location
       --dry-run                       Preview the changes without applying them
+      --file=<value>                  Path to a .json or .jsonl file, or the raw file contents, to import
       --log-file=<value>              Append the action log to this file, in addition to writing it to stderr (defaults
                                       to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)
-      --profile=<value>               Profile to use instead of the default profile
       --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values
       --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to their replacement values
       --substitutions-output=<value>  Write the substituted (but not secret-replaced) import contents to this directory,
@@ -158,16 +158,16 @@ List audiences on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce audiences list [--json] [--verbose] [--profile <value>] [--after <value>] [--before <value>] [--first
+  $ workforce audiences list [--json] [--verbose] [-p <value>] [--after <value>] [--before <value>] [--first
     <value>] [--last <value>]
 
 FLAGS
-  --after=<value>    Fetch audiences after this cursor
-  --before=<value>   Fetch audiences before this cursor
-  --first=<value>    Number of audiences to fetch from the start
-  --last=<value>     Number of audiences to fetch from the end
-  --profile=<value>  Profile to use instead of the default profile
-  --verbose          Print the full stack trace when an unexpected error occurs
+  -p, --profile=<value>  Profile to use instead of the default profile
+      --after=<value>    Fetch audiences after this cursor
+      --before=<value>   Fetch audiences before this cursor
+      --first=<value>    Number of audiences to fetch from the start
+      --last=<value>     Number of audiences to fetch from the end
+      --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -193,20 +193,20 @@ Update an audience for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce audiences update [--json] [--verbose] [--profile <value>] [-F <value> | --age-range-max <value> |
-    --age-range-min <value> | -d <value> | -g <value> | -i <value> | -l <value>] [--force]
+  $ workforce audiences update [--json] [--verbose] [-p <value>] [--file <value> | --age-range-max <value> |
+    --age-range-min <value> | --description <value> | --gender <value> | --id <value> | --label <value>] [-f]
 
 FLAGS
-  -F, --file=<value>           Path to an audience JSON file (or the raw contents) containing the audience data to
-                               update, instead of passing the other flags
-  -d, --description=<value>    The new description of the audience
-  -g, --gender=<value>         The new gender of the audience
-  -i, --id=<value>             The id of the audience to update
-  -l, --label=<value>          The new label of the audience
+  -f, --force                  Skip the confirmation prompt
+  -p, --profile=<value>        Profile to use instead of the default profile
       --age-range-max=<value>  The new maximum age of the audience
       --age-range-min=<value>  The new minimum age of the audience
-      --force                  Skip the confirmation prompt
-      --profile=<value>        Profile to use instead of the default profile
+      --description=<value>    The new description of the audience
+      --file=<value>           Path to an audience JSON file (or the raw contents) containing the audience data to
+                               update, instead of passing the other flags
+      --gender=<value>         The new gender of the audience
+      --id=<value>             The id of the audience to update
+      --label=<value>          The new label of the audience
       --verbose                Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS

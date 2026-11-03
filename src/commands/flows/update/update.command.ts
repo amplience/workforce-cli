@@ -18,19 +18,17 @@ export default class FlowsUpdate extends BaseCommandWithProfile<typeof FlowsUpda
     `<%= config.bin %> <%= command.id %> --file ./flow.json`,
   ]
   static flags = {
-    description: Flags.string({char: 'd', description: 'The new description of the content flow'}),
+    description: Flags.string({description: 'The new description of the content flow'}),
     file: Flags.string({
-      char: 'F',
       description: 'Path to a JSON file containing the flow data to update, instead of passing the other flags',
       exclusive: ['id', 'label', 'description', 'flow'],
     }),
     flow: Flags.string({
-      char: 'f',
       description: 'The new flow definition as an escaped JSON string, or a path to a file containing it',
     }),
-    force: Flags.boolean({description: 'Skip the confirmation prompt'}),
-    id: Flags.string({char: 'i', description: 'The id of the content flow to update'}),
-    label: Flags.string({char: 'l', description: 'The new label of the content flow'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
+    id: Flags.string({description: 'The id of the content flow to update'}),
+    label: Flags.string({description: 'The new label of the content flow'}),
   }
 
   async run(): Promise<UpdatedFlow> {

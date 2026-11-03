@@ -23,6 +23,7 @@
 - Use `resolveFlagValue`/`resolveFlagFile`/`resolveFlagBoolean` (not raw `this.flags.foo`) — they handle prompting, `--force`, `required`, and file/stdin resolution consistently.
 - Import prompts from `src/lib/prompts.ts` (never `@inquirer/prompts` directly) — they write to stderr so stdout stays pipeable.
 - Use `this.confirm(message)` before destructive actions; always pair with a `--force` flag.
+- Short flags are reserved: `-f` = `--force`, `-p` = `--profile`. Other `char`s should be avoided unless absolutely necessary.
 - Commands returning data: render with `tty-table` (`createTable`), never raw `this.log` lines. Set `static enableJsonFlag = true` and `return` the data — oclif serializes it and suppresses `this.log` automatically under `--json`.
 - Bulk exports: NDJSON by default, `--output json` for a single array.
 - Long-running commands: use `this.spinner()` (`start`/`update`/`stop`), auto-suppressed on non-TTY.

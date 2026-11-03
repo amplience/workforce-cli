@@ -29,18 +29,17 @@ export default class ExtensionsUpdate extends BaseCommandWithProfile<typeof Exte
     `<%= config.bin %> <%= command.id %> --file ./extension.json`,
   ]
   static flags = {
-    description: Flags.string({char: 'd', description: 'The new description of the extension'}),
+    description: Flags.string({description: 'The new description of the extension'}),
     file: Flags.string({
-      char: 'F',
       description:
         'Path to a JSON file (or the raw contents) containing the extension data to update, instead of passing the other flags',
       exclusive: ['description', 'icon', 'id', 'label', 'url', 'visibility'],
     }),
-    force: Flags.boolean({description: 'Skip the confirmation prompt'}),
-    icon: Flags.string({char: 'c', description: 'The new icon URL of the extension'}),
-    id: Flags.string({char: 'i', description: 'The id of the extension to update'}),
-    label: Flags.string({char: 'l', description: 'The new label of the extension'}),
-    url: Flags.string({char: 'u', description: 'The new URL of the extension'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
+    icon: Flags.string({description: 'The new icon URL of the extension'}),
+    id: Flags.string({description: 'The id of the extension to update'}),
+    label: Flags.string({description: 'The new label of the extension'}),
+    url: Flags.string({description: 'The new URL of the extension'}),
     visibility: Flags.string({
       description: 'The new visibility of the extension',
       options: ['PRIVATE', 'PUBLIC', 'UNLISTED'],

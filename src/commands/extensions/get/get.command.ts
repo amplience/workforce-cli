@@ -15,7 +15,7 @@ export default class ExtensionsGet extends BaseCommandWithProfile<typeof Extensi
     `<%= config.bin %> <%= command.id %> --id RXh0ZW5zaW9uOjMwYzkyMTBm --json > extension.json`,
   ]
   static flags = {
-    id: Flags.string({char: 'i', description: 'The id of the extension to fetch'}),
+    id: Flags.string({description: 'The id of the extension to fetch'}),
   }
 
   async run(): Promise<Extension> {

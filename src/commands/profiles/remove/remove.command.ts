@@ -14,7 +14,7 @@ export default class ProfilesRemove extends BaseCommand {
   ]
   static flags = {
     force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt', required: false}),
-    name: Flags.string({char: 'n', description: 'Name of the profile to remove', required: false}),
+    name: Flags.string({description: 'Name of the profile to remove', required: false}),
   }
 
   async run(): Promise<void> {

@@ -48,11 +48,9 @@ export default class FlowsTriggerWebhooks extends BaseCommandWithProfile<typeof 
       min: 1,
     }),
     name: Flags.string({
-      char: 'n',
       description: 'Name of a saved webhook (see "profiles webhooks add") or its id',
     }),
     payloads: Flags.string({
-      char: 'p',
       description: 'Path to a .jsonl file, or a folder of .json files, whose contents are sent as webhook payloads',
     }),
     restart: Flags.boolean({

@@ -1,28 +1,29 @@
-# `workforce extensions`
+`workforce extensions`
+======================
 
 Manage extensions that can be used in content flows
 
-- [`workforce extensions create`](#workforce-extensions-create)
-- [`workforce extensions delete`](#workforce-extensions-delete)
-- [`workforce extensions export`](#workforce-extensions-export)
-- [`workforce extensions get`](#workforce-extensions-get)
-- [`workforce extensions import`](#workforce-extensions-import)
-- [`workforce extensions instances create`](#workforce-extensions-instances-create)
-- [`workforce extensions instances delete`](#workforce-extensions-instances-delete)
-- [`workforce extensions instances export`](#workforce-extensions-instances-export)
-- [`workforce extensions instances get`](#workforce-extensions-instances-get)
-- [`workforce extensions instances import`](#workforce-extensions-instances-import)
-- [`workforce extensions instances list`](#workforce-extensions-instances-list)
-- [`workforce extensions instances update`](#workforce-extensions-instances-update)
-- [`workforce extensions list`](#workforce-extensions-list)
-- [`workforce extensions releases create`](#workforce-extensions-releases-create)
-- [`workforce extensions releases delete`](#workforce-extensions-releases-delete)
-- [`workforce extensions releases export`](#workforce-extensions-releases-export)
-- [`workforce extensions releases get`](#workforce-extensions-releases-get)
-- [`workforce extensions releases import`](#workforce-extensions-releases-import)
-- [`workforce extensions releases list`](#workforce-extensions-releases-list)
-- [`workforce extensions releases update`](#workforce-extensions-releases-update)
-- [`workforce extensions update`](#workforce-extensions-update)
+* [`workforce extensions create`](#workforce-extensions-create)
+* [`workforce extensions delete`](#workforce-extensions-delete)
+* [`workforce extensions export`](#workforce-extensions-export)
+* [`workforce extensions get`](#workforce-extensions-get)
+* [`workforce extensions import`](#workforce-extensions-import)
+* [`workforce extensions instances create`](#workforce-extensions-instances-create)
+* [`workforce extensions instances delete`](#workforce-extensions-instances-delete)
+* [`workforce extensions instances export`](#workforce-extensions-instances-export)
+* [`workforce extensions instances get`](#workforce-extensions-instances-get)
+* [`workforce extensions instances import`](#workforce-extensions-instances-import)
+* [`workforce extensions instances list`](#workforce-extensions-instances-list)
+* [`workforce extensions instances update`](#workforce-extensions-instances-update)
+* [`workforce extensions list`](#workforce-extensions-list)
+* [`workforce extensions releases create`](#workforce-extensions-releases-create)
+* [`workforce extensions releases delete`](#workforce-extensions-releases-delete)
+* [`workforce extensions releases export`](#workforce-extensions-releases-export)
+* [`workforce extensions releases get`](#workforce-extensions-releases-get)
+* [`workforce extensions releases import`](#workforce-extensions-releases-import)
+* [`workforce extensions releases list`](#workforce-extensions-releases-list)
+* [`workforce extensions releases update`](#workforce-extensions-releases-update)
+* [`workforce extensions update`](#workforce-extensions-update)
 
 ## `workforce extensions create`
 
@@ -30,18 +31,18 @@ Create an extension for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce extensions create [--json] [--verbose] [--profile <value>] [-d <value> | -F <value>] [--force] [-c
-    <value> | ] [-l <value> | ] [-u <value> | ]
+  $ workforce extensions create [--json] [--verbose] [-p <value>] [--description <value> | --file <value>] [-f] [--icon
+    <value> | ] [--label <value> | ] [--url <value> | ]
 
 FLAGS
-  -F, --file=<value>         Path to an exported extension JSON file (or the raw contents) containing the label,
+  -f, --force                Skip the confirmation prompt
+  -p, --profile=<value>      Profile to use instead of the default profile
+      --description=<value>  The description of the extension
+      --file=<value>         Path to an exported extension JSON file (or the raw contents) containing the label,
                              description, url and icon
-  -c, --icon=<value>         The icon URL of the extension
-  -d, --description=<value>  The description of the extension
-  -l, --label=<value>        The label of the extension
-  -u, --url=<value>          The URL of the extension
-      --force                Skip the confirmation prompt
-      --profile=<value>      Profile to use instead of the default profile
+      --icon=<value>         The icon URL of the extension
+      --label=<value>        The label of the extension
+      --url=<value>          The URL of the extension
       --verbose              Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -64,12 +65,12 @@ Delete an extension for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce extensions delete [--json] [--verbose] [--profile <value>] [--force] [-i <value>]
+  $ workforce extensions delete [--json] [--verbose] [-p <value>] [-f] [--id <value>]
 
 FLAGS
-  -i, --id=<value>       The id of the extension to delete
-      --force            Skip the confirmation prompt
-      --profile=<value>  Profile to use instead of the default profile
+  -f, --force            Skip the confirmation prompt
+  -p, --profile=<value>  Profile to use instead of the default profile
+      --id=<value>       The id of the extension to delete
       --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -92,13 +93,13 @@ Export all extensions on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce extensions export [--verbose] [--profile <value>] [--output ndjson|json | --json]
+  $ workforce extensions export [--verbose] [-p <value>] [--output ndjson|json | --json]
 
 FLAGS
-  --output=<option>  [default: ndjson] Output format
-                     <options: ndjson|json>
-  --profile=<value>  Profile to use instead of the default profile
-  --verbose          Print the full stack trace when an unexpected error occurs
+  -p, --profile=<value>  Profile to use instead of the default profile
+      --output=<option>  [default: ndjson] Output format
+                         <options: ndjson|json>
+      --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -124,11 +125,11 @@ Get an extension by id for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce extensions get [--json] [--verbose] [--profile <value>] [-i <value>]
+  $ workforce extensions get [--json] [--verbose] [-p <value>] [--id <value>]
 
 FLAGS
-  -i, --id=<value>       The id of the extension to fetch
-      --profile=<value>  Profile to use instead of the default profile
+  -p, --profile=<value>  Profile to use instead of the default profile
+      --id=<value>       The id of the extension to fetch
       --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -151,21 +152,21 @@ Import extensions from a .json or .jsonl file into the hub assigned to the defau
 
 ```
 USAGE
-  $ workforce extensions import [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir <value>] [--dry-run]
-    [-F <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>]
-    [--substitutions-output <value>]
+  $ workforce extensions import [--json] [--verbose] [-p <value>] [--backup] [--backup-dir <value>] [--dry-run] [--file
+    <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>] [--substitutions-output
+    <value>]
 
 FLAGS
-  -F, --file=<value>                  Path to a .json or .jsonl file, or the raw file contents, to import
   -f, --force                         Skip the confirmation prompt
+  -p, --profile=<value>               Profile to use instead of the default profile
       --[no-]backup                   Back up the entities this import would overwrite, and record every applied change,
                                       before importing
       --backup-dir=<value>            Directory to write the backup to, instead of the default
                                       ~/.amplience/workforce/backups location
       --dry-run                       Preview the changes without applying them
+      --file=<value>                  Path to a .json or .jsonl file, or the raw file contents, to import
       --log-file=<value>              Append the action log to this file, in addition to writing it to stderr (defaults
                                       to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)
-      --profile=<value>               Profile to use instead of the default profile
       --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values
       --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to their replacement values
       --substitutions-output=<value>  Write the substituted (but not secret-replaced) import contents to this directory,
@@ -198,20 +199,20 @@ Create an extension instance for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce extensions instances create [--json] [--verbose] [--profile <value>] [-d <value> | -F <value>] [-v <value> | ] [-e
-    <value> | ] [-r <value> | ] [--force] [-l <value> | ]
+  $ workforce extensions instances create [--json] [--verbose] [-p <value>] [--description <value> | --file <value>] [--env
+    <value> | ] [--extension-id <value> | ] [--extension-release-id <value> | ] [-f] [--label <value> | ]
 
 FLAGS
-  -F, --file=<value>                  Path to an exported instance JSON file (or the raw contents) containing
-                                      extensionId, label, env and optionally description and extensionReleaseId
-  -d, --description=<value>           The description of the instance
-  -e, --extension-id=<value>          The id of the extension to create the instance for
-  -l, --label=<value>                 The label of the instance
-  -r, --extension-release-id=<value>  The id of the extension release to pin the instance to
-  -v, --env=<value>                   Path to a JSON file (or the raw JSON) containing the env configuration for the
+  -f, --force                         Skip the confirmation prompt
+  -p, --profile=<value>               Profile to use instead of the default profile
+      --description=<value>           The description of the instance
+      --env=<value>                   Path to a JSON file (or the raw JSON) containing the env configuration for the
                                       instance
-      --force                         Skip the confirmation prompt
-      --profile=<value>               Profile to use instead of the default profile
+      --extension-id=<value>          The id of the extension to create the instance for
+      --extension-release-id=<value>  The id of the extension release to pin the instance to
+      --file=<value>                  Path to an exported instance JSON file (or the raw contents) containing
+                                      extensionId, label, env and optionally description and extensionReleaseId
+      --label=<value>                 The label of the instance
       --verbose                       Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -236,12 +237,12 @@ Delete an extension instance for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce extensions instances delete [--json] [--verbose] [--profile <value>] [--force] [-i <value>]
+  $ workforce extensions instances delete [--json] [--verbose] [-p <value>] [-f] [--id <value>]
 
 FLAGS
-  -i, --id=<value>       The id of the extension instance to delete
-      --force            Skip the confirmation prompt
-      --profile=<value>  Profile to use instead of the default profile
+  -f, --force            Skip the confirmation prompt
+  -p, --profile=<value>  Profile to use instead of the default profile
+      --id=<value>       The id of the extension instance to delete
       --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -264,16 +265,16 @@ Export all installed extension instances on the hub assigned to the default prof
 
 ```
 USAGE
-  $ workforce extensions instances export [--verbose] [--profile <value>] [--dependencies-outdir <value>] [--with-dependencies]
+  $ workforce extensions instances export [--verbose] [-p <value>] [--dependencies-outdir <value>] [--with-dependencies]
     [--output ndjson|json | --json]
 
 FLAGS
-  --dependencies-outdir=<value>  Directory to write dependencies to (required with --with-dependencies)
-  --output=<option>              [default: ndjson] Output format
-                                 <options: ndjson|json>
-  --profile=<value>              Profile to use instead of the default profile
-  --verbose                      Print the full stack trace when an unexpected error occurs
-  --with-dependencies            Also export the entities each item depends on, into --dependencies-outdir
+  -p, --profile=<value>              Profile to use instead of the default profile
+      --dependencies-outdir=<value>  Directory to write dependencies to (required with --with-dependencies)
+      --output=<option>              [default: ndjson] Output format
+                                     <options: ndjson|json>
+      --verbose                      Print the full stack trace when an unexpected error occurs
+      --with-dependencies            Also export the entities each item depends on, into --dependencies-outdir
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -301,11 +302,11 @@ Get an extension instance by id for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce extensions instances get [--json] [--verbose] [--profile <value>] [-i <value>]
+  $ workforce extensions instances get [--json] [--verbose] [-p <value>] [--id <value>]
 
 FLAGS
-  -i, --id=<value>       The id of the extension instance to fetch
-      --profile=<value>  Profile to use instead of the default profile
+  -p, --profile=<value>  Profile to use instead of the default profile
+      --id=<value>       The id of the extension instance to fetch
       --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -328,30 +329,29 @@ Import extension instances from a .json or .jsonl file into the hub assigned to 
 
 ```
 USAGE
-  $ workforce extensions instances import [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir <value>]
-    [--dry-run] [-F <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>]
-    [--substitutions-output <value>] [--dependencies-dir <value>]
-    [--with-dependencies]
+  $ workforce extensions instances import [--json] [--verbose] [-p <value>] [--backup] [--backup-dir <value>] [--dry-run] [--file
+    <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>] [--substitutions-output
+    <value>] [--dependencies-dir <value>] [--with-dependencies]
 
 FLAGS
-  -F, --file=<value>                   Path to a .json or .jsonl file, or the raw file contents, to import
-  -f, --force                          Skip the confirmation prompt
-      --[no-]backup                    Back up the entities this import would overwrite, and record every applied
-                                       change, before importing
-      --backup-dir=<value>             Directory to write the backup to, instead of the default
-                                       ~/.amplience/workforce/backups location
-      --dependencies-dir=<value>       Directory to read dependencies from (required)
-      --dry-run                        Preview the changes without applying them
-      --log-file=<value>               Append the action log to this file, in addition to writing it to stderr
-                                       (defaults to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)
-      --profile=<value>                Profile to use instead of the default profile
-      --secrets-file=<value>           Path to a JSON file mapping placeholder tokens to real secret values
-      --substitutions-file=<value>     Path to a JSON file mapping arbitrary strings to their replacement values
-      --substitutions-output=<value>   Write the substituted (but not secret-replaced) import contents to this
-                                       directory, including any --dependencies-dir files when --with-dependencies is
-                                       used. Requires --dry-run
-      --verbose                        Print the full stack trace when an unexpected error occurs
-      --with-dependencies              Also create or update each dependency in the target hub, from --dependencies-dir
+  -f, --force                         Skip the confirmation prompt
+  -p, --profile=<value>               Profile to use instead of the default profile
+      --[no-]backup                   Back up the entities this import would overwrite, and record every applied change,
+                                      before importing
+      --backup-dir=<value>            Directory to write the backup to, instead of the default
+                                      ~/.amplience/workforce/backups location
+      --dependencies-dir=<value>      Directory to read dependencies from (required)
+      --dry-run                       Preview the changes without applying them
+      --file=<value>                  Path to a .json or .jsonl file, or the raw file contents, to import
+      --log-file=<value>              Append the action log to this file, in addition to writing it to stderr (defaults
+                                      to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)
+      --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values
+      --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to their replacement values
+      --substitutions-output=<value>  Write the substituted (but not secret-replaced) import contents to this directory,
+                                      including any --dependencies-dir files when --with-dependencies is used. Requires
+                                      --dry-run
+      --verbose                       Print the full stack trace when an unexpected error occurs
+      --with-dependencies             Also create or update each dependency in the target hub, from --dependencies-dir
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -380,11 +380,11 @@ List extension instances on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce extensions instances list [--json] [--verbose] [--profile <value>]
+  $ workforce extensions instances list [--json] [--verbose] [-p <value>]
 
 FLAGS
-  --profile=<value>  Profile to use instead of the default profile
-  --verbose          Print the full stack trace when an unexpected error occurs
+  -p, --profile=<value>  Profile to use instead of the default profile
+      --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -404,20 +404,20 @@ Update an extension instance for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce extensions instances update [--json] [--verbose] [--profile <value>] [-F <value> | -d <value> | -v <value> | -r
-    <value> | -i <value> | -l <value>] [--force]
+  $ workforce extensions instances update [--json] [--verbose] [-p <value>] [--file <value> | --description <value> | --env
+    <value> | --extension-release-id <value> | --id <value> | --label <value>] [-f]
 
 FLAGS
-  -F, --file=<value>                  Path to a JSON file (or the raw contents) containing the instance data to update,
-                                      instead of passing the other flags
-  -d, --description=<value>           The new description of the instance
-  -i, --id=<value>                    The id of the extension instance to update
-  -l, --label=<value>                 The new label of the instance
-  -r, --extension-release-id=<value>  The id of the extension release to pin the instance to
-  -v, --env=<value>                   Path to a JSON file (or the raw JSON) containing the new env configuration for the
+  -f, --force                         Skip the confirmation prompt
+  -p, --profile=<value>               Profile to use instead of the default profile
+      --description=<value>           The new description of the instance
+      --env=<value>                   Path to a JSON file (or the raw JSON) containing the new env configuration for the
                                       instance
-      --force                         Skip the confirmation prompt
-      --profile=<value>               Profile to use instead of the default profile
+      --extension-release-id=<value>  The id of the extension release to pin the instance to
+      --file=<value>                  Path to a JSON file (or the raw contents) containing the instance data to update,
+                                      instead of passing the other flags
+      --id=<value>                    The id of the extension instance to update
+      --label=<value>                 The new label of the instance
       --verbose                       Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -444,16 +444,16 @@ List extensions on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce extensions list [--json] [--verbose] [--profile <value>] [--after <value>] [--before <value>] [--first
+  $ workforce extensions list [--json] [--verbose] [-p <value>] [--after <value>] [--before <value>] [--first
     <value>] [--last <value>]
 
 FLAGS
-  --after=<value>    Fetch extensions after this cursor
-  --before=<value>   Fetch extensions before this cursor
-  --first=<value>    Number of extensions to fetch from the start
-  --last=<value>     Number of extensions to fetch from the end
-  --profile=<value>  Profile to use instead of the default profile
-  --verbose          Print the full stack trace when an unexpected error occurs
+  -p, --profile=<value>  Profile to use instead of the default profile
+      --after=<value>    Fetch extensions after this cursor
+      --before=<value>   Fetch extensions before this cursor
+      --first=<value>    Number of extensions to fetch from the start
+      --last=<value>     Number of extensions to fetch from the end
+      --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -479,20 +479,20 @@ Create an extension release for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce extensions releases create [--json] [--verbose] [--profile <value>] [--draft | -F <value>] [-e <value> | ]
-    [--force] [-l <value> | ] [--latest | ] [-n <value> | ] [-s <value> | ]
+  $ workforce extensions releases create [--json] [--verbose] [-p <value>] [--draft | --file <value>] [--extension-id <value> |
+    ] [-f] [--label <value> | ] [--latest | ] [--release-notes <value> | ] [--source-files <value> | ]
 
 FLAGS
-  -F, --file=<value>           Path to an exported release JSON file (or the raw contents) containing extensionId,
-                               label, sourceFiles and optionally releaseNotes, draft and latest
-  -e, --extension-id=<value>   The id of the extension to create the release for
-  -l, --label=<value>          The label of the release (e.g. a version number)
-  -n, --release-notes=<value>  Release notes for the release
-  -s, --source-files=<value>   Path to a JSON file (or the raw JSON) containing an array of {path, content} source files
+  -f, --force                  Skip the confirmation prompt
+  -p, --profile=<value>        Profile to use instead of the default profile
       --[no-]draft             Whether the release is a draft (defaults to true). Use --no-draft to publish on creation
-      --force                  Skip the confirmation prompt
+      --extension-id=<value>   The id of the extension to create the release for
+      --file=<value>           Path to an exported release JSON file (or the raw contents) containing extensionId,
+                               label, sourceFiles and optionally releaseNotes, draft and latest
+      --label=<value>          The label of the release (e.g. a version number)
       --[no-]latest            Whether to mark the release as latest (defaults to false)
-      --profile=<value>        Profile to use instead of the default profile
+      --release-notes=<value>  Release notes for the release
+      --source-files=<value>   Path to a JSON file (or the raw JSON) containing an array of {path, content} source files
       --verbose                Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -517,12 +517,12 @@ Delete an extension release for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce extensions releases delete [--json] [--verbose] [--profile <value>] [--force] [-i <value>]
+  $ workforce extensions releases delete [--json] [--verbose] [-p <value>] [-f] [--id <value>]
 
 FLAGS
-  -i, --id=<value>       The id of the extension release to delete
-      --force            Skip the confirmation prompt
-      --profile=<value>  Profile to use instead of the default profile
+  -f, --force            Skip the confirmation prompt
+  -p, --profile=<value>  Profile to use instead of the default profile
+      --id=<value>       The id of the extension release to delete
       --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -545,16 +545,16 @@ Export every release of every extension on the hub assigned to the default profi
 
 ```
 USAGE
-  $ workforce extensions releases export [--verbose] [--profile <value>] [--dependencies-outdir <value>] [--with-dependencies]
+  $ workforce extensions releases export [--verbose] [-p <value>] [--dependencies-outdir <value>] [--with-dependencies]
     [--output ndjson|json | --json]
 
 FLAGS
-  --dependencies-outdir=<value>  Directory to write dependencies to (required with --with-dependencies)
-  --output=<option>              [default: ndjson] Output format
-                                 <options: ndjson|json>
-  --profile=<value>              Profile to use instead of the default profile
-  --verbose                      Print the full stack trace when an unexpected error occurs
-  --with-dependencies            Also export the entities each item depends on, into --dependencies-outdir
+  -p, --profile=<value>              Profile to use instead of the default profile
+      --dependencies-outdir=<value>  Directory to write dependencies to (required with --with-dependencies)
+      --output=<option>              [default: ndjson] Output format
+                                     <options: ndjson|json>
+      --verbose                      Print the full stack trace when an unexpected error occurs
+      --with-dependencies            Also export the entities each item depends on, into --dependencies-outdir
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -582,11 +582,11 @@ Get an extension release by id for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce extensions releases get [--json] [--verbose] [--profile <value>] [-i <value>]
+  $ workforce extensions releases get [--json] [--verbose] [-p <value>] [--id <value>]
 
 FLAGS
-  -i, --id=<value>       The id of the extension release to fetch
-      --profile=<value>  Profile to use instead of the default profile
+  -p, --profile=<value>  Profile to use instead of the default profile
+      --id=<value>       The id of the extension release to fetch
       --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -609,30 +609,29 @@ Import extension releases from a .json or .jsonl file into the hub assigned to t
 
 ```
 USAGE
-  $ workforce extensions releases import [--json] [--verbose] [--profile <value>] [--backup] [--backup-dir <value>]
-    [--dry-run] [-F <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>]
-    [--substitutions-output <value>] [--dependencies-dir <value>]
-    [--with-dependencies]
+  $ workforce extensions releases import [--json] [--verbose] [-p <value>] [--backup] [--backup-dir <value>] [--dry-run] [--file
+    <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>] [--substitutions-output
+    <value>] [--dependencies-dir <value>] [--with-dependencies]
 
 FLAGS
-  -F, --file=<value>                   Path to a .json or .jsonl file, or the raw file contents, to import
-  -f, --force                          Skip the confirmation prompt
-      --[no-]backup                    Back up the entities this import would overwrite, and record every applied
-                                       change, before importing
-      --backup-dir=<value>             Directory to write the backup to, instead of the default
-                                       ~/.amplience/workforce/backups location
-      --dependencies-dir=<value>       Directory to read dependencies from (required)
-      --dry-run                        Preview the changes without applying them
-      --log-file=<value>               Append the action log to this file, in addition to writing it to stderr
-                                       (defaults to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)
-      --profile=<value>                Profile to use instead of the default profile
-      --secrets-file=<value>           Path to a JSON file mapping placeholder tokens to real secret values
-      --substitutions-file=<value>     Path to a JSON file mapping arbitrary strings to their replacement values
-      --substitutions-output=<value>   Write the substituted (but not secret-replaced) import contents to this
-                                       directory, including any --dependencies-dir files when --with-dependencies is
-                                       used. Requires --dry-run
-      --verbose                        Print the full stack trace when an unexpected error occurs
-      --with-dependencies              Also create or update each dependency in the target hub, from --dependencies-dir
+  -f, --force                         Skip the confirmation prompt
+  -p, --profile=<value>               Profile to use instead of the default profile
+      --[no-]backup                   Back up the entities this import would overwrite, and record every applied change,
+                                      before importing
+      --backup-dir=<value>            Directory to write the backup to, instead of the default
+                                      ~/.amplience/workforce/backups location
+      --dependencies-dir=<value>      Directory to read dependencies from (required)
+      --dry-run                       Preview the changes without applying them
+      --file=<value>                  Path to a .json or .jsonl file, or the raw file contents, to import
+      --log-file=<value>              Append the action log to this file, in addition to writing it to stderr (defaults
+                                      to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)
+      --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values
+      --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to their replacement values
+      --substitutions-output=<value>  Write the substituted (but not secret-replaced) import contents to this directory,
+                                      including any --dependencies-dir files when --with-dependencies is used. Requires
+                                      --dry-run
+      --verbose                       Print the full stack trace when an unexpected error occurs
+      --with-dependencies             Also create or update each dependency in the target hub, from --dependencies-dir
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -661,16 +660,16 @@ List releases for an extension on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce extensions releases list [--json] [--verbose] [--profile <value>] [--after <value>] [--before <value>] [--first
-    <value>] [--last <value>] [-e <value>]
+  $ workforce extensions releases list [--json] [--verbose] [-p <value>] [--after <value>] [--before <value>] [--first
+    <value>] [--last <value>] [--extension-id <value>]
 
 FLAGS
-  -e, --extension-id=<value>  The id of the extension to list releases for
+  -p, --profile=<value>       Profile to use instead of the default profile
       --after=<value>         Fetch releases after this cursor
       --before=<value>        Fetch releases before this cursor
+      --extension-id=<value>  The id of the extension to list releases for
       --first=<value>         Number of releases to fetch from the start
       --last=<value>          Number of releases to fetch from the end
-      --profile=<value>       Profile to use instead of the default profile
       --verbose               Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -697,21 +696,21 @@ Update an extension release for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce extensions releases update [--json] [--verbose] [--profile <value>] [-F <value> | --deprecated | --draft | -i
-    <value> | -l <value> | --latest | -n <value> | -s <value>] [--force]
+  $ workforce extensions releases update [--json] [--verbose] [-p <value>] [--file <value> | --deprecated | --draft | --id
+    <value> | --label <value> | --latest | --release-notes <value> | --source-files <value>] [-f]
 
 FLAGS
-  -F, --file=<value>           Path to a JSON file (or the raw contents) containing the release data to update, instead
-                               of passing the other flags
-  -i, --id=<value>             The id of the extension release to update
-  -l, --label=<value>          The new label of the release
-  -n, --release-notes=<value>  The new release notes for the release
-  -s, --source-files=<value>   Path to a JSON file (or the raw JSON) containing an array of {path, content} source files
+  -f, --force                  Skip the confirmation prompt
+  -p, --profile=<value>        Profile to use instead of the default profile
       --[no-]deprecated        Whether the release is archived. Use --deprecated to archive it
       --[no-]draft             Whether the release is a draft. Use --no-draft to publish it
-      --force                  Skip the confirmation prompt
+      --file=<value>           Path to a JSON file (or the raw contents) containing the release data to update, instead
+                               of passing the other flags
+      --id=<value>             The id of the extension release to update
+      --label=<value>          The new label of the release
       --[no-]latest            Whether the release is the latest. Use --latest to mark it as latest
-      --profile=<value>        Profile to use instead of the default profile
+      --release-notes=<value>  The new release notes for the release
+      --source-files=<value>   Path to a JSON file (or the raw JSON) containing an array of {path, content} source files
       --verbose                Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -740,19 +739,19 @@ Update an extension for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce extensions update [--json] [--verbose] [--profile <value>] [-F <value> | -d <value> | -c <value> | -i
-    <value> | -l <value> | -u <value> | --visibility PRIVATE|PUBLIC|UNLISTED] [--force]
+  $ workforce extensions update [--json] [--verbose] [-p <value>] [--file <value> | --description <value> | --icon
+    <value> | --id <value> | --label <value> | --url <value> | --visibility PRIVATE|PUBLIC|UNLISTED] [-f]
 
 FLAGS
-  -F, --file=<value>         Path to a JSON file (or the raw contents) containing the extension data to update, instead
+  -f, --force                Skip the confirmation prompt
+  -p, --profile=<value>      Profile to use instead of the default profile
+      --description=<value>  The new description of the extension
+      --file=<value>         Path to a JSON file (or the raw contents) containing the extension data to update, instead
                              of passing the other flags
-  -c, --icon=<value>         The new icon URL of the extension
-  -d, --description=<value>  The new description of the extension
-  -i, --id=<value>           The id of the extension to update
-  -l, --label=<value>        The new label of the extension
-  -u, --url=<value>          The new URL of the extension
-      --force                Skip the confirmation prompt
-      --profile=<value>      Profile to use instead of the default profile
+      --icon=<value>         The new icon URL of the extension
+      --id=<value>           The id of the extension to update
+      --label=<value>        The new label of the extension
+      --url=<value>          The new URL of the extension
       --verbose              Print the full stack trace when an unexpected error occurs
       --visibility=<option>  The new visibility of the extension
                              <options: PRIVATE|PUBLIC|UNLISTED>
