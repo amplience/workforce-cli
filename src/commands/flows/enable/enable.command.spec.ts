@@ -2,7 +2,7 @@ import {captureOutput} from '@oclif/test'
 import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import {input} from '../../../lib/prompts.js'
+import {confirm, input} from '../../../lib/prompts.js'
 import FlowsEnable from './enable.command.js'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
@@ -20,6 +20,7 @@ vi.mock('../../../lib/prompts.js', () => ({
   input: vi.fn(),
 }))
 
+const confirmMock = vi.mocked(confirm)
 const readFileMock = vi.mocked(readFile)
 const writeFileMock = vi.mocked(writeFile)
 const inputMock = vi.mocked(input)
@@ -52,6 +53,7 @@ describe('flows enable', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    confirmMock.mockResolvedValue(true)
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
 
     readFileMock.mockImplementation(async () => {
@@ -134,6 +136,15 @@ describe('flows enable', () => {
 
     expect(inputMock).toHaveBeenCalled()
     expect(stdout).toContain('Enabled flow "flow-1"')
+  })
+
+  it('does not change the flow when the confirmation is declined', async () => {
+    mockFlowApi({flow: {id: 'flow-1', status: 'DISABLED'}})
+    confirmMock.mockResolvedValue(false)
+
+    await captureOutput(async () => FlowsEnable.run(['--id', 'flow-1']))
+
+    expect(mutationRequests()).toHaveLength(0)
   })
 
   it('returns the result under --json', async () => {

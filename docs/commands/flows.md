@@ -83,9 +83,10 @@ Disable a content flow for the hub assigned to the default profile.
 
 ```
 USAGE
-  $ workforce flows disable [--json] [--verbose] [--profile <value>] [--id <value>]
+  $ workforce flows disable [--json] [--verbose] [--profile <value>] [--force] [--id <value>]
 
 FLAGS
+  --force            Skip the confirmation prompt
   --id=<value>       The id of the content flow to disable
   --profile=<value>  Profile to use instead of the default profile
   --verbose          Print the full stack trace when an unexpected error occurs
@@ -98,6 +99,8 @@ DESCRIPTION
 
 EXAMPLES
   $ workforce flows disable --id Q29udGVudEZsb3c6MzBjOTIxMGY=
+
+  $ workforce flows disable --id Q29udGVudEZsb3c6MzBjOTIxMGY= --force
 ```
 
 _See code: [src/commands/flows/disable/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/disable/index.ts)_
@@ -139,9 +142,10 @@ Enable a content flow for the hub assigned to the default profile.
 
 ```
 USAGE
-  $ workforce flows enable [--json] [--verbose] [--profile <value>] [--id <value>]
+  $ workforce flows enable [--json] [--verbose] [--profile <value>] [--force] [--id <value>]
 
 FLAGS
+  --force            Skip the confirmation prompt
   --id=<value>       The id of the content flow to enable
   --profile=<value>  Profile to use instead of the default profile
   --verbose          Print the full stack trace when an unexpected error occurs
@@ -154,6 +158,8 @@ DESCRIPTION
 
 EXAMPLES
   $ workforce flows enable --id Q29udGVudEZsb3c6MzBjOTIxMGY=
+
+  $ workforce flows enable --id Q29udGVudEZsb3c6MzBjOTIxMGY= --force
 ```
 
 _See code: [src/commands/flows/enable/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/enable/index.ts)_
