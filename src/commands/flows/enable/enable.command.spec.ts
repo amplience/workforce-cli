@@ -32,9 +32,11 @@ function jsonResponse(body: unknown) {
 }
 
 function mockFlowApi(options: {flow?: null | {id: string; status: string}; updated?: boolean} = {}): void {
+  const hubId = 'hub-123'
   const {flow = {id: 'flow-1', status: 'DISABLED'}, updated = true} = options
   const fetchMock = vi.fn(async (_url: string, init: {body: string}) => {
     const {query} = JSON.parse(init.body) as GraphqlBody
+    if (query.includes('GetContentFlowHub')) return jsonResponse({data: {node: flow && {cmsHub: {id: hubId}}}})
     if (query.includes('GetContentFlow')) return jsonResponse({data: {node: flow}})
     return jsonResponse({data: {setContentFlowStatus: updated}})
   })

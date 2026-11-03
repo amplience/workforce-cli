@@ -30,7 +30,7 @@ export default class FlowsDisable extends BaseCommandWithProfile<typeof FlowsDis
 
     let result: SetStatusResult
     try {
-      result = await this.withProgress('Disabling flow...', () => setFlowStatus(this.profile.token, id, 'DISABLED'))
+      result = await this.withProgress('Disabling flow...', () => setFlowStatus(this.profile.token, this.profile.hubId, id, 'DISABLED'))
     } catch (error) {
       if (error instanceof FlowNotFoundError || error instanceof FlowStatusNotSetError) {
         this.error(error.message)

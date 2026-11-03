@@ -1,6 +1,6 @@
 import type {FlowStatus} from '../../types/flows.js'
 
-import {fetchContentFlow, setContentFlowStatus} from './flows.service.js'
+import {fetchContentFlow, fetchContentFlowHubId, setContentFlowStatus} from './flows.service.js'
 
 export type SetStatusResult = {
   changed: boolean
@@ -24,10 +24,16 @@ export class FlowStatusNotSetError extends Error {
  * Move a flow to the target status. A flow already in that status is left untouched,
  * so the operation is idempotent.
  */
-export async function setFlowStatus(token: string, id: string, status: FlowStatus): Promise<SetStatusResult> {
+export async function setFlowStatus(
+  token: string,
+  hubId: string,
+  id: string,
+  status: FlowStatus,
+): Promise<SetStatusResult> {
   const flow = await fetchContentFlow(token, id)
 
-  if (!flow) {
+  // A flow in another hub is reported as not found so its existence isn't leaked
+  if (!flow || (await fetchContentFlowHubId(token, id)) !== hubId) {
     throw new FlowNotFoundError(id)
   }
 

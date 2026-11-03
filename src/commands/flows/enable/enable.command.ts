@@ -30,7 +30,7 @@ export default class FlowsEnable extends BaseCommandWithProfile<typeof FlowsEnab
 
     let result: SetStatusResult
     try {
-      result = await this.withProgress('Enabling flow...', () => setFlowStatus(this.profile.token, id, 'ENABLED'))
+      result = await this.withProgress('Enabling flow...', () => setFlowStatus(this.profile.token, this.profile.hubId, id, 'ENABLED'))
     } catch (error) {
       if (error instanceof FlowNotFoundError || error instanceof FlowStatusNotSetError) {
         this.error(error.message)
