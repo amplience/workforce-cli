@@ -2,9 +2,12 @@ import {mkdir, readFile, writeFile} from 'node:fs/promises'
 import {homedir} from 'node:os'
 import path from 'node:path'
 
+import type {ProfileWebhook} from '../types/profiles.js'
+
 export type Profile = {
   hubId?: string
   token: string
+  webhooks?: Record<string, ProfileWebhook>
 }
 
 export type CredentialsFile = {
@@ -119,6 +122,48 @@ export async function setProfileHub(name: string, hubId: string): Promise<void> 
   }
 
   credentials.profiles[name].hubId = hubId
+
+  await writeCredentials(credentials)
+}
+
+/**
+ * Add a webhook configuration to an existing profile. Throws if the profile
+ * or webhook name already exists.
+ */
+export async function addProfileWebhook(name: string, webhookName: string, webhook: ProfileWebhook): Promise<void> {
+  const credentials = await readCredentials()
+  const profile = credentials.profiles[name]
+
+  if (profile === undefined) {
+    throw new Error(`Profile "${name}" does not exist`)
+  }
+
+  if (profile.webhooks !== undefined && Object.hasOwn(profile.webhooks, webhookName)) {
+    throw new Error(`Webhook "${webhookName}" already exists on profile "${name}"`)
+  }
+
+  profile.webhooks ??= {}
+  profile.webhooks[webhookName] = webhook
+
+  await writeCredentials(credentials)
+}
+
+/**
+ * Remove a webhook configuration from an existing profile.
+ */
+export async function removeProfileWebhook(name: string, webhookName: string): Promise<void> {
+  const credentials = await readCredentials()
+  const profile = credentials.profiles[name]
+
+  if (profile === undefined) {
+    throw new Error(`Profile "${name}" does not exist`)
+  }
+
+  if (profile.webhooks === undefined || !Object.hasOwn(profile.webhooks, webhookName)) {
+    throw new Error(`Webhook "${webhookName}" does not exist on profile "${name}"`)
+  }
+
+  delete profile.webhooks[webhookName]
 
   await writeCredentials(credentials)
 }
