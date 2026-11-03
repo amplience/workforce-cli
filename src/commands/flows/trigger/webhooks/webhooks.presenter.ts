@@ -1,4 +1,5 @@
-import type {TriggerFailure, TriggerSummary} from './webhooks.service.js'
+import type {ImportReporter} from '../../../../lib/import/reporter.js'
+import type {TriggerFailure, TriggerSummary, WebhookTarget} from './webhooks.service.js'
 import type {SessionCounts} from './webhooks.state.service.js'
 
 import {Spinner} from '../../../../lib/progress.js'
@@ -15,6 +16,8 @@ export function formatDuration(ms: number): string {
 }
 
 export type RunReport = {
+  /** Nothing was sent, so nothing can have started or finished. */
+  dryRun?: boolean
   /** Items started by earlier sessions, by how they stand now, including ones that settled during this session. */
   earlier: SessionCounts
   /** The session number, when this command had work to do. */
@@ -25,12 +28,13 @@ export type RunReport = {
 }
 
 /** What this command started, then separately what earlier commands started. */
-export function renderSummary({earlier, session, summary, thisRun}: RunReport): string {
+export function renderSummary({dryRun, earlier, session, summary, thisRun}: RunReport): string {
+  const unlessDryRun = (row: [string, string]): Array<[string, string]> => (dryRun ? [] : [row])
   const rows: Array<[string, string]> = [
-    ['Triggered', String(summary.sent)],
-    ['Completed', String(thisRun.completed)],
+    [dryRun ? 'Would trigger' : 'Triggered', String(summary.sent)],
+    ...unlessDryRun(['Completed', String(thisRun.completed)]),
     ['Failed', String(thisRun.failed)],
-    ['Still running', String(thisRun.inProgress)],
+    ...unlessDryRun(['Still running', String(thisRun.inProgress)]),
     ['Retried', String(summary.retried)],
     ['Rate limited (429)', String(summary.rateLimited)],
     ['Time paused', formatDuration(summary.pausedMs)],
@@ -41,7 +45,7 @@ export function renderSummary({earlier, session, summary, thisRun}: RunReport): 
     rows.unshift(['Session', String(session)])
   }
 
-  const tables = [renderKeyValueTable('This run', rows)]
+  const tables = [renderKeyValueTable(dryRun ? 'This run (dry run)' : 'This run', rows)]
 
   if (earlier.completed + earlier.failed + earlier.inProgress > 0) {
     tables.push(
@@ -56,25 +60,61 @@ export function renderSummary({earlier, session, summary, thisRun}: RunReport): 
   return tables.join('\n')
 }
 
+/** One line per fact, for the end of the log file. */
+export function summaryLogLines({dryRun, summary, thisRun}: Pick<RunReport, 'dryRun' | 'summary' | 'thisRun'>): string[] {
+  if (dryRun) {
+    return [`Would trigger ${summary.sent}, failed ${thisRun.failed}`]
+  }
+
+  return [
+    `Triggered ${summary.sent}, completed ${thisRun.completed}, failed ${thisRun.failed}, still running ${thisRun.inProgress}`,
+    `Retried ${summary.retried}, rate limited (429) ${summary.rateLimited}, paused ${formatDuration(summary.pausedMs)}, elapsed ${formatDuration(summary.elapsedMs)}`,
+  ]
+}
+
+/** What was checked before anything is sent, so a dry run and a real run open with the same facts. */
+export function checkLines(target: Pick<WebhookTarget, 'id' | 'name' | 'secret' | 'security'>, total: number): string[] {
+  const {security} = target
+  const signing =
+    security.type === 'hmac'
+      ? `HMAC ${security.algorithm} in "${security.header}", secret ${target.secret === undefined ? 'missing' : 'available'}`
+      : 'not required'
+
+  return [`Webhook "${target.name}" (${target.id}) exists on this hub and has a URL`, `Signing: ${signing}`, `Found ${total} payload(s)`]
+}
+
 export type TriggerReporter = {
   onConcurrencyLimit: (status: {active: number; limit: number}) => void
   onFailure: (failure: TriggerFailure) => void
   onHourlyLimit: (waitMs: number) => void
+  onMatched: (ref: string, runId: string) => void
   onProgress: (summary: TriggerSummary) => void
   onRateLimited: (waitMs: number) => void
+  onSent: (ref: string) => void
   onWaitingForRuns: (status: {active: number}) => void
   stop: () => void
 }
 
-/** Progress and failures go to stderr via the spinner so stdout stays clean for the summary. */
-export function createTriggerReporter(
-  total: number,
-  initial?: Pick<TriggerSummary, 'failed' | 'succeeded'>,
-): TriggerReporter {
+export type TriggerReporterOptions = {
+  dryRun: boolean
+  /** The counts of an earlier session of the run, which progress carries on from. */
+  initial?: Pick<TriggerSummary, 'failed' | 'succeeded'>
+  /** Where failures and notable events are also written; it also adds the dry run prefix to what it writes. */
+  log: ImportReporter
+  total: number
+}
+
+/**
+ * Progress and failures go to stderr via the spinner so stdout stays clean for the summary. Everything that
+ * happens to a payload, and every pause, is also written to the log file when there is one. The log never
+ * includes payloads, headers or secrets.
+ */
+export function createTriggerReporter({dryRun, initial, log, total}: TriggerReporterOptions): TriggerReporter {
   const statusText = (summary: Pick<TriggerSummary, 'failed' | 'succeeded'>): string =>
-    `Triggering webhook: ${summary.succeeded + summary.failed}/${total} (${summary.succeeded} succeeded, ${summary.failed} failed)`
+    `${dryRun ? 'Previewing webhook trigger' : 'Triggering webhook'}: ${summary.succeeded + summary.failed}/${total} (${summary.succeeded} ${dryRun ? 'would be sent' : 'succeeded'}, ${summary.failed} failed)`
 
   const spinner = new Spinner(statusText(initial ?? {failed: 0, succeeded: 0})).start()
+  log.attachSpinner(spinner)
 
   return {
     onConcurrencyLimit({active, limit}) {
@@ -82,26 +122,35 @@ export function createTriggerReporter(
     },
     onFailure(failure) {
       const reason = failure.status === undefined ? failure.message : `HTTP ${failure.status}: ${failure.message}`
-      spinner.persist(`✗ ${failure.ref}: ${reason}`)
+      log.outcome({failed: true, lines: [log.format(`✗ ${failure.ref}: ${reason}`)], spinner})
     },
     onHourlyLimit(waitMs) {
       const resumesAt = new Date(Date.now() + waitMs).toLocaleTimeString()
+      log.toLog([`Hourly limit for this webhook reached, resuming at ${resumesAt} (in ${formatDuration(waitMs)})`])
       spinner.countdown(
         waitMs,
         (secondsLeft) =>
           `Hourly limit for this webhook reached, resuming at ${resumesAt} (in ${formatDuration(secondsLeft * 1000)})...`,
       )
     },
+    onMatched(ref, runId) {
+      log.toLog([`Matched ${ref} to run ${runId}`])
+    },
     onProgress(summary) {
       spinner.update(statusText(summary))
     },
     onRateLimited(waitMs) {
+      log.toLog([`Rate limited by the webhook (HTTP 429), waiting ${formatDuration(waitMs)} before trying again`])
       spinner.countdown(waitMs, (secondsLeft) => `Rate limited by the webhook, resuming in ${secondsLeft}s...`)
+    },
+    onSent(ref) {
+      log.toLog([dryRun ? `Would trigger ${ref}` : `Triggered ${ref}`])
     },
     onWaitingForRuns({active}) {
       spinner.update(`Waiting for ${active} flow run(s) to finish...`)
     },
     stop() {
+      log.attachSpinner()
       spinner.stop()
     },
   }

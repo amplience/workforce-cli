@@ -62,6 +62,8 @@ export type TriggerOptions = {
     /** Keep polling after the last webhook is sent until every run it started has finished. */
     waitForRuns?: boolean
   }
+  /** Does everything except send the webhook: the hourly limit, the request and the wait for runs are skipped. */
+  dryRun?: boolean
   fetch?: typeof fetch
   /** Overrides the hourly limiter, which is otherwise created from the webhook's `limitPerHour`. */
   limiter?: Pick<RateLimiter, 'throttle'>
@@ -71,8 +73,12 @@ export type TriggerOptions = {
   onFailure?: (failure: TriggerFailure) => void
   /** Called with the wait before sending pauses because the webhook's hourly allowance is used up. */
   onHourlyLimit?: (waitMs: number) => void
+  /** Called when a sent webhook is first matched to the flow run it started. */
+  onMatched?: (ref: string, runId: string) => void
   onProgress?: (summary: TriggerSummary) => void
   onRateLimited?: (waitMs: number) => void
+  /** Called once the hub has accepted a payload, or, in a dry run, for each payload that would be sent. */
+  onSent?: (ref: string) => void
   onWaitingForRuns?: (status: {active: number}) => void
   random?: () => number
   rateLimitBaseMs?: number
@@ -219,6 +225,10 @@ export async function triggerPayloads(
     for (const {ref, runId, status} of updates) {
       const patch = {runId, runStatus: status}
 
+      if (state?.getState(ref)?.runId === undefined) {
+        options.onMatched?.(ref, runId)
+      }
+
       if (status === 'COMPLETE') {
         // eslint-disable-next-line no-await-in-loop
         await state?.complete(ref, patch)
@@ -265,7 +275,7 @@ export async function triggerPayloads(
     countAsPaused: boolean,
   ): Promise<void> => {
     const {concurrency} = options
-    if (concurrency === undefined) {
+    if (concurrency === undefined || options.dryRun) {
       return
     }
 
@@ -295,6 +305,10 @@ export async function triggerPayloads(
     body: string,
     headers: Record<string, string>,
   ): Promise<TriggerFailure | undefined> => {
+    if (options.dryRun) {
+      return undefined
+    }
+
     let failedAttempts = 0
 
     for (;;) {
@@ -365,7 +379,12 @@ export async function triggerPayloads(
 
     if (failure === undefined) {
       await state?.update(ref, {sentAt: new Date(now()).toISOString()})
-      tracker?.track(correlationId, ref)
+      // Nothing was sent in a dry run, so there is no run to look for.
+      if (!options.dryRun) {
+        tracker?.track(correlationId, ref)
+      }
+
+      options.onSent?.(ref)
     }
 
     return failure
@@ -446,7 +465,10 @@ export async function triggerPayloads(
     options.onProgress?.(summary())
   }
 
-  if (options.concurrency?.waitForRuns) {
+  if (options.dryRun) {
+    // Nothing was sent, so rather than wait for runs, look once at where the earlier session's items stand.
+    await pollRuns()
+  } else if (options.concurrency?.waitForRuns) {
     await waitUntilActiveBelow(1, (active) => options.onWaitingForRuns?.({active}), false)
   }
 

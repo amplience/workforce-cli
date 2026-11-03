@@ -585,6 +585,31 @@ describe('webhooks service', () => {
         expect(store.getState('line 1')).toMatchObject({runId: 'run-1', runStatus: 'COMPLETE', status: 'completed'})
       })
 
+      it('reports an item once, when its webhook is first matched to a run', async () => {
+        const {options} = arrange([])
+        const store = await createRun(runOptions)
+        const onMatched = vi.fn()
+        const tracker = scriptedTracker(
+          [{ref: 'line 1', runId: 'run-1', status: 'RUNNING'}],
+          [
+            {ref: 'line 1', runId: 'run-1', status: 'COMPLETE'},
+            {ref: 'line 2', runId: 'run-2', status: 'COMPLETE'},
+          ],
+        )
+
+        await triggerPayloads(target, store.source, {
+          ...options,
+          concurrency: concurrencyFor(tracker),
+          onMatched,
+          state: store,
+        })
+
+        expect(onMatched.mock.calls).toEqual([
+          ['line 1', 'run-1'],
+          ['line 2', 'run-2'],
+        ])
+      })
+
       it.each(['FAILED', 'ABORTED', 'EXPIRED'])('moves an item whose run ends %s to failed', async (status) => {
         const {options} = arrange([])
         const store = await createRun(runOptions)
@@ -768,6 +793,98 @@ describe('webhooks service', () => {
 
           expect(summary).toMatchObject({failed: 1, succeeded: 1})
           expect(resumed?.getState('line 2')).toMatchObject({error: {status: 400}, status: 'failed'})
+        })
+      })
+
+      it('reports every accepted payload through onSent', async () => {
+        const {options} = arrange([response(202), response(400, 'bad')])
+        const onSent = vi.fn()
+
+        await triggerPayloads(target, twoPayloads(), {...options, onSent})
+
+        expect(onSent.mock.calls).toEqual([['line 1']])
+      })
+
+      describe('dry run', () => {
+        it('sends nothing, takes no hourly slot and reports each payload that would be sent', async () => {
+          const {fetchMock, options, throttle} = arrange([])
+          const onSent = vi.fn()
+          const store = await createRun(runOptions, {readOnly: true})
+          const tracker = scriptedTracker()
+
+          const summary = await triggerPayloads(target, store.source, {
+            ...options,
+            concurrency: concurrencyFor(tracker),
+            dryRun: true,
+            onSent,
+            state: store,
+          })
+
+          expect(fetchMock).not.toHaveBeenCalled()
+          expect(throttle).not.toHaveBeenCalled()
+          expect(tracker.track).not.toHaveBeenCalled()
+          expect(onSent.mock.calls).toEqual([['line 1'], ['line 2']])
+          expect(summary).toMatchObject({failed: 0, sent: 2, succeeded: 2})
+        })
+
+        it('reports invalid payloads as failures, as a real run does', async () => {
+          const {fetchMock, options} = arrange([])
+          const onFailure = vi.fn()
+          const source = sourceOf([
+            {payload: {}, ref: 'line 1'},
+            {error: 'Invalid JSON', ref: 'line 2'},
+          ])
+
+          const summary = await triggerPayloads(target, source, {...options, dryRun: true, onFailure})
+
+          expect(fetchMock).not.toHaveBeenCalled()
+          expect(onFailure).toHaveBeenCalledWith({message: 'Invalid JSON', ref: 'line 2'})
+          expect(summary).toMatchObject({failed: 1, succeeded: 1})
+        })
+
+        it('leaves nothing on disk changed, and does not send what a previous session sent or finished', async () => {
+          const {fetchMock, options} = arrange([])
+          const first = await createRun(runOptions)
+          await first.source.items().next()
+          await first.begin('line 1', 'id-1')
+          await first.update('line 1', {sentAt: new Date().toISOString()})
+          const manifest = await readFile(path.join(first.dir, 'manifest.json'), 'utf8')
+          const resumed = await findRun(runOptions, {readOnly: true})
+          const tracker = scriptedTracker([{ref: 'line 1', runId: 'run-1', status: 'COMPLETE'}])
+
+          const summary = await triggerPayloads(target, resumed!.source, {
+            ...options,
+            concurrency: concurrencyFor(tracker),
+            dryRun: true,
+            state: resumed,
+          })
+
+          expect(tracker.refresh).toHaveBeenCalled()
+          expect(fetchMock).not.toHaveBeenCalled()
+          expect(summary).toMatchObject({sent: 1})
+          expect(resumed?.getState('line 1')).toMatchObject({runId: 'run-1', status: 'completed'})
+          expect(await readFile(path.join(first.dir, 'manifest.json'), 'utf8')).toBe(manifest)
+          expect(await bucket(first, 'completed.jsonl')).toBe('')
+          expect(await bucket(first, 'in-progress.jsonl')).toBe('{"id":1}\n')
+        })
+
+        it('would send an unsent in-progress item again only when no run is found for it', async () => {
+          const {fetchMock, options} = arrange([])
+          const onSent = vi.fn()
+          await interruptedRun(runOptions)
+          const resumed = await findRun(runOptions, {readOnly: true})
+          const tracker = scriptedTracker([{ref: 'line 1', runId: 'run-1', status: 'RUNNING'}])
+
+          await triggerPayloads(target, resumed!.source, {
+            ...options,
+            concurrency: concurrencyFor(tracker),
+            dryRun: true,
+            onSent,
+            state: resumed,
+          })
+
+          expect(fetchMock).not.toHaveBeenCalled()
+          expect(onSent.mock.calls).toEqual([['line 2']])
         })
       })
     })

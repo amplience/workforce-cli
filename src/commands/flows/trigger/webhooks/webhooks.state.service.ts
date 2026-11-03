@@ -114,6 +114,8 @@ export type RunStore = {
   readPayloads: (refs: string[]) => Promise<Map<string, PayloadItem>>
   /** Items started by the current session, and items started by earlier ones, by how they stand now. */
   sessionCounts: () => {earlier: SessionCounts; thisRun: SessionCounts}
+  /** Where each change to the run's files is described, once it has been made (or, for a dry run, would be). */
+  setLogger: (log: (message: string) => void) => void
   /** The items of the original input that have no state yet. */
   source: PayloadSource
   /** Starts a session, or returns undefined (recording nothing) when there is nothing pending or in progress. */
@@ -131,7 +133,8 @@ type Layout = {
   init: () => Promise<void>
   move: (ref: string, from: Location, to: ItemStatus) => Promise<void>
   readPayloads: (refs: string[]) => Promise<Map<string, PayloadItem>>
-  repair: (states: Map<string, ItemState>) => Promise<void>
+  /** With `readOnly`, only rebuilds what is held in memory and leaves every file on disk as it is. */
+  repair: (states: Map<string, ItemState>, readOnly?: boolean) => Promise<void>
   source: (skip: (ref: string) => boolean) => AsyncGenerator<PayloadItem>
 }
 
@@ -168,15 +171,23 @@ function folderLayout(runDir: string, inputPath: string): Layout {
     async readPayloads(refs) {
       const items = new Map<string, PayloadItem>()
       for (const ref of refs) {
+        // A dry run never runs `repair`, so a file that never reached its folder (a crash between writing the state
+        // and copying the file) must be read from the original rather than reported as unreadable.
         // eslint-disable-next-line no-await-in-loop
-        const text = await readFile(path.join(dirOf('in-progress'), ref), 'utf8').catch(() => {})
+        const text = await readFile(path.join(dirOf('in-progress'), ref), 'utf8')
+          .catch(() => readFile(path.join(inputPath, ref), 'utf8'))
+          .catch(() => {})
         items.set(ref, {ref, ...(text === undefined ? {error: 'Could not read file'} : parsePayload(text))})
       }
 
       return items
     },
 
-    async repair(states) {
+    async repair(states, readOnly) {
+      if (readOnly) {
+        return
+      }
+
       const found = new Set<string>()
 
       for (const location of BUCKETS) {
@@ -281,21 +292,25 @@ function jsonlLayout(runDir: string, inputPath: string): Layout {
       return items
     },
 
-    async repair(states) {
+    async repair(states, readOnly) {
       lines.clear()
       inProgress.clear()
-      const streams: Record<ItemStatus, WriteStream> = {
-        completed: createWriteStream(bucketFiles.completed),
-        failed: createWriteStream(bucketFiles.failed),
-        'in-progress': createWriteStream(bucketFiles['in-progress']),
-      }
+      const streams = readOnly
+        ? undefined
+        : ({
+            completed: createWriteStream(bucketFiles.completed),
+            failed: createWriteStream(bucketFiles.failed),
+            'in-progress': createWriteStream(bucketFiles['in-progress']),
+          } satisfies Record<ItemStatus, WriteStream>)
 
       for await (const {line, text} of readLines(inputPath)) {
         const ref = `line ${line}`
         const status = states.get(ref)?.status
 
         if (status !== undefined) {
-          await writeLine(streams[status], `${text}\n`)
+          if (streams !== undefined) {
+            await writeLine(streams[status], `${text}\n`)
+          }
 
           if (status === 'in-progress') {
             inProgress.add(ref)
@@ -304,7 +319,9 @@ function jsonlLayout(runDir: string, inputPath: string): Layout {
         }
       }
 
-      await Promise.all(Object.values(streams).map((stream) => closeStream(stream)))
+      if (streams !== undefined) {
+        await Promise.all(Object.values(streams).map((stream) => closeStream(stream)))
+      }
     },
 
     async *source(skip) {
@@ -343,19 +360,67 @@ function describeChanges(previous: ItemState | undefined, patch: StatePatch, at:
   return events
 }
 
-type StoreOptions = {layout: Layout; manifest: Manifest; runDir: string; states: Map<string, ItemState>; total: number}
+const ignore: (message: string) => void = () => {}
 
-function createStore({layout, manifest, runDir, states, total}: StoreOptions): RunStore {
+function describeEvent(event: ItemEvent): string {
+  switch (event.type) {
+    case 'moved': {
+      return `status changed from ${event.from} to ${event.to}`
+    }
+
+    case 'run-status': {
+      return `run ${event.runId} is ${event.status}`
+    }
+
+    case 'sent': {
+      return 'webhook sent'
+    }
+  }
+}
+
+type StoreOptions = {
+  layout: Layout
+  manifest: Manifest
+  /** Changes are kept in memory only, so nothing on disk is written or moved. */
+  readOnly: boolean
+  runDir: string
+  states: Map<string, ItemState>
+  total: number
+}
+
+function createStore({layout, manifest, readOnly, runDir, states, total}: StoreOptions): RunStore {
   let activeSession: SessionRecord | undefined
   // Items handled before a session starts (there are none) would belong to the one about to begin.
   let currentSession = manifest.sessions + 1
+  let log = ignore
 
-  const writeManifest = (): Promise<void> =>
-    writeFileAtomic(path.join(runDir, MANIFEST_FILE), JSON.stringify(manifest, null, 2))
+  const report = (what: string, participle: string, detail: string): void => {
+    log(`${what} ${readOnly ? 'would be' : 'was'} ${participle} (${detail})`)
+  }
 
-  const persist = async (state: ItemState): Promise<void> => {
+  const writeManifest = async (reason: string): Promise<void> => {
+    if (!readOnly) {
+      await writeFileAtomic(path.join(runDir, MANIFEST_FILE), JSON.stringify(manifest, null, 2))
+    }
+
+    report(MANIFEST_FILE, 'updated', reason)
+  }
+
+  const move = async (ref: string, from: Location, to: ItemStatus): Promise<void> => {
+    if (!readOnly) {
+      await layout.move(ref, from, to)
+    }
+
+    report(`Payload ${ref}`, 'moved', `from ${from} to ${to}`)
+  }
+
+  const persist = async (state: ItemState, changes: ItemEvent[]): Promise<void> => {
     states.set(state.ref, state)
-    await writeFileAtomic(path.join(runDir, STATE_DIR, stateFileName(state.ref)), JSON.stringify(state, null, 2))
+    if (!readOnly) {
+      await writeFileAtomic(path.join(runDir, STATE_DIR, stateFileName(state.ref)), JSON.stringify(state, null, 2))
+    }
+
+    report(`State file ${STATE_DIR}/${stateFileName(state.ref)}`, 'updated', changes.map((event) => describeEvent(event)).join(', '))
   }
 
   const counts = (): RunCounts => {
@@ -398,30 +463,29 @@ function createStore({layout, manifest, runDir, states, total}: StoreOptions): R
 
     const now = new Date().toISOString()
     const from = previous?.status ?? 'pending'
-    const events: ItemEvent[] = [
-      ...(previous?.events ?? []),
-      ...describeChanges(previous, changes, now),
-      {at: now, from, to, type: 'moved'},
-    ]
-    await persist({
-      beganAt: now,
-      session: currentSession,
-      ...previous,
-      ...changes,
-      events,
-      ref,
-      status: to,
-      updatedAt: now,
-    })
-    await layout.move(ref, from, to)
+    const newEvents: ItemEvent[] = [...describeChanges(previous, changes, now), {at: now, from, to, type: 'moved'}]
+    await persist(
+      {
+        beganAt: now,
+        session: currentSession,
+        ...previous,
+        ...changes,
+        events: [...(previous?.events ?? []), ...newEvents],
+        ref,
+        status: to,
+        updatedAt: now,
+      },
+      newEvents,
+    )
+    await move(ref, from, to)
   }
 
   const update = async (ref: string, patch: StatePatch): Promise<void> => {
     const previous = states.get(ref)
     if (previous !== undefined) {
       const now = new Date().toISOString()
-      const events = [...previous.events, ...describeChanges(previous, patch, now)]
-      await persist({...previous, ...patch, events, updatedAt: now})
+      const newEvents = describeChanges(previous, patch, now)
+      await persist({...previous, ...patch, events: [...previous.events, ...newEvents], updatedAt: now}, newEvents)
     }
   }
 
@@ -429,16 +493,19 @@ function createStore({layout, manifest, runDir, states, total}: StoreOptions): R
     async begin(ref, correlationId) {
       const now = new Date().toISOString()
       const events: ItemEvent[] = [{at: now, from: 'pending', to: 'in-progress', type: 'moved'}]
-      await persist({
-        beganAt: now,
-        correlationId,
+      await persist(
+        {
+          beganAt: now,
+          correlationId,
+          events,
+          ref,
+          session: currentSession,
+          status: 'in-progress',
+          updatedAt: now,
+        },
         events,
-        ref,
-        session: currentSession,
-        status: 'in-progress',
-        updatedAt: now,
-      })
-      await layout.move(ref, 'pending', 'in-progress')
+      )
+      await move(ref, 'pending', 'in-progress')
     },
 
     complete: (ref, patch = {}) => transition(ref, 'completed', patch),
@@ -466,8 +533,9 @@ function createStore({layout, manifest, runDir, states, total}: StoreOptions): R
         manifest.completedAt = now
       }
 
+      const finished = activeSession.session
       activeSession = undefined
-      await writeManifest()
+      await writeManifest(`session ${finished} finished, run ${manifest.status}`)
     },
 
     getState: (ref) => states.get(ref),
@@ -484,6 +552,10 @@ function createStore({layout, manifest, runDir, states, total}: StoreOptions): R
     readPayloads: (refs) => layout.readPayloads(refs),
 
     sessionCounts,
+
+    setLogger(listener) {
+      log = listener
+    },
 
     source: {
       async *items() {
@@ -509,7 +581,7 @@ function createStore({layout, manifest, runDir, states, total}: StoreOptions): R
       currentSession = manifest.sessions
       activeSession = {before, session: currentSession, settings, startedAt: now}
       manifest.history.push(activeSession)
-      await writeManifest()
+      await writeManifest(`session ${currentSession} started`)
       return currentSession
     },
 
@@ -539,21 +611,21 @@ async function loadStates(runDir: string): Promise<Map<string, ItemState>> {
   return states
 }
 
-async function openRun(runDir: string, manifest: Manifest): Promise<RunStore> {
+async function openRun(runDir: string, manifest: Manifest, readOnly: boolean): Promise<RunStore> {
   // The original input is the only copy of the payloads, so it may have changed since the run started.
   const {total} = await openPayloadSource(manifest.inputPath)
   const layout = createLayout(manifest.kind, runDir, manifest.inputPath)
   const states = await loadStates(runDir)
-  await layout.repair(states)
-  return createStore({layout, manifest, runDir, states, total})
+  await layout.repair(states, readOnly)
+  return createStore({layout, manifest, readOnly, runDir, states, total})
 }
 
-/** The previous run of this input and webhook, if there is one. */
-export async function findRun(options: RunOptions): Promise<RunStore | undefined> {
+/** The previous run of this input and webhook, if there is one. With `readOnly`, nothing on disk is ever changed. */
+export async function findRun(options: RunOptions, {readOnly = false} = {}): Promise<RunStore | undefined> {
   const runDir = runDirFor(options)
   const text = await readFile(path.join(runDir, MANIFEST_FILE), 'utf8').catch(() => {})
 
-  return text === undefined ? undefined : openRun(runDir, JSON.parse(text) as Manifest)
+  return text === undefined ? undefined : openRun(runDir, JSON.parse(text) as Manifest, readOnly)
 }
 
 /** Move a run's directory aside so the next run of the same input starts fresh. */
@@ -568,18 +640,21 @@ export async function archiveRun(runDir: string): Promise<string> {
  * archived first so its state files can never be mistaken for this run's. The input is validated before anything
  * is archived, so a bad path never costs the user their previous run.
  */
-export async function createRun(options: CreateRunOptions): Promise<RunStore> {
+export async function createRun(options: CreateRunOptions, {readOnly = false} = {}): Promise<RunStore> {
   const source = await openPayloadSource(options.inputPath)
   const kind: RunKind = (await stat(options.inputPath)).isDirectory() ? 'folder' : 'jsonl'
   const runDir = runDirFor(options)
 
-  if ((await stat(runDir).catch(() => {})) !== undefined) {
-    await archiveRun(runDir)
-  }
-
-  await mkdir(path.join(runDir, STATE_DIR), {recursive: true})
   const layout = createLayout(kind, runDir, options.inputPath)
-  await layout.init()
+
+  if (!readOnly) {
+    if ((await stat(runDir).catch(() => {})) !== undefined) {
+      await archiveRun(runDir)
+    }
+
+    await mkdir(path.join(runDir, STATE_DIR), {recursive: true})
+    await layout.init()
+  }
 
   const now = new Date().toISOString()
   const manifest: Manifest = {
@@ -595,7 +670,9 @@ export async function createRun(options: CreateRunOptions): Promise<RunStore> {
     updatedAt: now,
     webhook: {id: options.webhookId, name: options.webhook},
   }
-  await writeFileAtomic(path.join(runDir, MANIFEST_FILE), JSON.stringify(manifest, null, 2))
+  if (!readOnly) {
+    await writeFileAtomic(path.join(runDir, MANIFEST_FILE), JSON.stringify(manifest, null, 2))
+  }
 
-  return createStore({layout, manifest, runDir, states: new Map(), total: source.total})
+  return createStore({layout, manifest, readOnly, runDir, states: new Map(), total: source.total})
 }
