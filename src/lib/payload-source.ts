@@ -14,7 +14,7 @@ export type PayloadSource = {
 }
 
 /** Unlike `parseImportFile`, a bad record is returned as an error so one bad line never aborts the whole run. */
-function parsePayload(text: string): {error: string} | {payload: Record<string, unknown>} {
+export function parsePayload(text: string): {error: string} | {payload: Record<string, unknown>} {
   let parsed: unknown
   try {
     parsed = JSON.parse(text)
@@ -35,7 +35,7 @@ function lineReader(filePath: string): AsyncIterable<string> {
 }
 
 // Yields the original file line number (blank lines still count) so failures point at the real line.
-async function* readLines(filePath: string): AsyncGenerator<{line: number; text: string}> {
+export async function* readLines(filePath: string): AsyncGenerator<{line: number; text: string}> {
   let line = 0
   for await (const text of lineReader(filePath)) {
     line++

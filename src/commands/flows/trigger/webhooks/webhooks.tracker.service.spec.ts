@@ -196,6 +196,73 @@ describe('webhooks run tracking', () => {
       expect(tracker.activeCount()).toBe(0)
     })
 
+    describe('run updates', () => {
+      it('reports a run when it is matched and each time its status changes', async () => {
+        const {setRuns, tracker} = arrange([makeRun('run-1', 'QUEUED')], {'run-1': [triggerEvent('id-1')]})
+
+        tracker.track('id-1', 'line 1')
+
+        expect(await tracker.refresh()).toEqual([{ref: 'line 1', runId: 'run-1', status: 'QUEUED'}])
+        expect(await tracker.refresh()).toEqual([])
+
+        setRuns([makeRun('run-1', 'RUNNING')])
+        expect(await tracker.refresh()).toEqual([{ref: 'line 1', runId: 'run-1', status: 'RUNNING'}])
+
+        setRuns([makeRun('run-1', 'COMPLETE')])
+        expect(await tracker.refresh()).toEqual([{ref: 'line 1', runId: 'run-1', status: 'COMPLETE'}])
+        expect(await tracker.refresh()).toEqual([])
+      })
+
+      it('reports a run that is already finished when it is matched', async () => {
+        const {tracker} = arrange([makeRun('run-1', 'FAILED')], {'run-1': [triggerEvent('id-1')]})
+
+        tracker.track('id-1', 'line 1')
+
+        expect(await tracker.refresh()).toEqual([{ref: 'line 1', runId: 'run-1', status: 'FAILED'}])
+      })
+    })
+
+    describe('resuming', () => {
+      it('tracks a run that is already known without searching for it', async () => {
+        const {fetchEvents, setRuns, tracker} = arrange([makeRun('run-1', 'RUNNING')])
+
+        tracker.track('id-1', 'line 1', {runId: 'run-1', status: 'RUNNING'})
+        expect(tracker.activeCount()).toBe(1)
+
+        expect(await tracker.refresh()).toEqual([])
+        setRuns([makeRun('run-1', 'COMPLETE')])
+        expect(await tracker.refresh()).toEqual([{ref: 'line 1', runId: 'run-1', status: 'COMPLETE'}])
+        expect(tracker.activeCount()).toBe(0)
+        expect(fetchEvents).not.toHaveBeenCalled()
+      })
+
+      it('finds a run created before this session began when the webhook was sent earlier', async () => {
+        const {tracker} = arrange([makeRun('old', 'RUNNING', START - 30 * 60_000)], {old: [triggerEvent('id-1')]})
+
+        tracker.track('id-1', 'line 1', {since: START - 30 * 60_000})
+
+        expect(await tracker.refresh()).toEqual([{ref: 'line 1', runId: 'old', status: 'RUNNING'}])
+      })
+
+      it('measures the wait for a run from when the webhook was sent', () => {
+        const {tracker} = arrange()
+
+        tracker.track('id-1', 'line 1', {since: START - 5 * 60_000})
+
+        expect(tracker.expireStale(5 * 60_000)).toEqual(['line 1'])
+      })
+
+      it('stops waiting for a correlation id once untracked', () => {
+        const {tracker} = arrange()
+
+        tracker.track('id-1', 'line 1')
+
+        expect(tracker.untrack('id-1')).toBe(true)
+        expect(tracker.untrack('id-1')).toBe(false)
+        expect(tracker.activeCount()).toBe(0)
+      })
+    })
+
     describe('expireStale', () => {
       it('drops a webhook that has waited too long for a run, returning its ref', () => {
         const {advance, tracker} = arrange()

@@ -4,7 +4,8 @@ import type {Profile} from '../../../../lib/credentials.js'
 import type {PayloadSource} from '../../../../lib/payload-source.js'
 import type {RateLimiter} from '../../../../lib/rate-limiter.js'
 import type {WebhookListenerSecurity} from '../../../../types/webhooks.js'
-import type {RunTracker} from './webhooks.tracker.service.js'
+import type {RunStore} from './webhooks.state.service.js'
+import type {RunTracker, RunUpdate} from './webhooks.tracker.service.js'
 
 import {createRateLimiter} from '../../../../lib/rate-limiter.js'
 import {UserInputError} from '../../../../lib/user-input-error.js'
@@ -23,8 +24,10 @@ const RATE_LIMIT_JITTER = 0.2
 const MAX_ERROR_BODY_LENGTH = 500
 const HOUR_MS = 60 * 60_000
 const CONCURRENCY_POLL_MS = 5000
+const FAILED_RUN_STATUSES = new Set(['ABORTED', 'EXPIRED', 'FAILED'])
 
 export type WebhookTarget = {
+  id: string
   limitPerHour: number
   name: string
   secret?: string
@@ -44,6 +47,8 @@ export type TriggerSummary = {
   pausedMs: number
   rateLimited: number
   retried: number
+  /** Webhooks the hub accepted for items this run started; re-sends of items from earlier runs are not counted. */
+  sent: number
   succeeded: number
 }
 
@@ -54,6 +59,8 @@ export type TriggerOptions = {
     matchTimeoutMs: number
     pollIntervalMs?: number
     tracker: RunTracker
+    /** Keep polling after the last webhook is sent until every run it started has finished. */
+    waitForRuns?: boolean
   }
   fetch?: typeof fetch
   /** Overrides the hourly limiter, which is otherwise created from the webhook's `limitPerHour`. */
@@ -66,10 +73,13 @@ export type TriggerOptions = {
   onHourlyLimit?: (waitMs: number) => void
   onProgress?: (summary: TriggerSummary) => void
   onRateLimited?: (waitMs: number) => void
+  onWaitingForRuns?: (status: {active: number}) => void
   random?: () => number
   rateLimitBaseMs?: number
   rateLimitMaxMs?: number
   sleep?: (ms: number) => Promise<void>
+  /** Records every item's progress so an interrupted run can be resumed; its in-progress items are checked first. */
+  state?: RunStore
 }
 
 export async function resolveWebhookTarget(
@@ -113,13 +123,23 @@ export async function resolveWebhookTarget(
     )
   }
 
-  return {limitPerHour, name, secret, security: listener.security, url: listener.url}
+  return {id, limitPerHour, name, secret, security: listener.security, url: listener.url}
 }
 
 const defaultSleep = (ms: number): Promise<void> =>
   new Promise((resolve) => {
     setTimeout(resolve, ms)
   })
+
+/** A resumed run starts from the totals of the earlier sessions, so progress counts the whole run. */
+function startingCounts(state: RunStore | undefined): {failed: number; succeeded: number} {
+  if (state === undefined) {
+    return {failed: 0, succeeded: 0}
+  }
+
+  const {completed, failed, inProgress} = state.counts()
+  return {failed, succeeded: completed + inProgress}
+}
 
 async function readErrorBody(response: Response): Promise<string> {
   const text = await response.text().catch(() => '')
@@ -154,7 +174,9 @@ export async function triggerPayloads(
     options.limiter ?? createRateLimiter({maxRequests: target.limitPerHour, now, sleep, windowMs: HOUR_MS})
 
   const startedAt = now()
-  const counts = {failed: 0, pausedMs: 0, rateLimited: 0, retried: 0, succeeded: 0}
+  const {state} = options
+  const tracker = options.concurrency?.tracker
+  const counts = {...startingCounts(state), pausedMs: 0, rateLimited: 0, retried: 0, sent: 0}
   const summary = (): TriggerSummary => ({...counts, elapsedMs: now() - startedAt})
 
   // Consecutive 429s drive the backoff; any accepted request resets it.
@@ -178,40 +200,94 @@ export async function triggerPayloads(
     await sleep(waitMs)
   }
 
-  /**
-   * Concurrency limit: runs started by this command that haven't finished must stay below `limit`, so sending
-   * holds until one finishes. A webhook the hub accepts but that never produces a run is given up on after
-   * `matchTimeoutMs`, otherwise it would hold its slot forever.
-   */
-  const waitForFreeSlot = async (): Promise<void> => {
+  /** `alreadyCounted` is for an item the hub accepted, which was counted as succeeded and is moved across. */
+  const recordFailure = async (
+    failure: TriggerFailure,
+    alreadyCounted = false,
+    patch: {runId?: string; runStatus?: string} = {},
+  ): Promise<void> => {
+    if (alreadyCounted) {
+      counts.succeeded--
+    }
+
+    counts.failed++
+    await state?.fail(failure.ref, {message: failure.message, status: failure.status}, patch)
+    options.onFailure?.(failure)
+  }
+
+  const applyRunUpdates = async (updates: RunUpdate[]): Promise<void> => {
+    for (const {ref, runId, status} of updates) {
+      const patch = {runId, runStatus: status}
+
+      if (status === 'COMPLETE') {
+        // eslint-disable-next-line no-await-in-loop
+        await state?.complete(ref, patch)
+      } else if (FAILED_RUN_STATUSES.has(status)) {
+        // eslint-disable-next-line no-await-in-loop
+        await recordFailure({message: `Run ${runId} ended with status ${status}`, ref}, true, patch)
+      } else {
+        // eslint-disable-next-line no-await-in-loop
+        await state?.update(ref, patch)
+      }
+    }
+  }
+
+  const pollRuns = async (): Promise<void> => {
     const {concurrency} = options
     if (concurrency === undefined) {
       return
     }
 
-    const {limit, matchTimeoutMs, tracker} = concurrency
+    await applyRunUpdates(await concurrency.tracker.refresh())
+
+    for (const ref of concurrency.tracker.expireStale(concurrency.matchTimeoutMs)) {
+      // eslint-disable-next-line no-await-in-loop
+      await recordFailure(
+        {
+          message: `No run was found for this webhook within ${Math.round(concurrency.matchTimeoutMs / 60_000)} minute(s)`,
+          ref,
+        },
+        true,
+      )
+    }
+
+    options.onProgress?.(summary())
+  }
+
+  /**
+   * Concurrency limit: runs started by this command that haven't finished must stay below `limit`, so sending
+   * holds until one finishes. A webhook the hub accepts but that never produces a run is given up on after
+   * `matchTimeoutMs`, otherwise it would hold its slot forever.
+   */
+  const waitUntilActiveBelow = async (
+    threshold: number,
+    onWait: (active: number) => void,
+    countAsPaused: boolean,
+  ): Promise<void> => {
+    const {concurrency} = options
+    if (concurrency === undefined) {
+      return
+    }
+
     const pollIntervalMs = concurrency.pollIntervalMs ?? CONCURRENCY_POLL_MS
     const waitStartedAt = now()
 
-    while (tracker.activeCount() >= limit) {
-      options.onConcurrencyLimit?.({active: tracker.activeCount(), limit})
+    while (concurrency.tracker.activeCount() >= threshold) {
+      onWait(concurrency.tracker.activeCount())
       // eslint-disable-next-line no-await-in-loop
       await sleep(pollIntervalMs)
       // eslint-disable-next-line no-await-in-loop
-      await tracker.refresh()
-
-      for (const ref of tracker.expireStale(matchTimeoutMs)) {
-        // It was counted as succeeded when the hub accepted it, so move it across rather than counting it twice.
-        counts.succeeded--
-        counts.failed++
-        options.onFailure?.({
-          message: `No run was found for this webhook within ${Math.round(matchTimeoutMs / 60_000)} minute(s)`,
-          ref,
-        })
-      }
+      await pollRuns()
     }
 
-    counts.pausedMs += now() - waitStartedAt
+    if (countAsPaused) {
+      counts.pausedMs += now() - waitStartedAt
+    }
+  }
+
+  const waitForFreeSlot = async (): Promise<void> => {
+    const limit = options.concurrency?.limit ?? 0
+    await waitUntilActiveBelow(limit, (active) => options.onConcurrencyLimit?.({active, limit}), true)
   }
 
   const send = async (
@@ -270,39 +346,108 @@ export async function triggerPayloads(
     }
   }
 
-  for await (const item of source.items()) {
-    let failure: TriggerFailure | undefined
+  /** Sends with the given correlation id, and starts tracking the run it should create once the hub accepts it. */
+  const deliver = async (
+    ref: string,
+    payload: Record<string, unknown>,
+    correlationId: string,
+  ): Promise<TriggerFailure | undefined> => {
+    // Signed after injecting the correlation id so the signature covers the exact bytes sent.
+    const body = JSON.stringify({...payload, [CORRELATION_ID_FIELD]: correlationId})
+    const headers: Record<string, string> = {'content-type': 'application/json'}
 
-    if ('error' in item) {
-      failure = {message: item.error, ref: item.ref}
-    } else {
-      await waitForFreeSlot()
+    if (target.security.type === 'hmac' && target.secret !== undefined) {
+      const {header, value} = signBody(body, target.secret, target.security)
+      headers[header] = value
+    }
 
-      const correlationId = randomUUID()
-      // Signed after injecting the correlation id so the signature covers the exact bytes sent.
-      const body = JSON.stringify({...item.payload, [CORRELATION_ID_FIELD]: correlationId})
-      const headers: Record<string, string> = {'content-type': 'application/json'}
+    const failure = await send(ref, body, headers)
 
-      if (target.security.type === 'hmac' && target.secret !== undefined) {
-        const {header, value} = signBody(body, target.secret, target.security)
-        headers[header] = value
-      }
+    if (failure === undefined) {
+      await state?.update(ref, {sentAt: new Date(now()).toISOString()})
+      tracker?.track(correlationId, ref)
+    }
 
-      failure = await send(item.ref, body, headers)
+    return failure
+  }
 
-      if (failure === undefined) {
-        options.concurrency?.tracker.track(correlationId, item.ref)
+  const resend = async (
+    ref: string,
+    correlationId: string,
+    payloads: Awaited<ReturnType<RunStore['readPayloads']>>,
+  ): Promise<TriggerFailure | undefined> => {
+    const item = payloads.get(ref)
+    if (item === undefined) {
+      return {message: 'Payload not found', ref}
+    }
+
+    return 'error' in item ? {message: item.error, ref} : deliver(ref, item.payload, correlationId)
+  }
+
+  /**
+   * Items left in progress by an earlier session are looked up by their correlation id before anything is sent.
+   * One whose request may never have reached the hub (no `sentAt`) is only sent again when no run turns up, and
+   * with the same correlation id so a later resume can still match it.
+   */
+  const reconcileInProgress = async (): Promise<void> => {
+    if (state === undefined || tracker === undefined) {
+      return
+    }
+
+    const unsent = state.inProgress().filter((item) => item.sentAt === undefined && item.runId === undefined)
+
+    for (const item of state.inProgress()) {
+      tracker.track(item.correlationId, item.ref, {
+        runId: item.runId,
+        since: Date.parse(item.sentAt ?? item.beganAt),
+        status: item.runStatus,
+      })
+    }
+
+    if (unsent.length === 0) {
+      return
+    }
+
+    await applyRunUpdates(await tracker.refresh())
+    const missing = unsent.filter((item) => state.getState(item.ref)?.runId === undefined)
+    const payloads = await state.readPayloads(missing.map((item) => item.ref))
+
+    for (const {correlationId, ref} of missing) {
+      tracker.untrack(correlationId)
+      // eslint-disable-next-line no-await-in-loop
+      const failure = await resend(ref, correlationId, payloads)
+
+      if (failure !== undefined) {
+        // eslint-disable-next-line no-await-in-loop
+        await recordFailure(failure, true)
       }
     }
+  }
+
+  const sendNew = async (item: {payload: Record<string, unknown>; ref: string}): Promise<void> => {
+    await waitForFreeSlot()
+
+    const correlationId = randomUUID()
+    await state?.begin(item.ref, correlationId)
+    const failure = await deliver(item.ref, item.payload, correlationId)
 
     if (failure === undefined) {
       counts.succeeded++
+      counts.sent++
     } else {
-      counts.failed++
-      options.onFailure?.(failure)
+      await recordFailure(failure)
     }
+  }
 
+  await reconcileInProgress()
+
+  for await (const item of source.items()) {
+    await ('error' in item ? recordFailure({message: item.error, ref: item.ref}) : sendNew(item))
     options.onProgress?.(summary())
+  }
+
+  if (options.concurrency?.waitForRuns) {
+    await waitUntilActiveBelow(1, (active) => options.onWaitingForRuns?.({active}), false)
   }
 
   return summary()
