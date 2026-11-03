@@ -1,5 +1,4 @@
 import type {DependencyCollection, EntityResolver, Resolvers} from '../../lib/dependencies/resolve-dependencies.js'
-import type {AIModel} from '../../types/ai-models.js'
 
 import {fetchContentGenerationModels} from '../ai-models/ai-models.service.js'
 import {fetchAllAudiences} from '../audiences/audiences.service.js'
@@ -39,24 +38,11 @@ function lazyIndexResolver<T extends {id: string}>(loader: () => Promise<T[]>): 
 /**
  * Create the per-kind resolvers used to fetch a flow's dependencies from the
  * hub. By-id fetchers are used where the API supports them; the remaining kinds
- * use a lazily-loaded, id-indexed hub list. AI models are exported as their
- * per-hub configuration `{id, label, enabled}`.
+ * use a lazily-loaded, id-indexed hub list.
  */
 export function createResolvers(token: string, hubId: string): Resolvers {
-  let modelIndex: Map<string, AIModel> | undefined
-
-  const aiModelResolver: EntityResolver = async (id) => {
-    if (modelIndex === undefined) {
-      const models = await fetchContentGenerationModels(token, hubId)
-      modelIndex = new Map(models.map((model) => [model.id, model]))
-    }
-
-    const model = modelIndex.get(id)
-    return model === undefined ? undefined : {enabled: model.enabled, id: model.id, label: model.label}
-  }
-
   return {
-    'ai-model': aiModelResolver,
+    'ai-model': lazyIndexResolver(() => fetchContentGenerationModels(token, hubId)),
     audience: lazyIndexResolver(() => fetchAllAudiences(token, hubId)),
     brand: lazyIndexResolver(() => fetchBrands(token, hubId)),
     'custom-template': (id) => fetchCustomTemplate(token, id),
@@ -80,8 +66,7 @@ function indexById<T extends {id: string}>(items: T[]): Map<string, unknown> {
  * export. Unlike `createResolvers` (which fetches specific dependencies by id),
  * this uses each kind's hub-wide list fetcher — so it exports everything on the
  * hub, whether or not any flow references it. Secret placeholders are already
- * applied by the extension-instance and webhook export fetchers, and AI models
- * are exported as their per-hub configuration `{id, label, enabled}`.
+ * applied by the extension-instance and webhook export fetchers.
  * `onProgress` is called with a human message before each kind is fetched.
  */
 export async function fetchEntireHub(
@@ -92,11 +77,7 @@ export async function fetchEntireHub(
   const collection: DependencyCollection = new Map()
 
   onProgress?.('Fetching AI models...')
-  const models = await fetchContentGenerationModels(token, hubId)
-  collection.set(
-    'ai-model',
-    indexById(models.map((model) => ({enabled: model.enabled, id: model.id, label: model.label}))),
-  )
+  collection.set('ai-model', indexById(await fetchContentGenerationModels(token, hubId)))
 
   onProgress?.('Fetching audiences...')
   collection.set('audience', indexById(await fetchAllAudiences(token, hubId)))
@@ -112,8 +93,7 @@ export async function fetchEntireHub(
   collection.set('extension', indexById(extensions))
 
   onProgress?.('Fetching extension releases...')
-  const releases = await fetchAllExtensionReleasesForExport(token, extensions, onProgress)
-  collection.set('extension-release', indexById(releases))
+  collection.set('extension-release', indexById(await fetchAllExtensionReleasesForExport(token, extensions, onProgress)))
 
   onProgress?.('Fetching extension instances...')
   collection.set('extension-instance', indexById(await fetchExtensionInstancesForExport(token, hubId)))

@@ -109,7 +109,7 @@ describe('createResolvers', () => {
     it('returns {id, label, enabled} for the matched model', async () => {
       fetchModelsMock.mockResolvedValue([makeModel({enabled: false, id: 'model-1', label: 'Claude'})])
       const resolve = createResolvers('tok', 'hub-1')['ai-model']
-      expect(await resolve('model-1')).toEqual({enabled: false, id: 'model-1', label: 'Claude'})
+      expect(await resolve('model-1')).toEqual(makeModel({enabled: false, id: 'model-1', label: 'Claude'}))
     })
 
     it('returns undefined when the model id is not found', async () => {

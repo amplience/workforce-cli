@@ -89,19 +89,19 @@ describe('ai-models export', () => {
     expect(error?.message).to.contain('No default profile is set')
   })
 
-  it('exports all model configurations as newline-delimited JSON', async () => {
+  it('exports all models in full as newline-delimited JSON', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockModels([sampleModel, secondModel])
 
     const {stdout} = await captureOutput(async () => AIModelsExport.run([]))
     expect(stdout).toMatchInlineSnapshot(`
-      "{"enabled":true,"id":"model-1","label":"Fast Model"}
-      {"enabled":false,"id":"model-2","label":"Quality Model"}
+      "{"description":"A fast general-purpose model","id":"model-1","inputModalities":{"image":true},"label":"Fast Model","lifecycle":{"retirementDate":null,"stage":"GA"},"outputModalities":{"structuredOutputs":{"supported":true},"text":{"supported":true}},"provider":{"imageFile":null,"label":"Amplience"},"enabled":true}
+      {"description":"A high-quality model","id":"model-2","inputModalities":{"image":false},"label":"Quality Model","lifecycle":{"retirementDate":null,"stage":"GA"},"outputModalities":{"structuredOutputs":{"supported":false},"text":{"supported":true}},"provider":{"imageFile":null,"label":"Amplience"},"enabled":false}
       "
     `)
   })
 
-  it('exports all model configurations as a JSON array with --output json', async () => {
+  it('exports all models in full as a JSON array with --output json', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockModels([sampleModel, secondModel])
 
@@ -109,14 +109,54 @@ describe('ai-models export', () => {
     expect(stdout).toMatchInlineSnapshot(`
       "[
         {
-          "enabled": true,
+          "description": "A fast general-purpose model",
           "id": "model-1",
-          "label": "Fast Model"
+          "inputModalities": {
+            "image": true
+          },
+          "label": "Fast Model",
+          "lifecycle": {
+            "retirementDate": null,
+            "stage": "GA"
+          },
+          "outputModalities": {
+            "structuredOutputs": {
+              "supported": true
+            },
+            "text": {
+              "supported": true
+            }
+          },
+          "provider": {
+            "imageFile": null,
+            "label": "Amplience"
+          },
+          "enabled": true
         },
         {
-          "enabled": false,
+          "description": "A high-quality model",
           "id": "model-2",
-          "label": "Quality Model"
+          "inputModalities": {
+            "image": false
+          },
+          "label": "Quality Model",
+          "lifecycle": {
+            "retirementDate": null,
+            "stage": "GA"
+          },
+          "outputModalities": {
+            "structuredOutputs": {
+              "supported": false
+            },
+            "text": {
+              "supported": true
+            }
+          },
+          "provider": {
+            "imageFile": null,
+            "label": "Amplience"
+          },
+          "enabled": false
         }
       ]
       "
@@ -130,9 +170,6 @@ describe('ai-models export', () => {
     const {error, stdout} = await captureOutput(async () => AIModelsExport.run(['--json']))
 
     expect(error).to.equal(undefined)
-    expect(JSON.parse(stdout)).to.deep.equal([
-      {enabled: true, id: 'model-1', label: 'Fast Model'},
-      {enabled: false, id: 'model-2', label: 'Quality Model'},
-    ])
+    expect(JSON.parse(stdout)).to.deep.equal([sampleModel, secondModel])
   })
 })
