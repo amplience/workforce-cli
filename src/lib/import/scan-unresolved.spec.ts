@@ -3,8 +3,10 @@ import {describe, expect, it} from 'vitest'
 import type {ImporterDefinition} from './importer.js'
 
 import {extractReferences} from '../dependencies/extract-references.js'
+import {buildSecretPlaceholder} from '../secret-placeholder.js'
 import {createAiModelImporter} from './importers/ai-model.js'
 import {noopTransport} from './importers/importer-test-utils.js'
+import {createWebhookImporter, type WebhookImportItem} from './importers/webhook.js'
 import {Stage} from './orchestrate.js'
 import {BLOCKED_DEPENDENCY, NOT_IN_DEPENDENCY_FILES, scanUnresolvedReferences} from './scan-unresolved.js'
 
@@ -22,6 +24,20 @@ function stage(kind: string, items: Item[], overrides: Partial<ImporterDefinitio
 const aiModelStage = (...items: Array<{enabled: boolean; id: string; lifecycle?: {stage: string}}>): Stage => ({
   def: createAiModelImporter(noopTransport(), 'hub-1', () => []) as unknown as Stage['def'],
   items,
+})
+
+const webhookId = (name: string): string => Buffer.from(`WebhookListener:${name}`).toString('base64')
+
+const webhookStage = (...items: WebhookImportItem[]): Stage => ({
+  def: createWebhookImporter(noopTransport(), 'hub-1', () => []) as unknown as Stage['def'],
+  items,
+})
+
+const hmacWebhook = (id: string, secret: string): WebhookImportItem => ({
+  id,
+  label: 'Hook',
+  schema: 'schema-1',
+  security: {algorithm: 'SHA256', encoding: 'HEX', header: 'X-Signature', secret, type: 'hmac'},
 })
 
 describe('scanUnresolvedReferences', () => {
@@ -105,6 +121,39 @@ describe('scanUnresolvedReferences', () => {
     const brand = {a: toneId('gone'), b: toneId('gone'), id: brandId('b'), label: 'Brand'}
 
     expect(scanUnresolvedReferences([stage('brand', [brand])]).get(brand)).toHaveLength(1)
+  })
+
+  describe('webhooks with a missing secret', () => {
+    const placeholder = buildSecretPlaceholder('WEBHOOKS', 'Hook', 'SECRET')
+
+    it('blocks an item referencing a webhook whose secret is still a placeholder, and its dependants', () => {
+      const hook = hmacWebhook(webhookId('hook'), placeholder)
+      const brand = {hook: {id: webhookId('hook')}, id: brandId('b'), label: 'Brand'}
+      const flow = {brand: {id: brandId('b')}, id: 'flow-1', label: 'Flow'}
+
+      const scan = scanUnresolvedReferences([webhookStage(hook), stage('brand', [brand]), stage('flow', [flow])])
+
+      expect(scan.has(hook)).toEqual(false)
+      expect(scan.get(brand)).toEqual([
+        {
+          from: 'Brand',
+          id: webhookId('hook'),
+          kind: 'webhook',
+          reason: 'Missing or placeholder HMAC secret in the import data',
+        },
+      ])
+      expect(scan.get(flow)).toEqual([{from: 'Flow', id: brandId('b'), kind: 'brand', reason: BLOCKED_DEPENDENCY}])
+    })
+
+    it('does not block references to a webhook with a real secret or no security', () => {
+      const hooks = [
+        hmacWebhook(webhookId('real'), 's3cret'),
+        {id: webhookId('open'), label: 'Open', schema: 'schema-1', security: {type: 'none' as const}},
+      ]
+      const brand = {a: {id: webhookId('real')}, b: {id: webhookId('open')}, id: brandId('b'), label: 'Brand'}
+
+      expect(scanUnresolvedReferences([webhookStage(...hooks), stage('brand', [brand])]).size).toEqual(0)
+    })
   })
 
   describe('deprecated AI models', () => {
