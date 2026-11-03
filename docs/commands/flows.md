@@ -83,12 +83,12 @@ Disable a content flow for the hub assigned to the default profile.
 
 ```
 USAGE
-  $ workforce flows disable [--json] [--verbose] [--profile <value>] [-i <value>]
+  $ workforce flows disable [--json] [--verbose] [--profile <value>] [--id <value>]
 
 FLAGS
-  -i, --id=<value>       The id of the content flow to disable
-      --profile=<value>  Profile to use instead of the default profile
-      --verbose          Print the full stack trace when an unexpected error occurs
+  --id=<value>       The id of the content flow to disable
+  --profile=<value>  Profile to use instead of the default profile
+  --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -139,12 +139,12 @@ Enable a content flow for the hub assigned to the default profile.
 
 ```
 USAGE
-  $ workforce flows enable [--json] [--verbose] [--profile <value>] [-i <value>]
+  $ workforce flows enable [--json] [--verbose] [--profile <value>] [--id <value>]
 
 FLAGS
-  -i, --id=<value>       The id of the content flow to enable
-      --profile=<value>  Profile to use instead of the default profile
-      --verbose          Print the full stack trace when an unexpected error occurs
+  --id=<value>       The id of the content flow to enable
+  --profile=<value>  Profile to use instead of the default profile
+  --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
   --json  Format output as json.
