@@ -44,7 +44,7 @@ function jsonResponse(data: unknown) {
   return {json: async () => ({data}), ok: true, status: 200, statusText: 'OK'}
 }
 
-function mockApi(source: Flow | null = sourceFlow) {
+function mockApi(source: Flow | null = sourceFlow, sourceHubId = 'hub-123') {
   const fetchMock = vi.fn(async (_url: string, init: {body: string}) => {
     const {query, variables} = JSON.parse(init.body) as GraphqlBody
 
@@ -52,6 +52,10 @@ function mockApi(source: Flow | null = sourceFlow) {
       return jsonResponse({
         createContentFlow: {description: variables.description, id: 'flow-2', label: variables.label},
       })
+    }
+
+    if (query.includes('GetContentFlowHub')) {
+      return jsonResponse({node: {cmsHub: {id: sourceHubId}}})
     }
 
     return jsonResponse({node: source})
@@ -182,6 +186,17 @@ describe('flows duplicate', () => {
     )
 
     expect(error?.message).to.contain('No flow found with id "missing"')
+    expect(createVariables(fetchMock)).to.equal(undefined)
+  })
+
+  it('errors when the source flow belongs to another hub', async () => {
+    const fetchMock = mockApi(sourceFlow, 'other-hub')
+
+    const {error} = await captureOutput(async () =>
+      FlowsDuplicate.run(['--id', 'flow-1', '--label', 'New label', '--force']),
+    )
+
+    expect(error?.message).to.contain('does not belong to the hub of the selected profile')
     expect(createVariables(fetchMock)).to.equal(undefined)
   })
 

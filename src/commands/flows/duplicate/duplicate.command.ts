@@ -5,7 +5,7 @@ import type {Flow} from '../../../types/flows.js'
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
 import {input} from '../../../lib/prompts.js'
 import {renderCreatedFlow} from '../create/create.presenter.js'
-import {createContentFlow, CreatedFlow, fetchContentFlow} from '../flows.service.js'
+import {createContentFlow, CreatedFlow, fetchContentFlow, fetchContentFlowHubId} from '../flows.service.js'
 
 export default class FlowsDuplicate extends BaseCommandWithProfile<typeof FlowsDuplicate> {
   static description = 'Duplicate a content flow within the hub assigned to the default profile'
@@ -35,6 +35,14 @@ export default class FlowsDuplicate extends BaseCommandWithProfile<typeof FlowsD
 
     if (source === undefined) {
       return this.error(`No flow found with id "${id}". Run "workforce flows list" to see available flow IDs.`)
+    }
+
+    const sourceHubId = await fetchContentFlowHubId(this.profile.token, id)
+
+    if (sourceHubId !== this.profile.hubId) {
+      return this.error(
+        `Flow "${id}" does not belong to the hub of the selected profile. To copy a flow between hubs, use "workforce flows export --flow-id <value> --with-dependencies" and "workforce flows import --with-dependencies" so hub-specific dependency IDs are remapped.`,
+      )
     }
 
     const {value: label} = await this.resolveFlagValue('label', {
