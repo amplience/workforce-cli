@@ -1,7 +1,9 @@
 import type {EntityRef} from '../dependencies/entity-kinds.js'
+import type {AiModelImportItem} from './importers/ai-model.js'
 import type {Stage, UnresolvedReference} from './orchestrate.js'
 
 import {collectReferences} from '../dependencies/extract-references.js'
+import {DEPRECATED_MODEL_REASON, isDeprecatedAiModel} from './importers/ai-model.js'
 
 /** An entity to scan: a stage item, or a main entity (e.g. a flow) that is imported after the stages. */
 export type ScanEntity = {
@@ -30,6 +32,11 @@ export function scanUnresolvedReferences(stages: Stage[], mainEntities: ScanEnti
   const stageEntities = stages.flatMap((stage) => stageScanEntities(stage))
   const idsInDirectory = new Set(stageEntities.flatMap((entity) => (entity.id === undefined ? [] : [entity.id])))
   const entities = [...stageEntities, ...mainEntities]
+  const deprecatedModelIds = new Set(
+    stageEntities.flatMap(({item, kind}) =>
+      kind === 'ai-model' && isDeprecatedAiModel(item as AiModelImportItem) ? [(item as AiModelImportItem).id] : [],
+    ),
+  )
 
   const blockedIds = new Set<string>()
   let result: UnresolvedScan = new Map()
@@ -42,9 +49,12 @@ export function scanUnresolvedReferences(stages: Stage[], mainEntities: ScanEnti
 
     for (const entity of entities) {
       const unresolved = entity.references.flatMap((ref): UnresolvedReference[] => {
-        // AI-model ids are global and stable across hubs, so they are never remapped or unresolved.
+        // AI-model ids are global and never remapped, so only a deprecated model is unresolved.
+        // A model has no sourceId, so its own id is read as a reference and must be ignored.
         if (ref.kind === 'ai-model') {
-          return []
+          return entity.kind !== 'ai-model' && deprecatedModelIds.has(ref.id)
+            ? [{...ref, from: entity.label, reason: DEPRECATED_MODEL_REASON}]
+            : []
         }
 
         if (!idsInDirectory.has(ref.id)) {

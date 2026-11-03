@@ -4,7 +4,7 @@ import type {AIModel} from '../../../types/ai-models.js'
 
 import {emptyCounts} from '../counts.js'
 import {buildExistingIndex, importItem} from '../engine.js'
-import {createAiModelImporter} from './ai-model.js'
+import {createAiModelImporter, toAiModelItem} from './ai-model.js'
 import {ctx, noopTransport} from './importer-test-utils.js'
 
 const aiModel = (id: string, enabled: boolean): AIModel => ({enabled, id}) as AIModel
@@ -71,5 +71,15 @@ describe('ai-model importer', () => {
     expect(outcome.action).toEqual('skipped')
     expect(outcome.reason).toContain('deprecated')
     expect(update).not.toHaveBeenCalled()
+  })
+
+  it('keeps the lifecycle stage of an exported model, ignoring other properties', () => {
+    const item = toAiModelItem({description: 'x', enabled: true, id: 'm1', lifecycle: {stage: 'RETIRED'}}, 'file')
+
+    expect(item).toEqual({enabled: true, id: 'm1', label: undefined, lifecycle: {stage: 'RETIRED'}})
+  })
+
+  it('tolerates an item without a lifecycle', () => {
+    expect(toAiModelItem({enabled: true, id: 'm1'}, 'file').lifecycle).toBeUndefined()
   })
 })
