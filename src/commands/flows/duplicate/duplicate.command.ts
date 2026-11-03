@@ -5,7 +5,7 @@ import type {Flow} from '../../../types/flows.js'
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
 import {input} from '../../../lib/prompts.js'
 import {renderCreatedFlow} from '../create/create.presenter.js'
-import {createContentFlow, CreatedFlow, fetchContentFlow, fetchContentFlowHubId} from '../flows.service.js'
+import {createContentFlow, CreatedFlow, fetchContentFlowWithHubId} from '../flows.service.js'
 
 export default class FlowsDuplicate extends BaseCommandWithProfile<typeof FlowsDuplicate> {
   static description = 'Duplicate a content flow within the hub assigned to the default profile'
@@ -31,13 +31,15 @@ export default class FlowsDuplicate extends BaseCommandWithProfile<typeof FlowsD
       required: true,
     })
 
-    const source = await this.withProgress('Fetching flow...', () => fetchContentFlow(this.profile.token, id))
+    const fetchedFlow = await this.withProgress('Fetching flow...', () =>
+      fetchContentFlowWithHubId(this.profile.token, id),
+    )
 
-    if (source === undefined) {
+    if (fetchedFlow === undefined) {
       return this.error(`No flow found with id "${id}". Run "workforce flows list" to see available flow IDs.`)
     }
 
-    const sourceHubId = await fetchContentFlowHubId(this.profile.token, id)
+    const {flow: source, hubId: sourceHubId} = fetchedFlow
 
     if (sourceHubId !== this.profile.hubId) {
       return this.error(

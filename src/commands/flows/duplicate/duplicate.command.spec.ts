@@ -54,11 +54,7 @@ function mockApi(source: Flow | null = sourceFlow, sourceHubId = 'hub-123') {
       })
     }
 
-    if (query.includes('GetContentFlowHub')) {
-      return jsonResponse({node: {cmsHub: {id: sourceHubId}}})
-    }
-
-    return jsonResponse({node: source})
+    return jsonResponse({node: source && {...source, cmsHub: {id: sourceHubId}}})
   })
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
