@@ -24,28 +24,38 @@ function mockApi(
   viewer: ViewerData,
   hubs: HubData[],
   options: {webhookExists?: boolean; webhookHubId?: string} = {},
-): void {
+) {
   const {webhookExists = true, webhookHubId = 'hub-123'} = options
   const fetchMock = vi.fn(async (_url: string, init: {body: string}) => {
     const {query} = JSON.parse(init.body) as {query: string}
 
     const data = query.includes('GetViewer')
       ? {viewer}
-      : query.includes('GetWebhookListener')
+      : query.includes('ListWebhookListeners')
         ? {
-            node: webhookExists
-              ? {
-                  cmsHub: {id: webhookHubId},
-                  createdDate: '2026-01-01T00:00:00.000Z',
-                  id: 'webhook-1',
-                  label: 'Orders',
-                  organization: {id: 'org-1'},
-                  schema: '{}',
-                  security: {__typename: 'WebhookListenerSecurityNone'},
-                  updatedDate: '2026-01-02T00:00:00.000Z',
-                  url: 'https://hooks.example.com/orders',
-                }
-              : null,
+            node: {
+              webhookListeners: {
+                edges:
+                  webhookExists && webhookHubId === 'hub-123'
+                    ? [
+                        {
+                          node: {
+                            cmsHub: {id: webhookHubId},
+                            createdDate: '2026-01-01T00:00:00.000Z',
+                            id: 'webhook-1',
+                            label: 'Orders',
+                            organization: {id: 'org-1'},
+                            schema: '{}',
+                            security: {__typename: 'WebhookListenerSecurityNone'},
+                            updatedDate: '2026-01-02T00:00:00.000Z',
+                            url: 'https://hooks.example.com/orders',
+                          },
+                        },
+                      ]
+                    : [],
+                pageInfo: {endCursor: null, hasNextPage: false, hasPreviousPage: false, startCursor: null},
+              },
+            },
           }
         : {viewer: {organizations: {edges: [{node: {cmsHubs: hubs, id: 'org-1', name: 'Acme Org'}}]}}}
 
@@ -57,6 +67,8 @@ function mockApi(
     }
   })
   vi.stubGlobal('fetch', fetchMock)
+
+  return fetchMock
 }
 
 describe('whoami', () => {
@@ -195,8 +207,35 @@ describe('whoami', () => {
       hub: {id: 'hub-123', name: 'Production Hub', organization: {id: 'org-1', name: 'Acme Org'}},
       profile: 'dev',
       user: {email: 'ada@example.com', id: 'user-1', name: 'Ada Lovelace'},
-      webhooks: [],
     })
+  })
+
+  it('returns an empty webhook list when --all is passed and none are configured', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockApi({email: 'ada@example.com', id: 'user-1', name: 'Ada Lovelace'}, [{id: 'hub-123', name: 'Production Hub'}])
+
+    const {result} = await captureOutput<{webhooks: unknown[]}>(async () => Whoami.run(['--json', '--all']))
+
+    expect(result?.webhooks).toEqual([])
+  })
+
+  it('does not fetch or show webhooks unless --all is passed', async () => {
+    storedProfiles = JSON.stringify({
+      default: 'dev',
+      profiles: {
+        dev: {hubId: 'hub-123', token: 'abc123', webhooks: {orders: {id: 'webhook-1', limitPerHour: 100}}},
+      },
+    })
+    const fetchMock = mockApi({email: 'ada@example.com', id: 'user-1', name: 'Ada Lovelace'}, [
+      {id: 'hub-123', name: 'Production Hub'},
+    ])
+
+    const {result, stdout} = await captureOutput<Record<string, unknown>>(async () => Whoami.run(['--json']))
+
+    expect(result).not.toHaveProperty('webhooks')
+    expect(stdout).not.toContain('orders')
+    const queries = fetchMock.mock.calls.map(([, init]) => (JSON.parse(init.body) as {query: string}).query)
+    expect(queries.some((query) => query.includes('ListWebhookListeners'))).toBe(false)
   })
 
   it('includes configured webhooks without exposing their secrets', async () => {
@@ -221,7 +260,7 @@ describe('whoami', () => {
         security: null | string
         url: null | string
       }>
-    }>(async () => Whoami.run(['--json']))
+    }>(async () => Whoami.run(['--json', '--all']))
 
     expect(result?.webhooks).toEqual([
       {
@@ -252,7 +291,7 @@ describe('whoami', () => {
       webhookExists: false,
     })
 
-    const {result} = await captureOutput<{webhooks: Array<Record<string, unknown>>}>(async () => Whoami.run(['--json']))
+    const {result} = await captureOutput<{webhooks: Array<Record<string, unknown>>}>(async () => Whoami.run(['--json', '--all']))
 
     expect(result?.webhooks).toEqual([
       {
@@ -281,7 +320,7 @@ describe('whoami', () => {
       webhookHubId: 'other-hub',
     })
 
-    const {result} = await captureOutput<{webhooks: Array<Record<string, unknown>>}>(async () => Whoami.run(['--json']))
+    const {result} = await captureOutput<{webhooks: Array<Record<string, unknown>>}>(async () => Whoami.run(['--json', '--all']))
 
     expect(result?.webhooks).toEqual([
       {
@@ -310,8 +349,29 @@ describe('whoami', () => {
       webhookExists: false,
     })
 
-    const {stdout} = await captureOutput(async () => Whoami.run([]))
+    const {stdout} = await captureOutput(async () => Whoami.run(['--all']))
 
     expect(stdout).toContain('WARNING: exists in the profile but not on the hub')
+  })
+
+  it('reports the number of profile webhooks with a hint when --all is not passed', async () => {
+    storedProfiles = JSON.stringify({
+      default: 'dev',
+      profiles: {
+        dev: {
+          hubId: 'hub-123',
+          token: 'abc123',
+          webhooks: {
+            orders: {id: 'webhook-1', limitPerHour: 100},
+            returns: {id: 'webhook-2', limitPerHour: 50},
+          },
+        },
+      },
+    })
+    mockApi({email: 'ada@example.com', id: 'user-1', name: 'Ada Lovelace'}, [{id: 'hub-123', name: 'Production Hub'}])
+
+    const {stdout} = await captureOutput(async () => Whoami.run([]))
+
+    expect(stdout).toContain('2 webhooks are configured in this profile. Use --all to see webhook information.')
   })
 })
