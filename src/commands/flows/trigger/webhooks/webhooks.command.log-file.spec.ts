@@ -50,6 +50,8 @@ describe('flows trigger webhooks', () => {
     it('records the checks, each payload, and the status and response of each failure, but never the payloads', async () => {
       mockFetch(rawWebhook(), (body) => (JSON.parse(body).id === 2 ? 400 : 202))
       const logFile = path.join(f.dir, 'logs', 'trigger.log')
+      // Wide enough that the path is not wrapped across table lines.
+      vi.stubEnv('COLUMNS', '300')
 
       const {stdout} = await run('--log-file', logFile)
 
@@ -76,7 +78,16 @@ describe('flows trigger webhooks', () => {
         '[INFO]  Triggered 1, completed 1, failed 1, still running 0',
         expect.stringMatching(/^\[INFO\] {2}Retried 0, rate limited \(429\) 0, paused 0s, elapsed \d+s$/),
       ])
-      expect(stdout).toContain(`Log: ${logFile}`)
+      expect(stdout).toContain(`│ Log file      │ ${logFile}`)
+    })
+
+    it('does not print a line for each matched run when not on a terminal', async () => {
+      mockFetch(rawWebhook(), () => 202)
+
+      const {stderr} = await run()
+
+      expect(stderr).not.toContain('matched')
+      expect(stderr).not.toContain('Waiting for')
     })
 
     it('does not mention a log when no log f.file is given', async () => {

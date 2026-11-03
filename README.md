@@ -2,7 +2,7 @@
 
 A CLI for [Amplience Workforce](https://amplience.com/developers/docs/workforce/), built with [oclif](https://oclif.io).
 
-`workforce` manages the entities behind Amplience Workforce content generation — profiles, flows, extensions, brands, tones, audiences, custom templates, webhooks and AI models — from the terminal or a CI pipeline. Every entity type supports listing and inspection, create/update/delete, NDJSON-based export/import so you can back up a hub, move content between hubs, or script bulk changes.
+`workforce` manages the entities behind Amplience Workforce content generation — profiles, flows, extensions, brands, tones, audiences, custom templates, webhooks and AI models — from the terminal or a CI pipeline. Every entity type supports listing and inspection, create/update/delete, NDJSON-based export/import so you can back up a hub, move content between hubs, or script bulk changes. Flow runs can also be started in bulk by [sending a file of payloads to a webhook](docs/guides/trigger-flows-in-bulk.md).
 
 - [Amplience Workforce CLI](#amplience-workforce-cli)
   - [Principles of operation](#principles-of-operation)
@@ -62,7 +62,7 @@ For [local installation](docs/development.md#development), [package validation](
 - [`workforce custom-templates`](docs/commands/custom-templates.md) - Manage custom templates (content generation brief templates)
 - [`workforce exports`](docs/commands/exports.md) - Work with data produced by export commands, such as secret placeholders
 - [`workforce extensions`](docs/commands/extensions.md) - Manage extensions that can be used in content flows
-- [`workforce flows`](docs/commands/flows.md) - Inspect content flows and their runs
+- [`workforce flows`](docs/commands/flows.md) - Manage content flows, inspect their runs and start runs through webhooks
 - [`workforce help`](docs/commands/help.md) - Display help for workforce.
 - [`workforce hubs`](docs/commands/hubs.md) - Export and manage entire hubs
 - [`workforce plugins`](docs/commands/plugins.md) - List installed plugins.
@@ -80,6 +80,7 @@ Step-by-step walkthroughs for common tasks:
 
 - [Back up a hub to source control](docs/guides/backup-to-source-control.md)
 - [Migrate content to another hub](docs/guides/migrate-to-another-hub.md)
+- [Trigger flow runs in bulk from a file of payloads](docs/guides/trigger-flows-in-bulk.md)
 
 ## Development
 

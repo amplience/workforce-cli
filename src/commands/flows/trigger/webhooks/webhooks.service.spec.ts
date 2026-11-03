@@ -457,18 +457,29 @@ describe('webhooks service', () => {
       it('holds the next webhook until a run finishes once the limit is reached', async () => {
         const {fetchMock, options, sleeps} = arrange([])
         const {tracker} = arrangeTracker()
-        const limitStatuses: unknown[] = []
 
         await triggerPayloads(target, twoPayloads(), {
           ...options,
           concurrency: {limit: 1, matchTimeoutMs: 600_000, tracker},
-          onConcurrencyLimit: (status) => limitStatuses.push(status),
         })
 
         expect(fetchMock).toHaveBeenCalledTimes(2)
         expect(tracker.refresh).toHaveBeenCalledTimes(1)
         expect(sleeps).toEqual([5000])
-        expect(limitStatuses).toEqual([{active: 1, limit: 1}])
+      })
+
+      it('reports the wait before each poll for runs, then that polling has stopped', async () => {
+        const {options} = arrange([])
+        const {tracker} = arrangeTracker()
+        const onPollScheduled = vi.fn()
+
+        await triggerPayloads(target, twoPayloads(), {
+          ...options,
+          concurrency: {limit: 1, matchTimeoutMs: 600_000, tracker},
+          onPollScheduled,
+        })
+
+        expect(onPollScheduled.mock.calls).toEqual([[], [5000], []])
       })
 
       it('does not wait while below the limit', async () => {
@@ -572,17 +583,13 @@ describe('webhooks service', () => {
             {ref: 'line 2', runId: 'run-2', status: 'COMPLETE'},
           ],
         )
-        const waiting: number[] = []
-
         const summary = await triggerPayloads(target, store.source, {
           ...options,
           concurrency: concurrencyFor(tracker),
-          onWaitingForRuns: ({active}) => waiting.push(active),
           state: store,
         })
 
         expect(summary).toMatchObject({failed: 0, succeeded: 2})
-        expect(waiting).toEqual([2, 2])
         expect(store.counts()).toEqual({completed: 2, failed: 0, inProgress: 0, pending: 0})
         expect(await bucket(store, 'completed.jsonl')).toBe('{"id":1}\n{"id":2}\n')
         expect(store.getState('line 1')).toMatchObject({runId: 'run-1', runStatus: 'COMPLETE', status: 'completed'})
@@ -608,8 +615,34 @@ describe('webhooks service', () => {
         })
 
         expect(onMatched.mock.calls).toEqual([
-          ['line 1', 'run-1'],
-          ['line 2', 'run-2'],
+          ['line 1', 'run-1', 'RUNNING'],
+          ['line 2', 'run-2', 'COMPLETE'],
+        ])
+      })
+
+      it('reports every update of a run, and whether the run has finished', async () => {
+        const {options} = arrange([])
+        const store = await createRun(runOptions)
+        const onRunStatus = vi.fn()
+        const tracker = scriptedTracker(
+          [{ref: 'line 1', runId: 'run-1', status: 'RUNNING'}],
+          [
+            {ref: 'line 1', runId: 'run-1', status: 'COMPLETE'},
+            {ref: 'line 2', runId: 'run-2', status: 'FAILED'},
+          ],
+        )
+
+        await triggerPayloads(target, store.source, {
+          ...options,
+          concurrency: concurrencyFor(tracker),
+          onRunStatus,
+          state: store,
+        })
+
+        expect(onRunStatus.mock.calls.map(([update]) => update)).toEqual([
+          {finished: false, runId: 'run-1', status: 'RUNNING'},
+          {finished: true, runId: 'run-1', status: 'COMPLETE'},
+          {finished: true, runId: 'run-2', status: 'FAILED'},
         ])
       })
 

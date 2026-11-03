@@ -12,6 +12,7 @@ import {createRateLimiter} from '../../../../lib/rate-limiter.js'
 import {UserInputError} from '../../../../lib/user-input-error.js'
 import {signBody} from '../../../../lib/webhook-signature.js'
 import {fetchWebhookListener} from '../../../webhooks/get/get.service.js'
+import {TERMINAL_RUN_STATUSES} from './webhooks.run-status.service.js'
 
 /** Field injected into every payload so the resulting flow run can be matched back to its source record. */
 export const CORRELATION_ID_FIELD = 'amp:flow-cli:id'
@@ -74,19 +75,21 @@ export type TriggerOptions = {
   limiter?: Pick<RateLimiter, 'throttle'>
   maxRetries?: number
   now?: () => number
-  onConcurrencyLimit?: (status: {active: number; limit: number}) => void
   onFailure?: (failure: TriggerFailure) => void
   /** Called with the wait before sending pauses because the webhook's hourly allowance is used up. */
   onHourlyLimit?: (waitMs: number) => void
-  /** Called when a sent webhook is first matched to the flow run it started. */
-  onMatched?: (ref: string, runId: string) => void
+  /** Called when a sent webhook is first matched to the flow run it started, with the run's status at that point. */
+  onMatched?: (ref: string, runId: string, status: string) => void
   /** Called when the output of completed runs could not be read. The runs still complete. */
   onOutputError?: (message: string) => void
+  /** Called with the wait before the next poll for runs starts, and with no wait once polling stops. */
+  onPollScheduled?: (delayMs?: number) => void
   onProgress?: (summary: TriggerSummary) => void
   onRateLimited?: (waitMs: number) => void
+  /** Called for every update of a run this command is tracking, after `onMatched` when it is the first. */
+  onRunStatus?: (update: {finished: boolean; runId: string; status: string}) => void
   /** Called once the hub has accepted a payload, or, in a dry run, for each payload that would be sent. */
   onSent?: (ref: string) => void
-  onWaitingForRuns?: (status: {active: number}) => void
   /** Collects the output of each run that completes, before its item is marked completed. Not used in a dry run. */
   outputs?: RunOutputs
   random?: () => number
@@ -261,8 +264,10 @@ export async function triggerPayloads(
       const patch = {runId, runStatus: status}
 
       if (state?.getState(ref)?.runId === undefined) {
-        options.onMatched?.(ref, runId)
+        options.onMatched?.(ref, runId, status)
       }
+
+      options.onRunStatus?.({finished: TERMINAL_RUN_STATUSES.has(status), runId, status})
 
       if (status === 'COMPLETE') {
         // eslint-disable-next-line no-await-in-loop
@@ -304,11 +309,7 @@ export async function triggerPayloads(
    * holds until one finishes. A webhook the hub accepts but that never produces a run is given up on after
    * `matchTimeoutMs`, otherwise it would hold its slot forever.
    */
-  const waitUntilActiveBelow = async (
-    threshold: number,
-    onWait: (active: number) => void,
-    countAsPaused: boolean,
-  ): Promise<void> => {
+  const waitUntilActiveBelow = async (threshold: number, countAsPaused: boolean): Promise<void> => {
     const {concurrency} = options
     if (concurrency === undefined || options.dryRun) {
       return
@@ -318,12 +319,14 @@ export async function triggerPayloads(
     const waitStartedAt = now()
 
     while (concurrency.tracker.activeCount() >= threshold) {
-      onWait(concurrency.tracker.activeCount())
+      options.onPollScheduled?.(pollIntervalMs)
       // eslint-disable-next-line no-await-in-loop
       await sleep(pollIntervalMs)
       // eslint-disable-next-line no-await-in-loop
       await pollRuns()
     }
+
+    options.onPollScheduled?.()
 
     if (countAsPaused) {
       counts.pausedMs += now() - waitStartedAt
@@ -331,8 +334,7 @@ export async function triggerPayloads(
   }
 
   const waitForFreeSlot = async (): Promise<void> => {
-    const limit = options.concurrency?.limit ?? 0
-    await waitUntilActiveBelow(limit, (active) => options.onConcurrencyLimit?.({active, limit}), true)
+    await waitUntilActiveBelow(options.concurrency?.limit ?? 0, true)
   }
 
   const send = async (
@@ -504,7 +506,7 @@ export async function triggerPayloads(
     // Nothing was sent, so rather than wait for runs, look once at where the earlier session's items stand.
     await pollRuns()
   } else if (options.concurrency?.waitForRuns) {
-    await waitUntilActiveBelow(1, (active) => options.onWaitingForRuns?.({active}), false)
+    await waitUntilActiveBelow(1, false)
   }
 
   return summary()

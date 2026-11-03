@@ -85,6 +85,7 @@ export function useRunFixture() {
   afterEach(async () => {
     pollSpy.mockRestore()
     vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
     await rm(fixture.dir, {force: true, recursive: true})
   })
 

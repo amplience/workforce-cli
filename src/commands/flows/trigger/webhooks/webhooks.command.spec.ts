@@ -73,6 +73,7 @@ describe('flows trigger webhooks', () => {
   afterEach(async () => {
     pollSpy.mockRestore()
     vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
     await rm(dir, {force: true, recursive: true})
   })
 
@@ -172,6 +173,8 @@ describe('flows trigger webhooks', () => {
   describe('run state', () => {
     it('records the outcome of each payload in the state directory without copying them', async () => {
       mockFetch(rawWebhook(), (body) => (JSON.parse(body).id === 2 ? 400 : 202))
+      // Wide enough that the path is not wrapped across table lines.
+      vi.stubEnv('COLUMNS', '300')
 
       const {stdout} = await run()
 
@@ -180,7 +183,7 @@ describe('flows trigger webhooks', () => {
       expect(await readFile(path.join(runDir, 'failed.jsonl'), 'utf8')).toBe('{"id":2}\n')
       expect(await readFile(path.join(runDir, 'in-progress.jsonl'), 'utf8')).toBe('')
       expect(await readFile(file, 'utf8')).toBe('{"id":1}\n{"id":2}\n')
-      expect(stdout).toContain(`State: ${runDir}`)
+      expect(stdout).toContain(`│ State folder  │ ${runDir}`)
     })
 
     it('keeps state in folders when the payloads are a folder of json files', async () => {

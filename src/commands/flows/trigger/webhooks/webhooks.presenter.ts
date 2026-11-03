@@ -22,15 +22,28 @@ export type RunReport = {
   dryRun?: boolean
   /** Items started by earlier sessions, by how they stand now, including ones that settled during this session. */
   earlier: SessionCounts
+  /** The log file, when one was requested. */
+  logFile?: string
   /** The session number, when this command had work to do. */
   session?: number
+  /** Where the run's state is kept; shown for a real run only, as a dry run keeps its state in memory. */
+  stateDir?: string
   summary: TriggerSummary
   /** Items started by this session. */
   thisRun: SessionCounts
 }
 
 /** What this command started, then separately what earlier commands started. */
-export function renderSummary({collecting, dryRun, earlier, session, summary, thisRun}: RunReport): string {
+export function renderSummary({
+  collecting,
+  dryRun,
+  earlier,
+  logFile,
+  session,
+  stateDir,
+  summary,
+  thisRun,
+}: RunReport): string {
   const unlessDryRun = (row: [string, string]): Array<[string, string]> => (dryRun ? [] : [row])
   const rows: Array<[string, string]> = [
     [dryRun ? 'Would trigger' : 'Triggered', String(summary.sent)],
@@ -44,9 +57,10 @@ export function renderSummary({collecting, dryRun, earlier, session, summary, th
         ] as Array<[string, string]>)
       : []),
     ['Retried', String(summary.retried)],
-    ['Rate limited (429)', String(summary.rateLimited)],
     ['Time paused', formatDuration(summary.pausedMs)],
     ['Elapsed', formatDuration(summary.elapsedMs)],
+    ...(stateDir === undefined || dryRun ? [] : ([['State folder', stateDir]] as Array<[string, string]>)),
+    ...(logFile === undefined ? [] : ([['Log file', logFile]] as Array<[string, string]>)),
   ]
 
   if (session !== undefined && session > 1) {
@@ -98,15 +112,15 @@ export function checkLines(target: Pick<WebhookTarget, 'id' | 'name' | 'secret' 
 }
 
 export type TriggerReporter = {
-  onConcurrencyLimit: (status: {active: number; limit: number}) => void
   onFailure: (failure: TriggerFailure) => void
   onHourlyLimit: (waitMs: number) => void
-  onMatched: (ref: string, runId: string) => void
+  onMatched: (ref: string, runId: string, status: string) => void
   onOutputError: (message: string) => void
+  onPollScheduled: (delayMs?: number) => void
   onProgress: (summary: TriggerSummary) => void
   onRateLimited: (waitMs: number) => void
+  onRunStatus: (update: {finished: boolean; runId: string; status: string}) => void
   onSent: (ref: string) => void
-  onWaitingForRuns: (status: {active: number}) => void
   stop: () => void
 }
 
@@ -126,15 +140,31 @@ export type TriggerReporterOptions = {
  */
 export function createTriggerReporter({dryRun, initial, log, total}: TriggerReporterOptions): TriggerReporter {
   const statusText = (summary: Pick<TriggerSummary, 'failed' | 'succeeded'>): string =>
-    `${dryRun ? 'Previewing webhook trigger' : 'Triggering webhook'}: ${summary.succeeded + summary.failed}/${total} (${summary.succeeded} ${dryRun ? 'would be sent' : 'succeeded'}, ${summary.failed} failed)`
+    `${dryRun ? 'Previewing webhook trigger' : 'Triggering webhooks'}: ${summary.succeeded + summary.failed}/${total} (${summary.succeeded} ${dryRun ? 'would be sent' : 'succeeded'}, ${summary.failed} failed)`
 
   const spinner = new Spinner(statusText(initial ?? {failed: 0, succeeded: 0})).start()
   log.attachSpinner(spinner)
 
+  // Only runs matched by this command are listed, so a status update for any other run is ignored.
+  const activeRuns = new Map<string, string>()
+  let nextPollAt: number | undefined
+  let pollingRuns = false
+
+  const pollRow = (frame: string): string[] => {
+    if (!pollingRuns) {
+      return []
+    }
+
+    const secondsLeft = Math.ceil(((nextPollAt ?? 0) - Date.now()) / 1000)
+    return [`${frame} ${secondsLeft > 0 ? `Checking for runs in ${secondsLeft}s` : 'Checking for runs...'}`]
+  }
+
+  spinner.setDetails((frame) => [
+    ...pollRow(frame),
+    ...[...activeRuns].map(([runId, status]) => `Run ${runId} ${status.toLowerCase()}`),
+  ])
+
   return {
-    onConcurrencyLimit({active, limit}) {
-      spinner.update(`Waiting for a free slot: ${active} of ${limit} runs active...`)
-    },
     onFailure(failure) {
       const reason = failure.status === undefined ? failure.message : `HTTP ${failure.status}: ${failure.message}`
       log.outcome({failed: true, lines: [log.format(`✗ ${failure.ref}: ${reason}`)], spinner})
@@ -148,11 +178,16 @@ export function createTriggerReporter({dryRun, initial, log, total}: TriggerRepo
           `Hourly limit for this webhook reached, resuming at ${resumesAt} (in ${formatDuration(secondsLeft * 1000)})...`,
       )
     },
-    onMatched(ref, runId) {
+    onMatched(ref, runId, status) {
       log.toLog([`Matched ${ref} to run ${runId}`])
+      activeRuns.set(runId, status)
     },
     onOutputError(message) {
       log.outcome({failed: false, lines: [log.format(`Could not read the output of some completed runs: ${message}`)], spinner})
+    },
+    onPollScheduled(delayMs) {
+      pollingRuns = delayMs !== undefined
+      nextPollAt = delayMs === undefined ? undefined : Date.now() + delayMs
     },
     onProgress(summary) {
       spinner.update(statusText(summary))
@@ -161,13 +196,20 @@ export function createTriggerReporter({dryRun, initial, log, total}: TriggerRepo
       log.toLog([`Rate limited by the webhook (HTTP 429), waiting ${formatDuration(waitMs)} before trying again`])
       spinner.countdown(waitMs, (secondsLeft) => `Rate limited by the webhook, resuming in ${secondsLeft}s...`)
     },
+    onRunStatus({finished, runId, status}) {
+      if (finished) {
+        activeRuns.delete(runId)
+      } else if (activeRuns.has(runId)) {
+        activeRuns.set(runId, status)
+      }
+    },
     onSent(ref) {
       log.toLog([dryRun ? `Would trigger ${ref}` : `Triggered ${ref}`])
     },
-    onWaitingForRuns({active}) {
-      spinner.update(`Waiting for ${active} flow run(s) to finish...`)
-    },
     stop() {
+      activeRuns.clear()
+      pollingRuns = false
+      spinner.setDetails([])
       log.attachSpinner()
       spinner.stop()
     },
