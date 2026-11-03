@@ -6,7 +6,7 @@ import {BaseCommand} from '../../base-commands/base-command.js'
 import {ApiError} from '../../lib/api-error.js'
 import {getDefaultProfile, getProfile} from '../../lib/credentials.js'
 import {fetchAllWebhookListeners} from '../webhooks/webhooks.service.js'
-import {renderHub, renderUser, renderWebhooks, type WhoamiResult, type WhoamiWebhook} from './whoami.presenter.js'
+import {renderHub, renderUser, renderWebhooks, renderWebhookSummary, type WhoamiResult, type WhoamiWebhook} from './whoami.presenter.js'
 import {fetchHubsWithOrganizations, fetchViewer} from './whoami.service.js'
 
 export default class Whoami extends BaseCommand<typeof Whoami> {
@@ -57,7 +57,12 @@ export default class Whoami extends BaseCommand<typeof Whoami> {
 
     this.log(renderUser(result))
     this.log(renderHub(result.hub, profile.hubId))
-    if (webhooks !== undefined && webhooks.length > 0) {
+    if (webhooks === undefined) {
+      const configuredCount = Object.keys(profile.webhooks ?? {}).length
+      if (configuredCount > 0) {
+        this.log(renderWebhookSummary(configuredCount))
+      }
+    } else if (webhooks.length > 0) {
       this.log(renderWebhooks(webhooks))
     }
 

@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {renderHub, renderUser, renderWebhooks, type WhoamiResult} from './whoami.presenter.js'
+import {renderHub, renderUser, renderWebhooks, renderWebhookSummary, type WhoamiResult} from './whoami.presenter.js'
 
 const result: WhoamiResult = {
   hub: {
@@ -14,6 +14,13 @@ const result: WhoamiResult = {
 }
 
 describe('whoami presenter', () => {
+  describe('renderWebhookSummary', () => {
+    it('reports the number of webhooks with a hint to use --all', () => {
+      expect(renderWebhookSummary(3)).toContain('3 webhooks are configured in this profile. Use --all')
+      expect(renderWebhookSummary(1)).toContain('1 webhook is configured')
+    })
+  })
+
   describe('renderUser', () => {
     it('renders a key-value table of the user and profile', () => {
       expect(renderUser(result)).toMatchInlineSnapshot(`

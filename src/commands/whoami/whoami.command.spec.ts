@@ -353,4 +353,25 @@ describe('whoami', () => {
 
     expect(stdout).toContain('WARNING: exists in the profile but not on the hub')
   })
+
+  it('reports the number of profile webhooks with a hint when --all is not passed', async () => {
+    storedProfiles = JSON.stringify({
+      default: 'dev',
+      profiles: {
+        dev: {
+          hubId: 'hub-123',
+          token: 'abc123',
+          webhooks: {
+            orders: {id: 'webhook-1', limitPerHour: 100},
+            returns: {id: 'webhook-2', limitPerHour: 50},
+          },
+        },
+      },
+    })
+    mockApi({email: 'ada@example.com', id: 'user-1', name: 'Ada Lovelace'}, [{id: 'hub-123', name: 'Production Hub'}])
+
+    const {stdout} = await captureOutput(async () => Whoami.run([]))
+
+    expect(stdout).toContain('2 webhooks are configured in this profile. Use --all to see webhook information.')
+  })
 })
