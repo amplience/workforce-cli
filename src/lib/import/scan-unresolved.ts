@@ -22,7 +22,6 @@ export type UnresolvedScan = Map<unknown, UnresolvedReference[]>
 export const NOT_IN_DEPENDENCY_FILES = 'not found in the dependency files'
 export const BLOCKED_DEPENDENCY = 'it has unresolved dependencies'
 
-/** Why a stage item will be skipped by its importer, when that is known from the item alone. */
 const SKIP_REASONS: Record<string, ((item: unknown) => string | undefined) | undefined> = {
   'ai-model': (item) => (isDeprecatedAiModel(item as AiModelImportItem) ? DEPRECATED_MODEL_REASON : undefined),
   webhook: (item) => (isMissingWebhookSecret(item as WebhookImportItem) ? MISSING_SECRET_REASON : undefined),
@@ -41,7 +40,6 @@ export function scanUnresolvedReferences(stages: Stage[], mainEntities: ScanEnti
   const idsInDirectory = new Set(stageEntities.flatMap((entity) => (entity.id === undefined ? [] : [entity.id])))
   const entities = [...stageEntities, ...mainEntities]
 
-  // Why each id is blocked. An item its importer will skip is blocked from the start, since it never gets a target id.
   const blockedIds = new Map<string, string>()
   for (const {id, item, kind} of stageEntities) {
     const reason = SKIP_REASONS[kind]?.(item)
