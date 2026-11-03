@@ -51,7 +51,6 @@ export default class HubsExport extends BaseCommandWithProfile<typeof HubsExport
 
     const collection = await this.withProgress('Exporting hub...', (update) => fetchEntireHub(token, hubId, update))
 
-    // Matches `flows export`: virtualActions is hub-wide editor metadata, not what the flow uses.
     const flows = collection.get('flow') ?? new Map<string, unknown>()
     for (const [id, flow] of flows) {
       const {flow: definition, ...rest} = flow as Flow
