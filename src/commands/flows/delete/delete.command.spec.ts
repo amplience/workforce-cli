@@ -25,18 +25,30 @@ const writeFileMock = vi.mocked(writeFile)
 const inputMock = vi.mocked(input)
 const confirmMock = vi.mocked(confirm)
 
-function mockDeleteContentFlow(deleted: boolean): void {
-  const fetchMock = vi.fn(async () => ({
-    json: async () => ({
-      data: {
-        deleteContentFlow: deleted,
-      },
-    }),
-    ok: true,
-    status: 200,
-    statusText: 'OK',
-  }))
+type GraphqlBody = {query: string; variables: Record<string, unknown>}
+
+function jsonResponse(body: unknown) {
+  return {json: async () => body, ok: true, status: 200, statusText: 'OK'}
+}
+
+function mockFlowApi(options: {deleted?: boolean; flow?: null | {id: string; status: string}} = {}): void {
+  const {deleted = true, flow = {id: 'flow-1', status: 'DISABLED'}} = options
+  const fetchMock = vi.fn(async (_url: string, init: {body: string}) => {
+    const {query} = JSON.parse(init.body) as GraphqlBody
+    if (query.includes('GetContentFlow')) return jsonResponse({data: {node: flow}})
+    if (query.includes('setContentFlowStatus')) return jsonResponse({data: {setContentFlowStatus: true}})
+    return jsonResponse({data: {deleteContentFlow: deleted}})
+  })
   vi.stubGlobal('fetch', fetchMock)
+}
+
+function sentRequests(): GraphqlBody[] {
+  const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+  return fetchMock.mock.calls.map(([, init]) => JSON.parse((init as {body: string}).body) as GraphqlBody)
+}
+
+function mutationRequests(): GraphqlBody[] {
+  return sentRequests().filter((request) => request.query.trimStart().startsWith('mutation'))
 }
 
 describe('flows delete', () => {
@@ -75,22 +87,20 @@ describe('flows delete', () => {
 
   it('deletes a flow with the id flag', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
-    mockDeleteContentFlow(true)
+    mockFlowApi()
 
     const {stdout} = await captureOutput(async () => FlowsDelete.run(['--id', 'flow-1']))
 
     expect(stdout).toEqual('Deleted flow "flow-1"\n')
     expect(inputMock).not.toHaveBeenCalled()
 
-    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
-    const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
-    const {variables} = JSON.parse(init.body) as {variables: Record<string, unknown>}
-    expect(variables).to.deep.equal({id: 'flow-1'})
+    expect(mutationRequests()).toHaveLength(1)
+    expect(mutationRequests()[0].variables).to.deep.equal({id: 'flow-1'})
   })
 
   it('prompts interactively when the id flag is not provided', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
-    mockDeleteContentFlow(true)
+    mockFlowApi({flow: {id: 'prompted-flow-id', status: 'DISABLED'}})
 
     inputMock.mockResolvedValueOnce('prompted-flow-id')
 
@@ -98,23 +108,22 @@ describe('flows delete', () => {
 
     expect(inputMock).toHaveBeenCalledTimes(1)
 
-    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
-    const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
-    const {variables} = JSON.parse(init.body) as {variables: Record<string, unknown>}
-    expect(variables).to.deep.equal({id: 'prompted-flow-id'})
+    expect(sentRequests()[0].variables).to.deep.equal({id: 'prompted-flow-id'})
+    expect(mutationRequests()[0].variables).to.deep.equal({id: 'prompted-flow-id'})
   })
 
   it('returns the result as JSON', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
-    mockDeleteContentFlow(true)
+    mockFlowApi()
 
-    const {result} = await captureOutput<{deleted: boolean; id: string}>(async () =>
+    const {result} = await captureOutput<{deleted: boolean; disabled: boolean; id: string}>(async () =>
       FlowsDelete.run(['--id', 'flow-1', '--json']),
     )
 
     expect(result).toMatchInlineSnapshot(`
       {
         "deleted": true,
+        "disabled": false,
         "id": "flow-1",
       }
     `)
@@ -122,7 +131,7 @@ describe('flows delete', () => {
 
   it('reports that the flow was not deleted when the mutation returns false', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
-    mockDeleteContentFlow(false)
+    mockFlowApi({deleted: false})
 
     const {stdout} = await captureOutput(async () => FlowsDelete.run(['--id', 'flow-1']))
 
@@ -131,19 +140,19 @@ describe('flows delete', () => {
 
   it('aborts without deleting when the user declines the confirmation', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
-    mockDeleteContentFlow(true)
+    mockFlowApi()
     confirmMock.mockResolvedValue(false)
 
     const {error, stderr} = await captureOutput(async () => FlowsDelete.run(['--id', 'flow-1']))
 
     expect(stderr).to.contain('Aborted')
     expect(error?.oclif?.exit).to.equal(130)
-    expect(globalThis.fetch).not.toHaveBeenCalled()
+    expect(mutationRequests()).toHaveLength(0)
   })
 
   it('skips the confirmation prompt when --force is used', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
-    mockDeleteContentFlow(true)
+    mockFlowApi()
 
     const {stdout} = await captureOutput(async () => FlowsDelete.run(['--id', 'flow-1', '--force']))
 
@@ -158,5 +167,76 @@ describe('flows delete', () => {
 
     expect(inputMock).not.toHaveBeenCalled()
     expect(error?.message).to.contain('The --id flag is required when using --force')
+  })
+
+  it('errors without prompting when the flow does not exist', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockFlowApi({flow: null})
+
+    const {error} = await captureOutput(async () => FlowsDelete.run(['--id', 'flow-1']))
+
+    expect(error?.message).to.contain('Flow "flow-1" not found')
+    expect(confirmMock).not.toHaveBeenCalled()
+    expect(mutationRequests()).toHaveLength(0)
+  })
+
+  it('warns that an enabled flow will be disabled, then disables and deletes it', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockFlowApi({flow: {id: 'flow-1', status: 'ENABLED'}})
+
+    const {stdout} = await captureOutput(async () => FlowsDelete.run(['--id', 'flow-1']))
+
+    expect(confirmMock).toHaveBeenCalledWith(
+      expect.objectContaining({message: 'Flow "flow-1" is enabled. Disable and delete it?'}),
+    )
+    const mutations = mutationRequests()
+    expect(mutations.map((request) => request.variables)).toEqual([
+      {input: {id: 'flow-1', status: 'DISABLED'}},
+      {id: 'flow-1'},
+    ])
+    expect(stdout).toEqual('Deleted flow "flow-1"\n')
+  })
+
+  it.each(['DISABLED', 'QUARANTINED'])('deletes a %s flow without changing its status', async (status) => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockFlowApi({flow: {id: 'flow-1', status}})
+
+    await captureOutput(async () => FlowsDelete.run(['--id', 'flow-1']))
+
+    expect(confirmMock).toHaveBeenCalledWith(
+      expect.objectContaining({message: 'Are you sure you want to delete flow "flow-1"?'}),
+    )
+    expect(mutationRequests().some((request) => request.query.includes('setContentFlowStatus'))).toBe(false)
+  })
+
+  it('disables and deletes an enabled flow without prompting when --force is used', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockFlowApi({flow: {id: 'flow-1', status: 'ENABLED'}})
+
+    const {result} = await captureOutput<{deleted: boolean; disabled: boolean; id: string}>(async () =>
+      FlowsDelete.run(['--id', 'flow-1', '--force', '--json']),
+    )
+
+    expect(confirmMock).not.toHaveBeenCalled()
+    expect(result).toEqual({deleted: true, disabled: true, id: 'flow-1'})
+  })
+
+  it('does not disable an enabled flow when the user declines the confirmation', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockFlowApi({flow: {id: 'flow-1', status: 'ENABLED'}})
+    confirmMock.mockResolvedValue(false)
+
+    await captureOutput(async () => FlowsDelete.run(['--id', 'flow-1']))
+
+    expect(mutationRequests()).toHaveLength(0)
+  })
+
+  it('reports that an enabled flow was disabled but not deleted', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockFlowApi({deleted: false, flow: {id: 'flow-1', status: 'ENABLED'}})
+
+    const {stdout} = await captureOutput(async () => FlowsDelete.run(['--id', 'flow-1']))
+
+    expect(stdout).toEqual('Flow "flow-1" was disabled but not deleted\n')
   })
 })

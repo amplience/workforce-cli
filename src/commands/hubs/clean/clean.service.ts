@@ -16,8 +16,7 @@ import {isHubSpecificTemplate} from '../../custom-templates/custom-templates.ser
 import {deleteCustomTemplate} from '../../custom-templates/delete/delete.service.js'
 import {deleteExtension} from '../../extensions/delete/delete.service.js'
 import {deleteExtensionInstance} from '../../extensions/instances/delete/delete.service.js'
-import {deleteContentFlow} from '../../flows/delete/delete.service.js'
-import {setContentFlowStatus} from '../../flows/flows.service.js'
+import {disableAndDeleteContentFlow} from '../../flows/delete/delete.service.js'
 import {deleteContentGenerationTone} from '../../tones/delete/delete.service.js'
 import {deleteWebhookListener} from '../../webhooks/webhooks.service.js'
 
@@ -91,14 +90,11 @@ export function collectCleanTargets(collection: DependencyCollection, hubId: str
   }
 }
 
-/** Delete one entity of `kind`. A flow must be disabled first — the API refuses to delete an enabled one. */
+/** Delete one entity of `kind`. */
 export async function deleteEntity(token: string, kind: DeletableKind, entity: CleanEntity): Promise<boolean> {
   if (kind === 'flow') {
-    if (entity.status !== 'DISABLED') {
-      await setContentFlowStatus(token, entity.id, 'DISABLED')
-    }
-
-    return deleteContentFlow(token, entity.id)
+    const {deleted} = await disableAndDeleteContentFlow(token, entity)
+    return deleted
   }
 
   switch (kind) {
