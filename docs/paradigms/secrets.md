@@ -26,16 +26,16 @@ Fields that already have a value (not `writeOnly`, or `writeOnly` fields the API
 
 ## Finding placeholders
 
-`workforce exports secrets list` scans an exported `--file` and/or `--dependencies` directory and reports every distinct placeholder found, as a table or `--json`:
+`workforce exports secrets list` scans every `.json`/`.jsonl` file (recursively) in a `--dir` of export files and reports every distinct placeholder found, as a table or `--json`:
 
 ```sh
-workforce exports secrets list --file ./export.json --dependencies ./deps --json
+workforce exports secrets list --dir ./export --json
 ```
 
 `workforce exports secrets generate` does the same, but writes a stub secrets file (see below) with an empty `to` value for every placeholder found, ready to fill in:
 
 ```sh
-workforce exports secrets generate --file ./export.json --dependencies ./deps > hubname.secrets.json
+workforce exports secrets generate --dir ./export > hubname.secrets.json
 ```
 
 ## Replacing placeholders before importing
