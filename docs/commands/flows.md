@@ -1,19 +1,18 @@
-`workforce flows`
-=================
+# `workforce flows`
 
 Manage content flows, inspect their runs and start runs through webhooks
 
-* [`workforce flows create`](#workforce-flows-create)
-* [`workforce flows delete`](#workforce-flows-delete)
-* [`workforce flows export`](#workforce-flows-export)
-* [`workforce flows get`](#workforce-flows-get)
-* [`workforce flows import`](#workforce-flows-import)
-* [`workforce flows list`](#workforce-flows-list)
-* [`workforce flows runs export`](#workforce-flows-runs-export)
-* [`workforce flows runs get`](#workforce-flows-runs-get)
-* [`workforce flows runs list`](#workforce-flows-runs-list)
-* [`workforce flows trigger webhooks`](#workforce-flows-trigger-webhooks)
-* [`workforce flows update`](#workforce-flows-update)
+- [`workforce flows create`](#workforce-flows-create)
+- [`workforce flows delete`](#workforce-flows-delete)
+- [`workforce flows export`](#workforce-flows-export)
+- [`workforce flows get`](#workforce-flows-get)
+- [`workforce flows import`](#workforce-flows-import)
+- [`workforce flows list`](#workforce-flows-list)
+- [`workforce flows runs export`](#workforce-flows-runs-export)
+- [`workforce flows runs get`](#workforce-flows-runs-get)
+- [`workforce flows runs list`](#workforce-flows-runs-list)
+- [`workforce flows trigger webhooks`](#workforce-flows-trigger-webhooks)
+- [`workforce flows update`](#workforce-flows-update)
 
 ## `workforce flows create`
 
@@ -74,6 +73,37 @@ EXAMPLES
 ```
 
 _See code: [src/commands/flows/delete/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/delete/index.ts)_
+
+## `workforce flows duplicate`
+
+Duplicate a content flow within the hub assigned to the default profile
+
+```
+USAGE
+  $ workforce flows duplicate [--json] [--verbose] [--profile <value>] [--description <value>] [--force] [--id
+    <value>] [--label <value>]
+
+FLAGS
+  --description=<value>  The description of the new content flow (defaults to the original description)
+  --force                Skip the confirmation prompt
+  --id=<value>           The id of the content flow to duplicate
+  --label=<value>        The label of the new content flow
+  --profile=<value>      Profile to use instead of the default profile
+  --verbose              Print the full stack trace when an unexpected error occurs
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Duplicate a content flow within the hub assigned to the default profile
+
+EXAMPLES
+  $ workforce flows duplicate --id Q29udGVudEZsb3c6MzBjOTIxMGY=
+
+  $ workforce flows duplicate --id Q29udGVudEZsb3c6MzBjOTIxMGY= --label "The Label" --description "The description" --force
+```
+
+_See code: [src/commands/flows/duplicate/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/duplicate/index.ts)_
 
 ## `workforce flows export`
 

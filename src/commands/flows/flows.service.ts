@@ -41,6 +41,25 @@ export async function fetchContentFlow(token: string, id: string): Promise<Flow 
   return node as Flow
 }
 
+const GET_CONTENT_FLOW_HUB_QUERY = `query GetContentFlowHub($id: ID!) {
+  node(id: $id) {
+    ... on ContentFlow {
+      cmsHub { id }
+    }
+  }
+}`
+
+type GetContentFlowHubResponse = {
+  node?: null | {cmsHub?: null | {id: string}}
+}
+
+export async function fetchContentFlowHubId(token: string, id: string): Promise<string | undefined> {
+  const data = await graphqlRequest<GetContentFlowHubResponse>(token, GET_CONTENT_FLOW_HUB_QUERY, 'fetch flow hub', {
+    id,
+  })
+  return data.node?.cmsHub?.id
+}
+
 const LIST_CONTENT_FLOWS_QUERY = `query ListContentFlows(
   $hubId: ID!
   $first: Int
