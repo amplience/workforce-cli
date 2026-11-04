@@ -1,12 +1,7 @@
 import {describe, expect, it} from 'vitest'
 
 import {createReplacementTracker} from './content-transform.js'
-import {
-  buildReplacementReports,
-  logAllReplacements,
-  multipleMatchIssues,
-  replacementIssues,
-} from './replacement-reports.js'
+import {buildReplacementReports, logAllReplacements, replacementIssues} from './replacement-reports.js'
 
 describe('replacement-reports', () => {
   describe('buildReplacementReports', () => {
@@ -51,18 +46,15 @@ describe('replacement-reports', () => {
         '1 substitution value(s) matched more than once in the import data and will all be replaced. Continue anyway?',
       ])
     })
-  })
 
-  describe('multipleMatchIssues', () => {
-    it('only reports values matched more than once, substitutions first', () => {
+    it('reports values matched more than once', () => {
       const tracker = createReplacementTracker()
-      tracker.secrets.unresolved.add('{{a}}')
       tracker.secrets.multiple.add('{{c}}')
       tracker.substitutions.multiple.add('d')
 
-      expect(multipleMatchIssues(tracker).map((issue) => issue.message)).toEqual([
-        '1 substitution value(s) matched more than once in the import data and will all be replaced. Continue anyway?',
+      expect(replacementIssues(buildReplacementReports(tracker, [], [])).map((issue) => issue.message)).toEqual([
         '1 secret placeholder(s) matched more than once in the import data and will all be replaced. Continue anyway?',
+        '1 substitution value(s) matched more than once in the import data and will all be replaced. Continue anyway?',
       ])
     })
   })
