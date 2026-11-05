@@ -7,6 +7,7 @@ import {
   recordScannedItem,
   recordSkipped,
   recordSkippedOutcomes,
+  reportSkippedOutcomes,
   reportStageResults,
   type SkippedEntities,
   skippedEntityRows,
@@ -99,6 +100,23 @@ describe('skipped-entities', () => {
       recordSkipped(skipped, {kind: 'flow', label: 'A'}, {dependency, reason: 'missing'})
 
       expect(skippedEntityRows(skipped)).toEqual([['flow\nA', 'extension\ndep-1', 'missing']])
+    })
+  })
+
+  describe('reportSkippedOutcomes', () => {
+    it('lists only skipped outcomes that have a reason on the terminal', () => {
+      const terminal: string[] = []
+      const reporter = {toTerminal: (message: string) => terminal.push(message)}
+      const outcomes = [
+        {action: 'skipped', label: 'A', reason: 'nope'},
+        {action: 'skipped', reason: 'no label', sourceId: 'src-2'},
+        {action: 'skipped', label: 'C'},
+        {action: 'created', label: 'D'},
+      ] as ImportOutcome[]
+
+      reportSkippedOutcomes(reporter as never, 'webhook', outcomes)
+
+      expect(terminal).toEqual(['Skipped webhook "A" - nope', 'Skipped webhook "src-2" - no label'])
     })
   })
 

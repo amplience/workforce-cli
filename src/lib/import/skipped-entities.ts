@@ -91,6 +91,15 @@ export function unresolvedReason(outcome: ImportOutcome | undefined): string {
   return 'could not be mapped to the target hub'
 }
 
+/** List each skipped outcome on the terminal; the action log already has them from the per-item output. */
+export function reportSkippedOutcomes(reporter: ImportReporter, kind: string, outcomes: ImportOutcome[]): void {
+  for (const outcome of outcomes) {
+    if (outcome.action === 'skipped' && outcome.reason !== undefined) {
+      reporter.toTerminal(`Skipped ${kind} "${outcome.label ?? outcome.sourceId ?? ''}" - ${outcome.reason}`)
+    }
+  }
+}
+
 /** Report each stage's skipped and failed items, and record the unresolved references only discovered by running. */
 export function reportStageResults(
   reporter: ImportReporter,
@@ -99,11 +108,10 @@ export function reportStageResults(
   skipped: SkippedEntities,
 ): void {
   for (const stage of stageResults) {
+    reportSkippedOutcomes(reporter, stage.kind, stage.outcomes)
     for (const outcome of stage.outcomes) {
-      const label = outcome.label ?? outcome.sourceId ?? ''
-      if (outcome.action === 'skipped' && outcome.reason !== undefined) {
-        reporter.toTerminal(`Skipped ${stage.kind} "${label}" - ${outcome.reason}`)
-      } else if (outcome.action === 'failed' && outcome.error !== undefined) {
+      if (outcome.action === 'failed' && outcome.error !== undefined) {
+        const label = outcome.label ?? outcome.sourceId ?? ''
         reporter.toTerminal(`Failed to import ${stage.kind} "${label}" - ${outcome.error}`)
       }
     }

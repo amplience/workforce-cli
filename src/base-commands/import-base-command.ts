@@ -42,6 +42,7 @@ import {
   recordScannedItem,
   recordScannedStages,
   recordSkippedOutcomes,
+  reportSkippedOutcomes,
   reportStageResults,
   scanDependencyImport,
   skippedEntityRows,
@@ -318,6 +319,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       unresolved: (item) => blocked.get(item) ?? [],
     })
 
+    reportSkippedOutcomes(reporter, entityNoun, summary.outcomes)
     recordSkippedOutcomes(skipped, entityNoun, summary.outcomes)
 
     reporter.toTerminalAndLog(`Imported ${summary.total} ${entityNoun}(s): ${countsLine(summary.counts)}`)
@@ -373,10 +375,15 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
 
     const summary = await this.importParsed(def, items, {entityNoun, reporter})
 
+    reportSkippedOutcomes(reporter, entityNoun, summary.outcomes)
     await reporter.close()
+
+    const skipped: SkippedEntities = new Map()
+    recordSkippedOutcomes(skipped, entityNoun, summary.outcomes)
 
     this.log('')
     this.log(reporter.format(countsLine(summary.counts)))
+    this.logSkippedEntities(skipped, 'Entities skipped:')
     this.logBackupHint(summary.backup)
 
     return summary

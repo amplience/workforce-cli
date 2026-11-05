@@ -383,10 +383,12 @@ describe('webhooks import', () => {
       return storedProfiles as string
     })
 
-    const {result} = await captureOutput<GenericImportSummary>(async () =>
+    const {result, stderr, stdout} = await captureOutput<GenericImportSummary>(async () =>
       WebhooksImport.run(['--file', './export.jsonl', '--dry-run']),
     )
 
+    expect(stderr).to.contain('Skipped webhook "New secured webhook" - Missing or placeholder HMAC secret')
+    expect(stdout).to.contain('Entities skipped:')
     expect(result?.dryRun).to.equal(true)
     expect(result?.counts.created).to.equal(0)
     expect(result?.counts.skipped).to.equal(1)
