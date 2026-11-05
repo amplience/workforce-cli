@@ -144,7 +144,7 @@ describe('flows get', () => {
 
     const {stdout} = await captureOutput(async () => FlowsGet.run([]))
 
-    expect(inputMock).toHaveBeenCalledWith({message: 'Id'})
+    expect(inputMock).toHaveBeenCalledWith({message: 'Flow ID'})
     expect(stdout).toMatchInlineSnapshot(`
       "
         ┌─────────────┬────────────────┐

@@ -155,6 +155,6 @@ describe('extensions instances get', () => {
 
     await captureOutput(async () => ExtensionsInstancesGet.run([]))
 
-    expect(inputMock).toHaveBeenCalledWith({message: 'Id'})
+    expect(inputMock).toHaveBeenCalledWith({message: 'Extension instance ID'})
   })
 })

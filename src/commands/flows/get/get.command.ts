@@ -17,7 +17,7 @@ export default class FlowsGet extends BaseCommandWithProfile<typeof FlowsGet> {
 
   async run(): Promise<Flow> {
     const {value: id} = await this.resolveFlagValue('id', {
-      prompt: () => input({message: 'Id'}),
+      prompt: () => input({message: 'Flow ID'}),
       required: true,
     })
 

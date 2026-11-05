@@ -18,7 +18,7 @@ export default class AudiencesDelete extends BaseCommandWithProfile<typeof Audie
 
   async run(): Promise<{deleted: boolean; id: string}> {
     const {value: id} = await this.resolveFlagValue('id', {
-      prompt: () => input({message: 'Id'}),
+      prompt: () => input({message: 'Audience ID'}),
       required: true,
     })
 

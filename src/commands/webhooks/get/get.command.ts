@@ -20,7 +20,7 @@ export default class WebhooksGet extends BaseCommandWithProfile<typeof WebhooksG
 
   async run(): Promise<WebhookListener> {
     const {value: id} = await this.resolveFlagValue('id', {
-      prompt: () => input({message: 'Id'}),
+      prompt: () => input({message: 'Webhook ID'}),
       required: true,
     })
 

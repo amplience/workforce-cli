@@ -87,7 +87,7 @@ export default class TonesUpdate extends BaseCommandWithProfile<typeof TonesUpda
    */
   private async resolveFromFlags(): Promise<ResolvedToneFields> {
     const {value: id} = await this.resolveFlagValue('id', {
-      prompt: () => input({message: 'Id'}),
+      prompt: () => input({message: 'Tone ID'}),
       required: true,
     })
 

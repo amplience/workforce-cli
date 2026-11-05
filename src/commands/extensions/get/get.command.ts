@@ -20,7 +20,7 @@ export default class ExtensionsGet extends BaseCommandWithProfile<typeof Extensi
 
   async run(): Promise<Extension> {
     const {value: id} = await this.resolveFlagValue('id', {
-      prompt: () => input({message: 'Id'}),
+      prompt: () => input({message: 'Extension ID'}),
       required: true,
     })
 

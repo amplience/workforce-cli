@@ -189,7 +189,7 @@ export default class ExtensionsReleasesUpdate extends BaseCommandWithProfile<typ
     const {flags} = this
 
     const {value: id} = await this.resolveFlagValue('id', {
-      prompt: () => input({message: 'Id'}),
+      prompt: () => input({message: 'Extension release ID'}),
       required: true,
     })
 

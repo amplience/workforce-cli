@@ -154,7 +154,7 @@ export default class ExtensionsInstancesUpdate extends BaseCommandWithProfile<ty
     const {flags} = this
 
     const {value: id} = await this.resolveFlagValue('id', {
-      prompt: () => input({message: 'Id'}),
+      prompt: () => input({message: 'Extension instance ID'}),
       required: true,
     })
 

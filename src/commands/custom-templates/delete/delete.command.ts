@@ -18,7 +18,7 @@ export default class CustomTemplatesDelete extends BaseCommandWithProfile<typeof
 
   async run(): Promise<{deleted: boolean; id: string}> {
     const {value: id} = await this.resolveFlagValue('id', {
-      prompt: () => input({message: 'Id'}),
+      prompt: () => input({message: 'Custom template ID'}),
       required: true,
     })
 

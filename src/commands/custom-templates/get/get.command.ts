@@ -20,7 +20,7 @@ export default class CustomTemplatesGet extends BaseCommandWithProfile<typeof Cu
 
   async run(): Promise<CustomTemplate> {
     const {value: id} = await this.resolveFlagValue('id', {
-      prompt: () => input({message: 'Id'}),
+      prompt: () => input({message: 'Custom template ID'}),
       required: true,
     })
 

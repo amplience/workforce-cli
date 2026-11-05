@@ -171,7 +171,7 @@ export default class AudiencesUpdate extends BaseCommandWithProfile<typeof Audie
    */
   private async resolveFromFlags(): Promise<ResolvedUpdate> {
     const {value: id} = await this.resolveFlagValue('id', {
-      prompt: () => input({message: 'Id'}),
+      prompt: () => input({message: 'Audience ID'}),
       required: true,
     })
 

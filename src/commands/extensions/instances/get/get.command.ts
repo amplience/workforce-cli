@@ -20,7 +20,7 @@ export default class ExtensionsInstancesGet extends BaseCommandWithProfile<typeo
 
   async run(): Promise<ExtensionInstance> {
     const {value: id} = await this.resolveFlagValue('id', {
-      prompt: () => input({message: 'Id'}),
+      prompt: () => input({message: 'Extension instance ID'}),
       required: true,
     })
 

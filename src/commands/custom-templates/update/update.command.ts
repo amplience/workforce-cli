@@ -155,7 +155,7 @@ export default class CustomTemplatesUpdate extends BaseCommandWithProfile<typeof
    */
   private async resolveFromFlags(): Promise<ResolvedUpdateFields> {
     const {value: id} = await this.resolveFlagValue('id', {
-      prompt: () => input({message: 'Id'}),
+      prompt: () => input({message: 'Custom template ID'}),
       required: true,
     })
 
