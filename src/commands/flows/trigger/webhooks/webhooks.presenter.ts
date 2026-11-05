@@ -167,7 +167,7 @@ export function createTriggerReporter({dryRun, initial, log, total}: TriggerRepo
   return {
     onFailure(failure) {
       const reason = failure.status === undefined ? failure.message : `HTTP ${failure.status}: ${failure.message}`
-      log.outcome({failed: true, lines: [log.format(`✗ ${failure.ref}: ${reason}`)], spinner})
+      log.toTerminalAndLog(`✗ ${failure.ref}: ${reason}`, 'error')
     },
     onHourlyLimit(waitMs) {
       const resumesAt = new Date(Date.now() + waitMs).toLocaleTimeString()
@@ -183,7 +183,7 @@ export function createTriggerReporter({dryRun, initial, log, total}: TriggerRepo
       activeRuns.set(runId, status)
     },
     onOutputError(message) {
-      log.outcome({failed: false, lines: [log.format(`Could not read the output of some completed runs: ${message}`)], spinner})
+      log.toTerminalAndLog(`Could not read the output of some completed runs: ${message}`)
     },
     onPollScheduled(delayMs) {
       pollingRuns = delayMs !== undefined

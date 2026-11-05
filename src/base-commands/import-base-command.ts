@@ -6,11 +6,11 @@ import type {ImportRecordSummary} from '../lib/backup/import-record.js'
 import type {EntityKind, EntityRef} from '../lib/dependencies/entity-kinds.js'
 import type {ContentSource, ContentTransform, ReplacementTracker} from '../lib/import/content-transform.js'
 import type {IdMap} from '../lib/import/id-map.js'
-import type {ImporterDefinition, ImportOutcome} from '../lib/import/importer.js'
+import type {ImporterDefinition, ImportOutcome, UnresolvedReference} from '../lib/import/importer.js'
 import type {OrchestrationResult, Stage} from '../lib/import/orchestrate.js'
 import type {ReplacementIssue} from '../lib/import/replacement-reports.js'
 import type {UnresolvedScan} from '../lib/import/scan-unresolved.js'
-import type {SkippedEntities} from '../lib/import/skipped-entities.js'
+import type {SkippedEntity} from '../lib/import/skipped-entities.js'
 import type {Mapping} from '../lib/import/substitution-files.js'
 import type {AllStagesImportSummary, DependencyImportSummary, GenericImportSummary} from '../types/import.js'
 import type {ImportFlagValues} from './import-flags.js'
@@ -24,7 +24,7 @@ import {redactArgv} from '../lib/error-report.js'
 import {getDefaultLogFilePath} from '../lib/file-logger.js'
 import {createMappingTransform, createReplacementTracker} from '../lib/import/content-transform.js'
 import {countsLine, emptyCounts} from '../lib/import/counts.js'
-import {findAmbiguousImportKeys, importItem} from '../lib/import/engine.js'
+import {describeUnresolved, findAmbiguousImportKeys, importItem} from '../lib/import/engine.js'
 import {loadIndex, orchestrate} from '../lib/import/orchestrate.js'
 import {createOrchestrationHooks} from '../lib/import/orchestration-hooks.js'
 import {countPlannedActions} from '../lib/import/plan.js'
@@ -37,17 +37,8 @@ import {
 } from '../lib/import/replacement-reports.js'
 import {ImportReporter} from '../lib/import/reporter.js'
 import {rewriteMainItems} from '../lib/import/rewrite-main-items.js'
-import {scanUnresolvedReferences} from '../lib/import/scan-unresolved.js'
-import {
-  recordScannedItem,
-  recordScannedStages,
-  recordSkippedOutcomes,
-  reportSkippedOutcomes,
-  reportStageResults,
-  scanDependencyImport,
-  skippedEntityRows,
-  summariseSkipped,
-} from '../lib/import/skipped-entities.js'
+import {plannedSkips, scanUnresolvedReferences} from '../lib/import/scan-unresolved.js'
+import {skippedEntities, skippedRows} from '../lib/import/skipped-entities.js'
 import {snapshotOverwrites} from '../lib/import/snapshot.js'
 import {parseSecretsFile, parseSubstitutionsFile} from '../lib/import/substitution-files.js'
 import {createSubstitutionsOutputWriter} from '../lib/import/substitutions-output.js'
@@ -70,11 +61,11 @@ type PreparedImport<I> = {
   transform: ContentTransform
 }
 
-type UnresolvedChoice = 'cancel' | 'display' | 'import'
+type SkippedChoice = 'cancel' | 'display' | 'import'
 
-const UNRESOLVED_CHOICES: Array<{name: string; value: UnresolvedChoice}> = [
-  {name: 'Display unresolved dependencies', value: 'display'},
-  {name: 'Import entities with resolved dependencies only', value: 'import'},
+const SKIPPED_CHOICES: Array<{name: string; value: SkippedChoice}> = [
+  {name: 'Display skipped entities', value: 'display'},
+  {name: 'Import the remaining entities only', value: 'import'},
   {name: 'Cancel import', value: 'cancel'},
 ]
 
@@ -128,10 +119,8 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
 
     await this.checkReplacements(reporter, dir, {secrets, substitutions, tracker})
 
-    const skipped: SkippedEntities = new Map()
     const knownUnresolved = scanUnresolvedReferences(stages)
-    recordScannedStages(skipped, stages, knownUnresolved)
-    await this.confirmUnresolvedDependencies({reporter, skipped})
+    await this.confirmSkippedEntities({entities: plannedSkips(stages, [], knownUnresolved), reporter})
 
     const record = await this.openRecord(stages[0].def.kind as EntityKind)
 
@@ -140,14 +129,13 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       record,
       reporter,
       resolveOnly: false,
-      skipped,
       stages,
     })
 
     const backup = await this.finishRun(reporter, record)
 
     const result: AllStagesImportSummary = {backup, counts: countsByKind(stageResults), dryRun, total}
-    this.logRunSummary(renderAllStagesImportSummary(result), skipped, backup)
+    this.logRunSummary(renderAllStagesImportSummary(result), skippedEntities(stageResults), backup)
 
     return result
   }
@@ -161,7 +149,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       record?: ImportRecord
       reporter?: ImportReporter
       /** The unresolved dependency references of an item; any item with some is skipped rather than imported. */
-      unresolved?: (item: I) => EntityRef[]
+      unresolved?: (item: I) => UnresolvedReference[]
     },
   ): Promise<GenericImportSummary> {
     const {entityNoun} = options
@@ -195,21 +183,19 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       idMap: new Map<string, string>(),
       importAmbiguous,
       index,
-      unresolved: options.unresolved as ((item: unknown) => EntityRef[]) | undefined,
+      unresolved: options.unresolved as ((item: unknown) => UnresolvedReference[]) | undefined,
     }
 
     const outcomes = await forEachWithProgress<I, ImportOutcome>(items, {
       label: (item) => reporter.format(`Importing ${entityNoun} "${def.label(item)}"`),
       onResult(outcome, item, _index, spinner) {
         record.record(def.kind, outcome)
-        reporter.outcome({
-          failed: outcome.action === 'failed',
-          lines: reporter.outcomeLines(def.label(item), entityNoun, outcome),
-          spinner,
-        })
+        reporter.attachSpinner(spinner)
+        reporter.result(entityNoun, def.label(item), outcome)
       },
       process: (item) => importItem(def, item, ctx, counts),
     })
+    reporter.attachSpinner()
 
     if (options.reporter === undefined) {
       await reporter.close()
@@ -266,23 +252,19 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     // dependency file, so this is checked now that every source has been processed.
     await this.checkReplacements(reporter, source, {secrets, substitutions, tracker})
 
-    const skipped: SkippedEntities = new Map()
+    const mainEntities = items.map((item) => ({
+      item,
+      kind: entityNoun,
+      label: def.label(item),
+      references: referencesOf(item),
+    }))
 
     // Without --with-dependencies nothing in the dependency files is imported, so what can't be resolved
     // is only known once they have been matched against the target hub (read-only), further below.
-    const knownUnresolved: UnresolvedScan = resolveOnly
-      ? new Map()
-      : scanDependencyImport(stages, items, entityNoun, (item) => ({
-          label: def.label(item),
-          references: referencesOf(item),
-        }))
-    recordScannedStages(skipped, stages, knownUnresolved)
-    for (const item of items) {
-      recordScannedItem(skipped, entityNoun, knownUnresolved.get(item))
-    }
+    const knownUnresolved: UnresolvedScan = resolveOnly ? new Map() : scanUnresolvedReferences(stages, mainEntities)
 
     if (!resolveOnly) {
-      await this.confirmUnresolvedDependencies({reporter, skipped})
+      await this.confirmSkippedEntities({entities: plannedSkips(stages, mainEntities, knownUnresolved), reporter})
     }
 
     const record = await this.openRecord(def.kind as EntityKind)
@@ -291,22 +273,23 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       idMap,
       outcomeBySourceId,
       stages: stageResults,
-    } = await this.executeStages({knownUnresolved, record, reporter, resolveOnly, skipped, stages})
+    } = await this.executeStages({knownUnresolved, record, reporter, resolveOnly, stages})
 
     const {blocked, rewritten} = rewriteMainItems(items, {
-      announce: !resolveOnly,
       def,
-      entityNoun,
       idMap,
       knownUnresolved,
       outcomeBySourceId,
-      reporter,
       rewriteDependencies: options.rewriteDependencies,
-      skipped,
     })
 
     if (resolveOnly) {
-      await this.confirmUnresolvedDependencies({record, reporter, skipped})
+      const entities = [...blocked].map(([item, refs]) => ({
+        kind: entityNoun,
+        label: def.label(item),
+        reason: describeUnresolved(refs),
+      }))
+      await this.confirmSkippedEntities({entities, record, reporter})
     }
 
     reporter.toTerminalAndLog(`Importing ${rewritten.length} ${entityNoun}(s)...`)
@@ -319,9 +302,6 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       unresolved: (item) => blocked.get(item) ?? [],
     })
 
-    reportSkippedOutcomes(reporter, entityNoun, summary.outcomes)
-    recordSkippedOutcomes(skipped, entityNoun, summary.outcomes)
-
     reporter.toTerminalAndLog(`Imported ${summary.total} ${entityNoun}(s): ${countsLine(summary.counts)}`)
 
     const backup = await this.finishRun(reporter, record)
@@ -333,7 +313,11 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       dryRun,
       total: summary.total,
     }
-    this.logRunSummary(renderDependencyImportSummary(entityNoun, result), skipped, backup)
+    this.logRunSummary(
+      renderDependencyImportSummary(entityNoun, result),
+      skippedEntities([...stageResults, {kind: entityNoun, outcomes: summary.outcomes}]),
+      backup,
+    )
 
     return result
   }
@@ -377,16 +361,13 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
 
     const summary = await this.importParsed(def, items, {entityNoun, reporter})
 
-    reportSkippedOutcomes(reporter, entityNoun, summary.outcomes)
     await reporter.close()
 
-    const skipped: SkippedEntities = new Map()
-    recordSkippedOutcomes(skipped, entityNoun, summary.outcomes)
-
-    this.log('')
-    this.log(reporter.format(countsLine(summary.counts)))
-    this.logSkippedEntities(skipped, 'Entities skipped:')
-    this.logBackupHint(summary.backup)
+    this.logRunSummary(
+      renderDependencyImportSummary(entityNoun, {...summary, dependencies: {}}),
+      skippedEntities([{kind: entityNoun, outcomes: summary.outcomes}]),
+      summary.backup,
+    )
 
     return summary
   }
@@ -418,51 +399,28 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     }
   }
 
-  /** Prompt the user to continue, unless this is a dry run; errors on refusal. */
-  private async confirmUnlessDryRun(message: string): Promise<void> {
-    if (this.dryRun) return
-    const confirmed = await this.confirm(message)
-    if (!confirmed) {
-      return this.abort()
-    }
-  }
-
   /**
-   * Tell the user how many entities will be skipped for an unresolved dependency, and let them see which or
-   * cancel before anything is imported. Under `--dry-run` and `--force` there is no prompt, so it only reports.
+   * Tell the user how many entities will be skipped, and let them see which or cancel before anything is
+   * imported. Under `--dry-run` and `--force` there is no prompt; the skipped entities are still reported
+   * as each is reached and in the table after the summary.
    */
-  private async confirmUnresolvedDependencies(options: {
+  private async confirmSkippedEntities(options: {
+    entities: SkippedEntity[]
     record?: ImportRecord
     reporter: ImportReporter
-    skipped: SkippedEntities
   }): Promise<void> {
-    const {record, reporter, skipped} = options
-    if (skipped.size === 0) {
+    const {entities, record, reporter} = options
+    if (entities.length === 0 || this.dryRun || this.flagValues.force) {
       return
     }
 
-    const {dependencyCount, lines} = summariseSkipped(skipped)
+    const message = `${entities.length} ${entities.length === 1 ? 'entity' : 'entities'} will be skipped.`
 
-    // Without a prompt there is nothing to decide, and the table printed after the summary lists the same entities.
-    if (this.dryRun || this.flagValues.force) {
-      for (const line of lines) {
-        reporter.toTerminalAndLog(line)
-      }
-
-      return
-    }
-
-    reporter.toLog(lines)
-
-    const dependencyNoun = dependencyCount === 1 ? 'dependency' : 'dependencies'
-    const entityNoun = skipped.size === 1 ? 'entity' : 'entities'
-    const message = `${skipped.size} ${entityNoun} will be skipped because of ${dependencyCount} unresolved ${dependencyNoun}.`
-
-    let choice = await select<UnresolvedChoice>({choices: UNRESOLVED_CHOICES, message})
+    let choice = await select<SkippedChoice>({choices: SKIPPED_CHOICES, message})
     if (choice === 'display') {
-      this.logSkippedEntities(skipped, 'Entities that will be skipped due to unresolved dependencies:')
-      choice = await select<UnresolvedChoice>({
-        choices: UNRESOLVED_CHOICES.filter((option) => option.value !== 'display'),
+      this.logSkippedEntities(entities, 'Entities that will be skipped:')
+      choice = await select<SkippedChoice>({
+        choices: SKIPPED_CHOICES.filter((option) => option.value !== 'display'),
         message,
       })
     }
@@ -473,27 +431,31 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     }
   }
 
-  /** Run the staged import, then report each stage's skipped and failed items. */
+  /** Prompt the user to continue, unless this is a dry run; errors on refusal. */
+  private async confirmUnlessDryRun(message: string): Promise<void> {
+    if (this.dryRun) return
+    const confirmed = await this.confirm(message)
+    if (!confirmed) {
+      return this.abort()
+    }
+  }
+
+  /** Run the staged import, reporting each item as it is reached. */
   private async executeStages(options: {
     knownUnresolved: UnresolvedScan
     record: ImportRecord
     reporter: ImportReporter
     resolveOnly: boolean
-    skipped: SkippedEntities
     stages: Stage[]
   }): Promise<OrchestrationResult> {
-    const {knownUnresolved, record, reporter, resolveOnly, skipped, stages} = options
+    const {knownUnresolved, record, reporter, resolveOnly, stages} = options
 
-    const result = await orchestrate(stages, {
+    return orchestrate(stages, {
       dryRun: this.dryRun,
       knownUnresolved,
       ...createOrchestrationHooks({record, reporter, resolveOnly}),
       resolveOnly,
     })
-
-    reportStageResults(reporter, result.stages, result.outcomeBySourceId, skipped)
-
-    return result
   }
 
   /** Close the run's reporter, then finish its backup record (when it has one). */
@@ -515,7 +477,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
   }
 
   /** Print the run's summary table, the entities it skipped, and its backup's restore hint. */
-  private logRunSummary(summary: string, skipped: SkippedEntities, backup: ImportRecordSummary | undefined): void {
+  private logRunSummary(summary: string, skipped: SkippedEntity[], backup: ImportRecordSummary | undefined): void {
     this.log('')
     this.log(summary)
     this.logSkippedEntities(skipped, 'Entities skipped:')
@@ -523,13 +485,13 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
   }
 
   /**
-   * Entities with an unresolved dependency are skipped rather than imported: an id from the
-   * source hub left in place would otherwise be re-exported and re-imported as broken as the
-   * id it was meant to replace, since node ids are global but only valid on their own hub.
-   * Listed after the summary so they are not lost among the per-item output.
+   * Listed after the summary so skipped entities are not lost among the per-item output. An entity with an
+   * unresolved dependency is skipped rather than imported: an id from the source hub left in place would
+   * otherwise be re-exported and re-imported as broken as the id it was meant to replace, since node ids
+   * are global but only valid on their own hub.
    */
-  private logSkippedEntities(skipped: SkippedEntities, heading: string): void {
-    if (skipped.size === 0) {
+  private logSkippedEntities(entities: SkippedEntity[], heading: string): void {
+    if (entities.length === 0) {
       return
     }
 
@@ -539,11 +501,10 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       renderTable(
         [
           {label: 'Entity', neverDrop: true, width: 40},
-          {autoWidth: true, label: 'Dependency', neverDrop: true},
-          {label: 'Reason', width: 40},
+          {label: 'Reason', neverDrop: true, width: 80},
         ],
-        skippedEntityRows(skipped),
-        (row) => row,
+        skippedRows(entities),
+        (row: string[]) => row,
       ),
     )
   }

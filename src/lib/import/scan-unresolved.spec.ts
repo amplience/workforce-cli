@@ -9,7 +9,12 @@ import {createFlowImporter, type FlowImportItem} from './importers/flow.js'
 import {noopTransport} from './importers/importer-test-utils.js'
 import {createWebhookImporter, type WebhookImportItem} from './importers/webhook.js'
 import {Stage} from './orchestrate.js'
-import {BLOCKED_DEPENDENCY, NOT_IN_DEPENDENCY_FILES, scanUnresolvedReferences} from './scan-unresolved.js'
+import {
+  BLOCKED_DEPENDENCY,
+  NOT_IN_DEPENDENCY_FILES,
+  plannedSkips,
+  scanUnresolvedReferences,
+} from './scan-unresolved.js'
 
 type Item = {[key: string]: unknown; flowBody?: string; id: string; label: string;}
 
@@ -55,7 +60,7 @@ describe('scanUnresolvedReferences', () => {
     const scan = scanUnresolvedReferences([stage('brand', [brand])])
 
     expect(scan.get(brand)).toEqual([
-      {from: 'Brand', id: toneId('missing'), kind: 'tone', reason: NOT_IN_DEPENDENCY_FILES},
+      {id: toneId('missing'), kind: 'tone', reason: NOT_IN_DEPENDENCY_FILES},
     ])
   })
 
@@ -78,7 +83,7 @@ describe('scanUnresolvedReferences', () => {
     const brand = {id: brandId('b'), label: 'Brand', model: {id: modelId}}
 
     expect(scanUnresolvedReferences([stage('brand', [brand])]).get(brand)).toEqual([
-      {from: 'Brand', id: modelId, kind: 'ai-model', reason: NOT_IN_DEPENDENCY_FILES},
+      {id: modelId, kind: 'ai-model', reason: NOT_IN_DEPENDENCY_FILES},
     ])
   })
 
@@ -90,8 +95,8 @@ describe('scanUnresolvedReferences', () => {
     const scan = scanUnresolvedReferences([stage('tone', [tone]), stage('brand', [brand]), stage('flow', [flow])])
 
     expect(scan.get(tone)?.[0].reason).toEqual(NOT_IN_DEPENDENCY_FILES)
-    expect(scan.get(brand)).toEqual([{from: 'Brand', id: toneId('t'), kind: 'tone', reason: BLOCKED_DEPENDENCY}])
-    expect(scan.get(flow)).toEqual([{from: 'Flow', id: brandId('b'), kind: 'brand', reason: BLOCKED_DEPENDENCY}])
+    expect(scan.get(brand)).toEqual([{id: toneId('t'), kind: 'tone', reason: BLOCKED_DEPENDENCY}])
+    expect(scan.get(flow)).toEqual([{id: brandId('b'), kind: 'brand', reason: BLOCKED_DEPENDENCY}])
   })
 
   it('leaves unrelated items alone', () => {
@@ -112,7 +117,7 @@ describe('scanUnresolvedReferences', () => {
     const scan = scanUnresolvedReferences([stage('tone', [tone])], main)
 
     expect([...scan.keys()]).toEqual([bad])
-    expect(scan.get(bad)).toEqual([{from: 'Bad', id: toneId('gone'), kind: 'tone', reason: NOT_IN_DEPENDENCY_FILES}])
+    expect(scan.get(bad)).toEqual([{id: toneId('gone'), kind: 'tone', reason: NOT_IN_DEPENDENCY_FILES}])
   })
 
   it('uses def.dependencyReferences for references inside a serialised field', () => {
@@ -144,13 +149,12 @@ describe('scanUnresolvedReferences', () => {
       expect(scan.has(hook)).toEqual(false)
       expect(scan.get(brand)).toEqual([
         {
-          from: 'Brand',
           id: webhookId('hook'),
           kind: 'webhook',
           reason: 'Missing or placeholder HMAC secret in the import data',
         },
       ])
-      expect(scan.get(flow)).toEqual([{from: 'Flow', id: brandId('b'), kind: 'brand', reason: BLOCKED_DEPENDENCY}])
+      expect(scan.get(flow)).toEqual([{id: brandId('b'), kind: 'brand', reason: BLOCKED_DEPENDENCY}])
     })
 
     it('does not block references to a webhook with a real secret or no security', () => {
@@ -173,7 +177,7 @@ describe('scanUnresolvedReferences', () => {
 
       expect(scan.has(broken)).toEqual(false)
       expect(scan.get(brand)).toEqual([
-        {from: 'Brand', id: flowId('broken'), kind: 'flow', reason: 'The flow definition is not valid JSON'},
+        {id: flowId('broken'), kind: 'flow', reason: 'The flow definition is not valid JSON'},
       ])
     })
 
@@ -195,9 +199,9 @@ describe('scanUnresolvedReferences', () => {
 
       expect(scan.has(model)).toEqual(false)
       expect(scan.get(template)).toEqual([
-        {from: 'Template', id: modelId, kind: 'ai-model', reason: 'model has been deprecated'},
+        {id: modelId, kind: 'ai-model', reason: 'model has been deprecated'},
       ])
-      expect(scan.get(flow)).toEqual([{from: 'Flow', id: brandId('t'), kind: 'brand', reason: BLOCKED_DEPENDENCY}])
+      expect(scan.get(flow)).toEqual([{id: brandId('t'), kind: 'brand', reason: BLOCKED_DEPENDENCY}])
     })
 
     it('does not block references to models that are not RETIRED', () => {
@@ -209,6 +213,42 @@ describe('scanUnresolvedReferences', () => {
       ])
 
       expect(scan.size).toEqual(0)
+    })
+  })
+
+  describe('plannedSkips', () => {
+    it('lists items blocked by a dependency, and items their importer will skip, with a reason for each', () => {
+      const placeholder = buildSecretPlaceholder('WEBHOOKS', 'Hook', 'SECRET')
+      const hook = hmacWebhook(webhookId('hook'), placeholder)
+      const broken = {description: 'd', flow: '{not json', id: flowId('broken'), label: 'Broken'}
+      const fine = {description: 'd', flow: '{}', id: flowId('fine'), label: 'Fine'}
+      const brand = {gone: {id: toneId('gone')}, id: brandId('b'), label: 'Brand'}
+      const main = {item: {label: 'Main'}, kind: 'flow', label: 'Main', references: [{id: brandId('b'), kind: 'brand' as const}]}
+      const stages = [webhookStage(hook), flowStage(broken, fine), stage('brand', [brand])]
+
+      const skips = plannedSkips(stages, [main], scanUnresolvedReferences(stages, [main]))
+
+      expect(skips).toEqual([
+        {kind: 'webhook', label: 'Hook', reason: 'Missing or placeholder HMAC secret in the import data'},
+        {kind: 'flow', label: 'Broken', reason: 'The flow definition is not valid JSON'},
+        {
+          kind: 'brand',
+          label: 'Brand',
+          reason: `has unresolved dependencies - tone "${toneId('gone')}" (${NOT_IN_DEPENDENCY_FILES})`,
+        },
+        {
+          kind: 'flow',
+          label: 'Main',
+          reason: `has unresolved dependencies - brand "${brandId('b')}" (${BLOCKED_DEPENDENCY})`,
+        },
+      ])
+    })
+
+    it('is empty when nothing will be skipped', () => {
+      const tone = {id: toneId('t'), label: 'Tone'}
+      const stages = [stage('tone', [tone])]
+
+      expect(plannedSkips(stages, [], scanUnresolvedReferences(stages))).toEqual([])
     })
   })
 })

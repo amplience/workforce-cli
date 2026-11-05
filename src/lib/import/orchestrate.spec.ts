@@ -93,7 +93,7 @@ describe('orchestrate', () => {
     expect(result.stages[0].counts.created).toEqual(1)
   })
 
-  it('reports references absent from dependency data', async () => {
+  it('skips an item referencing an id absent from dependency data, saying why', async () => {
     const missingToneId = Buffer.from('ContentGenerationTone:missing').toString('base64')
     const brandDef = baseDefinition(
       'brand',
@@ -108,7 +108,10 @@ describe('orchestrate', () => {
 
     const result = await orchestrate(stages, {dryRun: false})
 
-    expect(result.stages[0].unresolved).toEqual([{from: 'brand', id: missingToneId, kind: 'tone'}])
+    expect(result.stages[0].outcomes[0]).toMatchObject({
+      action: 'skipped',
+      reason: `has unresolved dependencies - tone "${missingToneId}" (not found in the dependency files)`,
+    })
   })
 
   it("uses def.dependencyReferences to find references hidden inside a serialised field (e.g. a flow's body)", async () => {
@@ -126,7 +129,10 @@ describe('orchestrate', () => {
 
     const result = await orchestrate(stages, {dryRun: false})
 
-    expect(result.stages[0].unresolved).toEqual([{from: 'flow', id: missingToneId, kind: 'tone'}])
+    expect(result.stages[0].outcomes[0]).toMatchObject({
+      action: 'skipped',
+      reason: `has unresolved dependencies - tone "${missingToneId}" (not found in the dependency files)`,
+    })
   })
 
   it('finds no unresolved references inside a serialised field without def.dependencyReferences', async () => {
@@ -141,10 +147,10 @@ describe('orchestrate', () => {
 
     const result = await orchestrate(stages, {dryRun: false})
 
-    expect(result.stages[0].unresolved).toEqual([])
+    expect(result.stages[0].outcomes[0]).toMatchObject({action: 'created'})
   })
 
-  it('reports references whose dependency import fails', async () => {
+  it('skips an item whose dependency import failed, saying why', async () => {
     const toneId = Buffer.from('ContentGenerationTone:tone').toString('base64')
     const toneDef = baseDefinition(
       'tone',
@@ -168,10 +174,13 @@ describe('orchestrate', () => {
 
     const result = await orchestrate(stages, {dryRun: false})
 
-    expect(result.stages[1].unresolved).toEqual([{from: 'brand', id: toneId, kind: 'tone'}])
+    expect(result.stages[1].outcomes[0]).toMatchObject({
+      action: 'skipped',
+      reason: `has unresolved dependencies - tone "${toneId}" (import failed - API rejected tone)`,
+    })
   })
 
-  it('reports references whose dependency cannot be matched during a dry run', async () => {
+  it('skips an item whose dependency cannot be matched during a dry run, saying why', async () => {
     const toneId = Buffer.from('ContentGenerationTone:tone').toString('base64')
     const toneDef: ImporterDefinition<Entity, Entity> = {
       ...baseDefinition('tone', transport()),
@@ -191,24 +200,29 @@ describe('orchestrate', () => {
 
     const result = await orchestrate(stages, {dryRun: true})
 
-    expect(result.stages[1].unresolved).toEqual([{from: 'brand', id: toneId, kind: 'tone'}])
+    expect(result.stages[1].outcomes[0]).toMatchObject({
+      action: 'skipped',
+      reason: `has unresolved dependencies - tone "${toneId}" (matches more than one existing tone on the hub)`,
+    })
   })
 
-  it('gates items in knownUnresolved and does not report them again as discovered at runtime', async () => {
+  it('gates items in knownUnresolved, using the reasons they already carry', async () => {
     const missingToneId = Buffer.from('ContentGenerationTone:missing').toString('base64')
     const brandCreate = vi.fn(async () => ({id: 'brand-target', label: 'brand'}))
     const brandDef = baseDefinition('brand', transport({create: brandCreate}))
     const blocked = {id: 'brand-1', label: 'blocked', tone: {id: missingToneId}}
     const fine = {id: 'brand-2', label: 'fine'}
     const stages: Stage[] = [{def: brandDef as unknown as Stage['def'], items: [blocked, fine]}]
-    const known = [{from: 'blocked', id: missingToneId, kind: 'tone' as const, reason: 'pre-scanned'}]
+    const known = [{id: missingToneId, kind: 'tone' as const, reason: 'pre-scanned'}]
 
     const result = await orchestrate(stages, {dryRun: false, knownUnresolved: new Map([[blocked, known]])})
 
     expect(brandCreate).toHaveBeenCalledTimes(1)
-    expect(result.stages[0].outcomes[0]).toMatchObject({action: 'skipped'})
+    expect(result.stages[0].outcomes[0]).toMatchObject({
+      action: 'skipped',
+      reason: `has unresolved dependencies - tone "${missingToneId}" (pre-scanned)`,
+    })
     expect(result.stages[0].outcomes[1]).toMatchObject({action: 'created'})
-    expect(result.stages[0].unresolved).toEqual([])
   })
 
   it('skips an item with an unresolved reference instead of importing it, and cascades to its dependants', async () => {
@@ -248,7 +262,7 @@ describe('orchestrate', () => {
 
     const result = await orchestrate(stages, {dryRun: false, resolveOnly: true})
 
-    expect(result.stages[0].unresolved).toEqual([])
+    expect(result.stages[0].outcomes[0]).toMatchObject({action: 'skipped', targetId: 'brand-existing'})
     expect(result.idMap.get('brand-source')).toEqual('brand-existing')
   })
 

@@ -149,12 +149,13 @@ describe('engine', () => {
       const create = vi.fn(async () => ({id: 'created-id', label: 'a'}))
       const def = definition({transport: transport({create})})
       const counts = emptyCounts()
-      const ctx = makeContext({unresolved: () => [{id: 'tone-1', kind: 'tone'}]})
+      const ctx = makeContext({unresolved: () => [{id: 'tone-1', kind: 'tone', reason: 'not found'}]})
 
       const outcome = await importItem(def, {id: 'src', label: 'a'}, ctx, counts)
 
       expect(create).not.toHaveBeenCalled()
-      expect(outcome).toMatchObject({action: 'skipped', reason: 'has unresolved dependencies - tone "tone-1"'})
+      expect(outcome).toMatchObject({action: 'skipped', reason: 'has unresolved dependencies - tone "tone-1" (not found)',
+      })
       expect(counts.skipped).toEqual(1)
       expect(ctx.idMap.has('src')).toEqual(false)
     })

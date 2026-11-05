@@ -1,6 +1,12 @@
 import type {ImportActionCounts} from '../../types/import.js'
-import type {EntityRef} from '../dependencies/entity-kinds.js'
-import type {Decision, ExistingIndex, ImportContext, ImporterDefinition, ImportOutcome} from './importer.js'
+import type {
+  Decision,
+  ExistingIndex,
+  ImportContext,
+  ImporterDefinition,
+  ImportOutcome,
+  UnresolvedReference,
+} from './importer.js'
 
 import {tally} from './counts.js'
 import {dryRunPlaceholderId, recordId} from './id-map.js'
@@ -169,8 +175,25 @@ export async function importItem<I, E extends {id: string}, C, U>(
 }
 
 /** The skip reason for an item that references dependencies which could not be resolved. */
-export function describeUnresolved(refs: EntityRef[]): string {
-  return `has unresolved dependencies - ${refs.map((ref) => `${ref.kind} "${ref.id}"`).join(', ')}`
+export function describeUnresolved(refs: UnresolvedReference[]): string {
+  return `has unresolved dependencies - ${refs.map((ref) => `${ref.kind} "${ref.id}" (${ref.reason})`).join(', ')}`
+}
+
+/** Explain why a reference could not be mapped to a target-hub id. */
+export function unresolvedReason(outcome: ImportOutcome | undefined): string {
+  if (outcome === undefined) {
+    return 'not found in the dependency files'
+  }
+
+  if (outcome.action === 'skipped' && outcome.reason !== undefined) {
+    return outcome.reason
+  }
+
+  if (outcome.action === 'failed' && outcome.error !== undefined) {
+    return `import failed - ${outcome.error}`
+  }
+
+  return 'could not be mapped to the target hub'
 }
 
 /**

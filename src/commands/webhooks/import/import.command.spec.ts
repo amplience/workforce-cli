@@ -392,6 +392,13 @@ describe('webhooks import', () => {
     expect(result?.dryRun).to.equal(true)
     expect(result?.counts.created).to.equal(0)
     expect(result?.counts.skipped).to.equal(1)
+    expect(stderr).to.contain(
+      '[dry-run] Skipped webhook "New secured webhook" (Missing or placeholder HMAC secret in the import data)',
+    )
+    expect(stdout).to.contain('Import summary (dry run)')
+    expect(stdout).to.match(/│ webhooks\s+│ 0 created, 0 updated, 1 skipped, 0 failed\s+│/)
+    expect(stdout).to.contain('[dry-run] Entities skipped:')
+    expect(stdout).to.match(/│ webhook\s+│[^\n]*\n\s*│ New secured webhook\s+│ [^\n]+│/)
     const skippedOutcome = result?.outcomes.find((outcome) => outcome.action === 'skipped')
     expect(skippedOutcome?.reason).to.contain('Missing or placeholder HMAC secret in the import data')
 
