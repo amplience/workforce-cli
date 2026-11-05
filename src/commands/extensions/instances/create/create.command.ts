@@ -135,14 +135,17 @@ export default class ExtensionsInstancesCreate extends BaseCommandWithProfile<ty
 
   /**
    * The instance is created on the profile's hub, but its extension and release
-   * could come from any hub. A public extension is installed on every hub, so it
-   * can be used even though another hub publishes it.
+   * could come from any hub. Public extensions and those whose owning hub
+   * reports no READ permission are globally managed and can still be used.
    */
   private async checkReferencesOnProfileHub(extensionId: string, extensionReleaseId?: string): Promise<void> {
     const {hubId, name, token} = this.profile
     const extension = await this.withProgress('Checking extension...', () => fetchExtension(token, extensionId))
+    const permissions = extension?.cmsHub.userPermissions
+    const isGloballyManaged =
+      extension?.visibility === 'PUBLIC' || (permissions !== undefined && !permissions.includes('READ'))
 
-    if (extension === undefined || (extension.cmsHub.id !== hubId && extension.visibility !== 'PUBLIC')) {
+    if (extension === undefined || (extension.cmsHub.id !== hubId && !isGloballyManaged)) {
       this.error(`Extension "${extensionId}" does not exist on the hub assigned to profile "${name}"`)
     }
 

@@ -4,12 +4,12 @@ A personal access token can usually reach more than one hub, but a [profile](pro
 
 ## What is checked
 
-| Commands                                                                                                                                      | Checked                                                                                                        |
-| --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `update` and `delete` for flows, webhooks, extensions, extension instances, extension releases, custom templates, tones, brands and audiences | the entity being updated or deleted (`--id`, or the `id` property of an `--file`)                              |
-| `extensions releases create`                                                                                                                  | the extension the release is created for                                                                       |
-| `extensions instances create`                                                                                                                 | the extension (which may also be a public extension) and, when given, that the extension release belongs to it |
-| `hubs import --dir`                                                                                                                           | when the directory is an import backup, that its `manifest.json` was written for the profile's hub             |
+| Commands                                                                                                                                      | Checked                                                                                                                |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `update` and `delete` for flows, webhooks, extensions, extension instances, extension releases, custom templates, tones, brands and audiences | the entity being updated or deleted (`--id`, or the `id` property of an `--file`)                                      |
+| `extensions releases create`                                                                                                                  | the extension the release is created for                                                                               |
+| `extensions instances create`                                                                                                                 | the extension (which may also be public or globally managed) and, when given, that the extension release belongs to it |
+| `hubs import --dir`                                                                                                                           | when the directory is an import backup, that its `manifest.json` was written for the profile's hub                     |
 
 When the entity isn't on the profile's hub, the command errors before changing anything:
 
