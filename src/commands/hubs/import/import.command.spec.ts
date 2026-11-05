@@ -87,11 +87,14 @@ function mockFetch(): void {
   )
 }
 
+const backupOf = (hubId: string): string => JSON.stringify({hubId, profile: 'prod'})
+
 describe('hubs import', () => {
   let storedProfiles: string | undefined
   let toneFile: string | undefined
   let audienceFile: string | undefined
   let brandFile: string | undefined
+  let manifestFile: string | undefined
   let logDir: string
 
   beforeEach(async () => {
@@ -122,6 +125,11 @@ describe('hubs import', () => {
         return brandFile
       }
 
+      if (p.endsWith('manifest.json')) {
+        if (manifestFile === undefined) throw enoent()
+        return manifestFile
+      }
+
       throw enoent()
     })
   })
@@ -133,6 +141,7 @@ describe('hubs import', () => {
     toneFile = undefined
     audienceFile = undefined
     brandFile = undefined
+    manifestFile = undefined
     await rm(logDir, {force: true, recursive: true})
   })
 
@@ -207,6 +216,37 @@ describe('hubs import', () => {
     expect(stderr).to.contain('Aborted')
     expect(error?.oclif?.exit).to.equal(130)
     expect(fetchCallsMatching('CreateContentGenerationTone')).to.have.length(0)
+  })
+
+  describe('restoring a backup', () => {
+    it('errors without importing when the backup was taken from another hub', async () => {
+      withProfile()
+      mockFetch()
+      toneFile = JSON.stringify({description: 'Warm', label: 'Friendly'})
+      manifestFile = backupOf('hub-other')
+
+      const {error} = await captureOutput(async () =>
+        HubsImport.run(['--dir', './backup', '--force', '--log-file', logFile()]),
+      )
+
+      expect(error?.message).to.contain(
+        './backup is a backup of hub "hub-other" (profile "prod"), but profile "dev" is assigned to hub "hub-123"',
+      )
+      expect(globalThis.fetch).not.toHaveBeenCalled()
+    })
+
+    it('imports a backup taken from the profile hub', async () => {
+      withProfile()
+      mockFetch()
+      toneFile = JSON.stringify({description: 'Warm', label: 'Friendly'})
+      manifestFile = backupOf('hub-123')
+
+      const {result} = await captureOutput<AllStagesImportSummary>(async () =>
+        HubsImport.run(['--dir', './backup', '--force', '--log-file', logFile(), '--json']),
+      )
+
+      expect(result?.counts.tone?.created).to.equal(1)
+    })
   })
 
   describe('unresolved dependencies', () => {

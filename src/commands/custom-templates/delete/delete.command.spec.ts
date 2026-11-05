@@ -3,7 +3,14 @@ import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {confirm, input} from '../../../lib/prompts.js'
+import {fetchCustomTemplate} from '../get/get.service.js'
 import CustomTemplatesDelete from './delete.command.js'
+
+vi.mock('../get/get.service.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../get/get.service.js')>()),
+  fetchCustomTemplate: vi.fn(async (_token: string, id: string) => ({cmsHub: {id: 'hub-123'}, id})),
+}))
+
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
@@ -144,5 +151,17 @@ describe('custom-templates delete', () => {
     )
 
     expect(result).to.deep.equal({deleted: true, id: 'tmpl-1'})
+  })
+
+  it('errors without calling the API when the entity is not on the profile hub', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    vi.mocked(fetchCustomTemplate).mockResolvedValueOnce(({cmsHub: {id: 'hub-other'}, id: 'id-1'}) as never)
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    const {error} = await captureOutput(async () => CustomTemplatesDelete.run(['--id', 'id-1', '--force']))
+
+    expect(error?.message).to.contain('Custom template "id-1" does not exist on the hub assigned to profile "dev"')
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

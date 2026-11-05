@@ -5,6 +5,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {confirm, input} from '../../../lib/prompts.js'
 import FlowsDelete from './delete.command.js'
 
+
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
   return {
@@ -31,11 +32,13 @@ function jsonResponse(body: unknown) {
   return {json: async () => body, ok: true, status: 200, statusText: 'OK'}
 }
 
-function mockFlowApi(options: {deleted?: boolean; flow?: null | {id: string; status: string}} = {}): void {
-  const {deleted = true, flow = {id: 'flow-1', status: 'DISABLED'}} = options
+function mockFlowApi(
+  options: {deleted?: boolean; flow?: null | {id: string; status: string}; hubId?: string} = {},
+): void {
+  const {deleted = true, flow = {id: 'flow-1', status: 'DISABLED'}, hubId = 'hub-123'} = options
   const fetchMock = vi.fn(async (_url: string, init: {body: string}) => {
     const {query} = JSON.parse(init.body) as GraphqlBody
-    if (query.includes('GetContentFlow')) return jsonResponse({data: {node: flow}})
+    if (query.includes('GetContentFlow')) return jsonResponse({data: {node: flow && {...flow, cmsHub: {id: hubId}}}})
     if (query.includes('setContentFlowStatus')) return jsonResponse({data: {setContentFlowStatus: true}})
     return jsonResponse({data: {deleteContentFlow: deleted}})
   })
@@ -175,7 +178,7 @@ describe('flows delete', () => {
 
     const {error} = await captureOutput(async () => FlowsDelete.run(['--id', 'flow-1']))
 
-    expect(error?.message).to.contain('Flow "flow-1" not found')
+    expect(error?.message).to.contain('Flow "flow-1" does not exist on the hub assigned to profile "dev"')
     expect(confirmMock).not.toHaveBeenCalled()
     expect(mutationRequests()).toHaveLength(0)
   })
@@ -238,5 +241,16 @@ describe('flows delete', () => {
     const {stdout} = await captureOutput(async () => FlowsDelete.run(['--id', 'flow-1']))
 
     expect(stdout).toEqual('Flow "flow-1" was disabled but not deleted\n')
+  })
+
+  it('errors without changing anything when the entity is not on the profile hub', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockFlowApi({hubId: 'hub-other'})
+
+    const {error} = await captureOutput(async () => FlowsDelete.run(['--id', 'flow-1', '--force']))
+
+    expect(error?.message).to.contain('Flow "flow-1" does not exist on the hub assigned to profile "dev"')
+    expect(sentRequests()).toHaveLength(1)
+    expect(mutationRequests()).toHaveLength(0)
   })
 })

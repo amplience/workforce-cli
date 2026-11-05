@@ -5,7 +5,14 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import type {Tone} from '../../../types/tones.js'
 
 import {confirm, input} from '../../../lib/prompts.js'
+import {fetchAllContentGenerationTones} from '../tones.service.js'
 import TonesUpdate from './update.command.js'
+
+vi.mock('../tones.service.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../tones.service.js')>()),
+  fetchAllContentGenerationTones: vi.fn(async () => [{id: 'tone-1'}]),
+}))
+
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
@@ -185,5 +192,17 @@ describe('tones update', () => {
       "
     `)
     expect(inputMock).not.toHaveBeenCalled()
+  })
+
+  it('errors without calling the API when the entity is not on the profile hub', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    vi.mocked(fetchAllContentGenerationTones).mockResolvedValueOnce([] as never)
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    const {error} = await captureOutput(async () => TonesUpdate.run(['--id', 'id-1', '--label', 'New label', '--description', 'New description', '--force']))
+
+    expect(error?.message).to.contain('Tone of voice "id-1" does not exist on the hub assigned to profile "dev"')
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

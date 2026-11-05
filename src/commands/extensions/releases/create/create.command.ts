@@ -4,6 +4,7 @@ import type {ExtensionRelease, ExtensionReleaseSourceFile} from '../../../../typ
 
 import {BaseCommandWithProfile} from '../../../../base-commands/base-command-with-profile.js'
 import {input} from '../../../../lib/prompts.js'
+import {fetchExtension} from '../../get/get.service.js'
 import {createExtensionRelease, toSourceFiles} from '../releases.service.js'
 import {renderCreatedExtensionRelease} from './create.presenter.js'
 
@@ -121,6 +122,16 @@ export default class ExtensionsReleasesCreate extends BaseCommandWithProfile<typ
       releaseNotes = typeof fileData.releaseNotes === 'string' ? fileData.releaseNotes : undefined
       draft = typeof fileData.draft === 'boolean' ? fileData.draft : undefined
       latest = typeof fileData.latest === 'boolean' ? fileData.latest : undefined
+    }
+
+    // A release changes its extension, so the extension must belong to the hub.
+    const extensionHubId = await this.withProgress('Checking extension...', async () => {
+      const extension = await fetchExtension(this.profile.token, extensionId)
+      return extension?.cmsHub.id
+    })
+
+    if (extensionHubId !== this.profile.hubId) {
+      this.error(`Extension "${extensionId}" does not exist on the hub assigned to profile "${this.profile.name}"`)
     }
 
     const confirmed = await this.confirm(`Are you sure you want to create release "${label}"?`)

@@ -2,6 +2,7 @@ import {Flags} from '@oclif/core'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
 import {input} from '../../../lib/prompts.js'
+import {fetchAllAudiences} from '../audiences.service.js'
 import {deleteAudience} from './delete.service.js'
 
 export default class AudiencesDelete extends BaseCommandWithProfile<typeof AudiencesDelete> {
@@ -21,6 +22,12 @@ export default class AudiencesDelete extends BaseCommandWithProfile<typeof Audie
       prompt: () => input({message: 'Audience ID'}),
       required: true,
     })
+
+    const hubAudiences = await this.withProgress('Checking audience...', () => fetchAllAudiences(this.profile.token, this.profile.hubId))
+
+    if (!hubAudiences.some((audience) => audience.id === id)) {
+      this.error(`Audience "${id}" does not exist on the hub assigned to profile "${this.profile.name}"`)
+    }
 
     const confirmed = await this.confirm(`Are you sure you want to delete audience "${id}"?`)
 

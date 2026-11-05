@@ -44,3 +44,5 @@ workforce flows list --profile staging-eu
 ```
 
 This is the standard way to script the same command against several hubs (e.g. in a loop) or to run one-off commands against a hub other than your usual default.
+
+Commands that change an existing entity by its id only change entities that belong to the profile's hub — see [Hub ownership](hub-ownership.md).

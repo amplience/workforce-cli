@@ -3,7 +3,14 @@ import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {confirm, input} from '../../../lib/prompts.js'
+import {fetchAllAudiences} from '../audiences.service.js'
 import AudiencesDelete from './delete.command.js'
+
+vi.mock('../audiences.service.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../audiences.service.js')>()),
+  fetchAllAudiences: vi.fn(async () => [{id: 'aud-1'}, {id: 'prompted-aud-id'}]),
+}))
+
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
@@ -149,5 +156,17 @@ describe('audiences delete', () => {
     const {stdout} = await captureOutput(async () => AudiencesDelete.run(['--id', 'aud-1']))
 
     expect(stdout).toEqual('Audience "aud-1" was not deleted\n')
+  })
+
+  it('errors without calling the API when the entity is not on the profile hub', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    vi.mocked(fetchAllAudiences).mockResolvedValueOnce([] as never)
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    const {error} = await captureOutput(async () => AudiencesDelete.run(['--id', 'id-1', '--force']))
+
+    expect(error?.message).to.contain('Audience "id-1" does not exist on the hub assigned to profile "dev"')
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

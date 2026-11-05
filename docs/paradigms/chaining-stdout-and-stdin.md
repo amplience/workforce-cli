@@ -55,6 +55,8 @@ Because `get --json`/`export` return the same shape `create`/`update`/`import` a
 workforce flows get --id <id> --json | workforce flows update --file - --label "New label"
 ```
 
+Both commands must run against the same hub: an `update` or `delete` refuses an id that belongs to a different hub than its profile's (see [Hub ownership](hub-ownership.md)). To copy an entity to another hub, use `export` and `import` instead, or use a profile with the correct hub assigned.
+
 ## Output vs. messaging streams
 
 Commands send their actual output (tables, JSON, NDJSON) to **stdout** and progress/errors/prompts to **stderr**, so redirecting stdout to a file never captures noise:

@@ -5,7 +5,14 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import type {WebhookListener} from '../../../types/webhooks.js'
 
 import {confirm, input, password, select} from '../../../lib/prompts.js'
+import {fetchWebhookListener} from '../get/get.service.js'
 import WebhooksUpdate from './update.command.js'
+
+vi.mock('../get/get.service.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../get/get.service.js')>()),
+  fetchWebhookListener: vi.fn(async (_token: string, id: string) => ({cmsHub: {id: 'hub-123'}, id})),
+}))
+
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
@@ -318,5 +325,17 @@ describe('webhooks update', () => {
       id: 'wh-1',
       security: {hmac: {header: 'X-New-Header'}},
     })
+  })
+
+  it('errors without calling the API when the entity is not on the profile hub', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    vi.mocked(fetchWebhookListener).mockResolvedValueOnce(({cmsHub: {id: 'hub-other'}, id: 'id-1'}) as never)
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    const {error} = await captureOutput(async () => WebhooksUpdate.run(['--id', 'id-1', '--label', 'New label', '--force']))
+
+    expect(error?.message).to.contain('Webhook "id-1" does not exist on the hub assigned to profile "dev"')
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

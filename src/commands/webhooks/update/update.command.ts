@@ -4,6 +4,7 @@ import type {UpdateWebhookListenerSecurity, WebhookListener} from '../../../type
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
 import {confirm, input, password, select} from '../../../lib/prompts.js'
+import {fetchWebhookListener} from '../get/get.service.js'
 import {updateWebhookListener} from '../webhooks.service.js'
 import {renderUpdatedWebhookListener} from './update.presenter.js'
 
@@ -66,6 +67,15 @@ export default class WebhooksUpdate extends BaseCommandWithProfile<typeof Webhoo
 
   async run(): Promise<WebhookListener> {
     const fields = this.flags.file === undefined ? await this.resolveFromFlags() : await this.resolveFromFile()
+
+    const ownerHubId = await this.withProgress('Checking webhook...', async () => {
+      const entity = await fetchWebhookListener(this.profile.token, fields.id)
+      return entity?.cmsHub.id
+    })
+
+    if (ownerHubId !== this.profile.hubId) {
+      this.error(`Webhook "${fields.id}" does not exist on the hub assigned to profile "${this.profile.name}"`)
+    }
 
     const confirmed = await this.confirm(`Are you sure you want to update webhook "${fields.id}"?`)
 

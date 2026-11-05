@@ -26,8 +26,8 @@ export default class FlowsDelete extends BaseCommandWithProfile<typeof FlowsDele
 
     const flow = await this.withProgress('Fetching flow...', () => fetchContentFlow(this.profile.token, id))
 
-    if (!flow) {
-      this.error(`Flow "${id}" not found`)
+    if (flow?.cmsHub?.id !== this.profile.hubId) {
+      this.error(`Flow "${id}" does not exist on the hub assigned to profile "${this.profile.name}"`)
     }
 
     const isEnabled = flow.status === 'ENABLED'

@@ -5,7 +5,14 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import type {ExtensionRelease} from '../../../../types/extensions.js'
 
 import {confirm, input} from '../../../../lib/prompts.js'
+import {fetchExtension} from '../../get/get.service.js'
 import ExtensionsReleasesCreate from './create.command.js'
+
+vi.mock('../../get/get.service.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../get/get.service.js')>()),
+  fetchExtension: vi.fn(async (_token: string, id: string) => ({cmsHub: {id: 'hub-123'}, id, visibility: 'PRIVATE'})),
+}))
+
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
@@ -268,5 +275,17 @@ describe('extensions releases create', () => {
 
     expect(inputMock).not.toHaveBeenCalled()
     expect(error?.message).to.contain('The --source-files flag is required when using --force')
+  })
+
+  it('errors without calling the API when the entity is not on the profile hub', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    vi.mocked(fetchExtension).mockResolvedValueOnce(({cmsHub: {id: 'hub-other'}, id: 'id-1', visibility: 'PRIVATE'}) as never)
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    const {error} = await captureOutput(async () => ExtensionsReleasesCreate.run(['--extension-id', 'id-1', '--label', '1.0.0', '--source-files', '[]', '--force']))
+
+    expect(error?.message).to.contain('Extension "id-1" does not exist on the hub assigned to profile "dev"')
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

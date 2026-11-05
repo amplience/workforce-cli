@@ -2,6 +2,7 @@ import {Flags} from '@oclif/core'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
 import {input} from '../../../lib/prompts.js'
+import {fetchCustomTemplate} from '../get/get.service.js'
 import {deleteCustomTemplate} from './delete.service.js'
 
 export default class CustomTemplatesDelete extends BaseCommandWithProfile<typeof CustomTemplatesDelete> {
@@ -21,6 +22,15 @@ export default class CustomTemplatesDelete extends BaseCommandWithProfile<typeof
       prompt: () => input({message: 'Custom template ID'}),
       required: true,
     })
+
+    const ownerHubId = await this.withProgress('Checking custom template...', async () => {
+      const entity = await fetchCustomTemplate(this.profile.token, id)
+      return entity?.cmsHub?.id
+    })
+
+    if (ownerHubId !== this.profile.hubId) {
+      this.error(`Custom template "${id}" does not exist on the hub assigned to profile "${this.profile.name}"`)
+    }
 
     const confirmed = await this.confirm(`Are you sure you want to delete custom template "${id}"?`)
 

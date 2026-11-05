@@ -2,6 +2,7 @@ import {Flags} from '@oclif/core'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
 import {input} from '../../../lib/prompts.js'
+import {fetchExtension} from '../get/get.service.js'
 import {deleteExtension} from './delete.service.js'
 
 export default class ExtensionsDelete extends BaseCommandWithProfile<typeof ExtensionsDelete> {
@@ -21,6 +22,15 @@ export default class ExtensionsDelete extends BaseCommandWithProfile<typeof Exte
       prompt: () => input({message: 'Extension ID'}),
       required: true,
     })
+
+    const ownerHubId = await this.withProgress('Checking extension...', async () => {
+      const entity = await fetchExtension(this.profile.token, id)
+      return entity?.cmsHub.id
+    })
+
+    if (ownerHubId !== this.profile.hubId) {
+      this.error(`Extension "${id}" does not exist on the hub assigned to profile "${this.profile.name}"`)
+    }
 
     const confirmed = await this.confirm(`Are you sure you want to delete extension "${id}"?`)
 

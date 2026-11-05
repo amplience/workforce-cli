@@ -4,6 +4,7 @@ import type {ExtensionInstance} from '../../../../types/extensions.js'
 
 import {BaseCommandWithProfile} from '../../../../base-commands/base-command-with-profile.js'
 import {input} from '../../../../lib/prompts.js'
+import {fetchExtensionInstance} from '../get/get.service.js'
 import {toEnv, updateExtensionInstance} from '../instances.service.js'
 import {renderUpdatedExtensionInstance} from './update.presenter.js'
 
@@ -48,6 +49,15 @@ export default class ExtensionsInstancesUpdate extends BaseCommandWithProfile<ty
 
   async run(): Promise<ExtensionInstance> {
     const fields = this.flags.file === undefined ? await this.resolveFromFlags() : await this.resolveFromFile()
+
+    const ownerHubId = await this.withProgress('Checking extension instance...', async () => {
+      const entity = await fetchExtensionInstance(this.profile.token, fields.id)
+      return entity?.cmsHub.id
+    })
+
+    if (ownerHubId !== this.profile.hubId) {
+      this.error(`Extension instance "${fields.id}" does not exist on the hub assigned to profile "${this.profile.name}"`)
+    }
 
     const confirmed = await this.confirm(`Are you sure you want to update instance "${fields.id}"?`)
 

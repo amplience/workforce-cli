@@ -146,7 +146,7 @@ describe('audiences update', () => {
     mockAudiences([existing])
 
     const {error} = await captureOutput(async () => AudiencesUpdate.run(['--id', 'missing', '--label', 'New']))
-    expect(error?.message).to.contain('No audience found with id "missing"')
+    expect(error?.message).to.contain('Audience "missing" does not exist on the hub assigned to profile "dev"')
   })
 
   it('errors when no update field is provided under --force', async () => {

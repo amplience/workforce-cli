@@ -4,6 +4,7 @@ import type {AllStagesImportSummary} from '../../../types/import.js'
 
 import {ImportBaseCommand} from '../../../base-commands/import-base-command.js'
 import {importFlags} from '../../../base-commands/import-flags.js'
+import {type BackupManifest, readManifest} from '../../../lib/backup/manifest.js'
 import {input} from '../../../lib/prompts.js'
 
 export default class HubsImport extends ImportBaseCommand<typeof HubsImport> {
@@ -40,6 +41,32 @@ export default class HubsImport extends ImportBaseCommand<typeof HubsImport> {
       required: true,
     })
 
+    await this.checkBackupFromProfileHub(dir)
+
     return this.importAllStages(dir)
+  }
+
+  /**
+   * A plain `hubs export` directory can be imported into any hub, but an import
+   * backup is a snapshot of one hub, so restoring it elsewhere should be avoided.
+   */
+  private async checkBackupFromProfileHub(dir: string): Promise<void> {
+    let manifest: BackupManifest
+    try {
+      manifest = await readManifest(dir)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        return
+      }
+
+      throw error
+    }
+
+    const {hubId, name} = this.profile
+    if (manifest.hubId !== hubId) {
+      this.error(
+        `${dir} is a backup of hub "${manifest.hubId}" (profile "${manifest.profile}"), but profile "${name}" is assigned to hub "${hubId}". Use --profile to target the hub it was taken from.`,
+      )
+    }
   }
 }

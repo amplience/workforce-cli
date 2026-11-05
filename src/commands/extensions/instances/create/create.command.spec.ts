@@ -5,7 +5,20 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import type {ExtensionInstance} from '../../../../types/extensions.js'
 
 import {confirm, input} from '../../../../lib/prompts.js'
+import {fetchExtension} from '../../get/get.service.js'
+import {fetchExtensionRelease} from '../../releases/get/get.service.js'
 import ExtensionsInstancesCreate from './create.command.js'
+
+vi.mock('../../get/get.service.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../get/get.service.js')>()),
+  fetchExtension: vi.fn(async (_token: string, id: string) => ({cmsHub: {id: 'hub-123'}, id, visibility: 'PRIVATE'})),
+}))
+
+vi.mock('../../releases/get/get.service.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../releases/get/get.service.js')>()),
+  fetchExtensionRelease: vi.fn(async (_token: string, id: string) => ({extension: {id: 'ext-1'}, id})),
+}))
+
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
@@ -248,5 +261,46 @@ describe('extensions instances create', () => {
 
     expect(inputMock).not.toHaveBeenCalled()
     expect(error?.message).to.contain('The --extension-id flag is required when using --force')
+  })
+
+  describe('hub checks', () => {
+    const args = ['--extension-id', 'ext-1', '--label', 'My instance', '--env', '{}', '--force']
+
+    beforeEach(() => {
+      storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    })
+
+    it('errors without creating when the extension belongs to another hub', async () => {
+      vi.mocked(fetchExtension).mockResolvedValueOnce({cmsHub: {id: 'hub-other'}, id: 'ext-1', visibility: 'PRIVATE'} as never)
+      const fetchMock = vi.fn()
+      vi.stubGlobal('fetch', fetchMock)
+
+      const {error} = await captureOutput(async () => ExtensionsInstancesCreate.run(args))
+
+      expect(error?.message).to.contain('Extension "ext-1" does not exist on the hub assigned to profile "dev"')
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('creates an instance of a public extension published by another hub', async () => {
+      vi.mocked(fetchExtension).mockResolvedValueOnce({cmsHub: {id: 'hub-other'}, id: 'ext-1', visibility: 'PUBLIC'} as never)
+      mockCreatedInstance(sampleInstance)
+
+      const {error} = await captureOutput(async () => ExtensionsInstancesCreate.run(args))
+
+      expect(error).toBeUndefined()
+    })
+
+    it('errors without creating when the release is not a release of the extension', async () => {
+      vi.mocked(fetchExtensionRelease).mockResolvedValueOnce({extension: {id: 'ext-other'}, id: 'rel-1'} as never)
+      const fetchMock = vi.fn()
+      vi.stubGlobal('fetch', fetchMock)
+
+      const {error} = await captureOutput(async () =>
+        ExtensionsInstancesCreate.run([...args, '--extension-release-id', 'rel-1']),
+      )
+
+      expect(error?.message).to.contain('Extension release "rel-1" is not a release of extension "ext-1"')
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
   })
 })
