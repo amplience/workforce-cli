@@ -2,7 +2,7 @@ import type {DependencyImportSummary} from '../../../types/import.js'
 
 import {ImportBaseCommand} from '../../../base-commands/import-base-command.js'
 import {dependencyImportFlags, importFlags} from '../../../base-commands/import-flags.js'
-import {extractReferences} from '../../../lib/dependencies/extract-references.js'
+import {isInvalidFlowJson} from '../../../lib/import/importers/flow.js'
 import {rewriteFlowDefinition} from '../../../lib/import/rewrite-references.js'
 import {buildImporter} from '../../shared/import-transports.service.js'
 
@@ -28,11 +28,16 @@ export default class FlowsImport extends ImportBaseCommand<typeof FlowsImport> {
 
     return this.importWithDependencies({
       def,
-      dependencyReferences: (flow) => extractReferences(flow.flow),
+      dependencyReferences: (flow) => def.dependencyReferences?.(flow) ?? [],
       dir,
       entityNoun: 'flow',
       resolveOnly: !this.flags['with-dependencies'],
       rewriteDependencies(flow, idMap) {
+        // An unparseable flow is skipped by the importer's `decide`, so there is nothing to rewrite.
+        if (isInvalidFlowJson(flow)) {
+          return {unmapped: [], value: flow}
+        }
+
         const {json, unmapped} = rewriteFlowDefinition(flow.flow, idMap)
         return {unmapped, value: {...flow, flow: json}}
       },

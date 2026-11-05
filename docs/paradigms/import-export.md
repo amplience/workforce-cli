@@ -91,7 +91,7 @@ Each unresolved reference is reported on the terminal and written to the action 
 
 Unresolved dependencies are gathered **before any entity is created or updated**, so you can decide whether to continue:
 
-1. Every id in the import data (`--dir`, or `--dependencies-dir` plus the imported file) is collected. A reference to an id outside that set is unresolved immediately, and so is a reference to an entity that is itself unresolved, however deep the chain. An entity that is itself skipped by its importer counts as unresolved too: a deprecated AI model (which can't be enabled or disabled) or a webhook whose HMAC secret is still a placeholder. Anything that depends on one is skipped, with or without `--with-dependencies`.
+1. Every id in the import data (`--dir`, or `--dependencies-dir` plus the imported file) is collected. A reference to an id outside that set is unresolved immediately, and so is a reference to an entity that is itself unresolved, however deep the chain. An entity that is itself skipped by its importer counts as unresolved too: a deprecated AI model (which can't be enabled or disabled) or a webhook whose HMAC secret is still a placeholder, or a flow whose `flow` property is not valid JSON. Anything that depends on one is skipped, with or without `--with-dependencies`.
 2. You're told how many entities will be skipped and why, e.g. _"5 entities will be skipped because of 3 unresolved dependencies."_, and choose one of:
    - **Display unresolved dependencies** - shows the table of skipped entities (the same table shown after the summary), then asks again with the remaining two options.
    - **Import entities with resolved dependencies only** - continues, skipping the entities with unresolved dependencies.

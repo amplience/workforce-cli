@@ -5,6 +5,7 @@ import type {ImporterDefinition} from './importer.js'
 import {extractReferences} from '../dependencies/extract-references.js'
 import {buildSecretPlaceholder} from '../secret-placeholder.js'
 import {createAiModelImporter} from './importers/ai-model.js'
+import {createFlowImporter, type FlowImportItem} from './importers/flow.js'
 import {noopTransport} from './importers/importer-test-utils.js'
 import {createWebhookImporter, type WebhookImportItem} from './importers/webhook.js'
 import {Stage} from './orchestrate.js'
@@ -38,6 +39,13 @@ const hmacWebhook = (id: string, secret: string): WebhookImportItem => ({
   label: 'Hook',
   schema: 'schema-1',
   security: {algorithm: 'SHA256', encoding: 'HEX', header: 'X-Signature', secret, type: 'hmac'},
+})
+
+const flowId = (name: string): string => Buffer.from(`ContentFlow:${name}`).toString('base64')
+
+const flowStage = (...items: FlowImportItem[]): Stage => ({
+  def: createFlowImporter(noopTransport(), 'hub-1', () => []) as unknown as Stage['def'],
+  items,
 })
 
 describe('scanUnresolvedReferences', () => {
@@ -153,6 +161,27 @@ describe('scanUnresolvedReferences', () => {
       const brand = {a: {id: webhookId('real')}, b: {id: webhookId('open')}, id: brandId('b'), label: 'Brand'}
 
       expect(scanUnresolvedReferences([webhookStage(...hooks), stage('brand', [brand])]).size).toEqual(0)
+    })
+  })
+
+  describe('flows with invalid JSON', () => {
+    it('blocks an item referencing a flow whose definition is not valid JSON', () => {
+      const broken = {description: 'd', flow: '{not json', id: flowId('broken'), label: 'Broken'}
+      const brand = {flow: {id: flowId('broken')}, id: brandId('b'), label: 'Brand'}
+
+      const scan = scanUnresolvedReferences([flowStage(broken), stage('brand', [brand])])
+
+      expect(scan.has(broken)).toEqual(false)
+      expect(scan.get(brand)).toEqual([
+        {from: 'Brand', id: flowId('broken'), kind: 'flow', reason: 'The flow definition is not valid JSON'},
+      ])
+    })
+
+    it('does not block references to a flow with valid JSON', () => {
+      const flow = {description: 'd', flow: '{}', id: flowId('ok'), label: 'Ok'}
+      const brand = {flow: {id: flowId('ok')}, id: brandId('b'), label: 'Brand'}
+
+      expect(scanUnresolvedReferences([flowStage(flow), stage('brand', [brand])]).size).toEqual(0)
     })
   })
 

@@ -284,6 +284,39 @@ describe('flows import', () => {
     expect(confirm).not.toHaveBeenCalled()
   })
 
+  it.each([
+    {args: [], name: 'without --with-dependencies'},
+    {args: ['--with-dependencies'], name: 'with --with-dependencies'},
+  ])('skips a flow whose definition is not valid JSON and imports the rest $name', async ({args}) => {
+    setProfile()
+    const fetchMock = mockFetch()
+    importFileContent = [
+      {description: 'Broken description', flow: '{not json', id: 'src-broken', label: 'Broken label'},
+      {description: 'New description', flow: '{"nodes":[]}', id: 'src-new', label: 'New label'},
+    ]
+      .map((flow) => JSON.stringify(flow))
+      .join('\n')
+
+    const {error, stdout} = await captureOutput(async () =>
+      FlowsImport.run([
+        '--file',
+        './export.jsonl',
+        '--dependencies-dir',
+        './deps',
+        ...args,
+        '--force',
+        '--log-file',
+        path.join(logDir, 'import.log'),
+      ]),
+    )
+
+    expect(error).toBeUndefined()
+    expect(stdout).to.contain('1 created, 0 updated, 1 skipped, 0 failed')
+
+    const queries = fetchMock.mock.calls.map(([, init]) => JSON.parse((init as {body: string}).body).query as string)
+    expect(queries.filter((q) => q.includes('CreateContentFlow'))).toHaveLength(1)
+  })
+
   it('enables a newly created flow whose exported status is ENABLED', async () => {
     setProfile()
     const fetchMock = mockFetch()

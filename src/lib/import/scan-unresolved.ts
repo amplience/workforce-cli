@@ -1,10 +1,12 @@
 import type {EntityRef} from '../dependencies/entity-kinds.js'
 import type {AiModelImportItem} from './importers/ai-model.js'
+import type {FlowImportItem} from './importers/flow.js'
 import type {WebhookImportItem} from './importers/webhook.js'
 import type {Stage, UnresolvedReference} from './orchestrate.js'
 
 import {collectReferences} from '../dependencies/extract-references.js'
 import {DEPRECATED_MODEL_REASON, isDeprecatedAiModel} from './importers/ai-model.js'
+import {INVALID_FLOW_JSON_REASON, isInvalidFlowJson} from './importers/flow.js'
 import {isMissingWebhookSecret, MISSING_SECRET_REASON} from './importers/webhook.js'
 
 /** An entity to scan: a stage item, or a main entity (e.g. a flow) that is imported after the stages. */
@@ -24,6 +26,7 @@ export const BLOCKED_DEPENDENCY = 'it has unresolved dependencies'
 
 const SKIP_REASONS: Record<string, ((item: unknown) => string | undefined) | undefined> = {
   'ai-model': (item) => (isDeprecatedAiModel(item as AiModelImportItem) ? DEPRECATED_MODEL_REASON : undefined),
+  flow: (item) => (isInvalidFlowJson(item as FlowImportItem) ? INVALID_FLOW_JSON_REASON : undefined),
   webhook: (item) => (isMissingWebhookSecret(item as WebhookImportItem) ? MISSING_SECRET_REASON : undefined),
 }
 
