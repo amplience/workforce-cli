@@ -35,9 +35,9 @@ export default class FlowsEnable extends BaseCommandWithProfile<typeof FlowsEnab
       return this.abort()
     }
 
-    const result = await this.withProgress('Enabling flow...', () => setFlowStatus(this.profile.token, flow, 'ENABLED'))
+    const result = await this.withProgress('Enabling flow...', () => setFlowStatus(this.profile.token, id, 'ENABLED'))
 
-    this.log(result.changed ? `Enabled flow "${id}"` : `Flow "${id}" is already enabled`)
+    this.log(`Enabled flow "${id}"`)
 
     return result
   }

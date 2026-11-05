@@ -95,14 +95,14 @@ describe('flows enable', () => {
     expect(mutationRequests()[0].variables).toEqual({input: {id: 'flow-1', status: 'ENABLED'}})
   })
 
-  it('does nothing when the flow is already enabled', async () => {
+  it('sends the status change even when the flow is already enabled', async () => {
     mockFlowApi({flow: {id: 'flow-1', status: 'ENABLED'}})
 
     const {error, stdout} = await captureOutput(async () => FlowsEnable.run(['--id', 'flow-1']))
 
     expect(error).toBeUndefined()
-    expect(stdout).toContain('Flow "flow-1" is already enabled')
-    expect(mutationRequests()).toHaveLength(0)
+    expect(stdout).toContain('Enabled flow "flow-1"')
+    expect(mutationRequests()).toHaveLength(1)
   })
 
   it('enables a quarantined flow', async () => {
@@ -163,6 +163,6 @@ describe('flows enable', () => {
 
     const {stdout} = await captureOutput(async () => FlowsEnable.run(['--id', 'flow-1', '--json']))
 
-    expect(JSON.parse(stdout)).toEqual({changed: true, id: 'flow-1', status: 'ENABLED'})
+    expect(JSON.parse(stdout)).toEqual({id: 'flow-1', status: 'ENABLED'})
   })
 })

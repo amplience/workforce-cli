@@ -35,9 +35,9 @@ export default class FlowsDisable extends BaseCommandWithProfile<typeof FlowsDis
       return this.abort()
     }
 
-    const result = await this.withProgress('Disabling flow...', () => setFlowStatus(this.profile.token, flow, 'DISABLED'))
+    const result = await this.withProgress('Disabling flow...', () => setFlowStatus(this.profile.token, id, 'DISABLED'))
 
-    this.log(result.changed ? `Disabled flow "${id}"` : `Flow "${id}" is already disabled`)
+    this.log(`Disabled flow "${id}"`)
 
     return result
   }
