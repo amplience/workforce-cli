@@ -16,6 +16,8 @@ function hasUsableSecret(secret?: string): secret is string {
   return secret !== undefined && !isSecretPlaceholder(secret, 'WEBHOOKS')
 }
 
+export const MISSING_SECRET_REASON = 'Missing or placeholder HMAC secret in the import data'
+
 /** The security block of an exported webhook, whose HMAC secret is a placeholder. */
 type ImportedSecurity =
   | {
@@ -34,6 +36,11 @@ export type WebhookImportItem = {
   schema: string
   security: ImportedSecurity
   url?: null | string
+}
+
+/** Whether a webhook has an HMAC secret that is missing or still the export placeholder, so it can't be imported. */
+export function isMissingWebhookSecret(item: WebhookImportItem): boolean {
+  return item.security.type === 'hmac' && !hasUsableSecret(item.security.secret)
 }
 
 export type WebhookTransport = ImporterTransport<
@@ -97,7 +104,7 @@ export function createWebhookImporter(
 ): ImporterDefinition<WebhookImportItem, WebhookListener, CreateWebhookListenerInput, UpdateWebhookListenerInput> {
   return {
     buildCreate(item) {
-      if (item.security.type === 'hmac' && !hasUsableSecret(item.security.secret)) {
+      if (isMissingWebhookSecret(item)) {
         throw new Error(
           'The HMAC secret is missing or still the export placeholder — provide a real secret before importing',
         )
@@ -115,8 +122,8 @@ export function createWebhookImporter(
       // Resolve-only never creates or updates, so a missing/placeholder secret is irrelevant —
       // fall through to the default match, which records the existing id and reports the standard
       // "matched an existing entity ... re-run with --with-dependencies to update it" message.
-      if (!resolveOnly && item.security.type === 'hmac' && !hasUsableSecret(item.security.secret)) {
-        return {kind: 'skip', reason: 'Missing or placeholder HMAC secret in the import data'}
+      if (!resolveOnly && isMissingWebhookSecret(item)) {
+        return {kind: 'skip', reason: MISSING_SECRET_REASON}
       }
 
       return existing === undefined ? {kind: 'create'} : {existing, kind: 'update'}

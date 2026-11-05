@@ -627,6 +627,70 @@ describe('flows import - dependencies and backups', () => {
     expect(JSON.parse(variables.flow)).toEqual({webhook: targetWebhookId})
   })
 
+  it('skips the flow when a referenced webhook still has a placeholder secret, with --with-dependencies', async () => {
+    setProfile()
+    const webhookId = Buffer.from('WebhookListener:src').toString('base64')
+    const fetchMock = mockFetch()
+    importFileContent = JSON.stringify({
+      description: 'New description',
+      flow: JSON.stringify({webhook: webhookId}),
+      id: 'src-new',
+      label: 'Webhook Triggered Flow',
+    })
+
+    readFileMock.mockImplementation(async (filePath) => {
+      const requested = String(filePath)
+      if (requested.endsWith('credentials.json')) {
+        return storedProfiles as string
+      }
+
+      if (requested.endsWith('webhooks.jsonl')) {
+        return JSON.stringify({
+          id: webhookId,
+          label: 'My webhook',
+          schema: '{"type":"object"}',
+          security: {
+            algorithm: 'SHA256',
+            encoding: 'HEX',
+            header: 'X-Signature',
+            secret: '{{WORKFORCE_CLI:WEBHOOKS:My webhook:SECRET}}',
+            type: 'hmac',
+          },
+        })
+      }
+
+      if (requested.includes('deps')) {
+        const error = new Error('ENOENT') as Error & {code: string}
+        error.code = 'ENOENT'
+        throw error
+      }
+
+      return importFileContent
+    })
+
+    const {error, stdout} = await captureOutput(async () =>
+      FlowsImport.run([
+        '--file',
+        './export.jsonl',
+        '--with-dependencies',
+        '--dependencies-dir',
+        './deps',
+        '--force',
+        '--log-file',
+        path.join(logDir, 'import.log'),
+      ]),
+    )
+
+    expect(error).toBeUndefined()
+    expect(stdout).to.contain('Missing or placeholder HMAC secret')
+    expect(
+      fetchMock.mock.calls.some(([, init]) => {
+        const {query} = JSON.parse((init as {body: string}).body) as {query: string}
+        return query.includes('CreateContentFlow') || query.includes('CreateWebhookListener')
+      }),
+    ).toEqual(false)
+  })
+
   it('skips the flow when a referenced audience has no match on the target hub without --with-dependencies', async () => {
     setProfile()
     mockFetch()

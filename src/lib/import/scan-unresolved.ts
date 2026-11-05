@@ -1,9 +1,11 @@
 import type {EntityRef} from '../dependencies/entity-kinds.js'
 import type {AiModelImportItem} from './importers/ai-model.js'
+import type {WebhookImportItem} from './importers/webhook.js'
 import type {Stage, UnresolvedReference} from './orchestrate.js'
 
 import {collectReferences} from '../dependencies/extract-references.js'
 import {DEPRECATED_MODEL_REASON, isDeprecatedAiModel} from './importers/ai-model.js'
+import {isMissingWebhookSecret, MISSING_SECRET_REASON} from './importers/webhook.js'
 
 /** An entity to scan: a stage item, or a main entity (e.g. a flow) that is imported after the stages. */
 export type ScanEntity = {
@@ -20,6 +22,11 @@ export type UnresolvedScan = Map<unknown, UnresolvedReference[]>
 export const NOT_IN_DEPENDENCY_FILES = 'not found in the dependency files'
 export const BLOCKED_DEPENDENCY = 'it has unresolved dependencies'
 
+const SKIP_REASONS: Record<string, ((item: unknown) => string | undefined) | undefined> = {
+  'ai-model': (item) => (isDeprecatedAiModel(item as AiModelImportItem) ? DEPRECATED_MODEL_REASON : undefined),
+  webhook: (item) => (isMissingWebhookSecret(item as WebhookImportItem) ? MISSING_SECRET_REASON : undefined),
+}
+
 /**
  * Find every item that can never be imported because a dependency is missing
  * from the import data, before any stage runs. A reference is unresolved when
@@ -33,11 +40,11 @@ export function scanUnresolvedReferences(stages: Stage[], mainEntities: ScanEnti
   const idsInDirectory = new Set(stageEntities.flatMap((entity) => (entity.id === undefined ? [] : [entity.id])))
   const entities = [...stageEntities, ...mainEntities]
 
-  // Why each id is blocked. A deprecated model can't be enabled or disabled, so it is blocked from the start.
   const blockedIds = new Map<string, string>()
   for (const {id, item, kind} of stageEntities) {
-    if (id !== undefined && kind === 'ai-model' && isDeprecatedAiModel(item as AiModelImportItem)) {
-      blockedIds.set(id, DEPRECATED_MODEL_REASON)
+    const reason = SKIP_REASONS[kind]?.(item)
+    if (id !== undefined && reason !== undefined) {
+      blockedIds.set(id, reason)
     }
   }
 

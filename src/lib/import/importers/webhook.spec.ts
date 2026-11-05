@@ -5,7 +5,7 @@ import type {WebhookListener} from '../../../types/webhooks.js'
 import {buildSecretPlaceholder} from '../../secret-placeholder.js'
 import {buildExistingIndex} from '../engine.js'
 import {noopTransport} from './importer-test-utils.js'
-import {createWebhookImporter, type WebhookImportItem} from './webhook.js'
+import {createWebhookImporter, isMissingWebhookSecret, type WebhookImportItem} from './webhook.js'
 
 const hmacItem = (secret?: string): WebhookImportItem => ({
   label: 'W',
@@ -16,6 +16,13 @@ const hmacItem = (secret?: string): WebhookImportItem => ({
 const emptyIndex = () => buildExistingIndex<WebhookListener>([], (w) => w.label)
 
 describe('webhook importer', () => {
+  it('reports a missing or placeholder hmac secret, but not a real secret or no security', () => {
+    expect(isMissingWebhookSecret(hmacItem())).toEqual(true)
+    expect(isMissingWebhookSecret(hmacItem(buildSecretPlaceholder('WEBHOOKS', 'W', 'SECRET')))).toEqual(true)
+    expect(isMissingWebhookSecret(hmacItem('s3cret'))).toEqual(false)
+    expect(isMissingWebhookSecret({label: 'W', schema: 's', security: {type: 'none'}})).toEqual(false)
+  })
+
   it('maps a "none" security webhook into the create payload', () => {
     const def = createWebhookImporter(noopTransport(), 'hub-1', () => [])
     const input = def.buildCreate({label: 'W', schema: 'schema-1', security: {type: 'none'}})

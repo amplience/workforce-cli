@@ -91,7 +91,7 @@ Each unresolved reference is reported on the terminal and written to the action 
 
 Unresolved dependencies are gathered **before any entity is created or updated**, so you can decide whether to continue:
 
-1. Every id in the import data (`--dir`, or `--dependencies-dir` plus the imported file) is collected. A reference to an id outside that set is unresolved immediately, and so is a reference to an entity that is itself unresolved, however deep the chain. A reference to a deprecated AI model (which can't be enabled or disabled) is unresolved too, so anything that depends on one is skipped.
+1. Every id in the import data (`--dir`, or `--dependencies-dir` plus the imported file) is collected. A reference to an id outside that set is unresolved immediately, and so is a reference to an entity that is itself unresolved, however deep the chain. An entity that is itself skipped by its importer counts as unresolved too: a deprecated AI model (which can't be enabled or disabled) or a webhook whose HMAC secret is still a placeholder. Anything that depends on one is skipped, with or without `--with-dependencies`.
 2. You're told how many entities will be skipped and why, e.g. _"5 entities will be skipped because of 3 unresolved dependencies."_, and choose one of:
    - **Display unresolved dependencies** - shows the table of skipped entities (the same table shown after the summary), then asks again with the remaining two options.
    - **Import entities with resolved dependencies only** - continues, skipping the entities with unresolved dependencies.
@@ -102,7 +102,7 @@ Without `--with-dependencies`, dependencies are matched by label against the tar
 
 A few cases can only be seen while importing, such as a dependency whose own create/update fails or whose label is ambiguous. Those entities are still skipped and are reported as they're discovered, and in the table after the summary.
 
-An unreplaced [secret](secrets.md) or [substitution](substitutions.md) placeholder is handled differently: it's printed as a warning and the entity is still imported/created with the placeholder left as-is, and you're asked to confirm before continuing if anything was left unresolved or unused (skipped automatically under `--dry-run`, and skippable with `--force`).
+An unreplaced [secret](secrets.md) or [substitution](substitutions.md) placeholder is handled differently: it's printed as a warning and the entity is still imported/created with the placeholder left as-is (except a webhook with an HMAC secret placeholder, which is skipped, along with anything that depends on it), and you're asked to confirm before continuing if anything was left unresolved or unused (skipped automatically under `--dry-run`, and skippable with `--force`).
 
 ### Automatic backups
 
