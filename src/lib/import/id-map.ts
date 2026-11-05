@@ -21,7 +21,7 @@ export function isDryRunPlaceholderId(id: string): boolean {
 
 /**
  * Record a source-id → target-id mapping. A no-op when either id is absent, so a
- * dry-run create (no target id yet) or a non-remappable entity is skipped safely.
+ * dry-run create (no target id yet) or an entity with no id of its own is skipped safely.
  */
 export function recordId(map: IdMap, sourceId: string | undefined, targetId?: string): void {
   if (sourceId === undefined || targetId === undefined) {

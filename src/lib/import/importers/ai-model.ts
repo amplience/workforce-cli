@@ -2,24 +2,36 @@ import type {AIModel} from '../../../types/ai-models.js'
 import type {Decision, ImporterDefinition, ImporterTransport} from '../importer.js'
 
 /** An AI-model configuration as read from an exported dependency file. */
-export type AiModelImportItem = {enabled: boolean; id: string; label?: string}
+export type AiModelImportItem = {enabled: boolean; id: string; label?: string; lifecycle?: {stage: string}}
 
 export type AiModelUpdateInput = {enabled: boolean; hubId: string; id: string}
 /** AI models are never created; the create input is unused. */
 export type AiModelTransport = ImporterTransport<AIModel, never, AiModelUpdateInput>
 
+export const DEPRECATED_MODEL_REASON = 'model has been deprecated'
+
+/** A RETIRED model can't be enabled/disabled going forward, regardless of its current state. */
+export function isDeprecatedAiModel(model: {lifecycle?: {stage?: string}}): boolean {
+  return model.lifecycle?.stage === 'RETIRED'
+}
+
 function toItem(parsed: unknown, location: string): AiModelImportItem {
-  const data = parsed as {enabled?: unknown; id?: unknown; label?: unknown}
+  const data = parsed as {enabled?: unknown; id?: unknown; label?: unknown; lifecycle?: {stage?: unknown}}
   if (typeof data?.id !== 'string' || typeof data?.enabled !== 'boolean') {
     throw new TypeError(`${location} must contain an "id" string and an "enabled" boolean property`)
   }
 
-  return {enabled: data.enabled, id: data.id, label: typeof data.label === 'string' ? data.label : undefined}
+  return {
+    enabled: data.enabled,
+    id: data.id,
+    label: typeof data.label === 'string' ? data.label : undefined,
+    lifecycle: typeof data.lifecycle?.stage === 'string' ? {stage: data.lifecycle.stage} : undefined,
+  }
 }
 
 /**
- * Importer for AI models — matched by global id. Models are never created or
- * remapped; only their per-hub `enabled` state is applied. A model absent from
+ * Importer for AI models — matched by global id, so a matched model maps to its own id. Models are never created;
+ * only their per-hub `enabled` state is applied. A model absent from
  * the hub, or RETIRED, is skipped with a warning.
  */
 export function createAiModelImporter(
@@ -37,9 +49,8 @@ export function createAiModelImporter(
       return {kind: 'skip', reason: `model "${item.id}" is not available on this hub`}
     }
 
-    // A RETIRED model can't be enabled/disabled going forward, regardless of its current state.
-    if (existing.lifecycle?.stage === 'RETIRED') {
-      return {kind: 'skip', reason: 'model has been deprecated'}
+    if (isDeprecatedAiModel(existing)) {
+      return {kind: 'skip', reason: DEPRECATED_MODEL_REASON}
     }
 
     if (resolveOnly) {
@@ -64,8 +75,7 @@ export function createAiModelImporter(
     label: (item) => item.label ?? item.id,
     matchKey: (item) => item.id,
     parse,
-    // AI-model ids are global and stable — never remapped.
-    sourceId: (): string | undefined => undefined,
+    sourceId: (item) => item.id,
     transport,
   }
 }

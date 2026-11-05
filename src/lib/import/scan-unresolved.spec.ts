@@ -3,6 +3,8 @@ import {describe, expect, it} from 'vitest'
 import type {ImporterDefinition} from './importer.js'
 
 import {extractReferences} from '../dependencies/extract-references.js'
+import {createAiModelImporter} from './importers/ai-model.js'
+import {noopTransport} from './importers/importer-test-utils.js'
 import {Stage} from './orchestrate.js'
 import {BLOCKED_DEPENDENCY, NOT_IN_DEPENDENCY_FILES, scanUnresolvedReferences} from './scan-unresolved.js'
 
@@ -16,6 +18,11 @@ function stage(kind: string, items: Item[], overrides: Partial<ImporterDefinitio
   const def = {kind, label: (item: Item) => item.label, sourceId: (item: Item) => item.id, ...overrides}
   return {def: def as unknown as Stage['def'], items}
 }
+
+const aiModelStage = (...items: Array<{enabled: boolean; id: string; lifecycle?: {stage: string}}>): Stage => ({
+  def: createAiModelImporter(noopTransport(), 'hub-1', () => []) as unknown as Stage['def'],
+  items,
+})
 
 describe('scanUnresolvedReferences', () => {
   it('flags a reference to an id absent from every stage', () => {
@@ -37,10 +44,18 @@ describe('scanUnresolvedReferences', () => {
     expect(scan.size).toEqual(0)
   })
 
-  it('ignores ai-model references and an item referencing itself', () => {
-    const brand = {id: brandId('b'), label: 'Brand', model: {id: modelId}, self: {id: brandId('b')}}
+  it('ignores an item referencing itself', () => {
+    const brand = {id: brandId('b'), label: 'Brand', self: {id: brandId('b')}}
 
     expect(scanUnresolvedReferences([stage('brand', [brand])]).size).toEqual(0)
+  })
+
+  it('flags a reference to an ai-model absent from every stage, like any other id', () => {
+    const brand = {id: brandId('b'), label: 'Brand', model: {id: modelId}}
+
+    expect(scanUnresolvedReferences([stage('brand', [brand])]).get(brand)).toEqual([
+      {from: 'Brand', id: modelId, kind: 'ai-model', reason: NOT_IN_DEPENDENCY_FILES},
+    ])
   })
 
   it('blocks dependants of a blocked item, however deep', () => {
@@ -90,5 +105,32 @@ describe('scanUnresolvedReferences', () => {
     const brand = {a: toneId('gone'), b: toneId('gone'), id: brandId('b'), label: 'Brand'}
 
     expect(scanUnresolvedReferences([stage('brand', [brand])]).get(brand)).toHaveLength(1)
+  })
+
+  describe('deprecated AI models', () => {
+    it('blocks an item referencing a RETIRED model, and its dependants', () => {
+      const model = {enabled: true, id: modelId, lifecycle: {stage: 'RETIRED'}}
+      const template = {id: brandId('t'), label: 'Template', model: {id: modelId}}
+      const flow = {brand: {id: brandId('t')}, id: 'flow-1', label: 'Flow'}
+
+      const scan = scanUnresolvedReferences([aiModelStage(model), stage('brand', [template]), stage('flow', [flow])])
+
+      expect(scan.has(model)).toEqual(false)
+      expect(scan.get(template)).toEqual([
+        {from: 'Template', id: modelId, kind: 'ai-model', reason: 'model has been deprecated'},
+      ])
+      expect(scan.get(flow)).toEqual([{from: 'Flow', id: brandId('t'), kind: 'brand', reason: BLOCKED_DEPENDENCY}])
+    })
+
+    it('does not block references to models that are not RETIRED', () => {
+      const template = {id: brandId('t'), label: 'Template', model: {id: modelId}}
+
+      const scan = scanUnresolvedReferences([
+        aiModelStage({enabled: false, id: modelId, lifecycle: {stage: 'GA'}}),
+        stage('brand', [template]),
+      ])
+
+      expect(scan.size).toEqual(0)
+    })
   })
 })

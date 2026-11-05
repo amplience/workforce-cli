@@ -4,7 +4,7 @@ import type {AIModel} from '../../../types/ai-models.js'
 
 import {emptyCounts} from '../counts.js'
 import {buildExistingIndex, importItem} from '../engine.js'
-import {createAiModelImporter} from './ai-model.js'
+import {createAiModelImporter, toAiModelItem} from './ai-model.js'
 import {ctx, noopTransport} from './importer-test-utils.js'
 
 const aiModel = (id: string, enabled: boolean): AIModel => ({enabled, id}) as AIModel
@@ -46,9 +46,22 @@ describe('ai-model importer', () => {
       action: 'skipped',
       label: 'm1',
       reason: 'matched an existing entity on the target hub - not modified (re-run with --with-dependencies to update it)',
+      sourceId: 'm1',
       targetId: 'm1',
     })
     expect(update).not.toHaveBeenCalled()
+  })
+
+  it('maps a matched model to its own id, but not a model that is skipped', async () => {
+    const def = createAiModelImporter(noopTransport(), 'hub-1', () => [])
+    const index = buildExistingIndex([aiModel('m1', true), retiredAiModel('m2', true)], (m) => m.id)
+    const context = ctx(index)
+
+    await importItem(def, {enabled: true, id: 'm1'}, context, emptyCounts())
+    await importItem(def, {enabled: true, id: 'm2'}, context, emptyCounts())
+    await importItem(def, {enabled: true, id: 'missing'}, context, emptyCounts())
+
+    expect([...context.idMap]).toEqual([['m1', 'm1']])
   })
 
   it('skips a model that is not on the hub', async () => {
@@ -71,5 +84,15 @@ describe('ai-model importer', () => {
     expect(outcome.action).toEqual('skipped')
     expect(outcome.reason).toContain('deprecated')
     expect(update).not.toHaveBeenCalled()
+  })
+
+  it('keeps the lifecycle stage of an exported model, ignoring other properties', () => {
+    const item = toAiModelItem({description: 'x', enabled: true, id: 'm1', lifecycle: {stage: 'RETIRED'}}, 'file')
+
+    expect(item).toEqual({enabled: true, id: 'm1', label: undefined, lifecycle: {stage: 'RETIRED'}})
+  })
+
+  it('tolerates an item without a lifecycle', () => {
+    expect(toAiModelItem({enabled: true, id: 'm1'}, 'file').lifecycle).toBeUndefined()
   })
 })

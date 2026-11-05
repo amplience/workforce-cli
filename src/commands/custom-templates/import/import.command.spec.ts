@@ -5,6 +5,8 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import type {CustomTemplate} from '../../../types/custom-templates.js'
 import type {DependencyImportSummary} from '../../../types/import.js'
 
+import {createAiModelImporter} from '../../../lib/import/importers/ai-model.js'
+import {noopTransport} from '../../../lib/import/importers/importer-test-utils.js'
 import {confirm} from '../../../lib/prompts.js'
 import {buildDependencyStages} from '../../shared/import-transports.service.js'
 import CustomTemplatesImport from './import.command.js'
@@ -253,4 +255,39 @@ describe('custom-templates import', () => {
     expect(fetchCallsMatching('createContentGenerationBriefTemplate')).to.have.length(0)
     expect(fetchCallsMatching('updateContentGenerationBriefTemplate')).to.have.length(0)
   })
+
+  it.each([[[]], [['--with-dependencies']]])(
+    'skips a template whose default model is deprecated (flags: %j)',
+    async (flags) => {
+      withProfile()
+      mockRoutedFetch({existing: []})
+      const modelId = Buffer.from('ContentGenerationModel:gpt').toString('base64')
+      const retiredModel = {enabled: true, id: modelId, lifecycle: {retirementDate: null, stage: 'RETIRED'}}
+      buildDependencyStagesMock.mockResolvedValue([
+        {
+          def: createAiModelImporter(
+            {...noopTransport(), list: async () => [retiredModel as never]},
+            'hub-123',
+            () => [],
+          ) as never,
+          items: [{enabled: true, id: modelId, lifecycle: {stage: 'RETIRED'}}],
+        },
+      ])
+
+      const {error, result, stdout} = await captureOutput<DependencyImportSummary>(async () =>
+        runImport([
+          '--file',
+          JSON.stringify([exportedTemplate({defaultModel: {id: modelId, label: 'GPT'}})]),
+          '--force',
+          ...flags,
+        ]),
+      )
+
+      expect(error?.message).to.equal(undefined)
+      expect(result?.counts.skipped).to.equal(1)
+      expect(result?.counts.created).to.equal(0)
+      expect(stdout).to.contain('model has been deprecated')
+      expect(fetchCallsMatching('createContentGenerationBriefTemplate')).to.have.length(0)
+    },
+  )
 })

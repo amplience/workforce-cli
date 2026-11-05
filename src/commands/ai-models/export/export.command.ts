@@ -1,7 +1,7 @@
 import {Flags} from '@oclif/core'
 
 import type {ExportFormat} from '../../../lib/export.js'
-import type {AIModelConfig} from '../../../types/ai-models.js'
+import type {AIModel} from '../../../types/ai-models.js'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
 import {formatExport} from '../../../lib/export.js'
@@ -25,7 +25,7 @@ export default class AIModelsExport extends BaseCommandWithProfile<typeof AIMode
     }),
   }
 
-  async run(): Promise<AIModelConfig[]> {
+  async run(): Promise<AIModel[]> {
     const {hubId, token} = this.profile
     const {value: format} = await this.resolveFlagValue('output', {required: true})
 
@@ -33,14 +33,8 @@ export default class AIModelsExport extends BaseCommandWithProfile<typeof AIMode
       fetchContentGenerationModels(token, hubId),
     )
 
-    const configs: AIModelConfig[] = models.map((model) => ({
-      enabled: model.enabled,
-      id: model.id,
-      label: model.label,
-    }))
+    this.log(formatExport(models, format as ExportFormat))
 
-    this.log(formatExport(configs, format as ExportFormat))
-
-    return configs
+    return models
   }
 }

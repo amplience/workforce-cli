@@ -23,9 +23,3 @@ export type AIModel = {
     label: string
   }
 }
-
-export type AIModelConfig = {
-  enabled: boolean
-  id: string
-  label?: string
-}

@@ -1,7 +1,9 @@
 import type {EntityRef} from '../dependencies/entity-kinds.js'
+import type {AiModelImportItem} from './importers/ai-model.js'
 import type {Stage, UnresolvedReference} from './orchestrate.js'
 
 import {collectReferences} from '../dependencies/extract-references.js'
+import {DEPRECATED_MODEL_REASON, isDeprecatedAiModel} from './importers/ai-model.js'
 
 /** An entity to scan: a stage item, or a main entity (e.g. a flow) that is imported after the stages. */
 export type ScanEntity = {
@@ -31,7 +33,14 @@ export function scanUnresolvedReferences(stages: Stage[], mainEntities: ScanEnti
   const idsInDirectory = new Set(stageEntities.flatMap((entity) => (entity.id === undefined ? [] : [entity.id])))
   const entities = [...stageEntities, ...mainEntities]
 
-  const blockedIds = new Set<string>()
+  // Why each id is blocked. A deprecated model can't be enabled or disabled, so it is blocked from the start.
+  const blockedIds = new Map<string, string>()
+  for (const {id, item, kind} of stageEntities) {
+    if (id !== undefined && kind === 'ai-model' && isDeprecatedAiModel(item as AiModelImportItem)) {
+      blockedIds.set(id, DEPRECATED_MODEL_REASON)
+    }
+  }
+
   let result: UnresolvedScan = new Map()
   let previousSize = -1
 
@@ -42,22 +51,18 @@ export function scanUnresolvedReferences(stages: Stage[], mainEntities: ScanEnti
 
     for (const entity of entities) {
       const unresolved = entity.references.flatMap((ref): UnresolvedReference[] => {
-        // AI-model ids are global and stable across hubs, so they are never remapped or unresolved.
-        if (ref.kind === 'ai-model') {
-          return []
-        }
-
         if (!idsInDirectory.has(ref.id)) {
           return [{...ref, from: entity.label, reason: NOT_IN_DEPENDENCY_FILES}]
         }
 
-        return blockedIds.has(ref.id) ? [{...ref, from: entity.label, reason: BLOCKED_DEPENDENCY}] : []
+        const reason = blockedIds.get(ref.id)
+        return reason === undefined ? [] : [{...ref, from: entity.label, reason}]
       })
 
       if (unresolved.length > 0) {
         result.set(entity.item, unresolved)
         if (entity.id !== undefined) {
-          blockedIds.add(entity.id)
+          blockedIds.set(entity.id, BLOCKED_DEPENDENCY)
         }
       }
     }

@@ -97,14 +97,13 @@ describe('fetchEntireHub', () => {
     expect(collection.get('flow')?.get('flow-1')).toEqual({flow: '{}', id: 'flow-1', label: 'Flow'})
   })
 
-  it('exports AI models as their per-hub {id, label, enabled} configuration', async () => {
-    fetchModelsMock.mockResolvedValue([
-      anyItem({description: 'A model', enabled: false, id: 'model-1', label: 'Claude', provider: {label: 'x'}}),
-    ])
+  it('exports AI models in full', async () => {
+    const model = anyItem({description: 'A model', enabled: false, id: 'model-1', label: 'Claude', provider: {label: 'x'}})
+    fetchModelsMock.mockResolvedValue([model])
 
     const collection = await fetchEntireHub('tok', 'hub-1')
 
-    expect(collection.get('ai-model')?.get('model-1')).toEqual({enabled: false, id: 'model-1', label: 'Claude'})
+    expect(collection.get('ai-model')?.get('model-1')).toEqual(model)
   })
 
   it('enumerates every release of every extension, fetching each by id for its source files', async () => {
