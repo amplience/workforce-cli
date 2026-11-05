@@ -235,7 +235,7 @@ describe('hubs import', () => {
       const message = `Unresolved tone dependency "${missingToneId}" in brand "Acme Voice" - not found in the dependency files`
       expect(stderr).to.contain(message)
       expect(error).to.equal(undefined)
-      expect(stdout).to.contain('Entities skipped due to unresolved dependencies:')
+      expect(stdout).to.contain('Entities skipped:')
       expect(stdout).to.match(/│ brand\s+│ tone\s+│[^\n]*\n\s*│ Acme Voice\s+│ [^\n]+│/)
       expect(fetchCallsMatching('CreateContentGenerationTone')).to.have.length(1)
       expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
@@ -343,7 +343,7 @@ describe('hubs import', () => {
 
       expect(unresolvedPrompt()).to.equal(undefined)
       expect(stdout).to.not.contain('Entities that will be skipped')
-      expect(stdout).to.contain('[dry-run] Entities skipped due to unresolved dependencies:')
+      expect(stdout).to.contain('[dry-run] Entities skipped:')
     })
 
     it('reports the same skip under --dry-run without failing', async () => {
@@ -356,7 +356,7 @@ describe('hubs import', () => {
       )
 
       expect(error).to.equal(undefined)
-      expect(stdout).to.contain('[dry-run] Entities skipped due to unresolved dependencies:')
+      expect(stdout).to.contain('[dry-run] Entities skipped:')
       expect(result?.counts.brand?.skipped).to.equal(1)
     })
   })

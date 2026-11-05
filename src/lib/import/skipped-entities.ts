@@ -6,22 +6,40 @@ import type {UnresolvedScan} from './scan-unresolved.js'
 
 import {scanUnresolvedReferences} from './scan-unresolved.js'
 
-/** The entities skipped for unresolved dependencies, keyed by kind and label, with what each could not resolve. */
+/**
+ * The entities skipped, keyed by kind and label, with why. A reason has a `dependency` when the entity was
+ * skipped because that dependency could not be resolved, and none when the entity was skipped for its own sake.
+ */
 export type SkippedEntities = Map<
   string,
-  {kind: string; label: string; unresolved: Array<{dependency: EntityRef; reason: string}>}
+  {kind: string; label: string; reasons: Array<{dependency?: EntityRef; reason: string}>}
 >
+
+const skippedKey = (kind: string, label: string): string => `${kind}\0${label}`
 
 export function recordSkipped(
   skipped: SkippedEntities,
   entity: {kind: string; label: string},
-  unresolved: {dependency: EntityRef; reason: string},
+  reason: {dependency?: EntityRef; reason: string},
 ): void {
   const {kind, label} = entity
-  const key = `${kind}\0${label}`
-  const entry = skipped.get(key) ?? {kind, label, unresolved: []}
-  entry.unresolved.push(unresolved)
+  const key = skippedKey(kind, label)
+  const entry = skipped.get(key) ?? {kind, label, reasons: []}
+  entry.reasons.push(reason)
   skipped.set(key, entry)
+}
+
+/**
+ * Record the skipped outcomes of an import run that were not already recorded as blocked by an unresolved
+ * dependency, so entities skipped for any other reason are reported alongside them.
+ */
+export function recordSkippedOutcomes(skipped: SkippedEntities, kind: string, outcomes: ImportOutcome[]): void {
+  for (const outcome of outcomes) {
+    const label = outcome.label ?? outcome.sourceId ?? ''
+    if (outcome.action === 'skipped' && outcome.reason !== undefined && !skipped.has(skippedKey(kind, label))) {
+      recordSkipped(skipped, {kind, label}, {reason: outcome.reason})
+    }
+  }
 }
 
 export function recordScannedItem(
@@ -103,8 +121,12 @@ export function reportStageResults(
 export function summariseSkipped(skipped: SkippedEntities): {dependencyCount: number; lines: string[]} {
   const dependencies = new Set<string>()
   const lines: string[] = []
-  for (const {kind, label, unresolved} of skipped.values()) {
-    for (const {dependency, reason} of unresolved) {
+  for (const {kind, label, reasons} of skipped.values()) {
+    for (const {dependency, reason} of reasons) {
+      if (dependency === undefined) {
+        continue
+      }
+
       dependencies.add(`${dependency.kind}\0${dependency.id}`)
       lines.push(`Unresolved ${dependency.kind} dependency "${dependency.id}" in ${kind} "${label}" - ${reason}`)
     }
@@ -113,9 +135,13 @@ export function summariseSkipped(skipped: SkippedEntities): {dependencyCount: nu
   return {dependencyCount: dependencies.size, lines}
 }
 
-/** The rows of the skipped-entities table: entity, dependency, reason. */
+/** The rows of the skipped-entities table: entity, dependency (blank when the entity itself was skipped), reason. */
 export function skippedEntityRows(skipped: SkippedEntities): string[][] {
-  return [...skipped.values()].flatMap(({kind, label, unresolved}) =>
-    unresolved.map(({dependency, reason}) => [`${kind}\n${label}`, `${dependency.kind}\n${dependency.id}`, reason]),
+  return [...skipped.values()].flatMap(({kind, label, reasons}) =>
+    reasons.map(({dependency, reason}) => [
+      `${kind}\n${label}`,
+      dependency === undefined ? '' : `${dependency.kind}\n${dependency.id}`,
+      reason,
+    ]),
   )
 }

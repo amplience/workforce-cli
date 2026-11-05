@@ -41,6 +41,7 @@ import {scanUnresolvedReferences} from '../lib/import/scan-unresolved.js'
 import {
   recordScannedItem,
   recordScannedStages,
+  recordSkippedOutcomes,
   reportStageResults,
   scanDependencyImport,
   skippedEntityRows,
@@ -317,6 +318,8 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       unresolved: (item) => blocked.get(item) ?? [],
     })
 
+    recordSkippedOutcomes(skipped, entityNoun, summary.outcomes)
+
     reporter.toTerminalAndLog(`Imported ${summary.total} ${entityNoun}(s): ${countsLine(summary.counts)}`)
 
     const backup = await this.finishRun(reporter, record)
@@ -506,7 +509,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
   private logRunSummary(summary: string, skipped: SkippedEntities, backup: ImportRecordSummary | undefined): void {
     this.log('')
     this.log(summary)
-    this.logSkippedEntities(skipped, 'Entities skipped due to unresolved dependencies:')
+    this.logSkippedEntities(skipped, 'Entities skipped:')
     this.logBackupHint(backup)
   }
 

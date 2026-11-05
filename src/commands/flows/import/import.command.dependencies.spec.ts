@@ -280,7 +280,7 @@ describe('flows import - dependencies and backups', () => {
     )
 
     expect(error).to.equal(undefined)
-    expect(stdout).to.contain('Entities skipped due to unresolved dependencies:')
+    expect(stdout).to.contain('Entities skipped:')
     expect(stdout).to.match(/│ flow\s+│ audience\s+│[^\n]*\n\s*│ New label\s+│ [^\n]+│/)
   })
 
@@ -326,7 +326,7 @@ describe('flows import - dependencies and backups', () => {
     expect(stderr).to.contain(`Unresolved audience dependency "${audienceId}" in flow "New label"`)
     expect(stderr).to.contain('not found in the dependency files')
     expect(error).to.equal(undefined)
-    expect(stdout).to.contain('Entities skipped due to unresolved dependencies:')
+    expect(stdout).to.contain('Entities skipped:')
     expect(stdout).to.match(/│ flow\s+│[^\n]*\n\s*│ New label\s+│/)
     const created = fetchMock.mock.calls.filter(([, init]) =>
       JSON.parse((init as {body: string}).body).query.includes('CreateContentFlow'),
@@ -471,7 +471,7 @@ describe('flows import - dependencies and backups', () => {
 
       expect(unresolvedPrompt()).to.equal(undefined)
       expect(stdout).to.not.contain('Entities that will be skipped')
-      expect(stdout).to.contain('Entities skipped due to unresolved dependencies:')
+      expect(stdout).to.contain('Entities skipped:')
     })
   })
 
@@ -740,7 +740,7 @@ describe('flows import - dependencies and backups', () => {
     )
 
     expect(error).to.equal(undefined)
-    expect(stdout).to.contain('Entities skipped due to unresolved dependencies:')
+    expect(stdout).to.contain('Entities skipped:')
   })
 
   it('logs flow outcomes to a single --log-file', async () => {
