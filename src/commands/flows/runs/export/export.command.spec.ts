@@ -110,12 +110,12 @@ describe('flows runs export', () => {
     expect(JSON.parse(lines[1])).to.deep.equal(second)
   })
 
-  it('exports a JSON array when --output json is used', async () => {
+  it('exports a JSON array when --format json is used', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     const first = flowRun('first')
     mockRunPages([[first]])
 
-    const {stdout} = await captureOutput(async () => FlowsRunsExport.run(['--output', 'json']))
+    const {stdout} = await captureOutput(async () => FlowsRunsExport.run(['--format', 'json']))
 
     expect(JSON.parse(stdout)).to.deep.equal([first])
   })

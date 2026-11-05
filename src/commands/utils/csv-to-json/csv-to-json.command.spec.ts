@@ -107,7 +107,7 @@ describe('utils csv-to-json', () => {
     const outFile = join(dir, 'out.jsonl')
 
     const {stdout} = await captureOutput(async () =>
-      UtilsCsvToJson.run(['--csv', csvPath, '--mapping', mappingPath, '--file', outFile]),
+      UtilsCsvToJson.run(['--csv', csvPath, '--mapping', mappingPath, '--output', outFile]),
     )
 
     expect(stdout).toBe('')
@@ -120,7 +120,7 @@ describe('utils csv-to-json', () => {
 
     const {stdout} = await captureOutput(async () => UtilsCsvToJson.run(['--csv', csvPath, '--mapping', mappingPath]))
     const fileOutput = await captureOutput(async () =>
-      UtilsCsvToJson.run(['--csv', csvPath, '--mapping', mappingPath, '--file', outFile]),
+      UtilsCsvToJson.run(['--csv', csvPath, '--mapping', mappingPath, '--output', outFile]),
     )
 
     expect(stdout.trimEnd().split('\n')).toHaveLength(2)
@@ -137,9 +137,9 @@ describe('utils csv-to-json', () => {
         csvPath,
         '--mapping',
         mappingPath,
-        '--output',
+        '--format',
         'json',
-        '--dir',
+        '--output',
         outDir,
         '--filename-column',
         'SKU',
@@ -166,7 +166,7 @@ describe('utils csv-to-json', () => {
     const outDir = join(dir, 'out')
 
     await captureOutput(async () =>
-      UtilsCsvToJson.run(['--csv', csvPath, '--mapping', mappingPath, '--output', 'json', '--dir', outDir]),
+      UtilsCsvToJson.run(['--csv', csvPath, '--mapping', mappingPath, '--format', 'json', '--output', outDir]),
     )
 
     expect((await readdir(outDir)).sort()).toEqual(['1.json', '2.json'])
@@ -174,26 +174,26 @@ describe('utils csv-to-json', () => {
 
   it('refuses a non-empty output directory', async () => {
     const {error} = await captureOutput(async () =>
-      UtilsCsvToJson.run(['--csv', csvPath, '--mapping', mappingPath, '--output', 'json', '--dir', dir]),
+      UtilsCsvToJson.run(['--csv', csvPath, '--mapping', mappingPath, '--format', 'json', '--output', dir]),
     )
 
     expect(error?.message).toContain('is not empty')
   })
 
-  it('requires --dir for json output', async () => {
+  it('requires --output for json format', async () => {
     const {error} = await captureOutput(async () =>
-      UtilsCsvToJson.run(['--csv', csvPath, '--mapping', mappingPath, '--output', 'json']),
+      UtilsCsvToJson.run(['--csv', csvPath, '--mapping', mappingPath, '--format', 'json']),
     )
 
-    expect(error?.message).toContain('The --dir flag is required')
+    expect(error?.message).toContain('The --output flag is required')
   })
 
-  it('rejects --dir with ndjson output', async () => {
+  it('rejects --filename-column with ndjson format', async () => {
     const {error} = await captureOutput(async () =>
-      UtilsCsvToJson.run(['--csv', csvPath, '--mapping', mappingPath, '--dir', join(dir, 'out')]),
+      UtilsCsvToJson.run(['--csv', csvPath, '--mapping', mappingPath, '--filename-column', 'SKU']),
     )
 
-    expect(error?.message).toContain('can only be used with --output json')
+    expect(error?.message).toContain('can only be used with --format json')
   })
 
   it('reports invalid cell values with row and column', async () => {
@@ -217,7 +217,7 @@ describe('utils csv-to-json', () => {
     await writeFile(csvPath, 'SKU,Name,Price,Images,Stock\nA1,Shirt,free,,\n')
 
     await captureOutput(async () =>
-      UtilsCsvToJson.run(['--csv', csvPath, '--mapping', mappingPath, '--output', 'json', '--dir', outDir]),
+      UtilsCsvToJson.run(['--csv', csvPath, '--mapping', mappingPath, '--format', 'json', '--output', outDir]),
     )
 
     await expect(readdir(outDir)).rejects.toThrow('ENOENT')

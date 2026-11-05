@@ -102,11 +102,11 @@ describe('tones export', () => {
     expect(stdout).toEqual(`${JSON.stringify(sampleTone)}\n${JSON.stringify(secondTone)}\n`)
   })
 
-  it('exports all tones as a JSON array with --output json', async () => {
+  it('exports all tones as a JSON array with --format json', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockTonesPages([{pageInfo: {endCursor: null, hasNextPage: false}, tones: [sampleTone]}])
 
-    const {stdout} = await captureOutput(async () => TonesExport.run(['--output', 'json']))
+    const {stdout} = await captureOutput(async () => TonesExport.run(['--format', 'json']))
     expect(stdout).toEqual(`${JSON.stringify([sampleTone], null, 2)}\n`)
   })
 

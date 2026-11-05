@@ -100,12 +100,12 @@ describe('brands export', () => {
     expect(JSON.parse(lines[1])).to.deep.equal(second)
   })
 
-  it('exports a JSON array when --output json is used', async () => {
+  it('exports a JSON array when --format json is used', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     const first = brand({id: 'first'})
     mockBrands([first])
 
-    const {stdout} = await captureOutput(async () => BrandsExport.run(['--output', 'json']))
+    const {stdout} = await captureOutput(async () => BrandsExport.run(['--format', 'json']))
 
     const parsed = JSON.parse(stdout) as Brand[]
     expect(parsed).to.deep.equal([first])

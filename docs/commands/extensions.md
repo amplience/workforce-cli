@@ -93,11 +93,11 @@ Export all extensions on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce extensions export [--verbose] [-p <value>] [--output ndjson|json | --json]
+  $ workforce extensions export [--verbose] [-p <value>] [--format ndjson|json | --json]
 
 FLAGS
   -p, --profile=<value>  Profile to use instead of the default profile
-      --output=<option>  [default: ndjson] Output format
+      --format=<option>  [default: ndjson] Output format
                          <options: ndjson|json>
       --verbose          Print the full stack trace when an unexpected error occurs
 
@@ -110,11 +110,11 @@ DESCRIPTION
 EXAMPLES
   $ workforce extensions export
 
-  $ workforce extensions export --output json
+  $ workforce extensions export --format json
 
   $ workforce extensions export > export.jsonl
 
-  $ workforce extensions export --output json > export.json
+  $ workforce extensions export --format json > export.json
 ```
 
 _See code: [src/commands/extensions/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/export/index.ts)_
@@ -266,12 +266,12 @@ Export all installed extension instances on the hub assigned to the default prof
 ```
 USAGE
   $ workforce extensions instances export [--verbose] [-p <value>] [--dependencies-outdir <value>] [--with-dependencies]
-    [--output ndjson|json | --json]
+    [--format ndjson|json | --json]
 
 FLAGS
   -p, --profile=<value>              Profile to use instead of the default profile
       --dependencies-outdir=<value>  Directory to write dependencies to (required with --with-dependencies)
-      --output=<option>              [default: ndjson] Output format
+      --format=<option>              [default: ndjson] Output format
                                      <options: ndjson|json>
       --verbose                      Print the full stack trace when an unexpected error occurs
       --with-dependencies            Also export the entities each item depends on, into --dependencies-outdir
@@ -287,7 +287,7 @@ DESCRIPTION
 EXAMPLES
   $ workforce extensions instances export
 
-  $ workforce extensions instances export --output json
+  $ workforce extensions instances export --format json
 
   $ workforce extensions instances export > export.jsonl
 
@@ -546,12 +546,12 @@ Export every release of every extension on the hub assigned to the default profi
 ```
 USAGE
   $ workforce extensions releases export [--verbose] [-p <value>] [--dependencies-outdir <value>] [--with-dependencies]
-    [--output ndjson|json | --json]
+    [--format ndjson|json | --json]
 
 FLAGS
   -p, --profile=<value>              Profile to use instead of the default profile
       --dependencies-outdir=<value>  Directory to write dependencies to (required with --with-dependencies)
-      --output=<option>              [default: ndjson] Output format
+      --format=<option>              [default: ndjson] Output format
                                      <options: ndjson|json>
       --verbose                      Print the full stack trace when an unexpected error occurs
       --with-dependencies            Also export the entities each item depends on, into --dependencies-outdir
@@ -567,7 +567,7 @@ DESCRIPTION
 EXAMPLES
   $ workforce extensions releases export
 
-  $ workforce extensions releases export --output json
+  $ workforce extensions releases export --format json
 
   $ workforce extensions releases export > export.jsonl
 

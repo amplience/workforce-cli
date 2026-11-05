@@ -162,11 +162,11 @@ describe('webhooks export', () => {
     expect((JSON.parse(lines[1]) as ExportedWebhookListener).id).to.equal('wh-2')
   })
 
-  it('outputs a JSON array with --output json', async () => {
+  it('outputs a JSON array with --format json', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockPages([{webhooks: [makeRawWebhook('wh-1'), makeRawWebhook('wh-2')]}])
 
-    const {stdout} = await captureOutput(async () => WebhooksExport.run(['--output', 'json']))
+    const {stdout} = await captureOutput(async () => WebhooksExport.run(['--format', 'json']))
 
     const parsed = JSON.parse(stdout) as ExportedWebhookListener[]
     expect(parsed.map((webhook) => webhook.id)).to.deep.equal(['wh-1', 'wh-2'])

@@ -6,14 +6,14 @@ Most entity topics (`flows`, `extensions`, `custom-templates`, `tones`, `brands`
 
 ### Output formats
 
-`export` commands write **newline-delimited JSON** (NDJSON, one entity per line) to stdout by default — convenient for streaming, `grep`/`jq`-ing, and processing large exports line by line. Pass `--output json` to write a single JSON array instead:
+`export` commands write **newline-delimited JSON** (NDJSON, one entity per line) to stdout by default — convenient for streaming, `grep`/`jq`-ing, and processing large exports line by line. Pass `--format json` to write a single JSON array instead:
 
 ```sh
 # NDJSON (default) — one line per flow
 workforce flows export > export.jsonl
 
 # A single JSON array
-workforce flows export --output json > export.json
+workforce flows export --format json > export.json
 ```
 
 `import` commands accept either format transparently — they detect whether `--file` contains a JSON array or NDJSON.
@@ -28,7 +28,7 @@ Pass `--with-dependencies` on an export command to write the full dependency gra
 workforce flows export --with-dependencies --dependencies-outdir ./deps > export.jsonl
 ```
 
-The dependencies directory holds one file per entity type, in the same format as `--output` (`.jsonl` by default, `.json` with `--output json`):
+The dependencies directory holds one file per entity type, in the same format as `--format` (`.jsonl` by default, `.json` with `--format json`):
 
 ```
 <dependencies-outdir>/

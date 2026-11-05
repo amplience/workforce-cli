@@ -180,11 +180,11 @@ describe('flows export', () => {
     expect((JSON.parse(lines[1]) as Flow).id).to.equal('flow-2')
   })
 
-  it('outputs a JSON array with --output json', async () => {
+  it('outputs a JSON array with --format json', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockPages([{flows: [makeFlow('flow-1'), makeFlow('flow-2')]}])
 
-    const {stdout} = await captureOutput(async () => FlowsExport.run(['--output', 'json']))
+    const {stdout} = await captureOutput(async () => FlowsExport.run(['--format', 'json']))
 
     const parsed = JSON.parse(stdout) as Flow[]
     expect(parsed.map((flow) => flow.id)).to.deep.equal(['flow-1', 'flow-2'])

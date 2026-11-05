@@ -21,30 +21,30 @@ export default class HubsExport extends BaseCommandWithProfile<typeof HubsExport
     'Export every entity on the hub assigned to the default profile into a directory, one file per entity type. The layout matches the export commands, so the result can be re-imported (e.g. with "flows import --with-dependencies"). See docs/guides/backup-to-source-control.md and docs/paradigms/import-export.md for details.'
   static enableJsonFlag = true
   static examples = [
-    `<%= config.bin %> <%= command.id %> --outdir ./hub-backup`,
-    `<%= config.bin %> <%= command.id %> --outdir ./hub-backup --output json`,
-    `<%= config.bin %> <%= command.id %> --outdir ./hub-backup --json`,
+    `<%= config.bin %> <%= command.id %> --output ./hub-backup`,
+    `<%= config.bin %> <%= command.id %> --output ./hub-backup --format json`,
+    `<%= config.bin %> <%= command.id %> --output ./hub-backup --json`,
   ]
   static flags = {
-    outdir: Flags.string({
-      description: 'Directory to write the export to (must be empty or not yet exist)',
+    format: Flags.string({
+      default: 'ndjson',
+      description: 'Format of each file',
+      options: ['ndjson', 'json'],
     }),
     output: Flags.string({
-      default: 'ndjson',
-      description: 'Output format for each file',
-      options: ['ndjson', 'json'],
+      description: 'Directory to write the export to (must be empty or not yet exist)',
     }),
   }
 
   async run(): Promise<HubExportSummary> {
     const {hubId, token} = this.profile
-    const {value: format} = await this.resolveFlagValue('output', {required: true})
+    const {value: format} = await this.resolveFlagValue('format', {required: true})
 
     // Resolve and validate the output directory up front so the command fails
     // fast when it is missing or not empty, before any fetching.
     const outdir = await this.resolveEmptyDirectory({
-      flagName: 'outdir',
-      missingError: 'The --outdir flag is required',
+      flagName: 'output',
+      missingError: 'The --output flag is required',
       prepareError: 'Could not prepare the output directory',
       promptMessage: 'Directory to write the export to',
     })

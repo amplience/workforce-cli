@@ -14,7 +14,7 @@ Permanently remove every Workforce entity from the hub assigned to the default p
 ```
 USAGE
   $ workforce hubs clean [--json] [--verbose] [-p <value>] [--backup] [--backup-dir <value>] [--confirm <value>]
-    [--log-file <value>] [--output ndjson|json]
+    [--format ndjson|json] [--log-file <value>]
 
 FLAGS
   -p, --profile=<value>     Profile to use instead of the default profile
@@ -22,10 +22,10 @@ FLAGS
       --backup-dir=<value>  Directory to write the backup to, instead of the default ~/.amplience/workforce/backups
                             location
       --confirm=<value>     The exact hub name, for non-interactive use
+      --format=<option>     [default: ndjson] Format of the backup files
+                            <options: ndjson|json>
       --log-file=<value>    Append the action log to this file, in addition to writing it to stderr (defaults to
                             ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)
-      --output=<option>     [default: ndjson] Output format for the backup files
-                            <options: ndjson|json>
       --verbose             Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -52,13 +52,13 @@ Export every entity on the hub assigned to the default profile into a directory,
 
 ```
 USAGE
-  $ workforce hubs export [--json] [--verbose] [-p <value>] [--outdir <value>] [--output ndjson|json]
+  $ workforce hubs export [--json] [--verbose] [-p <value>] [--format ndjson|json] [--output <value>]
 
 FLAGS
   -p, --profile=<value>  Profile to use instead of the default profile
-      --outdir=<value>   Directory to write the export to (must be empty or not yet exist)
-      --output=<option>  [default: ndjson] Output format for each file
+      --format=<option>  [default: ndjson] Format of each file
                          <options: ndjson|json>
+      --output=<value>   Directory to write the export to (must be empty or not yet exist)
       --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -70,11 +70,11 @@ DESCRIPTION
   docs/guides/backup-to-source-control.md and docs/paradigms/import-export.md for details.
 
 EXAMPLES
-  $ workforce hubs export --outdir ./hub-backup
+  $ workforce hubs export --output ./hub-backup
 
-  $ workforce hubs export --outdir ./hub-backup --output json
+  $ workforce hubs export --output ./hub-backup --format json
 
-  $ workforce hubs export --outdir ./hub-backup --json
+  $ workforce hubs export --output ./hub-backup --json
 ```
 
 _See code: [src/commands/hubs/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/hubs/export/index.ts)_
@@ -96,7 +96,7 @@ FLAGS
                                       before importing
       --backup-dir=<value>            Directory to write the backup to, instead of the default
                                       ~/.amplience/workforce/backups location
-      --dir=<value>                   Directory to read the hub export from (the layout "hubs export --outdir" writes)
+      --dir=<value>                   Directory to read the hub export from (the layout "hubs export --output" writes)
       --dry-run                       Preview the changes without applying them
       --log-file=<value>              Append the action log to this file, in addition to writing it to stderr (defaults
                                       to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)

@@ -15,10 +15,10 @@ export default class FlowsExport extends ExportBaseCommand<typeof FlowsExport> {
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %>`,
-    `<%= config.bin %> <%= command.id %> --output json`,
+    `<%= config.bin %> <%= command.id %> --format json`,
     `<%= config.bin %> <%= command.id %> > export.jsonl`,
     `<%= config.bin %> <%= command.id %> --flow-id Q29udGVudEZsb3c6MzBjOTIxMGY= > export.jsonl`,
-    `<%= config.bin %> <%= command.id %> --output json > export.json`,
+    `<%= config.bin %> <%= command.id %> --format json > export.json`,
     `<%= config.bin %> <%= command.id %> --with-dependencies --dependencies-outdir ./deps > export.jsonl`,
   ]
   static flags = {
@@ -26,7 +26,7 @@ export default class FlowsExport extends ExportBaseCommand<typeof FlowsExport> {
     'flow-id': Flags.string({
       description: 'Export a flow by ID',
     }),
-    output: Flags.string({
+    format: Flags.string({
       default: 'ndjson',
       description: 'Output format',
       exclusive: ['json'],
@@ -36,7 +36,7 @@ export default class FlowsExport extends ExportBaseCommand<typeof FlowsExport> {
 
   async run(): Promise<Flow[]> {
     const {profile} = this
-    const {value: format} = await this.resolveFlagValue('output', {required: true})
+    const {value: format} = await this.resolveFlagValue('format', {required: true})
     const withDependencies = this.flags['with-dependencies']
     const {value: flowId} = await this.resolveFlagValue('flow-id')
 

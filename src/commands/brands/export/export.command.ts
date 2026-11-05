@@ -13,13 +13,13 @@ export default class BrandsExport extends ExportBaseCommand<typeof BrandsExport>
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %>`,
-    `<%= config.bin %> <%= command.id %> --output json`,
+    `<%= config.bin %> <%= command.id %> --format json`,
     `<%= config.bin %> <%= command.id %> > export.jsonl`,
     `<%= config.bin %> <%= command.id %> --with-dependencies --dependencies-outdir ./deps > export.jsonl`,
   ]
   static flags = {
     ...dependencyExportFlags,
-    output: Flags.string({
+    format: Flags.string({
       default: 'ndjson',
       description: 'Output format',
       exclusive: ['json'],
@@ -29,7 +29,7 @@ export default class BrandsExport extends ExportBaseCommand<typeof BrandsExport>
 
   async run(): Promise<Brand[]> {
     const {hubId, token} = this.profile
-    const {value: format} = await this.resolveFlagValue('output', {required: true})
+    const {value: format} = await this.resolveFlagValue('format', {required: true})
     const outdir = this.flags['with-dependencies'] ? await this.resolveDependenciesOutdir() : undefined
 
     const brands = await this.withProgress('Exporting brands...', () => fetchBrandsForExport(token, hubId))

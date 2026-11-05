@@ -171,13 +171,13 @@ Export all content flows on the hub assigned to the default profile. Pass --with
 ```
 USAGE
   $ workforce flows export [--verbose] [-p <value>] [--dependencies-outdir <value>] [--with-dependencies]
-    [--flow-id <value>] [--output ndjson|json | --json]
+    [--flow-id <value>] [--format ndjson|json | --json]
 
 FLAGS
   -p, --profile=<value>              Profile to use instead of the default profile
       --dependencies-outdir=<value>  Directory to write dependencies to (required with --with-dependencies)
       --flow-id=<value>              Export a flow by ID
-      --output=<option>              [default: ndjson] Output format
+      --format=<option>              [default: ndjson] Output format
                                      <options: ndjson|json>
       --verbose                      Print the full stack trace when an unexpected error occurs
       --with-dependencies            Also export the entities each item depends on, into --dependencies-outdir
@@ -192,13 +192,13 @@ DESCRIPTION
 EXAMPLES
   $ workforce flows export
 
-  $ workforce flows export --output json
+  $ workforce flows export --format json
 
   $ workforce flows export > export.jsonl
 
   $ workforce flows export --flow-id Q29udGVudEZsb3c6MzBjOTIxMGY= > export.jsonl
 
-  $ workforce flows export --output json > export.json
+  $ workforce flows export --format json > export.json
 
   $ workforce flows export --with-dependencies --dependencies-outdir ./deps > export.jsonl
 ```
@@ -322,13 +322,13 @@ Export all content flow runs on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce flows runs export [--verbose] [-p <value>] [--flow-id <value>] [--output ndjson|json | --json] [--status
+  $ workforce flows runs export [--verbose] [-p <value>] [--flow-id <value>] [--format ndjson|json | --json] [--status
     <value>]
 
 FLAGS
   -p, --profile=<value>  Profile to use instead of the default profile
       --flow-id=<value>  Only include runs of the content flow with this id
-      --output=<option>  [default: ndjson] Output format
+      --format=<option>  [default: ndjson] Output format
                          <options: ndjson|json>
       --status=<value>   Only include runs with these statuses, as a comma-separated list (QUEUED, RUNNING, PAUSED,
                          COMPLETE, ABORTED, EXPIRED, FAILED). Runs are not filtered by status when omitted
@@ -343,11 +343,11 @@ DESCRIPTION
 EXAMPLES
   $ workforce flows runs export
 
-  $ workforce flows runs export --output json
+  $ workforce flows runs export --format json
 
   $ workforce flows runs export > export.jsonl
 
-  $ workforce flows runs export --output json > export.json
+  $ workforce flows runs export --format json > export.json
 
   $ workforce flows runs export --status FAILED,ABORTED
 

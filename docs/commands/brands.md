@@ -80,12 +80,12 @@ Export all brands on the hub assigned to the default profile. Pass --with-depend
 ```
 USAGE
   $ workforce brands export [--verbose] [-p <value>] [--dependencies-outdir <value>] [--with-dependencies]
-    [--output ndjson|json | --json]
+    [--format ndjson|json | --json]
 
 FLAGS
   -p, --profile=<value>              Profile to use instead of the default profile
       --dependencies-outdir=<value>  Directory to write dependencies to (required with --with-dependencies)
-      --output=<option>              [default: ndjson] Output format
+      --format=<option>              [default: ndjson] Output format
                                      <options: ndjson|json>
       --verbose                      Print the full stack trace when an unexpected error occurs
       --with-dependencies            Also export the entities each item depends on, into --dependencies-outdir
@@ -100,7 +100,7 @@ DESCRIPTION
 EXAMPLES
   $ workforce brands export
 
-  $ workforce brands export --output json
+  $ workforce brands export --format json
 
   $ workforce brands export > export.jsonl
 

@@ -71,11 +71,11 @@ Export all AI model configurations on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce ai-models export [--verbose] [-p <value>] [--output ndjson|json | --json]
+  $ workforce ai-models export [--verbose] [-p <value>] [--format ndjson|json | --json]
 
 FLAGS
   -p, --profile=<value>  Profile to use instead of the default profile
-      --output=<option>  [default: ndjson] Output format
+      --format=<option>  [default: ndjson] Output format
                          <options: ndjson|json>
       --verbose          Print the full stack trace when an unexpected error occurs
 
@@ -88,11 +88,11 @@ DESCRIPTION
 EXAMPLES
   $ workforce ai-models export
 
-  $ workforce ai-models export --output json
+  $ workforce ai-models export --format json
 
   $ workforce ai-models export > models.jsonl
 
-  $ workforce ai-models export --output json > models.json
+  $ workforce ai-models export --format json > models.json
 ```
 
 _See code: [src/commands/ai-models/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/ai-models/export/index.ts)_

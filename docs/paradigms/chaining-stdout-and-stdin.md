@@ -14,7 +14,7 @@ workforce flows get --id <flow-id> --json > flow.json
 workforce flows export > flows.jsonl
 
 # Save a JSON array instead
-workforce flows export --output json > flows.json
+workforce flows export --format json > flows.json
 
 # Pipe command output into another command
 workforce flows get --id <flow-id> --json | jq '.label'
@@ -68,4 +68,4 @@ See [Interactive prompts](interactive-prompts.md) for commands that can ask for 
 
 ## Why NDJSON by default
 
-Export commands default to newline-delimited JSON (one entity per line) rather than a single JSON array (`--output json`). NDJSON can be streamed and processed line by line with tools like `jq`, `grep` or `sed` without holding the whole export in memory, and a partial file (e.g. from an interrupted export) still contains complete, parseable entities up to the point it stopped — a JSON array cut off midway is not valid JSON at all. See [Import & export](import-export.md) for the full format details.
+Export commands default to newline-delimited JSON (one entity per line) rather than a single JSON array (`--format json`). NDJSON can be streamed and processed line by line with tools like `jq`, `grep` or `sed` without holding the whole export in memory, and a partial file (e.g. from an interrupted export) still contains complete, parseable entities up to the point it stopped — a JSON array cut off midway is not valid JSON at all. See [Import & export](import-export.md) for the full format details.

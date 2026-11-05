@@ -7,10 +7,10 @@ Export every entity type on a hub and commit the result, so you have a versioned
 `workforce hubs export` fetches every entity on the hub and writes one file per type into a directory, in the same layout the individual `export` commands and `import --with-dependencies` use:
 
 ```sh
-workforce hubs export --outdir backup
+workforce hubs export --output backup
 ```
 
-The directory must be empty or not yet exist. Pass `--output json` to write JSON arrays instead of NDJSON. This is the recommended way to capture a full backup; the sections below cover exporting individual entity types when you only need part of the hub.
+The directory must be empty or not yet exist. Pass `--format json` to write JSON arrays instead of NDJSON. This is the recommended way to capture a full backup; the sections below cover exporting individual entity types when you only need part of the hub.
 
 ## 2. Export each entity type individually (optional)
 

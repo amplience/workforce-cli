@@ -66,8 +66,8 @@ Output (JSON Lines):
   static examples = [
     `<%= config.bin %> <%= command.id %> --csv products.csv --mapping mapping.json`,
     `<%= config.bin %> <%= command.id %> --csv products.csv --mapping mapping.json > products.jsonl`,
-    `<%= config.bin %> <%= command.id %> --csv products.csv --mapping mapping.json --file products.jsonl`,
-    `<%= config.bin %> <%= command.id %> --csv products.csv --mapping mapping.json --output json --dir ./out --filename-column SKU`,
+    `<%= config.bin %> <%= command.id %> --csv products.csv --mapping mapping.json --output products.jsonl`,
+    `<%= config.bin %> <%= command.id %> --csv products.csv --mapping mapping.json --format json --output ./out --filename-column SKU`,
     `cat products.csv | <%= config.bin %> <%= command.id %> --csv - --mapping mapping.json`,
   ]
   static flags = {
@@ -75,26 +75,21 @@ Output (JSON Lines):
       description: 'Path to the CSV file, or "-" to read it from stdin',
       required: true,
     }),
-    dir: Flags.string({
-      description: 'Directory to write one JSON file per row to (--output json)',
-      exclusive: ['file'],
-    }),
-    file: Flags.string({
-      description: 'File to write JSON Lines to instead of stdout (--output ndjson)',
-      exclusive: ['dir', 'filename-column'],
-    }),
     'filename-column': Flags.string({
-      description: 'CSV column used to name each JSON file; falls back to the row number',
-      exclusive: ['file'],
+      description: 'CSV column used to name each JSON file; falls back to the row number (--format json)',
+    }),
+    format: Flags.string({
+      default: 'ndjson',
+      description: 'Output format: JSON Lines, or one JSON file per row',
+      options: ['ndjson', 'json'],
     }),
     mapping: Flags.string({
       description: 'Path to the mapping file, or "-" to read it from stdin',
       required: true,
     }),
     output: Flags.string({
-      default: 'ndjson',
-      description: 'Output format: JSON Lines, or one JSON file per row',
-      options: ['ndjson', 'json'],
+      description:
+        'File to write JSON Lines to instead of stdout (--format ndjson), or directory to write one JSON file per row to (--format json)',
     }),
   }
 
@@ -103,13 +98,13 @@ Output (JSON Lines):
       this.error('Only one of --csv and --mapping can be read from stdin')
     }
 
-    const format = this.flags.output
-    if (format === 'json' && this.flags.dir === undefined) {
-      this.error('The --dir flag is required when using --output json')
+    const {format} = this.flags
+    if (format === 'json' && this.flags.output === undefined) {
+      this.error('The --output flag is required when using --format json')
     }
 
-    if (format === 'ndjson' && (this.flags.dir !== undefined || this.flags['filename-column'] !== undefined)) {
-      this.error('The --dir and --filename-column flags can only be used with --output json')
+    if (format === 'ndjson' && this.flags['filename-column'] !== undefined) {
+      this.error('The --filename-column flag can only be used with --format json')
     }
 
     const {value: csvContents} = await this.resolveFlagFile('csv', {required: true})
@@ -130,7 +125,7 @@ Output (JSON Lines):
         const table = await parseCsv(csvContents, percentReporter('Parsing CSV', update))
         update(`Converting ${table.rows.length} row(s)...`)
         const records = await convertTable(table, mapping, percentReporter('Converting rows', update))
-        const fileNames = this.flags.output === 'json' ? buildFileNames(table, this.flags['filename-column']) : []
+        const fileNames = this.flags.format === 'json' ? buildFileNames(table, this.flags['filename-column']) : []
         return {fileNames, records}
       } catch (error) {
         if (error instanceof CsvConversionError) {
@@ -144,8 +139,8 @@ Output (JSON Lines):
 
   private async writeJsonFiles(records: MappedRecord[], fileNames: string[]): Promise<void> {
     const dir = await this.resolveEmptyDirectory({
-      flagName: 'dir',
-      missingError: 'The --dir flag is required when using --output json',
+      flagName: 'output',
+      missingError: 'The --output flag is required when using --format json',
       prepareError: 'Could not prepare the output directory',
       promptMessage: 'Output directory',
     })
@@ -162,7 +157,7 @@ Output (JSON Lines):
   private async writeJsonLines(records: MappedRecord[]): Promise<void> {
     const lines = formatExport(records, 'ndjson')
 
-    if (this.flags.file === undefined) {
+    if (this.flags.output === undefined) {
       if (records.length > 0) {
         this.log(lines)
       }
@@ -170,7 +165,7 @@ Output (JSON Lines):
       return
     }
 
-    await writeFile(this.flags.file, records.length > 0 ? `${lines}\n` : '')
-    this.logToStderr(`Wrote ${records.length} line(s) to ${this.flags.file}`)
+    await writeFile(this.flags.output, records.length > 0 ? `${lines}\n` : '')
+    this.logToStderr(`Wrote ${records.length} line(s) to ${this.flags.output}`)
   }
 }

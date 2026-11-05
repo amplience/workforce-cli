@@ -12,12 +12,12 @@ export default class AIModelsExport extends BaseCommandWithProfile<typeof AIMode
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %>`,
-    `<%= config.bin %> <%= command.id %> --output json`,
+    `<%= config.bin %> <%= command.id %> --format json`,
     `<%= config.bin %> <%= command.id %> > models.jsonl`,
-    `<%= config.bin %> <%= command.id %> --output json > models.json`,
+    `<%= config.bin %> <%= command.id %> --format json > models.json`,
   ]
   static flags = {
-    output: Flags.string({
+    format: Flags.string({
       default: 'ndjson',
       description: 'Output format',
       exclusive: ['json'],
@@ -27,7 +27,7 @@ export default class AIModelsExport extends BaseCommandWithProfile<typeof AIMode
 
   async run(): Promise<AIModel[]> {
     const {hubId, token} = this.profile
-    const {value: format} = await this.resolveFlagValue('output', {required: true})
+    const {value: format} = await this.resolveFlagValue('format', {required: true})
 
     const models = await this.withProgress('Exporting AI model configurations...', () =>
       fetchContentGenerationModels(token, hubId),

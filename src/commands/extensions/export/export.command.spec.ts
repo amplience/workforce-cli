@@ -107,12 +107,12 @@ describe('extensions export', () => {
     expect(stdout).toEqual(`${JSON.stringify(first)}\n${JSON.stringify(second)}\n`)
   })
 
-  it('exports all extensions as a JSON array with --output json', async () => {
+  it('exports all extensions as a JSON array with --format json', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     const first = extension({id: 'first'})
     mockExtensionsPages([{extensions: [first], pageInfo: {endCursor: null, hasNextPage: false}}])
 
-    const {stdout} = await captureOutput(async () => ExtensionsExport.run(['--output', 'json']))
+    const {stdout} = await captureOutput(async () => ExtensionsExport.run(['--format', 'json']))
     expect(stdout).toEqual(`${JSON.stringify([first], null, 2)}\n`)
   })
 
