@@ -1,23 +1,12 @@
-import type {FlowStatus} from '../../types/flows.js'
+import type {Flow, FlowStatus} from '../../types/flows.js'
 
-import {fetchContentFlow, setContentFlowStatus} from './flows.service.js'
+import {ApiError} from '../../lib/api-error.js'
+import {setContentFlowStatus} from './flows.service.js'
 
 export type SetStatusResult = {
   changed: boolean
   id: string
   status: FlowStatus
-}
-
-export class FlowNotFoundError extends Error {
-  constructor(id: string) {
-    super(`Flow "${id}" not found`)
-  }
-}
-
-export class FlowStatusNotSetError extends Error {
-  constructor(id: string, status: FlowStatus) {
-    super(`Failed to set flow "${id}" to ${status}`)
-  }
 }
 
 /**
@@ -26,16 +15,10 @@ export class FlowStatusNotSetError extends Error {
  */
 export async function setFlowStatus(
   token: string,
-  hubId: string,
-  id: string,
+  flow: Pick<Flow, 'id' | 'status'>,
   status: FlowStatus,
 ): Promise<SetStatusResult> {
-  const flow = await fetchContentFlow(token, id)
-
-  // A flow in another hub is reported as not found so its existence isn't leaked
-  if (flow?.cmsHub?.id !== hubId) {
-    throw new FlowNotFoundError(id)
-  }
+  const {id} = flow
 
   if (flow.status === status) {
     return {changed: false, id, status}
@@ -44,7 +27,7 @@ export async function setFlowStatus(
   const updated = await setContentFlowStatus(token, id, status)
 
   if (!updated) {
-    throw new FlowStatusNotSetError(id, status)
+    throw new ApiError(`Failed to set flow "${id}" to ${status}`, 'graphql')
   }
 
   return {changed: true, id, status}

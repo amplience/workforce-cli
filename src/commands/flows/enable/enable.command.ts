@@ -2,7 +2,8 @@ import {Flags} from '@oclif/core'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
 import {input} from '../../../lib/prompts.js'
-import {FlowNotFoundError, FlowStatusNotSetError, setFlowStatus, type SetStatusResult} from '../set-status.service.js'
+import {fetchContentFlow} from '../flows.service.js'
+import {setFlowStatus, type SetStatusResult} from '../set-status.service.js'
 
 export default class FlowsEnable extends BaseCommandWithProfile<typeof FlowsEnable> {
   static description = 'Enable a content flow for the hub assigned to the default profile.'
@@ -22,22 +23,19 @@ export default class FlowsEnable extends BaseCommandWithProfile<typeof FlowsEnab
       required: true,
     })
 
+    const flow = await this.withProgress('Fetching flow...', () => fetchContentFlow(this.profile.token, id))
+
+    if (flow?.cmsHub?.id !== this.profile.hubId) {
+      this.error(`Flow "${id}" does not exist on the hub assigned to profile "${this.profile.name}"`)
+    }
+
     const confirmed = await this.confirm(`Are you sure you want to enable flow "${id}"?`)
 
     if (!confirmed) {
       return this.abort()
     }
 
-    let result: SetStatusResult
-    try {
-      result = await this.withProgress('Enabling flow...', () => setFlowStatus(this.profile.token, this.profile.hubId, id, 'ENABLED'))
-    } catch (error) {
-      if (error instanceof FlowNotFoundError || error instanceof FlowStatusNotSetError) {
-        this.error(error.message)
-      }
-
-      throw error
-    }
+    const result = await this.withProgress('Enabling flow...', () => setFlowStatus(this.profile.token, flow, 'ENABLED'))
 
     this.log(result.changed ? `Enabled flow "${id}"` : `Flow "${id}" is already enabled`)
 

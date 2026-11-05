@@ -30,12 +30,12 @@ function jsonResponse(body: unknown) {
   return {json: async () => body, ok: true, status: 200, statusText: 'OK'}
 }
 
-function mockFlowApi(options: {flow?: null | {id: string; status: string}; updated?: boolean} = {}): void {
+function mockFlowApi(options: {flow?: null | {id: string; status: string}; flowHubId?: string; updated?: boolean} = {}): void {
   const hubId = 'hub-123'
-  const {flow = {id: 'flow-1', status: 'ENABLED'}, updated = true} = options
+  const {flow = {id: 'flow-1', status: 'ENABLED'}, flowHubId = hubId, updated = true} = options
   const fetchMock = vi.fn(async (_url: string, init: {body: string}) => {
     const {query} = JSON.parse(init.body) as GraphqlBody
-    if (query.includes('GetContentFlow')) return jsonResponse({data: {node: flow && {...flow, cmsHub: {id: hubId}}}})
+    if (query.includes('GetContentFlow')) return jsonResponse({data: {node: flow && {...flow, cmsHub: {id: flowHubId}}}})
     return jsonResponse({data: {setContentFlowStatus: updated}})
   })
   vi.stubGlobal('fetch', fetchMock)
@@ -109,7 +109,17 @@ describe('flows disable', () => {
 
     const {error} = await captureOutput(async () => FlowsDisable.run(['--id', 'flow-1']))
 
-    expect(error?.message).to.contain('Flow "flow-1" not found')
+    expect(error?.message).to.contain('Flow "flow-1" does not exist on the hub assigned to profile "dev"')
+    expect(mutationRequests()).toHaveLength(0)
+  })
+
+  it('errors when the flow belongs to another hub', async () => {
+    mockFlowApi({flowHubId: 'other-hub'})
+
+    const {error} = await captureOutput(async () => FlowsDisable.run(['--id', 'flow-1']))
+
+    expect(error?.message).to.contain('Flow "flow-1" does not exist on the hub assigned to profile "dev"')
+    expect(mutationRequests()).toHaveLength(0)
   })
 
   it('errors when the API does not confirm the change', async () => {
