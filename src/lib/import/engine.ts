@@ -217,18 +217,33 @@ export function decideFor<I, E extends {id: string}, C, U>(
   return def.decide ? def.decide(item, existing, ctx.index, ctx.resolveOnly ?? false) : defaultDecide(existing)
 }
 
+/** Why an item can't be matched to a single entity, or `undefined` when its key is unambiguous. */
+export function ambiguityReason<I, E extends {id: string}, C, U>(
+  def: ImporterDefinition<I, E, C, U>,
+  item: I,
+  key: string,
+  ctx: Pick<ImportContext<E>, 'importAmbiguous' | 'index'>,
+): string | undefined {
+  if (ctx.importAmbiguous.has(key)) {
+    return `"${def.label(item)}" appears more than once in the import data`
+  }
+
+  if (ctx.index.isAmbiguous(key)) {
+    return `"${def.label(item)}" matches more than one existing ${def.kind} on the hub`
+  }
+
+  return undefined
+}
+
 async function resolveOutcome<I, E extends {id: string}, C, U>(
   def: ImporterDefinition<I, E, C, U>,
   item: I,
   key: string,
   ctx: ImportContext<E>,
 ): Promise<ImportOutcome> {
-  if (ctx.importAmbiguous.has(key)) {
-    return {action: 'skipped', reason: `"${def.label(item)}" appears more than once in the import data`}
-  }
-
-  if (ctx.index.isAmbiguous(key)) {
-    return {action: 'skipped', reason: `"${def.label(item)}" matches more than one existing ${def.kind} on the hub`}
+  const ambiguity = ambiguityReason(def, item, key, ctx)
+  if (ambiguity !== undefined) {
+    return {action: 'skipped', reason: ambiguity}
   }
 
   const decision = decideFor(def, item, key, ctx) as Decision<E>

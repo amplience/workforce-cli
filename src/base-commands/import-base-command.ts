@@ -24,10 +24,10 @@ import {redactArgv} from '../lib/error-report.js'
 import {getDefaultLogFilePath} from '../lib/file-logger.js'
 import {createMappingTransform, createReplacementTracker} from '../lib/import/content-transform.js'
 import {countsLine, emptyCounts} from '../lib/import/counts.js'
-import {describeUnresolved, findAmbiguousImportKeys, importItem} from '../lib/import/engine.js'
+import {findAmbiguousImportKeys, importItem} from '../lib/import/engine.js'
 import {loadIndex, orchestrate} from '../lib/import/orchestrate.js'
 import {createOrchestrationHooks} from '../lib/import/orchestration-hooks.js'
-import {countPlannedActions} from '../lib/import/plan.js'
+import {countPlannedActions, plannedItemSkips} from '../lib/import/plan.js'
 import {forEachWithProgress} from '../lib/import/progress-loop.js'
 import {
   buildReplacementReports,
@@ -161,7 +161,8 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     const index = await loadIndex(def, importable)
     const importAmbiguous = findAmbiguousImportKeys(importable, def.matchKey, def.sourceId)
 
-    if (options.confirm ?? true) {
+    const confirmPlan = options.confirm ?? true
+    if (confirmPlan) {
       const {toCreate, toSkip, toUpdate} = countPlannedActions(def, importable, {importAmbiguous, index, total})
       await this.confirmUnlessDryRun(
         `You are about to create ${toCreate}, update ${toUpdate} and skip ${toSkip} ${entityNoun}(s). Are you sure?`,
@@ -171,6 +172,13 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     // A caller-supplied reporter is shared across multiple phases (e.g. dependencies then flows) and is
     // the caller's responsibility to close; otherwise this call owns its own header and lifecycle.
     const reporter = options.reporter ?? this.openReporter(`import ${total} ${entityNoun}(s)`)
+    if (confirmPlan) {
+      await this.confirmSkippedEntities({
+        entities: plannedItemSkips(def, importable, {importAmbiguous, index, kind: entityNoun}),
+        reporter,
+      })
+    }
+
     // A caller-supplied record spans multiple phases too (dependencies then the main entities); this call
     // only finishes (writes the manifest, closes the journal) the record it opened itself.
     const record = options.record ?? (await this.openRecord(def.kind as EntityKind))
@@ -284,11 +292,14 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     })
 
     if (resolveOnly) {
-      const entities = [...blocked].map(([item, refs]) => ({
-        kind: entityNoun,
-        label: def.label(item),
-        reason: describeUnresolved(refs),
-      }))
+      // `blocked` is keyed by the rewritten items, which line up with `items` by position.
+      const blockedScan: UnresolvedScan = new Map(
+        items.flatMap((item, index): Array<[I, UnresolvedReference[]]> => {
+          const refs = blocked.get(rewritten[index])
+          return refs === undefined ? [] : [[item, refs]]
+        }),
+      )
+      const entities = plannedSkips([], mainEntities, blockedScan)
       await this.confirmSkippedEntities({entities, record, reporter})
     }
 
@@ -480,7 +491,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
   private logRunSummary(summary: string, skipped: SkippedEntity[], backup: ImportRecordSummary | undefined): void {
     this.log('')
     this.log(summary)
-    this.logSkippedEntities(skipped, 'Entities skipped:')
+    this.logSkippedEntities(skipped, 'Entities skipped with problems:')
     this.logBackupHint(backup)
   }
 

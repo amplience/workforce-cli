@@ -1,6 +1,7 @@
 import type {ExistingIndex, ImporterDefinition} from './importer.js'
+import type {SkippedEntity} from './skipped-entities.js'
 
-import {decideFor} from './engine.js'
+import {ambiguityReason, decideFor} from './engine.js'
 
 /**
  * The existing entities an import run would overwrite: every item whose
@@ -65,7 +66,8 @@ export function planReuses<I, E extends {id: string}, C, U>(
 
 /**
  * How many of `total` items a run would create, update and skip. Items outside `importable`
- * (e.g. blocked by unresolved dependencies) and ambiguous ones are counted as skipped.
+ * (e.g. blocked by unresolved dependencies), ambiguous ones, and those the importer decides to
+ * skip or reuse are counted as skipped.
  */
 export function countPlannedActions<I, E extends {id: string}, C, U>(
   def: ImporterDefinition<I, E, C, U>,
@@ -77,14 +79,36 @@ export function countPlannedActions<I, E extends {id: string}, C, U>(
   let toUpdate = 0
 
   for (const item of importable) {
-    const key = def.matchKey(item)
-    if (importAmbiguous.has(key)) continue
-    if (index.get(key) === undefined) {
+    const kind = decideFor(def, item, def.matchKey(item), {importAmbiguous, index})?.kind
+    if (kind === 'create') {
       toCreate++
-    } else {
+    } else if (kind === 'update') {
       toUpdate++
     }
   }
 
   return {toCreate, toSkip: total - toCreate - toUpdate, toUpdate}
+}
+
+/**
+ * The items a run would skip because something is wrong with them: ambiguous keys and skip decisions.
+ * An item matched to an existing entity and left as it is (`reuse`) is not a problem, so it is not listed.
+ */
+export function plannedItemSkips<I, E extends {id: string}, C, U>(
+  def: ImporterDefinition<I, E, C, U>,
+  items: I[],
+  options: {importAmbiguous: Set<string>; index: ExistingIndex<E>; kind: string},
+): SkippedEntity[] {
+  const {importAmbiguous, index, kind} = options
+
+  return items.flatMap((item) => {
+    const key = def.matchKey(item)
+    const ambiguity = ambiguityReason(def, item, key, {importAmbiguous, index})
+    if (ambiguity !== undefined) {
+      return [{kind, label: def.label(item), reason: ambiguity}]
+    }
+
+    const decision = decideFor(def, item, key, {importAmbiguous, index})
+    return decision?.kind === 'skip' ? [{kind, label: def.label(item), reason: decision.reason}] : []
+  })
 }

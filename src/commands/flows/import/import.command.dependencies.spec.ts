@@ -198,7 +198,7 @@ describe('flows import - dependencies and backups', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks()
-    vi.stubEnv("COLUMNS", "200")
+    vi.stubEnv('COLUMNS', '200')
     importFileContent = makeJsonl()
     logDir = await mkdtemp(path.join(tmpdir(), 'flows-import-'))
 
@@ -280,7 +280,7 @@ describe('flows import - dependencies and backups', () => {
     )
 
     expect(error).to.equal(undefined)
-    expect(stdout).to.contain('Entities skipped:')
+    expect(stdout).to.contain('Entities skipped with problems:')
     expect(stdout).to.match(/│ flow\s+│[^\n]*\n\s*│ New label\s+│ [^\n]+│/)
   })
 
@@ -327,7 +327,7 @@ describe('flows import - dependencies and backups', () => {
       `Skipped flow "New label" (has unresolved dependencies - audience "${audienceId}" (not found in the dependency files))`,
     )
     expect(error).to.equal(undefined)
-    expect(stdout).to.contain('Entities skipped:')
+    expect(stdout).to.contain('Entities skipped with problems:')
     expect(stdout).to.match(/│ flow\s+│[^\n]*\n\s*│ New label\s+│/)
     const created = fetchMock.mock.calls.filter(([, init]) =>
       JSON.parse((init as {body: string}).body).query.includes('CreateContentFlow'),
@@ -433,6 +433,30 @@ describe('flows import - dependencies and backups', () => {
       expect(mutations(fetchMock)).to.have.length(0)
     })
 
+    it('includes a flow with invalid JSON in the prompt without --with-dependencies', async () => {
+      const fetchMock = arrangeMissingAudience()
+      importFileContent = JSON.stringify({description: 'Bad', flow: '{not json', id: 'src-bad', label: 'Bad flow'})
+      selectMock.mockResolvedValueOnce('display').mockResolvedValueOnce('cancel')
+
+      const {error, stdout} = await captureOutput(async () =>
+        FlowsImport.run([
+          '--file',
+          './export.jsonl',
+          '--dependencies-dir',
+          './deps',
+          '--log-file',
+          path.join(logDir, 'import.log'),
+        ]),
+      )
+
+      expect(unresolvedPrompt()).to.equal('1 entity will be skipped.')
+      expect(stdout).to.contain('Entities that will be skipped:')
+      expect(stdout).to.contain('Bad flow')
+      expect(stdout).to.contain('not valid')
+      expect(error?.oclif?.exit).to.equal(130)
+      expect(mutations(fetchMock)).to.have.length(0)
+    })
+
     it('does not ask under --dry-run', async () => {
       arrangeMissingAudience()
 
@@ -470,7 +494,7 @@ describe('flows import - dependencies and backups', () => {
 
       expect(unresolvedPrompt()).to.equal(undefined)
       expect(stdout).to.not.contain('Entities that will be skipped')
-      expect(stdout).to.contain('Entities skipped:')
+      expect(stdout).to.contain('Entities skipped with problems:')
     })
   })
 
@@ -739,7 +763,7 @@ describe('flows import - dependencies and backups', () => {
     )
 
     expect(error).to.equal(undefined)
-    expect(stdout).to.contain('Entities skipped:')
+    expect(stdout).to.contain('Entities skipped with problems:')
   })
 
   it('logs flow outcomes to a single --log-file', async () => {

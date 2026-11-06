@@ -96,7 +96,7 @@ describe('hubs import', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks()
-    vi.stubEnv("COLUMNS", "200")
+    vi.stubEnv('COLUMNS', '200')
     confirmMock.mockResolvedValue(true)
     logDir = await mkdtemp(path.join(tmpdir(), 'hubs-import-'))
 
@@ -235,7 +235,7 @@ describe('hubs import', () => {
       const message = `Skipped brand "Acme Voice" (has unresolved dependencies - tone "${missingToneId}" (not found in the dependency files))`
       expect(stderr).to.contain(message)
       expect(error).to.equal(undefined)
-      expect(stdout).to.contain('Entities skipped:')
+      expect(stdout).to.contain('Entities skipped with problems:')
       expect(stdout).to.match(/│ brand\s+│[^\n]*\n\s*│ Acme Voice\s+│ [^\n]+│/)
       expect(fetchCallsMatching('CreateContentGenerationTone')).to.have.length(1)
       expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
@@ -341,7 +341,7 @@ describe('hubs import', () => {
 
       expect(unresolvedPrompt()).to.equal(undefined)
       expect(stdout).to.not.contain('Entities that will be skipped')
-      expect(stdout).to.contain('[dry-run] Entities skipped:')
+      expect(stdout).to.contain('[dry-run] Entities skipped with problems:')
     })
 
     it('reports the same skip under --dry-run without failing', async () => {
@@ -354,7 +354,7 @@ describe('hubs import', () => {
       )
 
       expect(error).to.equal(undefined)
-      expect(stdout).to.contain('[dry-run] Entities skipped:')
+      expect(stdout).to.contain('[dry-run] Entities skipped with problems:')
       expect(result?.counts.brand?.skipped).to.equal(1)
     })
   })

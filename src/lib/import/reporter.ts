@@ -3,7 +3,6 @@ import type {Spinner} from '../progress.js'
 import type {ImportOutcome} from './importer.js'
 
 import {FileLogger} from '../file-logger.js'
-import {isProblemSkip} from './skipped-entities.js'
 
 /** Whether a run applies its changes or only previews them. */
 export type RunMode = 'dry-run' | 'live'
@@ -86,14 +85,14 @@ export class ImportReporter {
   }
 
   /**
-   * Report what happened to one item. Failures and entities skipped for a problem are shown on the terminal
+   * Report what happened to one item. Failures and skipped entities, for any reason, are shown on the terminal
    * as well as logged; everything else (created, updated, reused...) is only logged, to keep the terminal quiet.
    */
   result(kind: string, label: string, outcome: ImportOutcome): void {
     const line = describeOutcome(kind, label, outcome)
     if (outcome.action === 'failed') {
       this.toTerminalAndLog(line, 'error')
-    } else if (isProblemSkip(outcome)) {
+    } else if (outcome.action === 'skipped') {
       this.toTerminalAndLog(line)
     } else {
       this.toLog([line])

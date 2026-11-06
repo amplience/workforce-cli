@@ -330,7 +330,7 @@ describe('brands import', () => {
     )
 
     expect(error).to.equal(undefined)
-    expect(stdout).to.contain('Entities skipped:')
+    expect(stdout).to.contain('Entities skipped with problems:')
     expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
   })
 
@@ -368,7 +368,7 @@ describe('brands import', () => {
     )
 
     expect(error).to.equal(undefined)
-    expect(stdout).to.contain('Entities skipped:')
+    expect(stdout).to.contain('Entities skipped with problems:')
     expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
   })
 

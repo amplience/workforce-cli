@@ -81,11 +81,15 @@ describe('ImportReporter', () => {
       expect(stderr).toHaveBeenCalledExactlyOnceWith('Failed to import flow "A": unknown error')
     })
 
-    it('shows an item skipped for a problem on the terminal and in the log', () => {
-      open('live').result('flow', 'A', {action: 'skipped', reason: 'not valid JSON'})
+    it.each([
+      ['skipped for a problem', {action: 'skipped', reason: 'not valid JSON'}, 'Skipped flow "A" (not valid JSON)'],
+      ['matched', {action: 'skipped', reason: 'exists', targetId: 'id-1'}, 'Skipped flow "A" (exists)'],
+      ['skipped without a reason', {action: 'skipped'}, 'Skipped flow "A"'],
+    ] as const)('shows an item that was %s on the terminal and in the log', (_name, outcome, line) => {
+      open('live').result('flow', 'A', outcome)
 
-      expect(stderr).toHaveBeenCalledExactlyOnceWith('Skipped flow "A" (not valid JSON)')
-      expect(log.write).toHaveBeenCalledExactlyOnceWith(['Skipped flow "A" (not valid JSON)'], 'info')
+      expect(stderr).toHaveBeenCalledExactlyOnceWith(line)
+      expect(log.write).toHaveBeenCalledExactlyOnceWith([line], 'info')
     })
 
     it.each([
@@ -93,8 +97,6 @@ describe('ImportReporter', () => {
       ['deleted', {action: 'deleted'}, 'Deleted flow "A"'],
       ['updated', {action: 'updated'}, 'Updated flow "A"'],
       ['reused', {action: 'none'}, 'Reused existing flow "A"'],
-      ['matched', {action: 'skipped', reason: 'exists', targetId: 'id-1'}, 'Skipped flow "A" (exists)'],
-      ['skipped without a reason', {action: 'skipped'}, 'Skipped flow "A"'],
     ] as const)('only logs an item that was %s', (_name, outcome, line) => {
       open('live').result('flow', 'A', outcome)
 

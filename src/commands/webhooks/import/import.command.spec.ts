@@ -4,7 +4,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import type {GenericImportSummary} from '../../../types/import.js'
 
-import {confirm} from '../../../lib/prompts.js'
+import {confirm, select} from '../../../lib/prompts.js'
 import WebhooksImport from './import.command.js'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
@@ -21,12 +21,14 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 vi.mock('../../../lib/prompts.js', () => ({
   confirm: vi.fn(),
   input: vi.fn(),
+  select: vi.fn(),
 }))
 
 const readFileMock = vi.mocked(readFile)
 const statMock = vi.mocked(stat)
 const writeFileMock = vi.mocked(writeFile)
 const confirmMock = vi.mocked(confirm)
+const selectMock = vi.mocked(select)
 const originalRun = WebhooksImport.run.bind(WebhooksImport)
 
 async function runWithLogFile(argv: string[]): Promise<GenericImportSummary> {
@@ -395,10 +397,45 @@ describe('webhooks import', () => {
     )
     expect(stdout).to.contain('Import summary (dry run)')
     expect(stdout).to.match(/│ webhooks\s+│ 0 created, 0 updated, 1 skipped, 0 failed\s+│/)
-    expect(stdout).to.contain('[dry-run] Entities skipped:')
+    expect(stdout).to.contain('[dry-run] Entities skipped with problems:')
     expect(stdout).to.match(/│ webhook\s+│[^\n]*\n\s*│ New secured webhook\s+│ [^\n]+│/)
     const skippedOutcome = result?.outcomes.find((outcome) => outcome.action === 'skipped')
     expect(skippedOutcome?.reason).to.contain('Missing or placeholder HMAC secret in the import data')
+
+    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+    const bodies = (fetchMock.mock.calls as FetchCall[]).map(([, init]) => init.body)
+    expect(bodies.some((body) => body.includes('CreateWebhookListener'))).toBe(false)
+  })
+
+  it('asks before importing when a webhook will be skipped, and imports nothing when cancelled', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockFetch([])
+    selectMock.mockResolvedValueOnce('display').mockResolvedValueOnce('cancel')
+
+    readFileMock.mockImplementation(async (filePath) => {
+      if (!String(filePath).endsWith('credentials.json')) {
+        return JSON.stringify({
+          label: 'New secured webhook',
+          schema: '{"type":"object"}',
+          security: {
+            algorithm: 'SHA256',
+            encoding: 'HEX',
+            header: 'X-Signature',
+            secret: '{{WORKFORCE_CLI:WEBHOOKS:New secured webhook:SECRET}}',
+            type: 'hmac',
+          },
+        })
+      }
+
+      return storedProfiles as string
+    })
+
+    const {error, stdout} = await captureOutput(async () => WebhooksImport.run(['--file', './export.jsonl']))
+
+    expect(selectMock.mock.calls[0]?.[0].message).to.equal('1 entity will be skipped.')
+    expect(stdout).to.contain('Entities that will be skipped:')
+    expect(stdout).to.contain('New secured webhook')
+    expect(error?.oclif?.exit).to.equal(130)
 
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
     const bodies = (fetchMock.mock.calls as FetchCall[]).map(([, init]) => init.body)

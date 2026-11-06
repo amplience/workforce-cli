@@ -3,7 +3,7 @@ import {describe, expect, it} from 'vitest'
 import type {ImporterDefinition, ImporterTransport} from './importer.js'
 
 import {buildExistingIndex} from './engine.js'
-import {countPlannedActions, planOverwrites, planReuses} from './plan.js'
+import {countPlannedActions, plannedItemSkips, planOverwrites, planReuses} from './plan.js'
 
 type Item = {id?: string; label: string}
 type Entity = {id: string; label: string}
@@ -51,6 +51,60 @@ describe('plan', () => {
       })
 
       expect(result).toEqual({toCreate: 1, toSkip: 2, toUpdate: 1})
+    })
+  })
+
+  describe('countPlannedActions with importer decisions', () => {
+    it('counts items the importer skips or reuses as skipped', () => {
+      const index = buildExistingIndex<Entity>([{id: 'existing-a', label: 'a'}], (e) => e.label)
+      const def = definition({
+        decide: (item, existing) =>
+          item.label === 'bad'
+            ? {kind: 'skip', reason: 'nope'}
+            : existing === undefined
+              ? {kind: 'create'}
+              : {existing, kind: 'reuse', reason: 'same'},
+      })
+
+      const result = countPlannedActions(def, [{label: 'a'}, {label: 'bad'}, {label: 'new'}], {
+        importAmbiguous: new Set(),
+        index,
+        total: 3,
+      })
+
+      expect(result).toEqual({toCreate: 1, toSkip: 2, toUpdate: 0})
+    })
+  })
+
+  describe('plannedItemSkips', () => {
+    it('lists skip decisions and ambiguous keys, but not reused entities', () => {
+      const index = buildExistingIndex<Entity>(
+        [
+          {id: 'existing-a', label: 'a'},
+          {id: 'dup-1', label: 'amb'},
+          {id: 'dup-2', label: 'amb'},
+        ],
+        (e) => e.label,
+      )
+      const def = definition({
+        decide: (item, existing) =>
+          item.label === 'bad'
+            ? {kind: 'skip', reason: 'nope'}
+            : existing === undefined
+              ? {kind: 'create'}
+              : {existing, kind: 'reuse', reason: 'same'},
+      })
+
+      const skips = plannedItemSkips(def, [{label: 'a'}, {label: 'bad'}, {label: 'amb'}, {label: 'new'}], {
+        importAmbiguous: new Set(),
+        index,
+        kind: 'thing',
+      })
+
+      expect(skips).toEqual([
+        {kind: 'thing', label: 'bad', reason: 'nope'},
+        {kind: 'thing', label: 'amb', reason: '"amb" matches more than one existing thing on the hub'},
+      ])
     })
   })
 

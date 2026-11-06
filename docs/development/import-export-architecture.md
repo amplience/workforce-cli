@@ -265,7 +265,7 @@ private flowSeeds(flows: Flow[]): EntityRef[] {
    - Prunes dependency-resolved graph to only what is referenced
 
 10. **reporter.ts** - `ImportReporter`, the one place a run's output is routed
-    - `result()` - Report one item's outcome: failures and entities skipped for a problem go to the terminal and the log file, everything else only to the log file
+    - `result()` - Report one item's outcome: failures and skipped entities (for any reason) go to the terminal and the log file, everything else only to the log file
     - `toLog()` / `toTerminalAndLog()` - Everything else a run reports, by destination
     - `attachSpinner()` - Routes terminal lines above a running spinner
 

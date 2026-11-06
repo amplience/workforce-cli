@@ -417,6 +417,6 @@ describe('extensions releases import', () => {
     )
 
     expect(error).to.equal(undefined)
-    expect(stdout).to.contain('Entities skipped:')
+    expect(stdout).to.contain('Entities skipped with problems:')
   })
 })

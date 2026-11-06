@@ -312,7 +312,7 @@ describe('flows import', () => {
 
     expect(error).toBeUndefined()
     expect(stdout).to.contain('1 created, 0 updated, 1 skipped, 0 failed')
-    expect(stdout).to.contain('Entities skipped:')
+    expect(stdout).to.contain('Entities skipped with problems:')
     expect(stdout).to.contain('Broken label')
 
     const queries = fetchMock.mock.calls.map(([, init]) => JSON.parse((init as {body: string}).body).query as string)
