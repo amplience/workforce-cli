@@ -63,8 +63,6 @@ async function readJsonFolder(path: string): Promise<JsonRecord[]> {
 
   const records: JsonRecord[] = []
   for (const file of files) {
-    // sequential to avoid exhausting open file handles on large folders
-    // eslint-disable-next-line no-await-in-loop
     records.push(parseJsonObject(await readFile(file, 'utf8'), `"${file}"`))
   }
 

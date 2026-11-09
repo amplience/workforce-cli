@@ -402,7 +402,6 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
   /** Prompt the user to continue for each issue; errors on refusal. */
   private async confirmIssues(issues: ReplacementIssue[]): Promise<void> {
     for (const {message} of issues) {
-      // eslint-disable-next-line no-await-in-loop
       await this.confirmUnlessDryRun(message)
     }
   }

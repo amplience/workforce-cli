@@ -11,6 +11,12 @@ export default [
   ...oclif,
   prettier,
   {
+    rules: {
+      // Sequential awaits are intentional (pagination, rate limiting, ordered imports).
+      'no-await-in-loop': 'off',
+    },
+  },
+  {
     files: ['src/vitest.setup.ts'],
     rules: {
       // A global test setup file, not a test suite — its top-level `afterAll` is expected.

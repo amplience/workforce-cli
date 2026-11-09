@@ -93,7 +93,6 @@ export function createExtensionReleaseImporter(
     const releases: ExtensionRelease[] = []
     for (const extensionId of extensionIds) {
       try {
-        // eslint-disable-next-line no-await-in-loop
         releases.push(...(await listReleases(extensionId)))
       } catch (error) {
         // Best-effort: an extension whose releases cannot be listed is treated as

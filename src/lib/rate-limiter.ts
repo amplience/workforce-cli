@@ -102,7 +102,6 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
 
         if (waitMs > 0) {
           requestQueue[0].onWait?.(waitMs)
-          // eslint-disable-next-line no-await-in-loop
           await sleep(waitMs)
         }
 

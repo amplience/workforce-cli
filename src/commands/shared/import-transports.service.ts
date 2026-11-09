@@ -63,7 +63,6 @@ async function readTypeFile(
 ): Promise<undefined | {contents: string; extension: 'json' | 'jsonl'}> {
   for (const extension of ['jsonl', 'json'] as const) {
     try {
-      // eslint-disable-next-line no-await-in-loop
       const contents = await readFile(join(dir, `${basename}.${extension}`), 'utf8')
       return {contents, extension}
     } catch (error) {
@@ -402,14 +401,12 @@ async function loadStages(
 
   for (const kind of STAGE_ORDER) {
     const importer = buildImporter(kind, token, hubId, globalExtensionIds)
-    // eslint-disable-next-line no-await-in-loop
     const file = await readTypeFile(dir, ENTITY_FILE_BASENAME[kind])
     if (file === undefined) {
       continue
     }
 
     const filePath = join(dir, ENTITY_FILE_BASENAME[kind])
-    // eslint-disable-next-line no-await-in-loop
     const transformed = await transformContents?.(file.contents, {
       entityKind: kind,
       extension: file.extension,

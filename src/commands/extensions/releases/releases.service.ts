@@ -94,7 +94,6 @@ export async function listReleases(token: string, extensionId: string): Promise<
   let after: string | undefined
   let hasNextPage = true
   while (hasNextPage) {
-    // eslint-disable-next-line no-await-in-loop
     const page = await fetchExtensionReleases(token, extensionId, {after, first: 50})
     all.push(...page.releases)
     hasNextPage = page.pageInfo.hasNextPage

@@ -46,7 +46,6 @@ export function assertColumnsExist(headers: string[], required: string[]): void 
 async function* chunkBuffer(buffer: Buffer): AsyncGenerator<Buffer> {
   for (let offset = 0; offset < buffer.length; offset += CHUNK_BYTES) {
     yield buffer.subarray(offset, offset + CHUNK_BYTES)
-    // eslint-disable-next-line no-await-in-loop -- sequential by design
     await yieldToEventLoop()
   }
 }

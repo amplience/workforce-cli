@@ -121,13 +121,11 @@ export async function orchestrate(stages: Stage[], options: OrchestrateOptions):
     try {
       options.onStageStart?.(def.kind, items.length, spinner)
 
-      // eslint-disable-next-line no-await-in-loop
       const index = await loadIndex(def, importable)
 
       // A reused entity (e.g. a globally-managed custom template) is never overwritten,
       // but a restore built from this stage's snapshot still needs it on record, or a
       // reference to it is reported as an unresolved dependency during that restore.
-      // eslint-disable-next-line no-await-in-loop
       await options.onStagePlanned?.(
         def.kind,
         [
@@ -137,7 +135,6 @@ export async function orchestrate(stages: Stage[], options: OrchestrateOptions):
         spinner,
       )
 
-      // eslint-disable-next-line no-await-in-loop
       outcomes = await forEachWithProgress<unknown, ImportOutcome>(items, {
         label: (item) => `${options.dryRun ? '[dry-run] ' : ''}${verb} ${def.kind} "${def.label(item)}"`,
         onResult: (outcome, _item, _index, itemSpinner) => options.onResult?.(def.kind, outcome, itemSpinner),

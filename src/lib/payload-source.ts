@@ -82,7 +82,6 @@ async function openJsonFolder(folderPath: string): Promise<PayloadSource> {
   return {
     async *items() {
       for (const file of files) {
-        // eslint-disable-next-line no-await-in-loop
         const text = await readFile(path.join(folderPath, file), 'utf8').catch(() => {})
         yield {ref: file, ...(text === undefined ? {error: 'Could not read file'} : parsePayload(text))}
       }

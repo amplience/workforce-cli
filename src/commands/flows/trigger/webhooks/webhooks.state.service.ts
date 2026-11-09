@@ -178,7 +178,7 @@ function folderLayout(runDir: string, inputPath: string): Layout {
       for (const ref of refs) {
         // A dry run never runs `repair`, so a file that never reached its folder (a crash between writing the state
         // and copying the file) must be read from the original rather than reported as unreadable.
-        // eslint-disable-next-line no-await-in-loop
+
         const text = await readFile(path.join(dirOf('in-progress'), ref), 'utf8')
           .catch(() => readFile(path.join(inputPath, ref), 'utf8'))
           .catch(() => {})
@@ -196,12 +196,10 @@ function folderLayout(runDir: string, inputPath: string): Layout {
       const found = new Set<string>()
 
       for (const location of BUCKETS) {
-        // eslint-disable-next-line no-await-in-loop
         const names = await readdir(dirOf(location)).catch(() => [] as string[])
         for (const name of names) {
           const expected = states.get(name)?.status
           if (expected !== undefined && expected !== location) {
-            // eslint-disable-next-line no-await-in-loop
             await rename(path.join(dirOf(location), name), path.join(dirOf(expected), name))
           }
 
@@ -212,7 +210,6 @@ function folderLayout(runDir: string, inputPath: string): Layout {
       // The state was written but the file never reached its folder.
       for (const {ref, status} of states.values()) {
         if (!found.has(ref)) {
-          // eslint-disable-next-line no-await-in-loop
           await copyFile(path.join(inputPath, ref), path.join(dirOf(status), ref)).catch(() => {})
         }
       }
@@ -425,7 +422,11 @@ function createStore({layout, manifest, readOnly, runDir, states, total}: StoreO
       await writeFileAtomic(path.join(runDir, STATE_DIR, stateFileName(state.ref)), JSON.stringify(state, null, 2))
     }
 
-    report(`State file ${STATE_DIR}/${stateFileName(state.ref)}`, 'updated', changes.map((event) => describeEvent(event)).join(', '))
+    report(
+      `State file ${STATE_DIR}/${stateFileName(state.ref)}`,
+      'updated',
+      changes.map((event) => describeEvent(event)).join(', '),
+    )
   }
 
   const counts = (): RunCounts => {
@@ -600,7 +601,6 @@ async function loadStates(runDir: string): Promise<Map<string, ItemState>> {
   const states = new Map<string, ItemState>()
 
   for (let start = 0; start < files.length; start += STATE_READ_BATCH) {
-    // eslint-disable-next-line no-await-in-loop
     const batch = await Promise.all(
       files.slice(start, start + STATE_READ_BATCH).map(async (name) => {
         const text = await readFile(path.join(dir, name), 'utf8')

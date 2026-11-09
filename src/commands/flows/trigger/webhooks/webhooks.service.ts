@@ -198,7 +198,15 @@ export async function triggerPayloads(
   const startedAt = now()
   const {state} = options
   const tracker = options.concurrency?.tracker
-  const counts = {...startingCounts(state), outputsCollected: 0, outputsMissing: 0, pausedMs: 0, rateLimited: 0, retried: 0, sent: 0}
+  const counts = {
+    ...startingCounts(state),
+    outputsCollected: 0,
+    outputsMissing: 0,
+    pausedMs: 0,
+    rateLimited: 0,
+    retried: 0,
+    sent: 0,
+  }
   const summary = (): TriggerSummary => ({...counts, elapsedMs: now() - startedAt})
 
   // Consecutive 429s drive the backoff; any accepted request resets it.
@@ -274,13 +282,10 @@ export async function triggerPayloads(
       options.onRunStatus?.({finished: TERMINAL_RUN_STATUSES.has(status), runId, status})
 
       if (status === 'COMPLETE') {
-        // eslint-disable-next-line no-await-in-loop
         await state?.complete(ref, patch)
       } else if (FAILED_RUN_STATUSES.has(status)) {
-        // eslint-disable-next-line no-await-in-loop
         await recordFailure({message: `Run ${runId} ended with status ${status}`, ref}, true, patch)
       } else {
-        // eslint-disable-next-line no-await-in-loop
         await state?.update(ref, patch)
       }
     }
@@ -295,7 +300,6 @@ export async function triggerPayloads(
     await applyRunUpdates(await concurrency.tracker.refresh())
 
     for (const ref of concurrency.tracker.expireStale(concurrency.matchTimeoutMs)) {
-      // eslint-disable-next-line no-await-in-loop
       await recordFailure(
         {
           message: `No run was found for this webhook within ${Math.round(concurrency.matchTimeoutMs / 60_000)} minute(s)`,
@@ -324,9 +328,9 @@ export async function triggerPayloads(
 
     while (concurrency.tracker.activeCount() >= threshold) {
       options.onPollScheduled?.(pollIntervalMs)
-      // eslint-disable-next-line no-await-in-loop
+
       await sleep(pollIntervalMs)
-      // eslint-disable-next-line no-await-in-loop
+
       await pollRuns()
     }
 
@@ -356,14 +360,12 @@ export async function triggerPayloads(
       let status: number | undefined
       let message: string
 
-      // eslint-disable-next-line no-await-in-loop
       await limiter.throttle((waitMs) => {
         counts.pausedMs += waitMs
         options.onHourlyLimit?.(waitMs)
       })
 
       try {
-        // eslint-disable-next-line no-await-in-loop
         const response = await fetchFn(target.url, {
           body,
           headers,
@@ -377,14 +379,12 @@ export async function triggerPayloads(
           return undefined
         }
 
-        // eslint-disable-next-line no-await-in-loop
         message = await readErrorBody(response)
       } catch (error) {
         message = error instanceof Error ? error.message : String(error)
       }
 
       if (status === 429) {
-        // eslint-disable-next-line no-await-in-loop
         await waitOutRateLimit()
         continue
       }
@@ -399,7 +399,7 @@ export async function triggerPayloads(
       }
 
       counts.retried++
-      // eslint-disable-next-line no-await-in-loop
+
       await sleep(RETRY_BASE_MS * 2 ** failedAttempts)
       failedAttempts++
     }
@@ -478,11 +478,10 @@ export async function triggerPayloads(
 
     for (const {correlationId, ref} of missing) {
       tracker.untrack(correlationId)
-      // eslint-disable-next-line no-await-in-loop
+
       const failure = await resend(ref, correlationId, payloads)
 
       if (failure !== undefined) {
-        // eslint-disable-next-line no-await-in-loop
         await recordFailure(failure, true)
       }
     }

@@ -58,7 +58,6 @@ describe('rate-limiter', () => {
       const limiter = createRateLimiter({burstRequests: 2, maxRequests: 4, now: () => clock, sleep, windowMs: 1000})
 
       for (let i = 0; i < 6; i++) {
-        // eslint-disable-next-line no-await-in-loop
         await limiter.throttle(onWait)
       }
 

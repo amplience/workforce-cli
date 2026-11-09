@@ -100,7 +100,7 @@ export function createRunTracker(dependencies: RunTrackerDependencies): RunTrack
 
     for (const runId of active) {
       // A run pushed off the latest page is looked up directly, otherwise its slot would never free up.
-      // eslint-disable-next-line no-await-in-loop
+
       const run = latest.get(runId) ?? (await dependencies.fetchRun(runId))
       if (run === undefined) {
         active.delete(runId)
@@ -126,7 +126,7 @@ export function createRunTracker(dependencies: RunTrackerDependencies): RunTrack
 
     for (let start = 0; pending.size > 0 && start < candidates.length; start += RUN_EVENT_BATCH_SIZE) {
       const batch = candidates.slice(start, start + RUN_EVENT_BATCH_SIZE)
-      // eslint-disable-next-line no-await-in-loop
+
       const eventsByRun = await dependencies.fetchEvents(batch.map((run) => run.id))
 
       for (const run of batch) {

@@ -68,7 +68,6 @@ export async function writeDependencies(
     const items = [...entities.values()]
     const file = join(dir, `${ENTITY_FILE_BASENAME[kind]}.${extension}`)
 
-    // eslint-disable-next-line no-await-in-loop
     await writeFile(file, formatExport(items, format), 'utf8')
 
     written.push({count: items.length, file, kind})

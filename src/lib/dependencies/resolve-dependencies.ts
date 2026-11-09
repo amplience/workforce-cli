@@ -97,7 +97,6 @@ export async function resolveDependencies(
 
     processed.add(ref.id)
 
-    // eslint-disable-next-line no-await-in-loop
     const data = await resolvers[ref.kind](ref.id)
 
     // A dependency that cannot be found is skipped (and reported) so the export

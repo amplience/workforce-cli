@@ -154,7 +154,6 @@ export async function fetchAllAudiences(token: string, hubId: string): Promise<A
   // Keep requesting pages until the API reports that no further pages remain.
   let hasNextPage = true
   while (hasNextPage) {
-    // eslint-disable-next-line no-await-in-loop
     const page = await fetchAudiences(token, hubId, {after, first: 50})
 
     all.push(...page.audiences)

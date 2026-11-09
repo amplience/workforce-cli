@@ -10,7 +10,6 @@ export async function fetchAllFlowRuns(token: string, hubId: string, filter: Flo
   let after: string | undefined
   let hasNextPage = true
   while (hasNextPage) {
-    // eslint-disable-next-line no-await-in-loop
     const page = await fetchContentFlowRuns(token, hubId, {after, first: PAGE_SIZE}, filter)
 
     all.push(...page.runs)

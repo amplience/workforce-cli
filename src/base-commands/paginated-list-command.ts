@@ -80,7 +80,6 @@ export abstract class PaginatedListCommand<T extends typeof Command> extends Bas
 
       choices.push({name: 'Quit', value: 'quit'})
 
-      // eslint-disable-next-line no-await-in-loop
       const action = await select({choices, message: config.message})
 
       if (action === 'quit') {
@@ -93,7 +92,6 @@ export abstract class PaginatedListCommand<T extends typeof Command> extends Bas
           ? {after: page.pageInfo.endCursor ?? undefined, first: DEFAULT_PAGE_SIZE}
           : {before: page.pageInfo.startCursor ?? undefined, last: DEFAULT_PAGE_SIZE}
 
-      // eslint-disable-next-line no-await-in-loop
       page = await this.withProgress('Loading...', () => config.fetchPage(pagination))
 
       this.log(config.render(page))
