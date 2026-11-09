@@ -363,8 +363,6 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
 
     await this.checkReplacements(reporter, source, {secrets, substitutions, tracker})
 
-    logAllReplacements(reporter, source, buildReplacementReports(tracker, secrets, substitutions))
-
     const summary = await this.importParsed(def, items, {entityNoun, reporter})
 
     await reporter.close()
