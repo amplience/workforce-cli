@@ -1,5 +1,5 @@
 import {captureOutput} from '@oclif/test'
-import {readdir, readFile, stat} from 'node:fs/promises'
+import {readdir, readFile} from 'node:fs/promises'
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 
 import ExportsSecretsGenerate from './generate.command.js'
@@ -7,28 +7,26 @@ import ExportsSecretsGenerate from './generate.command.js'
 vi.mock('node:fs/promises', () => ({
   readdir: vi.fn(),
   readFile: vi.fn(),
-  stat: vi.fn(),
 }))
 
 const readdirMock = vi.mocked(readdir)
 const readFileMock = vi.mocked(readFile)
-const statMock = vi.mocked(stat)
 
 describe('exports secrets generate', () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })
 
-  it('errors when neither --file nor --dependencies is provided', async () => {
+  it('errors when --dir is not provided', async () => {
     const {error} = await captureOutput(async () => ExportsSecretsGenerate.run([]))
-    expect(error?.message).to.contain('Provide at least one of --file or --dependencies')
+    expect(error?.message).to.contain('Missing required flag dir')
   })
 
   it('outputs a stub secrets file for every placeholder found', async () => {
-    statMock.mockResolvedValueOnce({isFile: () => true} as Awaited<ReturnType<typeof stat>>)
+    readdirMock.mockResolvedValueOnce(['export.jsonl'] as unknown as Awaited<ReturnType<typeof readdir>>)
     readFileMock.mockResolvedValueOnce('{{WORKFORCE_CLI:WEBHOOKS:B:SECRET}}\n{{WORKFORCE_CLI:WEBHOOKS:A:SECRET}}')
 
-    const {result, stdout} = await captureOutput(async () => ExportsSecretsGenerate.run(['--file', './export.json']))
+    const {result, stdout} = await captureOutput(async () => ExportsSecretsGenerate.run(['--dir', './export']))
 
     expect(result).toEqual({
       secrets: [
@@ -56,9 +54,7 @@ describe('exports secrets generate', () => {
   it('outputs an empty stub when no placeholders are found', async () => {
     readdirMock.mockResolvedValueOnce([] as unknown as Awaited<ReturnType<typeof readdir>>)
 
-    const {result} = await captureOutput(async () =>
-      ExportsSecretsGenerate.run(['--dependencies', './export-dependencies']),
-    )
+    const {result} = await captureOutput(async () => ExportsSecretsGenerate.run(['--dir', './export']))
 
     expect(result).toEqual({secrets: []})
   })

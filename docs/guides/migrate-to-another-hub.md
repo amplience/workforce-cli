@@ -14,16 +14,18 @@ See [Profiles](../paradigms/profiles.md) for details.
 ## 2. Export from the source hub, with dependencies
 
 ```sh
+mkdir -p export
 workforce flows export --profile source-hub \
   --flow-id <flow-id> \
-  --with-dependencies --dependencies-outdir ./deps > flows.jsonl
+  --with-dependencies --dependencies-outdir ./export/deps > export/flows.jsonl
+```
 
-See [Import & export](../paradigms/import-export.md) for what ends up in `./deps`.
+See [Import & export](../paradigms/import-export.md) for what ends up in `./export/deps`.
 
 ## 3. Find and prepare secrets
 
 ```sh
-workforce exports secrets generate --file ./flows.jsonl --dependencies ./deps > secrets.json
+workforce exports secrets generate --dir ./export > secrets.json
 # Fill in the "to" value for each placeholder in secrets.json with the real value for the target hub
 ```
 
@@ -37,7 +39,7 @@ If any values need to change between hubs beyond secrets (a hostname, an environ
 
 ```sh
 workforce flows import --profile target-hub \
-  --file ./flows.jsonl --with-dependencies --dependencies-dir ./deps \
+  --file ./export/flows.jsonl --with-dependencies --dependencies-dir ./export/deps \
   --secrets-file ./secrets.json --dry-run --log-file ./import.log
 ```
 
@@ -47,7 +49,7 @@ Review the summary — anything left unresolved is called out as a warning and s
 
 ```sh
 workforce flows import --profile target-hub \
-  --file ./flows.jsonl --with-dependencies --dependencies-dir ./deps \
+  --file ./export/flows.jsonl --with-dependencies --dependencies-dir ./export/deps \
   --secrets-file ./secrets.json --log-file ./import.log
 ```
 
