@@ -432,7 +432,7 @@ describe('webhooks import', () => {
 
     const {error, stdout} = await captureOutput(async () => WebhooksImport.run(['--file', './export.jsonl']))
 
-    expect(selectMock.mock.calls[0]?.[0].message).to.equal('1 entity will be skipped.')
+    expect(selectMock.mock.calls[0]?.[0].message).to.equal('1 entity will be skipped because of problems:')
     expect(stdout).to.contain('Entities that will be skipped:')
     expect(stdout).to.contain('New secured webhook')
     expect(error?.oclif?.exit).to.equal(130)

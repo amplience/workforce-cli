@@ -385,7 +385,7 @@ describe('flows import - dependencies and backups', () => {
         ]),
       )
 
-      expect(unresolvedPrompt()).to.equal('1 entity will be skipped.')
+      expect(unresolvedPrompt()).to.equal('1 entity will be skipped because of problems:')
       expect(error?.oclif?.exit).to.equal(130)
       expect(stderr).to.contain('Aborted')
       expect(mutations(fetchMock)).to.have.length(0)
@@ -428,7 +428,7 @@ describe('flows import - dependencies and backups', () => {
         ]),
       )
 
-      expect(unresolvedPrompt()).to.equal('1 entity will be skipped.')
+      expect(unresolvedPrompt()).to.equal('1 entity will be skipped because of problems:')
       expect(error?.oclif?.exit).to.equal(130)
       expect(mutations(fetchMock)).to.have.length(0)
     })
@@ -449,7 +449,7 @@ describe('flows import - dependencies and backups', () => {
         ]),
       )
 
-      expect(unresolvedPrompt()).to.equal('1 entity will be skipped.')
+      expect(unresolvedPrompt()).to.equal('1 entity will be skipped because of problems:')
       expect(stdout).to.contain('Entities that will be skipped:')
       expect(stdout).to.contain('Bad flow')
       expect(stdout).to.contain('not valid')

@@ -420,7 +420,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
       return
     }
 
-    const message = `${entities.length} ${entities.length === 1 ? 'entity' : 'entities'} will be skipped.`
+    const message = `${entities.length} ${entities.length === 1 ? 'entity' : 'entities'} will be skipped because of problems:`
 
     let choice = await select<SkippedChoice>({choices: SKIPPED_CHOICES, message})
     if (choice === 'display') {

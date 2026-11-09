@@ -256,7 +256,7 @@ describe('hubs import', () => {
       )
 
       expect(error).to.equal(undefined)
-      expect(unresolvedPrompt()).to.equal('1 entity will be skipped.')
+      expect(unresolvedPrompt()).to.equal('1 entity will be skipped because of problems:')
       expect(selectMock.mock.calls[0][0].choices).toEqual([
         {name: 'Display skipped entities', value: 'display'},
         {name: 'Import the remaining entities only', value: 'import'},
