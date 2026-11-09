@@ -29,12 +29,7 @@ import {loadIndex, orchestrate} from '../lib/import/orchestrate.js'
 import {createOrchestrationHooks} from '../lib/import/orchestration-hooks.js'
 import {countPlannedActions, plannedItemSkips} from '../lib/import/plan.js'
 import {forEachWithProgress} from '../lib/import/progress-loop.js'
-import {
-  buildReplacementReports,
-  logAllReplacements,
-  multipleMatchIssues,
-  replacementIssues,
-} from '../lib/import/replacement-reports.js'
+import {buildReplacementReports, logAllReplacements, replacementIssues} from '../lib/import/replacement-reports.js'
 import {ImportReporter} from '../lib/import/reporter.js'
 import {rewriteMainItems} from '../lib/import/rewrite-main-items.js'
 import {plannedSkips, scanUnresolvedReferences} from '../lib/import/scan-unresolved.js'
@@ -366,7 +361,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
 
     const reporter = this.openReporter(`import ${items.length} ${entityNoun}(s)`)
 
-    await this.confirmIssues(multipleMatchIssues(tracker))
+    await this.checkReplacements(reporter, source, {secrets, substitutions, tracker})
 
     logAllReplacements(reporter, source, buildReplacementReports(tracker, secrets, substitutions))
 
@@ -399,8 +394,8 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     mappings: {secrets: Mapping[]; substitutions: Mapping[]; tracker: ReplacementTracker},
   ): Promise<void> {
     const reports = buildReplacementReports(mappings.tracker, mappings.secrets, mappings.substitutions)
-    await this.confirmIssues(replacementIssues(reports))
     logAllReplacements(reporter, source, reports)
+    await this.confirmIssues(replacementIssues(reports))
   }
 
   /** Prompt the user to continue for each issue; errors on refusal. */

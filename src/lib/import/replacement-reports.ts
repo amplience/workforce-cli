@@ -66,14 +66,6 @@ export function replacementIssues(reports: ReplacementReports): ReplacementIssue
   ].filter((issue) => issue.count > 0)
 }
 
-/** Only the values matched more than once, for imports that do not check their mapping files' other issues. */
-export function multipleMatchIssues(tracker: ReplacementTracker): ReplacementIssue[] {
-  return [
-    multipleIssue(tracker.substitutions.multiple.size, SUBSTITUTION_NOUN),
-    multipleIssue(tracker.secrets.multiple.size, SECRET_NOUN),
-  ].filter((issue) => issue.count > 0)
-}
-
 /** Warn about anything one mapping file left unreplaced, unused or matched more than once. */
 function logReplacements(
   reporter: ImportReporter,
