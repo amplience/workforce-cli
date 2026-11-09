@@ -66,8 +66,7 @@ export abstract class PaginatedListCommand<T extends typeof Command> extends Bas
       return page
     }
 
-    let navigating = true
-    while (navigating) {
+    while (true) {
       const choices: Array<{name: string; value: 'next' | 'previous' | 'quit'}> = []
 
       if (page.pageInfo.hasNextPage) {
@@ -82,10 +81,7 @@ export abstract class PaginatedListCommand<T extends typeof Command> extends Bas
 
       const action = await select({choices, message: config.message})
 
-      if (action === 'quit') {
-        navigating = false
-        break
-      }
+      if (action === 'quit') break
 
       pagination =
         action === 'next'

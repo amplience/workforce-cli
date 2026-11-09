@@ -102,7 +102,6 @@ describe('hubs clean', () => {
   let storedProfiles: string | undefined
 
   beforeEach(() => {
-    // eslint-disable-next-line unicorn/no-useless-undefined
     mkdirMock.mockResolvedValue(undefined)
     readdirMock.mockRejectedValue(enoent())
     writeFileMock.mockResolvedValue()

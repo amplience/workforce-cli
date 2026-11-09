@@ -1,21 +1,22 @@
-# `workforce flows`
+`workforce flows`
+=================
 
 Manage content flows, inspect their runs and start runs through webhooks
 
-- [`workforce flows create`](#workforce-flows-create)
-- [`workforce flows delete`](#workforce-flows-delete)
-- [`workforce flows disable`](#workforce-flows-disable)
-- [`workforce flows duplicate`](#workforce-flows-duplicate)
-- [`workforce flows enable`](#workforce-flows-enable)
-- [`workforce flows export`](#workforce-flows-export)
-- [`workforce flows get`](#workforce-flows-get)
-- [`workforce flows import`](#workforce-flows-import)
-- [`workforce flows list`](#workforce-flows-list)
-- [`workforce flows runs export`](#workforce-flows-runs-export)
-- [`workforce flows runs get`](#workforce-flows-runs-get)
-- [`workforce flows runs list`](#workforce-flows-runs-list)
-- [`workforce flows trigger webhooks`](#workforce-flows-trigger-webhooks)
-- [`workforce flows update`](#workforce-flows-update)
+* [`workforce flows create`](#workforce-flows-create)
+* [`workforce flows delete`](#workforce-flows-delete)
+* [`workforce flows disable`](#workforce-flows-disable)
+* [`workforce flows duplicate`](#workforce-flows-duplicate)
+* [`workforce flows enable`](#workforce-flows-enable)
+* [`workforce flows export`](#workforce-flows-export)
+* [`workforce flows get`](#workforce-flows-get)
+* [`workforce flows import`](#workforce-flows-import)
+* [`workforce flows list`](#workforce-flows-list)
+* [`workforce flows runs export`](#workforce-flows-runs-export)
+* [`workforce flows runs get`](#workforce-flows-runs-get)
+* [`workforce flows runs list`](#workforce-flows-runs-list)
+* [`workforce flows trigger webhooks`](#workforce-flows-trigger-webhooks)
+* [`workforce flows update`](#workforce-flows-update)
 
 ## `workforce flows create`
 
@@ -83,13 +84,13 @@ Disable a content flow for the hub assigned to the default profile.
 
 ```
 USAGE
-  $ workforce flows disable [--json] [--verbose] [--profile <value>] [--force] [--id <value>]
+  $ workforce flows disable [--json] [--verbose] [-p <value>] [--force] [--id <value>]
 
 FLAGS
-  --force            Skip the confirmation prompt
-  --id=<value>       The id of the content flow to disable
-  --profile=<value>  Profile to use instead of the default profile
-  --verbose          Print the full stack trace when an unexpected error occurs
+  -p, --profile=<value>  Profile to use instead of the default profile
+      --force            Skip the confirmation prompt
+      --id=<value>       The id of the content flow to disable
+      --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -111,16 +112,16 @@ Duplicate a content flow within the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce flows duplicate [--json] [--verbose] [--profile <value>] [--description <value>] [--force] [--id
-    <value>] [--label <value>]
+  $ workforce flows duplicate [--json] [--verbose] [-p <value>] [--description <value>] [--force] [--id <value>]
+    [--label <value>]
 
 FLAGS
-  --description=<value>  The description of the new content flow (defaults to the original description)
-  --force                Skip the confirmation prompt
-  --id=<value>           The id of the content flow to duplicate
-  --label=<value>        The label of the new content flow
-  --profile=<value>      Profile to use instead of the default profile
-  --verbose              Print the full stack trace when an unexpected error occurs
+  -p, --profile=<value>      Profile to use instead of the default profile
+      --description=<value>  The description of the new content flow (defaults to the original description)
+      --force                Skip the confirmation prompt
+      --id=<value>           The id of the content flow to duplicate
+      --label=<value>        The label of the new content flow
+      --verbose              Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -142,13 +143,13 @@ Enable a content flow for the hub assigned to the default profile.
 
 ```
 USAGE
-  $ workforce flows enable [--json] [--verbose] [--profile <value>] [--force] [--id <value>]
+  $ workforce flows enable [--json] [--verbose] [-p <value>] [--force] [--id <value>]
 
 FLAGS
-  --force            Skip the confirmation prompt
-  --id=<value>       The id of the content flow to enable
-  --profile=<value>  Profile to use instead of the default profile
-  --verbose          Print the full stack trace when an unexpected error occurs
+  -p, --profile=<value>  Profile to use instead of the default profile
+      --force            Skip the confirmation prompt
+      --id=<value>       The id of the content flow to enable
+      --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
   --json  Format output as json.

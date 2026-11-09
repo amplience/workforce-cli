@@ -108,7 +108,6 @@ describe('BaseCommand error handling', () => {
 
   it('still fails gracefully when the report cannot be written', async () => {
     errorToThrow = new Error('kaboom')
-    // eslint-disable-next-line unicorn/no-useless-undefined
     writeErrorReportMock.mockReturnValue(undefined)
 
     const {error} = await captureOutput(async () => ThrowingCommand.run([]))

@@ -1,9 +1,10 @@
-# `workforce exports`
+`workforce exports`
+===================
 
 Work with data produced by export commands, such as secret placeholders
 
-- [`workforce exports secrets generate`](#workforce-exports-secrets-generate)
-- [`workforce exports secrets list`](#workforce-exports-secrets-list)
+* [`workforce exports secrets generate`](#workforce-exports-secrets-generate)
+* [`workforce exports secrets list`](#workforce-exports-secrets-list)
 
 ## `workforce exports secrets generate`
 

@@ -59,7 +59,6 @@ describe('whoami presenter', () => {
     })
 
     it('returns a message when no hub is configured', () => {
-      // eslint-disable-next-line unicorn/no-useless-undefined
       expect(renderHub(null, undefined)).toMatchInlineSnapshot(`
         "
           ┌────────┬────────────────────────────────────────────────────────────────┐

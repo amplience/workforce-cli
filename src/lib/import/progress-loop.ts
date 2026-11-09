@@ -31,11 +31,9 @@ export async function forEachWithProgress<TItem, TResult>(
   const results: TResult[] = []
   const ownsSpinner = options.spinner === undefined
   const spinner = options.spinner ?? new Spinner('').start()
-  let previousListener: RateLimitListener = noopListener
-
-  if (ownsSpinner) {
-    previousListener = setRateLimitListener((wait) => spinner.countdown(wait.waitMs, describeRateLimitWait(wait)))
-  }
+  const previousListener: RateLimitListener = ownsSpinner
+    ? setRateLimitListener((wait) => spinner.countdown(wait.waitMs, describeRateLimitWait(wait)))
+    : noopListener
 
   try {
     for (const [index, item] of items.entries()) {

@@ -35,7 +35,7 @@ EXAMPLES
   $ workforce plugins
 ```
 
-_See code: [@oclif/plugin-plugins](https://github.com/oclif/plugin-plugins/blob/5.4.74/src/commands/plugins/index.ts)_
+_See code: [@oclif/plugin-plugins](https://github.com/oclif/plugin-plugins/blob/7.0.16/src/commands/plugins/index.ts)_
 
 ## `workforce plugins add PLUGIN`
 
@@ -109,7 +109,7 @@ EXAMPLES
   $ workforce plugins inspect myplugin
 ```
 
-_See code: [@oclif/plugin-plugins](https://github.com/oclif/plugin-plugins/blob/5.4.74/src/commands/plugins/inspect.ts)_
+_See code: [@oclif/plugin-plugins](https://github.com/oclif/plugin-plugins/blob/7.0.16/src/commands/plugins/inspect.ts)_
 
 ## `workforce plugins install PLUGIN`
 
@@ -158,7 +158,7 @@ EXAMPLES
     $ workforce plugins install someuser/someplugin
 ```
 
-_See code: [@oclif/plugin-plugins](https://github.com/oclif/plugin-plugins/blob/5.4.74/src/commands/plugins/install.ts)_
+_See code: [@oclif/plugin-plugins](https://github.com/oclif/plugin-plugins/blob/7.0.16/src/commands/plugins/install.ts)_
 
 ## `workforce plugins link PATH`
 
@@ -189,7 +189,7 @@ EXAMPLES
   $ workforce plugins link myplugin
 ```
 
-_See code: [@oclif/plugin-plugins](https://github.com/oclif/plugin-plugins/blob/5.4.74/src/commands/plugins/link.ts)_
+_See code: [@oclif/plugin-plugins](https://github.com/oclif/plugin-plugins/blob/7.0.16/src/commands/plugins/link.ts)_
 
 ## `workforce plugins remove [PLUGIN]`
 
@@ -230,7 +230,7 @@ FLAGS
   --reinstall  Reinstall all plugins after uninstalling.
 ```
 
-_See code: [@oclif/plugin-plugins](https://github.com/oclif/plugin-plugins/blob/5.4.74/src/commands/plugins/reset.ts)_
+_See code: [@oclif/plugin-plugins](https://github.com/oclif/plugin-plugins/blob/7.0.16/src/commands/plugins/reset.ts)_
 
 ## `workforce plugins uninstall [PLUGIN]`
 
@@ -258,7 +258,7 @@ EXAMPLES
   $ workforce plugins uninstall myplugin
 ```
 
-_See code: [@oclif/plugin-plugins](https://github.com/oclif/plugin-plugins/blob/5.4.74/src/commands/plugins/uninstall.ts)_
+_See code: [@oclif/plugin-plugins](https://github.com/oclif/plugin-plugins/blob/7.0.16/src/commands/plugins/uninstall.ts)_
 
 ## `workforce plugins unlink [PLUGIN]`
 
@@ -302,4 +302,4 @@ DESCRIPTION
   Update installed plugins.
 ```
 
-_See code: [@oclif/plugin-plugins](https://github.com/oclif/plugin-plugins/blob/5.4.74/src/commands/plugins/update.ts)_
+_See code: [@oclif/plugin-plugins](https://github.com/oclif/plugin-plugins/blob/7.0.16/src/commands/plugins/update.ts)_

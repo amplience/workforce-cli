@@ -53,7 +53,6 @@ async function* chunkBuffer(buffer: Buffer): AsyncGenerator<Buffer> {
 async function readRecords(contents: string, onProgress?: ProgressCallback): Promise<string[][]> {
   const buffer = Buffer.from(contents)
   const parser = Readable.from(chunkBuffer(buffer)).pipe(
-    // eslint-disable-next-line camelcase -- csv-parse option names
     parse({bom: true, delimiter: ',', info: true, skip_empty_lines: true, skip_records_with_empty_values: true}),
   )
 

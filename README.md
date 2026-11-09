@@ -28,8 +28,8 @@ The command principles are common to most actions, of course there are some anom
 
 ## Requirements
 
-- Node.js >= 22.0.0
-- [pnpm](https://pnpm.io) >= 11.0.0
+- Node.js >= 24.0.0
+- [pnpm](https://pnpm.io) >= 12.0.0
 
 ## Installation
 
@@ -39,7 +39,7 @@ $ npm install -g workforce-cli
 $ workforce COMMAND
 running command...
 $ workforce (--version)
-workforce-cli/0.0.1-internal-uat0 darwin-arm64 node-v22.23.1
+workforce-cli/0.0.1-internal-uat0 darwin-arm64 node-v26.4.0
 $ workforce --help [COMMAND]
 USAGE
   $ workforce COMMAND

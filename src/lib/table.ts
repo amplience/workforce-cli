@@ -1,7 +1,11 @@
-import createTable from 'tty-table'
+import ttyTable, {type Alignment, type Table} from 'tty-table'
+
+// tty-table ships CJS-flavoured typings for its ESM entry, so under `nodenext` the
+// default import is typed as the module namespace rather than the factory it is at runtime.
+const createTable = ttyTable as unknown as typeof Table
 
 type ColumnDef = {
-  align?: 'center' | 'left' | 'right'
+  align?: Alignment
   autoWidth?: boolean
   label: string
   neverDrop?: boolean
@@ -30,7 +34,7 @@ function fitColumns(
   columns: ColumnDef[],
   mappedRows: string[][],
   termWidth: number,
-): {activeIndices: number[]; fittedDefs: Array<{align: string; value: string; width: number}>; tableWidth: number} {
+): {activeIndices: number[]; fittedDefs: Array<{align: Alignment; value: string; width: number}>; tableWidth: number} {
   const naturalWidth = (col: ColumnDef, i: number): number => {
     const lineWidth = (value: string): number => Math.max(...value.split('\n').map((line) => line.length))
     const widestValue = mappedRows.length > 0 ? Math.max(...mappedRows.map((row) => lineWidth(row[i] ?? ''))) : 0

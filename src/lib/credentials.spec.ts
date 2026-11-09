@@ -72,9 +72,7 @@ describe('credentials', () => {
     readFileMock.mockReset()
     writeFileMock.mockReset()
     mkdirMock.mockReset()
-    // eslint-disable-next-line unicorn/no-useless-undefined
     mkdirMock.mockResolvedValue(undefined)
-    // eslint-disable-next-line unicorn/no-useless-undefined
     writeFileMock.mockResolvedValue(undefined)
   })
 
