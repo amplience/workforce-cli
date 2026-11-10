@@ -2,7 +2,6 @@ import {Flags} from '@oclif/core'
 
 import {BaseCommand} from '../../../../base-commands/base-command.js'
 import {getDefaultProfile, getProfile, removeProfileWebhook} from '../../../../lib/credentials.js'
-import {confirm} from '../../../../lib/prompts.js'
 
 export default class ProfilesWebhooksRemove extends BaseCommand {
   static args = {}
@@ -33,15 +32,10 @@ export default class ProfilesWebhooksRemove extends BaseCommand {
       this.error(`Webhook "${flags.name}" does not exist on profile "${profileName}"`)
     }
 
-    if (!flags.force) {
-      const confirmed = await confirm({
-        default: false,
-        message: `Remove webhook "${flags.name}" from profile "${profileName}"?`,
-      })
+    const confirmed = await this.confirm(`Remove webhook "${flags.name}" from profile "${profileName}"?`)
 
-      if (!confirmed) {
-        return this.abort()
-      }
+    if (!confirmed) {
+      return this.abort()
     }
 
     await removeProfileWebhook(profileName, flags.name)

@@ -74,7 +74,7 @@ export default class FlowsDuplicate extends BaseCommandWithProfile<typeof FlowsD
       return this.flags.description
     }
 
-    if (this.flags.force) {
+    if (!this.isInteractive()) {
       return source.description
     }
 

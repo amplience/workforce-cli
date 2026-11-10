@@ -202,7 +202,7 @@ export default class FlowsTriggerWebhooks extends BaseCommandWithProfile<typeof 
 
   // Without a terminal there is nobody to ask, and resuming is the safe choice: completed items are never sent again.
   private async shouldResume(previous: RunStore): Promise<boolean> {
-    if (!process.stderr.isTTY) {
+    if (!this.isInteractive()) {
       return true
     }
 

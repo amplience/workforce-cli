@@ -25,6 +25,7 @@ export default class ProfilesSetHub extends BaseCommand {
     let {name} = flags
 
     if (name === undefined) {
+      this.requireInteractive('The --name flag is required')
       const profiles = await listProfiles()
 
       if (profiles.length === 0) {
@@ -46,6 +47,7 @@ export default class ProfilesSetHub extends BaseCommand {
     let hubId = flags.hub
 
     if (hubId === undefined) {
+      this.requireInteractive('The --hub flag is required')
       let hubs
       try {
         hubs = await fetchHubs(profile.token)

@@ -179,7 +179,7 @@ export default class CustomTemplatesUpdate extends BaseCommandWithProfile<typeof
       label: this.flags.label,
     }
 
-    if (!this.hasUpdate(fields) && !this.flags.force) {
+    if (!this.hasUpdate(fields) && this.isInteractive()) {
       fields = await this.promptForFields(id)
     }
 

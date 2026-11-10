@@ -179,11 +179,9 @@ export default class WebhooksCreate extends BaseCommandWithProfile<typeof Webhoo
       required: true,
     })
 
-    if (this.flags.force) {
-      return this.error(
-        'The webhook secret is required; it cannot be passed as a flag, so provide the full webhook via --file or run without --force',
-      )
-    }
+    this.requireInteractive(
+      'The webhook secret is required; it cannot be passed as a flag, so provide the full webhook via --file or run interactively',
+    )
 
     const secret = await password({message: 'HMAC secret'})
 

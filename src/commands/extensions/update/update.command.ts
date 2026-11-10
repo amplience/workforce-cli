@@ -163,10 +163,9 @@ export default class ExtensionsUpdate extends BaseCommandWithProfile<typeof Exte
     let fields: ResolvedExtensionFields = {description, icon, id, label, url, visibility}
 
     // No updatable field supplied as a flag. When running interactively, prompt
-    // for each field so the user can change only the ones they want. In
-    // non-interactive mode (--force) there is nothing to prompt, so
-    // require at least one field up front.
-    if (!this.hasUpdate(fields) && !this.flags.force) {
+    // for each field so the user can change only the ones they want. When
+    // non-interactive there is nothing to prompt, so require at least one field up front.
+    if (!this.hasUpdate(fields) && this.isInteractive()) {
       fields = await this.promptForFields(id)
     }
 

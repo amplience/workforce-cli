@@ -333,7 +333,7 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
     const flagValue = (this.flags as {'dependencies-dir'?: string})['dependencies-dir']?.trim()
     if (flagValue) return flagValue
 
-    if (!process.stderr.isTTY) {
+    if (!this.isInteractive()) {
       return this.error('The --dependencies-dir flag is required')
     }
 

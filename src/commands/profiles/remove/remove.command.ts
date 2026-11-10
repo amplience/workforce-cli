@@ -2,7 +2,7 @@ import {Flags} from '@oclif/core'
 
 import {BaseCommand} from '../../../base-commands/base-command.js'
 import {listProfiles, profileExists, removeProfile} from '../../../lib/credentials.js'
-import {confirm, select} from '../../../lib/prompts.js'
+import {select} from '../../../lib/prompts.js'
 
 export default class ProfilesRemove extends BaseCommand {
   static args = {}
@@ -23,6 +23,7 @@ export default class ProfilesRemove extends BaseCommand {
     let {name} = flags
 
     if (name === undefined) {
+      this.requireInteractive('The --name flag is required')
       const profiles = await listProfiles()
 
       if (profiles.length === 0) {
@@ -39,15 +40,10 @@ export default class ProfilesRemove extends BaseCommand {
       this.error(`Profile "${name}" does not exist`)
     }
 
-    if (!flags.force) {
-      const confirmed = await confirm({
-        default: false,
-        message: `Remove profile "${name}"?`,
-      })
+    const confirmed = await this.confirm(`Remove profile "${name}"?`)
 
-      if (!confirmed) {
-        return this.abort()
-      }
+    if (!confirmed) {
+      return this.abort()
     }
 
     await removeProfile(name)

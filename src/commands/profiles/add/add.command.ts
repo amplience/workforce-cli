@@ -32,6 +32,10 @@ export default class ProfilesAdd extends BaseCommand<typeof ProfilesAdd> {
   async run(): Promise<void> {
     const {flags} = this
 
+    if (flags.name === undefined) {
+      this.requireInteractive('The --name flag is required')
+    }
+
     const name = (
       flags.name ??
       (await input({
@@ -103,6 +107,8 @@ export default class ProfilesAdd extends BaseCommand<typeof ProfilesAdd> {
         'Passing --token directly exposes it in shell history and process listings. Use --token-file instead (accepts a file path or "-" for stdin).',
       )
     }
+
+    this.requireInteractive('The --token-file flag is required (use "-" to read the token from stdin)')
 
     return password({mask: true, message: 'Personal access token'})
   }

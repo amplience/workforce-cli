@@ -187,10 +187,9 @@ export default class ExtensionsInstancesUpdate extends BaseCommandWithProfile<ty
     }
 
     // No updatable field supplied as a flag. When running interactively, prompt
-    // for the text fields so the user can change only the ones they want. In
-    // non-interactive mode (--force) there is nothing to prompt, so
-    // require at least one field up front.
-    if (!this.hasUpdate(fields) && !this.flags.force) {
+    // for the text fields so the user can change only the ones they want. When
+    // non-interactive there is nothing to prompt, so require at least one field up front.
+    if (!this.hasUpdate(fields) && this.isInteractive()) {
       fields = await this.promptForFields(id)
     }
 

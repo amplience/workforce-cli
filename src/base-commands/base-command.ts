@@ -7,7 +7,7 @@ import {getApiErrorMessage} from '../lib/api-error.js'
 import {prepareOutputDir} from '../lib/dependencies/dependency-writer.js'
 import {writeErrorReport} from '../lib/error-report.js'
 import {Spinner} from '../lib/progress.js'
-import {input} from '../lib/prompts.js'
+import {confirm, input} from '../lib/prompts.js'
 import {describeRateLimitWait, setRateLimitListener} from '../lib/rate-limiter.js'
 
 const ISSUES_URL = 'https://github.com/amplience/workforce-cli/issues'
@@ -29,7 +29,7 @@ interface ResolveFlagOptions<
   default?: D
   /** A function to prompt the user for a value if the flag is not provided */
   prompt?: () => Promise<undefined | V>
-  /** Ensures a value is provided or prompted for. Will throw when `--force` is used with no flag value */
+  /** Ensures a value is provided or prompted for. Throws when no value is given and prompting isn't possible */
   required?: R
 }
 
@@ -52,6 +52,10 @@ interface ResolveFlagOptions<
  */
 export abstract class BaseCommand<T extends typeof Command = typeof Command> extends Command {
   static baseFlags = {
+    'no-input': Flags.boolean({
+      description: 'Never prompt for input; fail if required input is missing',
+      required: false,
+    }),
     verbose: Flags.boolean({
       description: 'Print the full stack trace when an unexpected error occurs',
       required: false,
@@ -103,6 +107,22 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
     this.reportUnexpectedError(err)
   }
 
+  /**
+   * Ask the user to confirm an action. `--force` skips the prompt; without a
+   * terminal (or under `--no-input`) there is nobody to ask, so it errors
+   * rather than hanging or silently proceeding.
+   */
+  protected async confirm(message = 'Are you sure?'): Promise<boolean> {
+    if (this.flags.force) {
+      return true
+    }
+
+    this.requireInteractive('A confirmation is required; re-run with --force to proceed without one')
+
+    // Default to "no" so an accidental Enter never confirms a destructive action.
+    return confirm({default: false, message})
+  }
+
   public async finally(error: Error | undefined): Promise<void> {
     // If we re-attached the controlling terminal in readStdin, close it now so
     // its open file descriptor doesn't keep the event loop alive and prevent
@@ -130,11 +150,26 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
   }
 
   /**
+   * Whether prompting is possible: stderr must be a terminal (that's where
+   * prompts render, see `src/lib/prompts.ts`) and `--no-input` must not be set.
+   */
+  protected isInteractive(): boolean {
+    return !this.flags['no-input'] && Boolean(process.stderr.isTTY)
+  }
+
+  /**
    * Whether the user asked for verbose output, either with the `--verbose` flag
    * or by setting the `DEBUG` environment variable.
    */
   protected isVerbose(): boolean {
     return Boolean(process.env.DEBUG) || this.argv.includes('--verbose')
+  }
+
+  /** Error with `message` when prompting isn't possible, so callers can guard a prompt they can't skip. */
+  protected requireInteractive(message: string): void {
+    if (!this.isInteractive()) {
+      this.error(message)
+    }
   }
 
   /**
@@ -151,7 +186,7 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
   }): Promise<string> {
     let dir = (this.flags as Record<string, unknown>)[options.flagName] as string | undefined
     if (dir === undefined) {
-      if (!process.stderr.isTTY) {
+      if (!this.isInteractive()) {
         return this.error(options.missingError)
       }
 
@@ -188,7 +223,7 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
       this.error(`The --${flagName} flag is required`)
     }
 
-    if (options?.prompt) {
+    if (options?.prompt && this.isInteractive()) {
       const promptValue = await options.prompt()
       return promptValue ?? false
     }
@@ -222,21 +257,11 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
 
     if (value === '-') {
       value = (this.stdinCache ?? (await this.readStdin())) as V
-      if (value === undefined && this.flags.force) {
-        return this.error(`The --${flagName} flag is required when using --force`)
-      }
-
       return {source: 'stdin', value}
     }
 
-    if (value === undefined) {
-      if (this.flags.force) {
-        return this.error(`The --${flagName} flag is required when using --force`)
-      }
-
-      if (options?.prompt) {
-        value = await options.prompt()
-      }
+    if (value === undefined && options?.prompt && this.isInteractive()) {
+      value = await options.prompt()
     }
 
     if (value === undefined) {
@@ -279,8 +304,8 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
     options?: ResolveFlagOptions<V, undefined, boolean>,
   ): Promise<{source: string; value: undefined | V}>
   /**
-   * Resolves a flag value, optionally checking if it is a path to a file and reading the file contents if so.
-   * If the flag is not provided, it will prompt the user for a value if a prompt function is provided.
+   * Resolves a flag value. If the flag is not provided, it prompts the user when a
+   * prompt function is given and the session is interactive.
    */
   protected async resolveFlagValue<V extends number | string = string>(
     flagName: string,
@@ -288,14 +313,8 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
   ): Promise<{source: string; value: undefined | V}> {
     let value = this.flags[flagName] as undefined | V
 
-    if (value === undefined) {
-      if (this.flags.force) {
-        return this.error(`The --${flagName} flag is required when using --force`)
-      }
-
-      if (options?.prompt) {
-        value = await options.prompt()
-      }
+    if (value === undefined && options?.prompt && this.isInteractive()) {
+      value = await options.prompt()
     }
 
     if (value === undefined) {

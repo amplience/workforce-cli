@@ -125,7 +125,7 @@ export default class HubsClean extends BaseCommandWithProfile<typeof HubsClean> 
     let typed = this.flags.confirm
 
     if (typed === undefined) {
-      if (!process.stderr.isTTY) {
+      if (!this.isInteractive()) {
         return this.error(
           `The --confirm flag is required (with the exact hub name "${hubName}") when running non-interactively`,
         )

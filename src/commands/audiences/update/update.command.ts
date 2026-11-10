@@ -184,9 +184,9 @@ export default class AudiencesUpdate extends BaseCommandWithProfile<typeof Audie
     }
 
     // No updatable field supplied as a flag. When running interactively, prompt
-    // for each field so the user can change only the ones they want. Under
-    // --force there is nothing to prompt, so require at least one field.
-    if (!this.hasUpdate(overrides) && !this.flags.force) {
+    // for each field so the user can change only the ones they want. When
+    // non-interactive there is nothing to prompt, so require at least one field.
+    if (!this.hasUpdate(overrides) && this.isInteractive()) {
       overrides = await this.promptForFields()
     }
 

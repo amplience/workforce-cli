@@ -60,7 +60,8 @@ export abstract class PaginatedListCommand<T extends typeof Command> extends Bas
 
     this.log(config.render(page))
 
-    const interactive = !this.jsonEnabled() && !hasPaginationFlags && Boolean(process.stdout.isTTY)
+    const interactive =
+      !this.jsonEnabled() && !hasPaginationFlags && Boolean(process.stdout.isTTY) && this.isInteractive()
 
     if (!interactive) {
       return page

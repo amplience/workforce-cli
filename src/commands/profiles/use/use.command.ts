@@ -18,6 +18,7 @@ export default class ProfilesUse extends BaseCommand {
     let {name} = flags
 
     if (name === undefined) {
+      this.requireInteractive('The --name flag is required')
       const profiles = await listProfiles()
 
       if (profiles.length === 0) {
