@@ -6,6 +6,8 @@ allowBuilds:
   unrs-resolver: true
   yarn: true
 
+engineStrict: true
+
 overrides:
   # GHSA-g3hv-75wg-m249 has no fixed 10.x release; consumers (eslint) only use
   # minimatch()/Minimatch#match, which v11 keeps.
