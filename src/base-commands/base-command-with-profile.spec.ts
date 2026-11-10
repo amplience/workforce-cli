@@ -246,6 +246,28 @@ describe('BaseCommandWithProfile', () => {
       expect(error?.message).toContain('re-run with --force')
       expect(confirmMock).not.toHaveBeenCalled()
     })
+
+    it('returns true under --force even when the terminal is not interactive', async () => {
+      setStderrTty(false)
+
+      const {stdout} = await captureOutput(async () => ConfirmCommand.run(['--force']))
+      expect(confirmMock).not.toHaveBeenCalled()
+      expect(stdout).toEqual('Result: true\n')
+    })
+
+    it('errors without prompting when the terminal is not interactive', async () => {
+      setStderrTty(false)
+
+      const {error} = await captureOutput(async () => ConfirmCommand.run([]))
+      expect(error?.message).toContain('re-run with --force')
+      expect(confirmMock).not.toHaveBeenCalled()
+    })
+
+    it('errors without prompting under --no-input in an interactive terminal', async () => {
+      const {error} = await captureOutput(async () => ConfirmCommand.run(['--no-input']))
+      expect(error?.message).toContain('re-run with --force')
+      expect(confirmMock).not.toHaveBeenCalled()
+    })
   })
 
   describe('resolveFlagValue', () => {
