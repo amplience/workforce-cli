@@ -20,13 +20,7 @@ export type CommandFlags<T extends typeof Command> = Interfaces.InferredFlags<
 >
 export type CommandArgs<T extends typeof Command> = Interfaces.InferredArgs<T['args']>
 
-interface ResolveFlagOptions<
-  V extends boolean | number | string = string,
-  D extends boolean | number | string | undefined = undefined,
-  R extends boolean = false,
-> {
-  /** The value to use if the flag is not provided */
-  default?: D
+interface ResolveFlagOptions<V extends number | string = string, R extends boolean = false> {
   /** A function to prompt the user for a value if the flag is not provided */
   prompt?: () => Promise<undefined | V>
   /** Ensures a value is provided or prompted for. Throws when no value is given and prompting isn't possible */
@@ -210,11 +204,11 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
    */
   protected async resolveFlagFile<V extends number | string = string>(
     flagName: string,
-    options: ResolveFlagOptions<V, undefined, true>,
+    options: ResolveFlagOptions<V, true>,
   ): Promise<{source: string; value: V}>
   protected async resolveFlagFile<V extends number | string = string>(
     flagName: string,
-    options?: ResolveFlagOptions<V, undefined, boolean>,
+    options?: ResolveFlagOptions<V, boolean>,
   ): Promise<{source: string; value: undefined | V}>
   /**
    * Resolves a flag value, optionally checking if it is a path to a file and reading the file contents if so.
@@ -222,7 +216,7 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
    */
   protected async resolveFlagFile<V extends number | string = string>(
     flagName: string,
-    options?: ResolveFlagOptions<V, undefined, boolean>,
+    options?: ResolveFlagOptions<V, boolean>,
   ): Promise<{source: string; value: undefined | V}> {
     let value = this.flags[flagName] as undefined | V
 
@@ -268,11 +262,11 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
    */
   protected async resolveFlagValue<V extends number | string = string>(
     flagName: string,
-    options: ResolveFlagOptions<V, undefined, true>,
+    options: ResolveFlagOptions<V, true>,
   ): Promise<{source: string; value: V}>
   protected async resolveFlagValue<V extends number | string = string>(
     flagName: string,
-    options?: ResolveFlagOptions<V, undefined, boolean>,
+    options?: ResolveFlagOptions<V, boolean>,
   ): Promise<{source: string; value: undefined | V}>
   /**
    * Resolves a flag value. If the flag is not provided, it prompts the user when a
@@ -280,7 +274,7 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
    */
   protected async resolveFlagValue<V extends number | string = string>(
     flagName: string,
-    options?: ResolveFlagOptions<V, undefined, boolean>,
+    options?: ResolveFlagOptions<V, boolean>,
   ): Promise<{source: string; value: undefined | V}> {
     let value = this.flags[flagName] as undefined | V
 
