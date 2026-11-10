@@ -5,6 +5,9 @@ import type {IdMap} from './id-map.js'
 export type {ImportActionCounts} from '../../types/import.js'
 export type {IdMap} from './id-map.js'
 
+/** A dependency reference that could not be resolved, and why. */
+export type UnresolvedReference = EntityRef & {reason: string}
+
 /** The engine's per-item result. `targetId` feeds the id-map. */
 export type ImportOutcome = {
   action: ImportAction
@@ -51,7 +54,7 @@ export type ImportContext<E> = {
   /** When true, a `create`/`update` decision is never applied — only matched/reused ids are recorded. */
   resolveOnly?: boolean
   /** The dependency references of an item that could not be resolved; any such item is skipped, never imported. */
-  unresolved?(item: unknown): EntityRef[]
+  unresolved?(item: unknown): UnresolvedReference[]
 }
 
 /**

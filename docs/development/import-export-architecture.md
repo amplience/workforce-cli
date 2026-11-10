@@ -94,15 +94,14 @@ required even without `--with-dependencies`: every dependency reference is resol
 entity's id, so the reference is never left pointing at an id from the source hub. `--with-dependencies`
 additionally creates/updates each dependency, matched the same way. Either way, a reference that can't be
 resolved (missing from the dependency files, or present but with no match on the target hub) causes the
-entity holding it to be skipped (and listed after the summary) - see
+entity holding it to be skipped (and listed in the table after the summary) - see
 [docs/paradigms/import-export.md](../paradigms/import-export.md#unresolved-reference-reporting).
 Unresolved references are gathered before any stage runs: `scanUnresolvedReferences()`
 (`src/lib/import/scan-unresolved.ts`) collects every id present in the stages, flags any reference outside that set
-(and any reference to an already-flagged item, transitively; an item its importer will skip counts as flagged from the start (a deprecated AI model, a webhook with a missing or placeholder HMAC secret, or a flow whose `flow` property is not valid JSON), since it never gets a target id; without `--with-dependencies` this is instead discovered when the model stage resolves, like any other unmapped reference), and `ImportBaseCommand.confirmUnresolvedDependencies()`
+(and any reference to an already-flagged item, transitively; an item its importer will skip counts as flagged from the start (a deprecated AI model, a webhook with a missing or placeholder HMAC secret, or a flow whose `flow` property is not valid JSON), since it never gets a target id; without `--with-dependencies` this is instead discovered when the model stage resolves, like any other unmapped reference), and `plannedSkips()` lists every entity that will be skipped (blocked by a dependency, or skipped by its own importer) and `ImportBaseCommand.confirmSkippedEntities()`
 tells the user how many entities will be skipped and offers to display them, continue with the resolved entities only, or cancel (no prompt or pre-import table under `--dry-run`/`--force`). The result
 is passed to `orchestrate()` as `knownUnresolved`. `orchestrate()` gates each (non-`resolveOnly`) stage before applying
-it, still checking the live id-map for anything only a running import can reveal (those are returned in
-`StageResult.unresolved`), and `importWithDependencies`/`importParsed` do the same for the main entities, by passing the
+it, still checking the live id-map for anything only a running import can reveal (the reason is taken from the dependency's outcome, see `unresolvedReason()`), and `importWithDependencies`/`importParsed` do the same for the main entities, by passing the
 unresolved references to `importItem()` via `ctx.unresolved`. Without `--with-dependencies` the check for the main
 entities runs after the read-only resolve stages, since a miss on the target hub is only known by querying it.
 Resolve-only dependency stages are never gated, since nothing in them is imported. The read-only matching is
@@ -265,10 +264,12 @@ private flowSeeds(flows: Flow[]): EntityRef[] {
 9. **prune-dependencies.ts** - Dependency pruning
    - Prunes dependency-resolved graph to only what is referenced
 
-10. **action-log.ts** - Logging to file + stderr
-    - `emitActionLog()` - Write result lines to file logger and stderr (respecting TTY); called internally by `ImportReporter` rather than directly by commands
+10. **reporter.ts** - `ImportReporter`, the one place a run's output is routed
+    - `result()` - Report one item's outcome: failures and skipped entities (for any reason) go to the terminal and the log file, everything else only to the log file
+    - `toLog()` / `toTerminalAndLog()` - Everything else a run reports, by destination
+    - `attachSpinner()` - Routes terminal lines above a running spinner
 
-11. **reporter.ts** - `ImportReporter` class wrapping `emitActionLog()` across a run
+11. **skipped-entities.ts** - Which outcomes count as skipped for a problem (`isProblemSkip()`: `skipped` with no target id) and the rows of the "Entities skipped" table, derived from outcomes alone
 
 12. **substitution-files.ts** - Parsing and applying `--secrets-file`/`--substitutions-file`
     - `parseSecretsFile()` / `parseSubstitutionsFile()` - Parse a mapping file's `{"from": "...", "to": "..."}` entries

@@ -96,7 +96,7 @@ describe('hubs import', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks()
-    vi.stubEnv("COLUMNS", "200")
+    vi.stubEnv('COLUMNS', '200')
     confirmMock.mockResolvedValue(true)
     logDir = await mkdtemp(path.join(tmpdir(), 'hubs-import-'))
 
@@ -232,11 +232,11 @@ describe('hubs import', () => {
         HubsImport.run(['--dir', './backup', '--force', '--log-file', logFile()]),
       )
 
-      const message = `Unresolved tone dependency "${missingToneId}" in brand "Acme Voice" - not found in the dependency files`
+      const message = `Skipped brand "Acme Voice" (has unresolved dependencies - tone "${missingToneId}" (not found in the dependency files))`
       expect(stderr).to.contain(message)
       expect(error).to.equal(undefined)
-      expect(stdout).to.contain('Entities skipped:')
-      expect(stdout).to.match(/│ brand\s+│ tone\s+│[^\n]*\n\s*│ Acme Voice\s+│ [^\n]+│/)
+      expect(stdout).to.contain('Entities skipped with problems:')
+      expect(stdout).to.match(/│ brand\s+│[^\n]*\n\s*│ Acme Voice\s+│ [^\n]+│/)
       expect(fetchCallsMatching('CreateContentGenerationTone')).to.have.length(1)
       expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
 
@@ -244,7 +244,7 @@ describe('hubs import', () => {
       expect(log).to.contain(message)
     })
 
-    it('asks before importing anything, naming how many entities are skipped for how many dependencies', async () => {
+    it('asks before importing anything, naming how many entities are skipped', async () => {
       withProfile()
       mockFetch()
       selectMock.mockResolvedValue('import')
@@ -256,15 +256,13 @@ describe('hubs import', () => {
       )
 
       expect(error).to.equal(undefined)
-      expect(unresolvedPrompt()).to.equal(
-        '1 entity will be skipped because of 1 unresolved dependency.',
-      )
+      expect(unresolvedPrompt()).to.equal('1 entity will be skipped because of problems:')
       expect(selectMock.mock.calls[0][0].choices).toEqual([
-        {name: 'Display unresolved dependencies', value: 'display'},
-        {name: 'Import entities with resolved dependencies only', value: 'import'},
+        {name: 'Display skipped entities', value: 'display'},
+        {name: 'Import the remaining entities only', value: 'import'},
         {name: 'Cancel import', value: 'cancel'},
       ])
-      expect(stdout).to.not.contain('Entities that will be skipped due to unresolved dependencies:')
+      expect(stdout).to.not.contain('Entities that will be skipped:')
       expect(fetchCallsMatching('CreateContentGenerationTone')).to.have.length(1)
       expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
     })
@@ -286,7 +284,7 @@ describe('hubs import', () => {
       expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
     })
 
-    it('shows the unresolved dependencies on request, then asks again without that option', async () => {
+    it('shows the skipped entities on request, then asks again without that option', async () => {
       withProfile()
       mockFetch()
       toneFile = JSON.stringify({description: 'Warm', id: 'tone-src', label: 'Friendly'})
@@ -300,11 +298,11 @@ describe('hubs import', () => {
       expect(error).to.equal(undefined)
       expect(selectMock).toHaveBeenCalledTimes(2)
       expect(selectMock.mock.calls[1][0].choices).toEqual([
-        {name: 'Import entities with resolved dependencies only', value: 'import'},
+        {name: 'Import the remaining entities only', value: 'import'},
         {name: 'Cancel import', value: 'cancel'},
       ])
-      expect(stdout).to.contain('Entities that will be skipped due to unresolved dependencies:')
-      expect(stdout).to.match(/│ brand\s+│ tone\s+│[^\n]*\n\s*│ Acme Voice\s+│ [^\n]+│/)
+      expect(stdout).to.contain('Entities that will be skipped:')
+      expect(stdout).to.match(/│ brand\s+│[^\n]*\n\s*│ Acme Voice\s+│ [^\n]+│/)
       expect(fetchCallsMatching('CreateContentGenerationTone')).to.have.length(1)
       expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
     })
@@ -343,7 +341,7 @@ describe('hubs import', () => {
 
       expect(unresolvedPrompt()).to.equal(undefined)
       expect(stdout).to.not.contain('Entities that will be skipped')
-      expect(stdout).to.contain('[dry-run] Entities skipped:')
+      expect(stdout).to.contain('[dry-run] Entities skipped with problems:')
     })
 
     it('reports the same skip under --dry-run without failing', async () => {
@@ -356,7 +354,7 @@ describe('hubs import', () => {
       )
 
       expect(error).to.equal(undefined)
-      expect(stdout).to.contain('[dry-run] Entities skipped:')
+      expect(stdout).to.contain('[dry-run] Entities skipped with problems:')
       expect(result?.counts.brand?.skipped).to.equal(1)
     })
   })

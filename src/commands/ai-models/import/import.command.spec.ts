@@ -165,10 +165,13 @@ describe('ai-models import', () => {
       return storedProfiles as string
     })
 
-    const {result} = await captureOutput<GenericImportSummary>(async () =>
+    const {result, stderr, stdout} = await captureOutput<GenericImportSummary>(async () =>
       runImport(['--file', './models.jsonl', '--force']),
     )
 
+    expect(stderr).to.contain('already enabled on this hub')
+    expect(stderr).to.contain('already disabled on this hub')
+    expect(stdout).not.to.contain('Entities skipped')
     expect(result?.counts.skipped).to.equal(2)
     expect(result?.counts.updated).to.equal(0)
 

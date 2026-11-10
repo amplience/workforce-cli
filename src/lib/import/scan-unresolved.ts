@@ -1,10 +1,13 @@
 import type {EntityRef} from '../dependencies/entity-kinds.js'
+import type {UnresolvedReference} from './importer.js'
 import type {AiModelImportItem} from './importers/ai-model.js'
 import type {FlowImportItem} from './importers/flow.js'
 import type {WebhookImportItem} from './importers/webhook.js'
-import type {Stage, UnresolvedReference} from './orchestrate.js'
+import type {Stage} from './orchestrate.js'
+import type {SkippedEntity} from './skipped-entities.js'
 
 import {collectReferences} from '../dependencies/extract-references.js'
+import {describeUnresolved} from './engine.js'
 import {DEPRECATED_MODEL_REASON, isDeprecatedAiModel} from './importers/ai-model.js'
 import {INVALID_FLOW_JSON_REASON, isInvalidFlowJson} from './importers/flow.js'
 import {isMissingWebhookSecret, MISSING_SECRET_REASON} from './importers/webhook.js'
@@ -24,10 +27,24 @@ export type UnresolvedScan = Map<unknown, UnresolvedReference[]>
 export const NOT_IN_DEPENDENCY_FILES = 'not found in the dependency files'
 export const BLOCKED_DEPENDENCY = 'it has unresolved dependencies'
 
-const SKIP_REASONS: Record<string, ((item: unknown) => string | undefined) | undefined> = {
-  'ai-model': (item) => (isDeprecatedAiModel(item as AiModelImportItem) ? DEPRECATED_MODEL_REASON : undefined),
-  flow: (item) => (isInvalidFlowJson(item as FlowImportItem) ? INVALID_FLOW_JSON_REASON : undefined),
-  webhook: (item) => (isMissingWebhookSecret(item as WebhookImportItem) ? MISSING_SECRET_REASON : undefined),
+function skipReason(kind: string, item: unknown): string | undefined {
+  switch (kind) {
+    case 'ai-model': {
+      return isDeprecatedAiModel(item as AiModelImportItem) ? DEPRECATED_MODEL_REASON : undefined
+    }
+
+    case 'flow': {
+      return isInvalidFlowJson(item as FlowImportItem) ? INVALID_FLOW_JSON_REASON : undefined
+    }
+
+    case 'webhook': {
+      return isMissingWebhookSecret(item as WebhookImportItem) ? MISSING_SECRET_REASON : undefined
+    }
+
+    default: {
+      return undefined
+    }
+  }
 }
 
 /**
@@ -45,7 +62,7 @@ export function scanUnresolvedReferences(stages: Stage[], mainEntities: ScanEnti
 
   const blockedIds = new Map<string, string>()
   for (const {id, item, kind} of stageEntities) {
-    const reason = SKIP_REASONS[kind]?.(item)
+    const reason = skipReason(kind, item)
     if (id !== undefined && reason !== undefined) {
       blockedIds.set(id, reason)
     }
@@ -62,11 +79,11 @@ export function scanUnresolvedReferences(stages: Stage[], mainEntities: ScanEnti
     for (const entity of entities) {
       const unresolved = entity.references.flatMap((ref): UnresolvedReference[] => {
         if (!idsInDirectory.has(ref.id)) {
-          return [{...ref, from: entity.label, reason: NOT_IN_DEPENDENCY_FILES}]
+          return [{...ref, reason: NOT_IN_DEPENDENCY_FILES}]
         }
 
         const reason = blockedIds.get(ref.id)
-        return reason === undefined ? [] : [{...ref, from: entity.label, reason}]
+        return reason === undefined ? [] : [{...ref, reason}]
       })
 
       if (unresolved.length > 0) {
@@ -79,6 +96,18 @@ export function scanUnresolvedReferences(stages: Stage[], mainEntities: ScanEnti
   }
 
   return result
+}
+
+/**
+ * Every entity that will be skipped, as far as can be known before the run: those blocked by an unresolved
+ * dependency in `scan`, and those whose importer will skip them regardless of their dependencies.
+ */
+export function plannedSkips(stages: Stage[], mainEntities: ScanEntity[], scan: UnresolvedScan): SkippedEntity[] {
+  return [...stages.flatMap((stage) => stageScanEntities(stage)), ...mainEntities].flatMap(({item, kind, label}) => {
+    const unresolved = scan.get(item)
+    const reason = unresolved === undefined ? skipReason(kind, item) : describeUnresolved(unresolved)
+    return reason === undefined ? [] : [{kind, label, reason}]
+  })
 }
 
 function stageScanEntities(stage: Stage): ScanEntity[] {

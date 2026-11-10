@@ -179,14 +179,12 @@ export default class HubsClean extends BaseCommandWithProfile<typeof HubsClean> 
       label: (item) => reporter.format(`Deleting ${kind} "${item.label ?? item.id}"`),
       onResult(outcome, item, _index, spinner) {
         record.record(kind, outcome)
-        reporter.outcome({
-          failed: outcome.action === 'failed',
-          lines: reporter.outcomeLines(item.label ?? item.id, kind, outcome),
-          spinner,
-        })
+        reporter.attachSpinner(spinner)
+        reporter.result(kind, item.label ?? item.id, outcome)
       },
       process: (item) => this.deleteOne(token, kind, item, counts),
     })
+    reporter.attachSpinner()
 
     return counts
   }
@@ -208,11 +206,8 @@ export default class HubsClean extends BaseCommandWithProfile<typeof HubsClean> 
       label: (model) => reporter.format(`Enabling ai-model "${model.label ?? model.id}"`),
       onResult(outcome, model, _index, spinner) {
         record.record('ai-model', outcome)
-        reporter.outcome({
-          failed: outcome.action === 'failed',
-          lines: reporter.outcomeLines(model.label ?? model.id, 'ai-model', outcome),
-          spinner,
-        })
+        reporter.attachSpinner(spinner)
+        reporter.result('ai-model', model.label ?? model.id, outcome)
       },
       async process(model) {
         if (!toEnable.has(model.id)) {
@@ -238,6 +233,7 @@ export default class HubsClean extends BaseCommandWithProfile<typeof HubsClean> 
         }
       },
     })
+    reporter.attachSpinner()
 
     return counts
   }

@@ -1,13 +1,12 @@
 import type {ImportActionCounts} from '../../types/import.js'
-import type {EntityRef} from '../dependencies/entity-kinds.js'
 import type {IdMap} from './id-map.js'
-import type {ExistingIndex, ImporterDefinition, ImportOutcome} from './importer.js'
+import type {ExistingIndex, ImporterDefinition, ImportOutcome, UnresolvedReference} from './importer.js'
 
 import {collectReferences} from '../dependencies/extract-references.js'
 import {Spinner} from '../progress.js'
 import {describeRateLimitWait, setRateLimitListener} from '../rate-limiter.js'
 import {emptyCounts} from './counts.js'
-import {buildExistingIndex, findAmbiguousImportKeys, importItem} from './engine.js'
+import {buildExistingIndex, findAmbiguousImportKeys, importItem, unresolvedReason} from './engine.js'
 import {planOverwrites, planReuses} from './plan.js'
 import {forEachWithProgress} from './progress-loop.js'
 import {rewriteReferences} from './rewrite-references.js'
@@ -23,20 +22,12 @@ export type StageResult = {
   counts: ImportActionCounts
   kind: string
   outcomes: ImportOutcome[]
-  /** References found unresolved while running that the caller's `knownUnresolved` did not already cover. */
-  unresolved: UnresolvedReference[]
 }
 
 export type OrchestrationResult = {
   idMap: IdMap
   outcomeBySourceId: Map<string, ImportOutcome>
   stages: StageResult[]
-}
-
-export type UnresolvedReference = EntityRef & {
-  from: string
-  /** Why the reference is unresolved, when already known (otherwise derived from the dependency's outcome). */
-  reason?: string
 }
 
 export type OrchestrateOptions = {
@@ -47,7 +38,7 @@ export type OrchestrateOptions = {
    */
   knownUnresolved?: Map<unknown, UnresolvedReference[]>
   /** Called after each item resolves, e.g. to log or persist a result line. */
-  onResult?: (kind: string, outcome: ImportOutcome, spinner: Spinner) => void
+  onResult?: (kind: string, outcome: ImportOutcome) => void
   /** Called once per stage, after all its items have been processed and its spinner has stopped. */
   onStageEnd?: (kind: string, total: number, counts: ImportActionCounts) => void
   /**
@@ -88,7 +79,6 @@ export async function orchestrate(stages: Stage[], options: OrchestrateOptions):
 
     // A resolve-only stage never imports its items, so their own references cannot be broken by it.
     const unresolvedByItem = new Map<unknown, UnresolvedReference[]>()
-    const discovered: UnresolvedReference[] = []
     if (!options.resolveOnly) {
       for (const [index, item] of items.entries()) {
         const known = options.knownUnresolved?.get(stage.items[index])
@@ -97,10 +87,9 @@ export async function orchestrate(stages: Stage[], options: OrchestrateOptions):
           continue
         }
 
-        const refs = collectUnresolvedReferences(stage.items[index], def, idMap)
+        const refs = collectUnresolvedReferences(stage.items[index], def, idMap, outcomeBySourceId)
         if (refs.length > 0) {
           unresolvedByItem.set(item, refs)
-          discovered.push(...refs)
         }
       }
     }
@@ -137,7 +126,7 @@ export async function orchestrate(stages: Stage[], options: OrchestrateOptions):
 
       outcomes = await forEachWithProgress<unknown, ImportOutcome>(items, {
         label: (item) => `${options.dryRun ? '[dry-run] ' : ''}${verb} ${def.kind} "${def.label(item)}"`,
-        onResult: (outcome, _item, _index, itemSpinner) => options.onResult?.(def.kind, outcome, itemSpinner),
+        onResult: (outcome) => options.onResult?.(def.kind, outcome),
         process: (item) =>
           importItem(
             def,
@@ -168,7 +157,7 @@ export async function orchestrate(stages: Stage[], options: OrchestrateOptions):
       }
     }
 
-    results.push({counts, kind: def.kind, outcomes, unresolved: discovered})
+    results.push({counts, kind: def.kind, outcomes})
   }
 
   return {idMap, outcomeBySourceId, stages: results}
@@ -178,9 +167,10 @@ function collectUnresolvedReferences(
   item: unknown,
   def: ImporterDefinition<unknown, {id: string}, unknown, unknown>,
   idMap: IdMap,
+  outcomeBySourceId: Map<string, ImportOutcome>,
 ): UnresolvedReference[] {
   return (def.dependencyReferences?.(item) ?? collectReferences(item, def.sourceId(item))).flatMap((ref) =>
-    idMap.has(ref.id) ? [] : [{...ref, from: def.label(item)}],
+    idMap.has(ref.id) ? [] : [{...ref, reason: unresolvedReason(outcomeBySourceId.get(ref.id))}],
   )
 }
 

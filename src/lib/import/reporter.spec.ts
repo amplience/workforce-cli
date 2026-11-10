@@ -1,17 +1,12 @@
-import {beforeEach, describe, expect, it, vi} from 'vitest'
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import type {FileLogger} from '../file-logger.js'
 import type {Spinner} from '../progress.js'
 
-import {emitActionLog} from './action-log.js'
 import {ImportReporter} from './reporter.js'
 
 vi.mock('../file-logger.js', () => ({
   FileLogger: {open: vi.fn()},
-}))
-
-vi.mock('./action-log.js', () => ({
-  emitActionLog: vi.fn(),
 }))
 
 const {FileLogger: FileLoggerMock} = await import('../file-logger.js')
@@ -48,18 +43,11 @@ describe('ImportReporter', () => {
     expect(open('live').format('Created flow "A"')).to.equal('Created flow "A"')
   })
 
-  it('writes a terminal message to stderr only', () => {
-    open('dry-run').toTerminal('Skipped flow "A"')
-
-    expect(stderr).toHaveBeenCalledExactlyOnceWith('[dry-run] Skipped flow "A"')
-    expect(log.write).not.toHaveBeenCalled()
-  })
-
   it('writes the same prefixed line to both destinations', () => {
     open('dry-run').toTerminalAndLog('Importing 2 brand(s)...')
 
     expect(stderr).toHaveBeenCalledExactlyOnceWith('[dry-run] Importing 2 brand(s)...')
-    expect(log.write).toHaveBeenCalledExactlyOnceWith(['[dry-run] Importing 2 brand(s)...'])
+    expect(log.write).toHaveBeenCalledExactlyOnceWith(['[dry-run] Importing 2 brand(s)...'], 'info')
   })
 
   it('writes log-only messages to the log, prefixed', () => {
@@ -72,35 +60,80 @@ describe('ImportReporter', () => {
     expect(stderr).not.toHaveBeenCalled()
   })
 
-  it('delegates item outcomes to the action log with its own logger', () => {
-    const spinner = {} as Spinner
-    open('live').outcome({failed: true, lines: ['Failed to import flow "A": boom'], spinner})
+  it('writes the log line at the given level', () => {
+    open('live').toTerminalAndLog('Failed to import flow "A": boom', 'error')
 
-    expect(emitActionLog).toHaveBeenCalledExactlyOnceWith({
-      failed: true,
-      lines: ['Failed to import flow "A": boom'],
-      log,
-      spinner,
+    expect(stderr).toHaveBeenCalledExactlyOnceWith('Failed to import flow "A": boom')
+    expect(log.write).toHaveBeenCalledExactlyOnceWith(['Failed to import flow "A": boom'], 'error')
+  })
+
+  describe('result', () => {
+    it('shows a failure on the terminal and logs it as an error', () => {
+      open('dry-run').result('flow', 'A', {action: 'failed', error: 'boom'})
+
+      expect(stderr).toHaveBeenCalledExactlyOnceWith('[dry-run] Failed to import flow "A": boom')
+      expect(log.write).toHaveBeenCalledExactlyOnceWith(['[dry-run] Failed to import flow "A": boom'], 'error')
+    })
+
+    it('says so when a failure has no message', () => {
+      open('live').result('flow', 'A', {action: 'failed'})
+
+      expect(stderr).toHaveBeenCalledExactlyOnceWith('Failed to import flow "A": unknown error')
+    })
+
+    it.each([
+      ['skipped for a problem', {action: 'skipped', reason: 'not valid JSON'}, 'Skipped flow "A" (not valid JSON)'],
+      ['matched', {action: 'skipped', reason: 'exists', targetId: 'id-1'}, 'Skipped flow "A" (exists)'],
+      ['skipped without a reason', {action: 'skipped'}, 'Skipped flow "A"'],
+    ] as const)('shows an item that was %s on the terminal and in the log', (_name, outcome, line) => {
+      open('live').result('flow', 'A', outcome)
+
+      expect(stderr).toHaveBeenCalledExactlyOnceWith(line)
+      expect(log.write).toHaveBeenCalledExactlyOnceWith([line], 'info')
+    })
+
+    it.each([
+      ['created', {action: 'created'}, 'Created flow "A"'],
+      ['deleted', {action: 'deleted'}, 'Deleted flow "A"'],
+      ['updated', {action: 'updated'}, 'Updated flow "A"'],
+      ['reused', {action: 'none'}, 'Reused existing flow "A"'],
+    ] as const)('only logs an item that was %s', (_name, outcome, line) => {
+      open('live').result('flow', 'A', outcome)
+
+      expect(stderr).not.toHaveBeenCalled()
+      expect(log.write).toHaveBeenCalledExactlyOnceWith([line])
     })
   })
 
-  it('formats a result line for every action', () => {
-    const reporter = open('dry-run')
+  describe('with a spinner attached', () => {
+    const originalIsTTY = process.stderr.isTTY
 
-    expect(reporter.outcomeLines('A', 'flow', {action: 'created'})).to.deep.equal(['[dry-run] Created flow "A"'])
-    expect(reporter.outcomeLines('A', 'flow', {action: 'deleted'})).to.deep.equal(['[dry-run] Deleted flow "A"'])
-    expect(reporter.outcomeLines('A', 'flow', {action: 'updated'})).to.deep.equal(['[dry-run] Updated flow "A"'])
-    expect(reporter.outcomeLines('A', 'flow', {action: 'none'})).to.deep.equal(['[dry-run] Reused existing flow "A"'])
-    expect(reporter.outcomeLines('A', 'flow', {action: 'skipped', reason: 'exists'})).to.deep.equal([
-      '[dry-run] Skipped flow "A" (exists)',
-    ])
-    expect(reporter.outcomeLines('A', 'flow', {action: 'skipped'})).to.deep.equal(['[dry-run] Skipped flow "A"'])
-    expect(reporter.outcomeLines('A', 'flow', {action: 'failed', error: 'boom'})).to.deep.equal([
-      '[dry-run] Failed to import flow "A": boom',
-    ])
-    expect(reporter.outcomeLines('A', 'flow', {action: 'failed'})).to.deep.equal([
-      '[dry-run] Failed to import flow "A": unknown error',
-    ])
+    afterEach(() => {
+      process.stderr.isTTY = originalIsTTY
+    })
+
+    it('persists terminal lines above the spinner on a TTY, instead of writing to stderr', () => {
+      process.stderr.isTTY = true
+      const spinner = {persist: vi.fn()} as unknown as Spinner
+      const reporter = open('live')
+
+      reporter.attachSpinner(spinner)
+      reporter.result('flow', 'A', {action: 'skipped', reason: 'not valid JSON'})
+
+      expect(spinner.persist).toHaveBeenCalledExactlyOnceWith('Skipped flow "A" (not valid JSON)')
+      expect(stderr).not.toHaveBeenCalled()
+    })
+
+    it('writes to stderr once detached', () => {
+      process.stderr.isTTY = true
+      const reporter = open('live')
+
+      reporter.attachSpinner({persist: vi.fn()} as unknown as Spinner)
+      reporter.attachSpinner()
+      reporter.result('flow', 'A', {action: 'skipped', reason: 'not valid JSON'})
+
+      expect(stderr).toHaveBeenCalledExactlyOnceWith('Skipped flow "A" (not valid JSON)')
+    })
   })
 
   it('closes the underlying log', async () => {

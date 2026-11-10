@@ -2,7 +2,7 @@ import {createWriteStream, mkdirSync, type WriteStream} from 'node:fs'
 import {homedir} from 'node:os'
 import path from 'node:path'
 
-type LogLevel = 'error' | 'info'
+export type LogLevel = 'error' | 'info'
 
 /** The log file a command writes to when `--log-file` is not given. */
 export function getDefaultLogFilePath(profileName: string, commandId: string): string {

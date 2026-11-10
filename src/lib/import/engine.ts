@@ -1,6 +1,12 @@
 import type {ImportActionCounts} from '../../types/import.js'
-import type {EntityRef} from '../dependencies/entity-kinds.js'
-import type {Decision, ExistingIndex, ImportContext, ImporterDefinition, ImportOutcome} from './importer.js'
+import type {
+  Decision,
+  ExistingIndex,
+  ImportContext,
+  ImporterDefinition,
+  ImportOutcome,
+  UnresolvedReference,
+} from './importer.js'
 
 import {tally} from './counts.js'
 import {dryRunPlaceholderId, recordId} from './id-map.js'
@@ -169,8 +175,25 @@ export async function importItem<I, E extends {id: string}, C, U>(
 }
 
 /** The skip reason for an item that references dependencies which could not be resolved. */
-export function describeUnresolved(refs: EntityRef[]): string {
-  return `has unresolved dependencies - ${refs.map((ref) => `${ref.kind} "${ref.id}"`).join(', ')}`
+export function describeUnresolved(refs: UnresolvedReference[]): string {
+  return `has unresolved dependencies - ${refs.map((ref) => `${ref.kind} "${ref.id}" (${ref.reason})`).join(', ')}`
+}
+
+/** Explain why a reference could not be mapped to a target-hub id. */
+export function unresolvedReason(outcome: ImportOutcome | undefined): string {
+  if (outcome === undefined) {
+    return 'not found in the dependency files'
+  }
+
+  if (outcome.action === 'skipped' && outcome.reason !== undefined) {
+    return outcome.reason
+  }
+
+  if (outcome.action === 'failed' && outcome.error !== undefined) {
+    return `import failed - ${outcome.error}`
+  }
+
+  return 'could not be mapped to the target hub'
 }
 
 /**
@@ -194,18 +217,33 @@ export function decideFor<I, E extends {id: string}, C, U>(
   return def.decide ? def.decide(item, existing, ctx.index, ctx.resolveOnly ?? false) : defaultDecide(existing)
 }
 
+/** Why an item can't be matched to a single entity, or `undefined` when its key is unambiguous. */
+export function ambiguityReason<I, E extends {id: string}, C, U>(
+  def: ImporterDefinition<I, E, C, U>,
+  item: I,
+  key: string,
+  ctx: Pick<ImportContext<E>, 'importAmbiguous' | 'index'>,
+): string | undefined {
+  if (ctx.importAmbiguous.has(key)) {
+    return `"${def.label(item)}" appears more than once in the import data`
+  }
+
+  if (ctx.index.isAmbiguous(key)) {
+    return `"${def.label(item)}" matches more than one existing ${def.kind} on the hub`
+  }
+
+  return undefined
+}
+
 async function resolveOutcome<I, E extends {id: string}, C, U>(
   def: ImporterDefinition<I, E, C, U>,
   item: I,
   key: string,
   ctx: ImportContext<E>,
 ): Promise<ImportOutcome> {
-  if (ctx.importAmbiguous.has(key)) {
-    return {action: 'skipped', reason: `"${def.label(item)}" appears more than once in the import data`}
-  }
-
-  if (ctx.index.isAmbiguous(key)) {
-    return {action: 'skipped', reason: `"${def.label(item)}" matches more than one existing ${def.kind} on the hub`}
+  const ambiguity = ambiguityReason(def, item, key, ctx)
+  if (ambiguity !== undefined) {
+    return {action: 'skipped', reason: ambiguity}
   }
 
   const decision = decideFor(def, item, key, ctx) as Decision<E>

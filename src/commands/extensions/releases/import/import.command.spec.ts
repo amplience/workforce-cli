@@ -162,15 +162,13 @@ describe('extensions releases import', () => {
     withProfile()
     const fetchMock = mockFetch()
 
-    const {result, stderr} = await captureOutput<DependencyImportSummary>(async () =>
+    const {result} = await captureOutput<DependencyImportSummary>(async () =>
       ExtensionsReleasesImport.run(['--file', './export.jsonl', '--dependencies-dir', './deps', '--force']),
     )
 
     expect(result?.counts.created).to.equal(1)
     expect(result?.counts.updated).to.equal(1)
     expect(result?.counts.skipped).to.equal(0)
-    expect(stderr).to.contain('Updated extension release "Existing Release"')
-    expect(stderr).to.contain('Created extension release "New Release"')
     expect(confirmMock).not.toHaveBeenCalled()
 
     const operations = fetchMock.mock.calls.map(([, init]) => JSON.parse((init as {body: string}).body).query as string)
@@ -419,6 +417,6 @@ describe('extensions releases import', () => {
     )
 
     expect(error).to.equal(undefined)
-    expect(stdout).to.contain('Entities skipped:')
+    expect(stdout).to.contain('Entities skipped with problems:')
   })
 })

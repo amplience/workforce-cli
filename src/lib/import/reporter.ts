@@ -1,8 +1,8 @@
+import type {LogLevel} from '../file-logger.js'
 import type {Spinner} from '../progress.js'
 import type {ImportOutcome} from './importer.js'
 
 import {FileLogger} from '../file-logger.js'
-import {emitActionLog} from './action-log.js'
 
 /** Whether a run applies its changes or only previews them. */
 export type RunMode = 'dry-run' | 'live'
@@ -13,6 +13,34 @@ export type ImportReporterOptions = {
   mode: RunMode
   /** Where terminal messages go — the command supplies its own stderr writer. */
   stderr(message: string): void
+}
+
+function describeOutcome(kind: string, label: string, outcome: ImportOutcome): string {
+  switch (outcome.action) {
+    case 'created': {
+      return `Created ${kind} "${label}"`
+    }
+
+    case 'deleted': {
+      return `Deleted ${kind} "${label}"`
+    }
+
+    case 'failed': {
+      return `Failed to import ${kind} "${label}": ${outcome.error ?? 'unknown error'}`
+    }
+
+    case 'none': {
+      return `Reused existing ${kind} "${label}"`
+    }
+
+    case 'skipped': {
+      return `Skipped ${kind} "${label}"${outcome.reason ? ` (${outcome.reason})` : ''}`
+    }
+
+    case 'updated': {
+      return `Updated ${kind} "${label}"`
+    }
+  }
 }
 
 function linePrefix(mode: RunMode): string {
@@ -56,55 +84,31 @@ export class ImportReporter {
     return `${this.prefix}${message}`
   }
 
-  /** Emit the result lines for one processed item, respecting TTY and spinner behaviour. */
-  outcome(options: {failed: boolean; lines: string[]; spinner: Spinner}): void {
-    emitActionLog({...options, log: this.log})
-  }
-
-  /** The result lines describing what happened to a single item. */
-  outcomeLines(label: string, kind: string, outcome: ImportOutcome): string[] {
-    switch (outcome.action) {
-      case 'created': {
-        return [this.format(`Created ${kind} "${label}"`)]
-      }
-
-      case 'deleted': {
-        return [this.format(`Deleted ${kind} "${label}"`)]
-      }
-
-      case 'failed': {
-        return [this.format(`Failed to import ${kind} "${label}": ${outcome.error ?? 'unknown error'}`)]
-      }
-
-      case 'none': {
-        return [this.format(`Reused existing ${kind} "${label}"`)]
-      }
-
-      case 'skipped': {
-        return [this.format(`Skipped ${kind} "${label}"${outcome.reason ? ` (${outcome.reason})` : ''}`)]
-      }
-
-      case 'updated': {
-        return [this.format(`Updated ${kind} "${label}"`)]
-      }
+  /**
+   * Report what happened to one item. Failures and skipped entities, for any reason, are shown on the terminal
+   * as well as logged; everything else (created, updated, reused...) is only logged, to keep the terminal quiet.
+   */
+  result(kind: string, label: string, outcome: ImportOutcome): void {
+    const line = describeOutcome(kind, label, outcome)
+    if (outcome.action === 'failed') {
+      this.toTerminalAndLog(line, 'error')
+    } else if (outcome.action === 'skipped') {
+      this.toTerminalAndLog(line)
+    } else {
+      this.toLog([line])
     }
   }
 
-  /** Emit to the action log only. */
+  /** Emit to the log file only. */
   toLog(messages: string[]): void {
     this.log?.write(messages.map((message) => this.format(message)))
   }
 
-  /** Emit to the terminal only. */
-  toTerminal(message: string): void {
-    this.writeTerminal(this.format(message))
-  }
-
-  /** Emit to the terminal and the action log. */
-  toTerminalAndLog(message: string): void {
+  /** Emit to the terminal and the log file. */
+  toTerminalAndLog(message: string, level: LogLevel = 'info'): void {
     const line = this.format(message)
     this.writeTerminal(line)
-    this.log?.write([line])
+    this.log?.write([line], level)
   }
 
   private writeTerminal(line: string): void {

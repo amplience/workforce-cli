@@ -716,7 +716,7 @@ describe('ImportBaseCommand secrets handling', () => {
       )
 
       expect(stdout).to.contain('Previewing import of 1 thing(s)')
-      expect(stdout).to.contain('[dry-run]')
+      expect(stdout).to.contain('Import summary (dry run)')
     })
 
     it('writes each referenced dependency kind to the same directory with --with-dependencies', async () => {

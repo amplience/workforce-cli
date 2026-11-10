@@ -330,7 +330,7 @@ describe('brands import', () => {
     )
 
     expect(error).to.equal(undefined)
-    expect(stdout).to.contain('Entities skipped:')
+    expect(stdout).to.contain('Entities skipped with problems:')
     expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
   })
 
@@ -368,7 +368,7 @@ describe('brands import', () => {
     )
 
     expect(error).to.equal(undefined)
-    expect(stdout).to.contain('Entities skipped:')
+    expect(stdout).to.contain('Entities skipped with problems:')
     expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
   })
 
@@ -386,7 +386,8 @@ describe('brands import', () => {
     expect(error).to.equal(undefined)
     expect(result?.counts.skipped).to.equal(1)
     expect(result?.counts.created).to.equal(0)
-    expect(stderr).to.contain('Unresolved tone dependency')
+    expect(stderr).to.contain('Skipped brand')
+    expect(stderr).to.contain('has unresolved dependencies - tone')
     expect(fetchCallsMatching('createContentGenerationBrandVoice')).to.have.length(0)
   })
 })

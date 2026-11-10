@@ -21,13 +21,9 @@ export function createOrchestrationHooks(options: {
   const [present, past] = resolveOnly ? ['Resolving', 'Resolved'] : ['Importing', 'Imported']
 
   return {
-    onResult(kind, outcome, spinner) {
+    onResult(kind, outcome) {
       record.record(kind, outcome)
-      reporter.outcome({
-        failed: outcome.action === 'failed',
-        lines: reporter.outcomeLines(outcome.label ?? '', kind, outcome),
-        spinner,
-      })
+      reporter.result(kind, outcome.label ?? '', outcome)
     },
     onStageEnd(kind, total, counts) {
       reporter.attachSpinner()

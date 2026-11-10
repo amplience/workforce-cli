@@ -2,6 +2,7 @@ import {describe, expect, it} from 'vitest'
 
 import type {Flow} from '../../../types/flows.js'
 
+import {buildExistingIndex} from '../engine.js'
 import {createFlowImporter, INVALID_FLOW_JSON_REASON, toFlow} from './flow.js'
 import {noopTransport} from './importer-test-utils.js'
 
@@ -39,7 +40,7 @@ describe('flow importer', () => {
 
   describe('decide', () => {
     const def = createFlowImporter(noopTransport(), 'hub-1', () => [])
-    const index = {get() {}, isAmbiguous: () => false}
+    const index = buildExistingIndex<Flow>([], (flow) => flow.label)
     const existing = {id: 'flow-target', label: 'F'} as Flow
     const invalid = {description: 'desc', flow: '{not json', label: 'F'}
     const valid = {description: 'desc', flow: '{}', label: 'F'}

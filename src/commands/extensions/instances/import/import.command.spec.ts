@@ -208,15 +208,13 @@ describe('extensions instances import', () => {
     withProfile()
     const fetchMock = mockFetch()
 
-    const {result, stderr} = await captureOutput<DependencyImportSummary>(async () =>
+    const {result} = await captureOutput<DependencyImportSummary>(async () =>
       ExtensionsInstancesImport.run(['--file', './export.jsonl', '--dependencies-dir', './deps', '--force']),
     )
 
     expect(result?.counts.created).to.equal(1)
     expect(result?.counts.updated).to.equal(1)
     expect(result?.counts.skipped).to.equal(0)
-    expect(stderr).to.contain('Updated extension instance "Existing Instance"')
-    expect(stderr).to.contain('Created extension instance "New Instance"')
     expect(confirmMock).not.toHaveBeenCalled()
 
     const operations = fetchMock.mock.calls.map(([, init]) => JSON.parse((init as {body: string}).body).query as string)
@@ -392,9 +390,9 @@ describe('extensions instances import', () => {
       ]),
     )
 
-    expect(stderr).to.contain(`Unresolved extension dependency "${extRefId}"`)
-    expect(stderr).to.contain(`Unresolved extension-release dependency "${relRefId}"`)
-    expect(stderr).to.contain('not found in the dependency files')
+    expect(stderr).to.contain('Skipped extension instance "New Instance"')
+    expect(stderr).to.contain(`extension "${extRefId}" (not found in the dependency files)`)
+    expect(stderr).to.contain(`extension-release "${relRefId}" (not found in the dependency files)`)
     expect(stdout).to.contain('Import summary (dry run)')
     expect(result?.dryRun).to.equal(true)
   })
@@ -439,7 +437,7 @@ describe('extensions instances import', () => {
     expect(error).to.equal(undefined)
     expect(result?.counts.skipped).to.equal(1)
     expect(result?.counts.created).to.equal(0)
-    expect(stdout).to.contain('Entities skipped:')
-    expect(stdout).to.match(/│ extension instance\s+│ extension\s+│[^\n]*\n\s*│ New Instance\s+│ [^\n]+│/)
+    expect(stdout).to.contain('Entities skipped with problems:')
+    expect(stdout).to.match(/│ extension instance\s+│[^\n]*\n\s*│ New Instance\s+│ [^\n]+│/)
   })
 })

@@ -83,18 +83,18 @@ When importing `--with-dependencies` under `--dry-run`, entities that would be c
 
 > To avoid importing broken entities, run with `--dry-run` first and resolve any warnings about unresolved dependencies, secrets, or substitutions before importing for real.
 
-A dependency reference that can't be resolved — missing from `--dependencies-dir` entirely, or present there but with no match on the target hub (and not created, because `--with-dependencies` wasn't passed) — is never left as the source hub's raw id, since node ids are global but only valid on their own hub. Instead, the entity holding the reference is **skipped** and never created or updated, along with anything that in turn depends on it. The rest of the import carries on and the command still finishes successfully; once it's done, the skipped entities are listed in a table after the summary table, one row per unresolved dependency. This applies to every import that resolves dependencies, including `hubs import`, where a reference is resolved against the entities imported earlier in the same run.
+A dependency reference that can't be resolved — missing from `--dependencies-dir` entirely, or present there but with no match on the target hub (and not created, because `--with-dependencies` wasn't passed) — is never left as the source hub's raw id, since node ids are global but only valid on their own hub. Instead, the entity holding the reference is **skipped** and never created or updated, along with anything that in turn depends on it. The rest of the import carries on and the command still finishes successfully; once it's done, every entity that was skipped, in the imported file as well as in its dependencies, is listed in a table after the summary table, with the reason it was skipped. This applies to every import that resolves dependencies, including `hubs import`, where a reference is resolved against the entities imported earlier in the same run.
 
-Each unresolved reference is reported on the terminal and written to the action log (`--log-file`), naming the dependency (kind and id), the entity that references it (kind and label), and why it couldn't be resolved. Under `--dry-run` the same entities are reported, with the heading prefixed `[dry-run]`.
+Each skipped entity is also reported on the terminal as it is reached, and written to the log file (`--log-file`). Its reason names each unresolved dependency (kind and id) and why it couldn't be resolved. Entities that were created, updated or matched are only written to the log file. Under `--dry-run` the same entities are reported, with the heading prefixed `[dry-run]`.
 
 #### Checked before anything is imported
 
 Unresolved dependencies are gathered **before any entity is created or updated**, so you can decide whether to continue:
 
 1. Every id in the import data (`--dir`, or `--dependencies-dir` plus the imported file) is collected. A reference to an id outside that set is unresolved immediately, and so is a reference to an entity that is itself unresolved, however deep the chain. An entity that is itself skipped by its importer counts as unresolved too: a deprecated AI model (which can't be enabled or disabled) or a webhook whose HMAC secret is still a placeholder, or a flow whose `flow` property is not valid JSON. Anything that depends on one is skipped, with or without `--with-dependencies`.
-2. You're told how many entities will be skipped and why, e.g. _"5 entities will be skipped because of 3 unresolved dependencies."_, and choose one of:
-   - **Display unresolved dependencies** - shows the table of skipped entities (the same table shown after the summary), then asks again with the remaining two options.
-   - **Import entities with resolved dependencies only** - continues, skipping the entities with unresolved dependencies.
+2. You're told how many entities will be skipped, e.g. _"5 entities will be skipped."_, and choose one of:
+   - **Display skipped entities** - shows the table of skipped entities (the same table shown after the summary), then asks again with the remaining two options.
+   - **Import the remaining entities only** - continues, skipping those entities.
    - **Cancel import** - exits without importing anything (exit code 130).
 3. Under `--dry-run` and `--force` there is no prompt and no table beforehand (the one after the summary lists the same entities); `--force` continues as if the second option was chosen.
 
