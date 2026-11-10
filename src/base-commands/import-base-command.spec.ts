@@ -355,6 +355,7 @@ describe('ImportBaseCommand secrets handling', () => {
           JSON.stringify([{label: 'Item 1'}]),
           '--dependencies-dir',
           '  ',
+          '--no-input',
           '--force',
           '--log-file',
           logFile,
