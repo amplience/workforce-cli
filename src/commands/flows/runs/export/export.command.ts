@@ -13,15 +13,15 @@ export default class FlowsRunsExport extends BaseCommandWithProfile<typeof Flows
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %>`,
-    `<%= config.bin %> <%= command.id %> --output json`,
+    `<%= config.bin %> <%= command.id %> --format json`,
     `<%= config.bin %> <%= command.id %> > export.jsonl`,
-    `<%= config.bin %> <%= command.id %> --output json > export.json`,
+    `<%= config.bin %> <%= command.id %> --format json > export.json`,
     `<%= config.bin %> <%= command.id %> --status FAILED,ABORTED`,
     `<%= config.bin %> <%= command.id %> --flow-id Q29udGVudEZsb3c6YWJjMTIz --status FAILED`,
   ]
   static flags = {
     'flow-id': flowIdFlag,
-    output: Flags.string({
+    format: Flags.string({
       default: 'ndjson',
       description: 'Output format',
       exclusive: ['json'],
@@ -32,7 +32,7 @@ export default class FlowsRunsExport extends BaseCommandWithProfile<typeof Flows
 
   async run(): Promise<FlowRun[]> {
     const {hubId, token} = this.profile
-    const {value: format} = await this.resolveFlagValue('output', {required: true})
+    const {value: format} = await this.resolveFlagValue('format', {required: true})
 
     const filter = {flowId: this.flags['flow-id'], statuses: parseStatuses(this.flags.status)}
 

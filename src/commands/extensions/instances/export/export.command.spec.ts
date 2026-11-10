@@ -112,11 +112,11 @@ describe('extensions instances export', () => {
     expect((JSON.parse(lines[1]) as ExportedExtensionInstance).id).to.equal('inst-2')
   })
 
-  it('outputs a JSON array with --output json', async () => {
+  it('outputs a JSON array with --format json', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockInstances([makeInstance('inst-1'), makeInstance('inst-2')])
 
-    const {stdout} = await captureOutput(async () => ExtensionsInstancesExport.run(['--output', 'json']))
+    const {stdout} = await captureOutput(async () => ExtensionsInstancesExport.run(['--format', 'json']))
 
     const parsed = JSON.parse(stdout) as ExportedExtensionInstance[]
     expect(parsed.map((i) => i.id)).to.deep.equal(['inst-1', 'inst-2'])

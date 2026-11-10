@@ -181,7 +181,7 @@ describe('extensions releases export', () => {
     expect((JSON.parse(lines[0]) as ExtensionRelease).id).to.equal(relId)
   })
 
-  it('outputs a JSON array with --output json', async () => {
+  it('outputs a JSON array with --format json', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     const extId = globalId('Extension', 'ext-1')
     const relId = globalId('ExtensionRelease', 'rel-1')
@@ -191,7 +191,7 @@ describe('extensions releases export', () => {
       releaseSummariesByExtension: {[extId]: [{extension: {id: extId}, id: relId}]},
     })
 
-    const {stdout} = await captureOutput(async () => ExtensionsReleasesExport.run(['--output', 'json']))
+    const {stdout} = await captureOutput(async () => ExtensionsReleasesExport.run(['--format', 'json']))
 
     const parsed = JSON.parse(stdout) as ExtensionRelease[]
     expect(parsed.map((release) => release.id)).to.deep.equal([relId])

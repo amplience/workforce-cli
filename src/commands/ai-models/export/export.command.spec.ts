@@ -101,11 +101,11 @@ describe('ai-models export', () => {
     `)
   })
 
-  it('exports all models in full as a JSON array with --output json', async () => {
+  it('exports all model configurations as a JSON array with --format json', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockModels([sampleModel, secondModel])
 
-    const {stdout} = await captureOutput(async () => AIModelsExport.run(['--output', 'json']))
+    const {stdout} = await captureOutput(async () => AIModelsExport.run(['--format', 'json']))
     expect(stdout).toMatchInlineSnapshot(`
       "[
         {

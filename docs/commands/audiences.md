@@ -79,11 +79,11 @@ Export all audiences on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce audiences export [--verbose] [-p <value>] [--output ndjson|json | --json]
+  $ workforce audiences export [--verbose] [-p <value>] [--format ndjson|json | --json]
 
 FLAGS
   -p, --profile=<value>  Profile to use instead of the default profile
-      --output=<option>  [default: ndjson] Output format
+      --format=<option>  [default: ndjson] Output format
                          <options: ndjson|json>
       --verbose          Print the full stack trace when an unexpected error occurs
 
@@ -96,11 +96,11 @@ DESCRIPTION
 EXAMPLES
   $ workforce audiences export
 
-  $ workforce audiences export --output json
+  $ workforce audiences export --format json
 
   $ workforce audiences export > export.jsonl
 
-  $ workforce audiences export --output json > export.json
+  $ workforce audiences export --format json > export.json
 ```
 
 _See code: [src/commands/audiences/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/audiences/export/index.ts)_

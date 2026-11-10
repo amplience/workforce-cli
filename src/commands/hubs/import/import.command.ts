@@ -20,7 +20,7 @@ export default class HubsImport extends ImportBaseCommand<typeof HubsImport> {
     backup: importFlags.backup,
     'backup-dir': importFlags['backup-dir'],
     dir: Flags.string({
-      description: 'Directory to read the hub export from (the layout "hubs export --outdir" writes)',
+      description: 'Directory to read the hub export from (the layout "hubs export --output" writes)',
     }),
     'dry-run': importFlags['dry-run'],
     force: importFlags.force,

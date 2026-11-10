@@ -14,13 +14,13 @@ export default class ExtensionsReleasesExport extends ExportBaseCommand<typeof E
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %>`,
-    `<%= config.bin %> <%= command.id %> --output json`,
+    `<%= config.bin %> <%= command.id %> --format json`,
     `<%= config.bin %> <%= command.id %> > export.jsonl`,
     `<%= config.bin %> <%= command.id %> --with-dependencies --dependencies-outdir ./deps > export.jsonl`,
   ]
   static flags = {
     ...dependencyExportFlags,
-    output: Flags.string({
+    format: Flags.string({
       default: 'ndjson',
       description: 'Output format',
       exclusive: ['json'],
@@ -30,7 +30,7 @@ export default class ExtensionsReleasesExport extends ExportBaseCommand<typeof E
 
   async run(): Promise<ExtensionRelease[]> {
     const {hubId, token} = this.profile
-    const {value: format} = await this.resolveFlagValue('output', {required: true})
+    const {value: format} = await this.resolveFlagValue('format', {required: true})
     const outdir = this.flags['with-dependencies'] ? await this.resolveDependenciesOutdir() : undefined
 
     const releases = await this.withProgress('Exporting extension releases...', async (update) => {

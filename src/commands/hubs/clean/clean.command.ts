@@ -45,14 +45,14 @@ export default class HubsClean extends BaseCommandWithProfile<typeof HubsClean> 
     confirm: Flags.string({
       description: 'The exact hub name, for non-interactive use',
     }),
+    format: Flags.string({
+      default: 'ndjson',
+      description: 'Format of the backup files',
+      options: ['ndjson', 'json'],
+    }),
     'log-file': Flags.string({
       description:
         'Append the action log to this file, in addition to writing it to stderr (defaults to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)',
-    }),
-    output: Flags.string({
-      default: 'ndjson',
-      description: 'Output format for the backup files',
-      options: ['ndjson', 'json'],
     }),
   }
 
@@ -81,8 +81,8 @@ export default class HubsClean extends BaseCommandWithProfile<typeof HubsClean> 
 
     await this.confirmPhrase(hubName)
 
-    const {value: output} = await this.resolveFlagValue('output', {required: true})
-    const format = output as ExportFormat
+    const {value: formatValue} = await this.resolveFlagValue('format', {required: true})
+    const format = formatValue as ExportFormat
 
     const record = await this.openRecord(collection, format)
     const reporter = this.openReporter(`clean hub "${hubName}"`)

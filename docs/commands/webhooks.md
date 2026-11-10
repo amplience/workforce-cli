@@ -88,11 +88,11 @@ Export all webhooks on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce webhooks export [--verbose] [-p <value>] [--output ndjson|json | --json]
+  $ workforce webhooks export [--verbose] [-p <value>] [--format ndjson|json | --json]
 
 FLAGS
   -p, --profile=<value>  Profile to use instead of the default profile
-      --output=<option>  [default: ndjson] Output format
+      --format=<option>  [default: ndjson] Output format
                          <options: ndjson|json>
       --verbose          Print the full stack trace when an unexpected error occurs
 
@@ -105,11 +105,11 @@ DESCRIPTION
 EXAMPLES
   $ workforce webhooks export
 
-  $ workforce webhooks export --output json
+  $ workforce webhooks export --format json
 
   $ workforce webhooks export > export.jsonl
 
-  $ workforce webhooks export --output json > export.json
+  $ workforce webhooks export --format json > export.json
 ```
 
 _See code: [src/commands/webhooks/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/webhooks/export/index.ts)_

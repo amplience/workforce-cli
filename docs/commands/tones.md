@@ -76,11 +76,11 @@ Export all tones of voice on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce tones export [--verbose] [-p <value>] [--output ndjson|json | --json]
+  $ workforce tones export [--verbose] [-p <value>] [--format ndjson|json | --json]
 
 FLAGS
   -p, --profile=<value>  Profile to use instead of the default profile
-      --output=<option>  [default: ndjson] Output format
+      --format=<option>  [default: ndjson] Output format
                          <options: ndjson|json>
       --verbose          Print the full stack trace when an unexpected error occurs
 
@@ -93,11 +93,11 @@ DESCRIPTION
 EXAMPLES
   $ workforce tones export
 
-  $ workforce tones export --output json
+  $ workforce tones export --format json
 
   $ workforce tones export > export.jsonl
 
-  $ workforce tones export --output json > export.json
+  $ workforce tones export --format json > export.json
 ```
 
 _See code: [src/commands/tones/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/tones/export/index.ts)_

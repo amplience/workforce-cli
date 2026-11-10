@@ -12,12 +12,12 @@ export default class ExtensionsExport extends BaseCommandWithProfile<typeof Exte
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %>`,
-    `<%= config.bin %> <%= command.id %> --output json`,
+    `<%= config.bin %> <%= command.id %> --format json`,
     `<%= config.bin %> <%= command.id %> > export.jsonl`,
-    `<%= config.bin %> <%= command.id %> --output json > export.json`,
+    `<%= config.bin %> <%= command.id %> --format json > export.json`,
   ]
   static flags = {
-    output: Flags.string({
+    format: Flags.string({
       default: 'ndjson',
       description: 'Output format',
       exclusive: ['json'],
@@ -27,7 +27,7 @@ export default class ExtensionsExport extends BaseCommandWithProfile<typeof Exte
 
   async run(): Promise<Extension[]> {
     const {hubId, token} = this.profile
-    const {value: format} = await this.resolveFlagValue('output', {required: true})
+    const {value: format} = await this.resolveFlagValue('format', {required: true})
 
     const extensions = await this.withProgress('Exporting extensions...', () => listAllExtensions(token, hubId))
 

@@ -12,17 +12,17 @@ Convert a CSV file into JSON files or a JSON Lines file using a mapping file.
 
 ```
 USAGE
-  $ workforce utils csv-to-json --csv <value> --mapping <value> [--verbose] [--dir <value> | --file <value>]
-    [--filename-column <value> | ] [--output ndjson|json]
+  $ workforce utils csv-to-json --csv <value> --mapping <value> [--verbose] [--filename-column <value>] [--format
+    ndjson|json] [--output <value>]
 
 FLAGS
   --csv=<value>              (required) Path to the CSV file, or "-" to read it from stdin
-  --dir=<value>              Directory to write one JSON file per row to (--output json)
-  --file=<value>             File to write JSON Lines to instead of stdout (--output ndjson)
-  --filename-column=<value>  CSV column used to name each JSON file; falls back to the row number
-  --mapping=<value>          (required) Path to the mapping file, or "-" to read it from stdin
-  --output=<option>          [default: ndjson] Output format: JSON Lines, or one JSON file per row
+  --filename-column=<value>  CSV column used to name each JSON file; falls back to the row number (--format json)
+  --format=<option>          [default: ndjson] Output format: JSON Lines, or one JSON file per row
                              <options: ndjson|json>
+  --mapping=<value>          (required) Path to the mapping file, or "-" to read it from stdin
+  --output=<value>           File to write JSON Lines to instead of stdout (--format ndjson), or directory to write one
+                             JSON file per row to (--format json)
   --verbose                  Print the full stack trace when an unexpected error occurs
 
 DESCRIPTION
@@ -66,9 +66,9 @@ EXAMPLES
 
   $ workforce utils csv-to-json --csv products.csv --mapping mapping.json > products.jsonl
 
-  $ workforce utils csv-to-json --csv products.csv --mapping mapping.json --file products.jsonl
+  $ workforce utils csv-to-json --csv products.csv --mapping mapping.json --output products.jsonl
 
-  $ workforce utils csv-to-json --csv products.csv --mapping mapping.json --output json --dir ./out --filename-column SKU
+  $ workforce utils csv-to-json --csv products.csv --mapping mapping.json --format json --output ./out --filename-column SKU
 
   cat products.csv | workforce utils csv-to-json --csv - --mapping mapping.json
 ```

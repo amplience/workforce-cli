@@ -508,7 +508,7 @@ All bulk export operations support:
 
 - **Default: NDJSON** - One item per line, streams well, processes line-by-line
 - **Optional: JSON** - Single pretty-printed array
-- **Flag:** `--output json` or `--output ndjson`
+- **Flag:** `--format json` or `--format ndjson`
 
 For entities with dependencies:
 

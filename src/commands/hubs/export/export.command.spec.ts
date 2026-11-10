@@ -73,23 +73,23 @@ describe('hubs export', () => {
   }
 
   it('errors when no default profile is set', async () => {
-    const {error} = await captureOutput(async () => HubsExport.run(['--outdir', './out']))
+    const {error} = await captureOutput(async () => HubsExport.run(['--output', './out']))
     expect(error?.message).to.contain('No default profile is set')
   })
 
-  it('errors when --outdir is missing and the terminal is non-interactive', async () => {
+  it('errors when --output is missing and the terminal is non-interactive', async () => {
     withProfile()
     mockEmptyHub()
 
     const {error} = await captureOutput(async () => HubsExport.run([]))
-    expect(error?.message).to.contain('The --outdir flag is required')
+    expect(error?.message).to.contain('The --output flag is required')
   })
 
   it('writes one file per non-empty entity type and returns a summary', async () => {
     withProfile()
     mockHubWithOneFlow()
 
-    const {result} = await captureOutput<HubExportSummary>(async () => HubsExport.run(['--outdir', './out', '--json']))
+    const {result} = await captureOutput<HubExportSummary>(async () => HubsExport.run(['--output', './out', '--json']))
 
     const flowWrite = writeFileMock.mock.calls.find(([path]) => String(path).endsWith('flows.jsonl'))
     expect(flowWrite, 'a flows.jsonl file should be written').to.not.equal(undefined)
@@ -115,7 +115,7 @@ describe('hubs export', () => {
       }),
     )
 
-    await captureOutput(async () => HubsExport.run(['--outdir', './out']))
+    await captureOutput(async () => HubsExport.run(['--output', './out']))
 
     const flowWrite = writeFileMock.mock.calls.find(([path]) => String(path).endsWith('flows.jsonl'))
     expect(String(flowWrite?.[1])).to.contain('used-webhook')
@@ -126,7 +126,7 @@ describe('hubs export', () => {
     withProfile()
     mockHubWithOneFlow()
 
-    const {stderr} = await captureOutput(async () => HubsExport.run(['--outdir', './out']))
+    const {stderr} = await captureOutput(async () => HubsExport.run(['--output', './out']))
     expect(stderr).to.contain('Wrote 1 entity across 1 file to ./out')
   })
 
@@ -135,7 +135,7 @@ describe('hubs export', () => {
     mockEmptyHub()
     readdirMock.mockResolvedValue(['existing.txt'] as never)
 
-    const {error} = await captureOutput(async () => HubsExport.run(['--outdir', './out']))
+    const {error} = await captureOutput(async () => HubsExport.run(['--output', './out']))
     expect(error?.message).to.contain('is not empty')
   })
 })

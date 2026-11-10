@@ -83,12 +83,12 @@ Export all custom templates on the hub assigned to the default profile. Pass --w
 ```
 USAGE
   $ workforce custom-templates export [--verbose] [-p <value>] [--dependencies-outdir <value>] [--with-dependencies]
-    [--output ndjson|json | --json]
+    [--format ndjson|json | --json]
 
 FLAGS
   -p, --profile=<value>              Profile to use instead of the default profile
       --dependencies-outdir=<value>  Directory to write dependencies to (required with --with-dependencies)
-      --output=<option>              [default: ndjson] Output format
+      --format=<option>              [default: ndjson] Output format
                                      <options: ndjson|json>
       --verbose                      Print the full stack trace when an unexpected error occurs
       --with-dependencies            Also export the entities each item depends on, into --dependencies-outdir
@@ -103,7 +103,7 @@ DESCRIPTION
 EXAMPLES
   $ workforce custom-templates export
 
-  $ workforce custom-templates export --output json
+  $ workforce custom-templates export --format json
 
   $ workforce custom-templates export > export.jsonl
 

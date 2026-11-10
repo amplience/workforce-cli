@@ -107,12 +107,12 @@ describe('custom-templates export', () => {
     expect(JSON.parse(lines[1]).id).to.equal('global-tmpl')
   })
 
-  it('exports a JSON array when --output json is used', async () => {
+  it('exports a JSON array when --format json is used', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     const first = template({id: 'first'})
     mockTemplates([first])
 
-    const {stdout} = await captureOutput(async () => CustomTemplatesExport.run(['--output', 'json']))
+    const {stdout} = await captureOutput(async () => CustomTemplatesExport.run(['--format', 'json']))
 
     const parsed = JSON.parse(stdout) as CustomTemplate[]
     expect(parsed).to.deep.equal([first])

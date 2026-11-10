@@ -98,7 +98,7 @@ describe('dependency-writer', () => {
       ])
     })
 
-    it('writes JSON array files with --output json', async () => {
+    it('writes JSON array files with --format json', async () => {
       await writeDependencies('./deps', collection, 'json')
 
       const brands = writeFileMock.mock.calls.find(([path]) => String(path).endsWith('brands.json'))
