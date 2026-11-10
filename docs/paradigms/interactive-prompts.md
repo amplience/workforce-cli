@@ -46,23 +46,28 @@ workforce flows delete
 
 For an update, if no optional fields are supplied, the CLI prompts for each updateable field. Submit a blank answer to leave that field unchanged. Supplying one or more update flags limits the update to those fields; the id can still be prompted for when it is omitted.
 
-## Automation and `--force`
+## Automation, `--force` and `--no-input`
 
-Interactive prompts are intended for terminal use. For CI, scripts and pipelines, provide every required value explicitly and use `--force` for commands that would otherwise ask for confirmation.
+Interactive prompts are intended for terminal use. The CLI only prompts when stderr (where prompts are drawn) is an interactive terminal and `--no-input` is not set; otherwise it never prompts and fails instead.
 
-`--force` has two related effects:
+- **Without a terminal** (CI, scripts, pipelines) a required value that is missing produces an error such as `The --id flag is required`, rather than hanging on a prompt. A command that needs confirmation errors unless `--force` is given.
+- **`--no-input`** gives the same behaviour in an interactive terminal: nothing is prompted for, and missing required values (or an unconfirmed action) produce an error.
+- **`--force`** only skips confirmation prompts. It works the same with or without a terminal, and in a terminal missing values are still prompted for unless `--no-input` is also set.
 
-- It skips destructive-action confirmation prompts.
-- It disables value prompts. Required values that are missing then produce an error, so a command cannot continue with incomplete input.
-
-For example:
+For CI and scripts, provide every required value explicitly and use `--force` for commands that would otherwise ask for confirmation:
 
 ```sh
 workforce flows delete --id <flow-id> --force
 workforce flows import --file ./flows.jsonl --force
 ```
 
-`--force` is not a replacement for values that are normally optional. In an update, only the fields supplied as flags are sent when prompts are skipped.
+To guarantee a command never waits for input, even in a terminal:
+
+```sh
+workforce flows delete --id <flow-id> --force --no-input
+```
+
+`--force` and `--no-input` are not replacements for values that are normally optional. In an update, only the fields supplied as flags are sent when prompts are skipped.
 
 ## Capturing command output
 
