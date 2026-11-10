@@ -149,6 +149,7 @@ describe('extensions instances import', () => {
   let importFileContent: string
 
   beforeEach(() => {
+    Object.defineProperty(process.stderr, 'isTTY', {configurable: true, value: false})
     vi.clearAllMocks()
     vi.spyOn(ExtensionsInstancesImport, 'run').mockImplementation(
       runWithLogFile as typeof ExtensionsInstancesImport.run,

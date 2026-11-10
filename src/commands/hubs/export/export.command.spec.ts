@@ -49,6 +49,7 @@ describe('hubs export', () => {
   let storedProfiles: string | undefined
 
   beforeEach(() => {
+    Object.defineProperty(process.stderr, 'isTTY', {configurable: true, value: false})
     readdirMock.mockRejectedValue(Object.assign(new Error('ENOENT'), {code: 'ENOENT'}))
 
     readFileMock.mockImplementation(async () => {

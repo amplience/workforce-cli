@@ -205,16 +205,18 @@ describe('flows trigger webhooks', () => {
     })
 
     it('resumes without prompting when there is no terminal, and never sends completed items again', async () => {
-      const bodies = mockFetch(rawWebhook(), (body) => (JSON.parse(body).id === 2 ? 400 : 202))
-      await run()
-      expect(bodies.map((body) => JSON.parse(body).id)).toEqual([1, 2])
+      await withTty(false, async () => {
+        const bodies = mockFetch(rawWebhook(), (body) => (JSON.parse(body).id === 2 ? 400 : 202))
+        await run()
+        expect(bodies.map((body) => JSON.parse(body).id)).toEqual([1, 2])
 
-      bodies.length = 0
-      const {error} = await run()
+        bodies.length = 0
+        const {error} = await run()
 
-      expect(bodies).toEqual([])
-      expect(error?.message).toBe('1 of 2 payloads failed')
-      expect(confirm).not.toHaveBeenCalled()
+        expect(bodies).toEqual([])
+        expect(error?.message).toBe('1 of 2 payloads failed')
+        expect(confirm).not.toHaveBeenCalled()
+      })
     })
 
     it('sends only the items that are left when a run is resumed', async () => {

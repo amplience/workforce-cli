@@ -113,6 +113,7 @@ describe('brands import', () => {
   let storedProfiles: string | undefined
 
   beforeEach(() => {
+    Object.defineProperty(process.stderr, 'isTTY', {configurable: true, value: false})
     vi.clearAllMocks()
     vi.spyOn(BrandsImport, 'run').mockImplementation(runWithLogFile as typeof BrandsImport.run)
 
@@ -241,6 +242,7 @@ describe('brands import', () => {
     withProfile()
     mockRoutedFetch({existingBrands: []})
     confirmMock.mockResolvedValue(false)
+    Object.defineProperty(process.stderr, 'isTTY', {configurable: true, value: true})
 
     const {error, stderr} = await captureOutput(async () =>
       BrandsImport.run(['--file', JSON.stringify([exportedBrand()]), '--dependencies-dir', './deps']),

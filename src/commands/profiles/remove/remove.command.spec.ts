@@ -96,6 +96,25 @@ describe('profiles remove', () => {
     expect(writeFileMock).not.toHaveBeenCalled()
   })
 
+  it('errors without prompting when --name is omitted and --no-input is used', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {token: 'abc123'}}})
+
+    const {error} = await captureOutput(async () => ProfilesRemove.run(['--no-input']))
+    expect(error?.message).to.contain('The --name flag is required')
+    expect(selectMock).not.toHaveBeenCalled()
+    expect(writeFileMock).not.toHaveBeenCalled()
+  })
+
+  it('errors without prompting when not interactive and --force is omitted', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {token: 'abc123'}}})
+    Object.defineProperty(process.stderr, 'isTTY', {configurable: true, value: false})
+
+    const {error} = await captureOutput(async () => ProfilesRemove.run(['--name', 'dev']))
+    expect(error?.message).to.contain('re-run with --force')
+    expect(confirmMock).not.toHaveBeenCalled()
+    expect(writeFileMock).not.toHaveBeenCalled()
+  })
+
   it('prompts to select a profile when --name is not provided', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {token: 'abc123'}, prod: {token: 'def456'}}})
     selectMock.mockResolvedValue('prod')

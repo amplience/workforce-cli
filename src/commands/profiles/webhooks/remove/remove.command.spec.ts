@@ -64,4 +64,18 @@ describe('profiles webhooks remove', () => {
     expect(confirmMock).not.toHaveBeenCalled()
     expect(JSON.parse(store!).profiles.dev.webhooks).toEqual({})
   })
+
+  it('errors without prompting when not interactive and --force is omitted', async () => {
+    store = JSON.stringify({
+      default: 'dev',
+      profiles: {dev: {token: 'token', webhooks: {orders: {id: 'webhook-1', limitPerHour: 100}}}},
+    })
+    Object.defineProperty(process.stderr, 'isTTY', {configurable: true, value: false})
+
+    const {error} = await captureOutput(async () => ProfilesWebhooksRemove.run(['--name', 'orders']))
+
+    expect(error?.message).toContain('re-run with --force')
+    expect(confirmMock).not.toHaveBeenCalled()
+    expect(JSON.parse(store!).profiles.dev.webhooks).toHaveProperty('orders')
+  })
 })

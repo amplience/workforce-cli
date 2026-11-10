@@ -200,7 +200,7 @@ describe('BaseCommandWithProfile', () => {
 
   describe('stdin pre-read', () => {
     it('resolves the stdin flag correctly when a prompted flag is resolved first', async () => {
-      process.stderr.isTTY = false
+      process.stderr.isTTY = true
       setStdin(fakeStdin('piped contents'))
       inputMock.mockResolvedValue('prompted-name')
 

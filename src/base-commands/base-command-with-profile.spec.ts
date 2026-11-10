@@ -25,6 +25,10 @@ const confirmMock = vi.mocked(confirm)
 const readFileMock = vi.mocked(readFile)
 const statMock = vi.mocked(stat)
 
+function setStderrTty(isTTY: boolean): void {
+  Object.defineProperty(process.stderr, 'isTTY', {configurable: true, value: isTTY})
+}
+
 class TestCommand extends BaseCommandWithProfile<typeof TestCommand> {
   async run(): Promise<void> {
     const {profile} = this
@@ -215,6 +219,28 @@ describe('BaseCommandWithProfile', () => {
       expect(confirmMock).not.toHaveBeenCalled()
       expect(stdout).toEqual('Result: true\n')
     })
+
+    it('returns true under --force even when the terminal is not interactive', async () => {
+      setStderrTty(false)
+
+      const {stdout} = await captureOutput(async () => ConfirmCommand.run(['--force']))
+      expect(confirmMock).not.toHaveBeenCalled()
+      expect(stdout).toEqual('Result: true\n')
+    })
+
+    it('errors without prompting when the terminal is not interactive', async () => {
+      setStderrTty(false)
+
+      const {error} = await captureOutput(async () => ConfirmCommand.run([]))
+      expect(error?.message).toContain('re-run with --force')
+      expect(confirmMock).not.toHaveBeenCalled()
+    })
+
+    it('errors without prompting under --no-input in an interactive terminal', async () => {
+      const {error} = await captureOutput(async () => ConfirmCommand.run(['--no-input']))
+      expect(error?.message).toContain('re-run with --force')
+      expect(confirmMock).not.toHaveBeenCalled()
+    })
   })
 
   describe('resolveFlagBoolean', () => {
@@ -267,6 +293,16 @@ describe('BaseCommandWithProfile', () => {
       const {stdout} = await captureOutput(async () => ResolveBooleanCommand.run([]))
       expect(stdout).toEqual('Result: false\n')
     })
+
+    it('does not run the prompt when the terminal is not interactive', async () => {
+      setStderrTty(false)
+      const prompt = vi.fn().mockResolvedValue(true)
+      booleanOptions = {prompt}
+
+      const {stdout} = await captureOutput(async () => ResolveBooleanCommand.run([]))
+      expect(prompt).not.toHaveBeenCalled()
+      expect(stdout).toEqual('Result: false\n')
+    })
   })
 
   describe('resolveFlagValue', () => {
@@ -275,9 +311,49 @@ describe('BaseCommandWithProfile', () => {
       expect(JSON.parse(stdout)).toEqual({source: 'the provided contents', value: 'hello'})
     })
 
-    it('errors when the flag is omitted and --force is used', async () => {
-      const {error} = await captureOutput(async () => ResolveValueCommand.run(['--force']))
-      expect(error?.message).toContain('The --value flag is required when using --force')
+    it('still prompts under --force, which only skips confirmations', async () => {
+      const prompt = vi.fn().mockResolvedValue('prompted-value')
+      valueOptions = {prompt}
+
+      const {stdout} = await captureOutput(async () => ResolveValueCommand.run(['--force']))
+      expect(prompt).toHaveBeenCalledOnce()
+      expect(JSON.parse(stdout)).toEqual({source: 'the provided contents', value: 'prompted-value'})
+    })
+
+    it('errors without prompting when the terminal is not interactive', async () => {
+      setStderrTty(false)
+      const prompt = vi.fn().mockResolvedValue('prompted-value')
+      valueOptions = {prompt, required: true}
+
+      const {error} = await captureOutput(async () => ResolveValueCommand.run([]))
+      expect(error?.message).toContain('The --value flag is required')
+      expect(prompt).not.toHaveBeenCalled()
+    })
+
+    it('errors without prompting under --no-input in an interactive terminal', async () => {
+      const prompt = vi.fn().mockResolvedValue('prompted-value')
+      valueOptions = {prompt, required: true}
+
+      const {error} = await captureOutput(async () => ResolveValueCommand.run(['--no-input']))
+      expect(error?.message).toContain('The --value flag is required')
+      expect(prompt).not.toHaveBeenCalled()
+    })
+
+    it('returns an undefined value without prompting when optional and not interactive', async () => {
+      setStderrTty(false)
+      const prompt = vi.fn()
+      valueOptions = {prompt}
+
+      const {stdout} = await captureOutput(async () => ResolveValueCommand.run([]))
+      expect(JSON.parse(stdout)).toEqual({source: 'the provided contents'})
+      expect(prompt).not.toHaveBeenCalled()
+    })
+
+    it('still returns a provided flag value when not interactive', async () => {
+      setStderrTty(false)
+
+      const {stdout} = await captureOutput(async () => ResolveValueCommand.run(['--value', 'hello']))
+      expect(JSON.parse(stdout)).toEqual({source: 'the provided contents', value: 'hello'})
     })
 
     it('errors when the flag is required and omitted', async () => {
@@ -331,6 +407,35 @@ describe('BaseCommandWithProfile', () => {
 
       const {error} = await captureOutput(async () => ResolveFileCommand.run(['--value', '/path/to/file.json']))
       expect(error?.message).toContain('Could not read file at "/path/to/file.json"')
+    })
+
+    it('errors without prompting when required, omitted and the terminal is not interactive', async () => {
+      setStderrTty(false)
+      const prompt = vi.fn().mockResolvedValue('prompted')
+      fileOptions = {prompt, required: true}
+
+      const {error} = await captureOutput(async () => ResolveFileCommand.run([]))
+      expect(error?.message).toContain('The --value flag is required')
+      expect(prompt).not.toHaveBeenCalled()
+    })
+
+    it('errors without prompting under --no-input in an interactive terminal', async () => {
+      const prompt = vi.fn().mockResolvedValue('prompted')
+      fileOptions = {prompt, required: true}
+
+      const {error} = await captureOutput(async () => ResolveFileCommand.run(['--no-input']))
+      expect(error?.message).toContain('The --value flag is required')
+      expect(prompt).not.toHaveBeenCalled()
+    })
+
+    it('still prompts under --force, which only skips confirmations', async () => {
+      statMock.mockRejectedValue(new Error('ENOENT'))
+      const prompt = vi.fn().mockResolvedValue('prompted contents')
+      fileOptions = {prompt}
+
+      const {stdout} = await captureOutput(async () => ResolveFileCommand.run(['--force']))
+      expect(prompt).toHaveBeenCalledOnce()
+      expect(JSON.parse(stdout)).toEqual({source: 'the provided contents', value: 'prompted contents'})
     })
   })
 

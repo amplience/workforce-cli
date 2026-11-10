@@ -111,6 +111,15 @@ describe('profiles use', () => {
     expect(writeFileMock).not.toHaveBeenCalled()
   })
 
+  it('errors without prompting when --name is not provided and the terminal is not interactive', async () => {
+    Object.defineProperty(process.stderr, 'isTTY', {configurable: true, value: false})
+
+    const {error} = await captureOutput(async () => ProfilesUse.run([]))
+    expect(error?.message).to.contain('The --name flag is required')
+    expect(selectMock).not.toHaveBeenCalled()
+    expect(writeFileMock).not.toHaveBeenCalled()
+  })
+
   it('clears the default when the default profile is removed', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {token: 'abc123'}}})
 

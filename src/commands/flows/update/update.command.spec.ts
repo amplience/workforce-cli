@@ -248,7 +248,7 @@ describe('flows update', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockUpdatedFlow(sampleFlow)
 
-    await captureOutput(async () => FlowsUpdate.run(['--id', 'flow-1', '--force']))
+    await captureOutput(async () => FlowsUpdate.run(['--id', 'flow-1', '--force', '--no-input']))
 
     expect(inputMock).not.toHaveBeenCalled()
 
@@ -407,13 +407,13 @@ describe('flows update', () => {
     expect(globalThis.fetch).toHaveBeenCalledOnce()
   })
 
-  it('errors instead of prompting for the id when --force is used', async () => {
+  it('errors instead of prompting for the id when --no-input is used', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
 
-    const {error} = await captureOutput(async () => FlowsUpdate.run(['--force']))
+    const {error} = await captureOutput(async () => FlowsUpdate.run(['--no-input']))
 
     expect(inputMock).not.toHaveBeenCalled()
-    expect(error?.message).to.contain('The --id flag is required when using --force')
+    expect(error?.message).to.contain('The --id flag is required')
   })
 
   it('errors without calling the API when the entity is not on the profile hub', async () => {

@@ -186,6 +186,7 @@ describe('flows import', () => {
   let logDir: string
 
   beforeEach(async () => {
+    Object.defineProperty(process.stderr, 'isTTY', {configurable: true, value: false})
     vi.clearAllMocks()
     importFileContent = makeJsonl()
     logDir = await mkdtemp(path.join(tmpdir(), 'flows-import-'))

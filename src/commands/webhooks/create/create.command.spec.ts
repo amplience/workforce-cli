@@ -171,7 +171,7 @@ describe('webhooks create', () => {
     })
   })
 
-  it('errors when --force is used without a secret for HMAC security', async () => {
+  it('errors when --no-input is used without a secret for HMAC security', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
 
     const {error} = await captureOutput(async () =>
@@ -188,7 +188,7 @@ describe('webhooks create', () => {
         'SHA256',
         '--hmac-encoding',
         'HEX',
-        '--force',
+        '--no-input',
       ]),
     )
 

@@ -92,6 +92,21 @@ describe('profiles set-hub', () => {
     expect(writeFileMock).not.toHaveBeenCalled()
   })
 
+  it('errors without prompting when --name is not provided and --no-input is used', async () => {
+    const {error} = await captureOutput(async () => ProfilesSetHub.run(['--no-input']))
+    expect(error?.message).to.contain('The --name flag is required')
+    expect(selectMock).not.toHaveBeenCalled()
+  })
+
+  it('errors without prompting when --hub is not provided and --no-input is used', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {token: 'abc123'}}})
+
+    const {error} = await captureOutput(async () => ProfilesSetHub.run(['--name', 'dev', '--no-input']))
+    expect(error?.message).to.contain('The --hub flag is required')
+    expect(selectMock).not.toHaveBeenCalled()
+    expect(writeFileMock).not.toHaveBeenCalled()
+  })
+
   it('prompts to select a profile and a hub when not provided', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {token: 'abc123'}, prod: {token: 'def456'}}})
     mockHubsResponse([

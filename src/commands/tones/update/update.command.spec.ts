@@ -153,24 +153,24 @@ describe('tones update', () => {
     expect(variables.input).toEqual({description: 'Updated description', id: 'tone-1', label: 'Updated label'})
   })
 
-  it('errors when the label is missing under --force', async () => {
+  it('errors when the label is missing under --no-input', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockUpdatedTone(sampleTone)
 
     const {error} = await captureOutput(async () =>
-      TonesUpdate.run(['--id', 'tone-1', '--description', 'Updated description', '--force']),
+      TonesUpdate.run(['--id', 'tone-1', '--description', 'Updated description', '--no-input']),
     )
-    expect(error?.message).to.contain('The --label flag is required when using --force')
+    expect(error?.message).to.contain('The --label flag is required')
   })
 
-  it('errors when the description is missing under --force', async () => {
+  it('errors when the description is missing under --no-input', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockUpdatedTone(sampleTone)
 
     const {error} = await captureOutput(async () =>
-      TonesUpdate.run(['--id', 'tone-1', '--label', 'Updated label', '--force']),
+      TonesUpdate.run(['--id', 'tone-1', '--label', 'Updated label', '--no-input']),
     )
-    expect(error?.message).to.contain('The --description flag is required when using --force')
+    expect(error?.message).to.contain('The --description flag is required')
   })
 
   it('updates a tone from a file', async () => {

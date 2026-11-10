@@ -298,6 +298,20 @@ describe('profiles add', () => {
     expect(stdout).toEqual(`Profile "dev" added\n`)
   })
 
+  it('errors without prompting when --name is not provided and --no-input is used', async () => {
+    const {error} = await captureOutput(async () => ProfilesAdd.run(['--no-input']))
+
+    expect(error?.message).to.contain('The --name flag is required')
+    expect(inputMock).not.toHaveBeenCalled()
+  })
+
+  it('errors without prompting for the token when --token-file is omitted and --no-input is used', async () => {
+    const {error} = await captureOutput(async () => ProfilesAdd.run(['--name', 'dev', '--no-input']))
+
+    expect(error?.message).to.contain('The --token-file flag is required')
+    expect(passwordMock).not.toHaveBeenCalled()
+  })
+
   it('errors when the token value is passed inline', async () => {
     const {error} = await captureOutput(async () => ProfilesAdd.run(['--name', 'dev', '--token', 'abc123']))
 
