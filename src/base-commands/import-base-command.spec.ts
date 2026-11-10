@@ -215,9 +215,7 @@ describe('ImportBaseCommand secrets handling', () => {
     })
 
     it('logs to the default log file when --log-file is omitted', async () => {
-      await captureOutput(async () =>
-        TestImportCommand.run(['--file', JSON.stringify([{label: 'Item 1'}]), '--force']),
-      )
+      await captureOutput(async () => TestImportCommand.run(['--file', JSON.stringify([{label: 'Item 1'}]), '--force']))
 
       const contents = readFileSync(getDefaultLogFilePath('test-profile', 'testimportcommand'), 'utf8')
       expect(contents).toContain('Item 1')
@@ -348,6 +346,23 @@ describe('ImportBaseCommand secrets handling', () => {
 
       const options = buildDependencyStagesMock.mock.calls[0][3]
       expect(options.transformContents).toBeTypeOf('function')
+    })
+
+    it('errors as required when --dependencies-dir is empty', async () => {
+      const {error} = await captureOutput(async () =>
+        TestDependencyImportCommand.run([
+          '--file',
+          JSON.stringify([{label: 'Item 1'}]),
+          '--dependencies-dir',
+          '  ',
+          '--force',
+          '--log-file',
+          logFile,
+        ]),
+      )
+
+      expect(error?.message).to.contain('The --dependencies-dir flag is required')
+      expect(buildDependencyStagesMock).not.toHaveBeenCalled()
     })
   })
 

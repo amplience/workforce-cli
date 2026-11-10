@@ -340,16 +340,18 @@ export abstract class ImportBaseCommand<T extends typeof Command> extends BaseCo
 
   /** Resolve the dependencies directory, prompting in a TTY and erroring otherwise when omitted. */
   protected async resolveDependenciesDir(): Promise<string> {
-    let dir = (this.flags as {'dependencies-dir'?: string})['dependencies-dir']
-    if (dir === undefined) {
-      if (!process.stderr.isTTY) {
-        return this.error('The --dependencies-dir flag is required')
-      }
+    const flagValue = (this.flags as {'dependencies-dir'?: string})['dependencies-dir']?.trim()
+    if (flagValue) return flagValue
 
-      dir = await input({message: 'Directory to read dependencies from'})
+    if (!process.stderr.isTTY) {
+      return this.error('The --dependencies-dir flag is required')
     }
 
-    return dir
+    const dir = await input({
+      message: 'Directory to read dependencies from',
+      validate: (value) => value.trim() !== '' || 'A dependencies directory is required',
+    })
+    return dir.trim()
   }
 
   protected async runImport<I, E extends {id: string}, C, U>(options: {
