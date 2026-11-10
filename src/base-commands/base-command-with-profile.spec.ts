@@ -59,22 +59,6 @@ class ConfirmCommand extends BaseCommandWithProfile<typeof ConfirmCommand> {
   }
 }
 
-// Options for the ResolveBooleanCommand's call to this.resolveFlagBoolean(), set per test.
-let booleanOptions: Parameters<BaseCommandWithProfile<typeof ResolveBooleanCommand>['resolveFlagBoolean']>[1]
-
-class ResolveBooleanCommand extends BaseCommandWithProfile<typeof ResolveBooleanCommand> {
-  static enableJsonFlag = true
-  static flags = {
-    force: Flags.boolean(),
-    value: Flags.boolean({allowNo: true}),
-  }
-
-  async run(): Promise<void> {
-    const result = await this.resolveFlagBoolean('value', booleanOptions)
-    this.log(`Result: ${result}`)
-  }
-}
-
 // Options for the ResolveValueCommand's call to this.resolveFlagValue(), set per test.
 let valueOptions: Parameters<BaseCommandWithProfile<typeof ResolveValueCommand>['resolveFlagValue']>[1]
 
@@ -114,7 +98,6 @@ describe('BaseCommandWithProfile', () => {
     readFileMock.mockReset()
     statMock.mockReset()
     confirmConfig = {}
-    booleanOptions = undefined
     valueOptions = undefined
     fileOptions = undefined
     errorToThrow = undefined
@@ -240,68 +223,6 @@ describe('BaseCommandWithProfile', () => {
       const {error} = await captureOutput(async () => ConfirmCommand.run(['--no-input']))
       expect(error?.message).toContain('re-run with --force')
       expect(confirmMock).not.toHaveBeenCalled()
-    })
-  })
-
-  describe('resolveFlagBoolean', () => {
-    it('returns the flag value when it is provided', async () => {
-      const {stdout} = await captureOutput(async () => ResolveBooleanCommand.run(['--value']))
-      expect(stdout).toEqual('Result: true\n')
-    })
-
-    it('returns a provided false flag value', async () => {
-      const {stdout} = await captureOutput(async () => ResolveBooleanCommand.run(['--no-value']))
-      expect(stdout).toEqual('Result: false\n')
-    })
-
-    it('returns the option default under --force when the flag is omitted', async () => {
-      booleanOptions = {default: false}
-
-      const {stdout} = await captureOutput(async () => ResolveBooleanCommand.run(['--force']))
-      expect(stdout).toEqual('Result: false\n')
-    })
-
-    it('defaults to true under --force when no option default is provided', async () => {
-      const {stdout} = await captureOutput(async () => ResolveBooleanCommand.run(['--force']))
-      expect(stdout).toEqual('Result: true\n')
-    })
-
-    it('errors when the flag is required and omitted', async () => {
-      booleanOptions = {required: true}
-
-      const {error} = await captureOutput(async () => ResolveBooleanCommand.run([]))
-      expect(error?.message).toContain('The --value flag is required')
-    })
-
-    it('runs the prompt when the flag is omitted', async () => {
-      const prompt = vi.fn().mockResolvedValue(true)
-      booleanOptions = {prompt}
-
-      const {stdout} = await captureOutput(async () => ResolveBooleanCommand.run([]))
-      expect(prompt).toHaveBeenCalledOnce()
-      expect(stdout).toEqual('Result: true\n')
-    })
-
-    it('returns the option default when the flag is omitted and no prompt is provided', async () => {
-      booleanOptions = {default: true}
-
-      const {stdout} = await captureOutput(async () => ResolveBooleanCommand.run([]))
-      expect(stdout).toEqual('Result: true\n')
-    })
-
-    it('returns false when the flag is omitted with no option default or prompt', async () => {
-      const {stdout} = await captureOutput(async () => ResolveBooleanCommand.run([]))
-      expect(stdout).toEqual('Result: false\n')
-    })
-
-    it('does not run the prompt when the terminal is not interactive', async () => {
-      setStderrTty(false)
-      const prompt = vi.fn().mockResolvedValue(true)
-      booleanOptions = {prompt}
-
-      const {stdout} = await captureOutput(async () => ResolveBooleanCommand.run([]))
-      expect(prompt).not.toHaveBeenCalled()
-      expect(stdout).toEqual('Result: false\n')
     })
   })
 

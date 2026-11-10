@@ -43,7 +43,7 @@ interface ResolveFlagOptions<
  *   report the issue.
  *
  * Also parses flags/args into `this.flags`/`this.args` and provides
- * `resolveFlagValue`/`resolveFlagFile`/`resolveFlagBoolean` helpers (including
+ * `resolveFlagValue`/`resolveFlagFile` helpers (including
  * stdin/file resolution) so commands that don't need the default profile can
  * still use them without extending `BaseCommandWithProfile`.
  *
@@ -200,35 +200,6 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
     }
 
     return dir
-  }
-
-  /**
-   * Resolves a boolean flag value, optionally prompting the user for a value if the flag is not provided.
-   */
-  protected async resolveFlagBoolean(
-    flagName: string,
-    options?: ResolveFlagOptions<boolean, boolean, boolean>,
-  ): Promise<boolean> {
-    const flagValue = this.flags[flagName] as boolean | undefined
-
-    if (flagValue !== undefined) {
-      return flagValue
-    }
-
-    if (this.flags.force) {
-      return options?.default ?? true
-    }
-
-    if (options?.required) {
-      this.error(`The --${flagName} flag is required`)
-    }
-
-    if (options?.prompt && this.isInteractive()) {
-      const promptValue = await options.prompt()
-      return promptValue ?? false
-    }
-
-    return options?.default ?? false
   }
 
   /**
