@@ -197,10 +197,6 @@ DESCRIPTION
   entities each flow depends on. See docs/paradigms/import-export.md for details.
 
 EXAMPLES
-  $ workforce flows export
-
-  $ workforce flows export --format json
-
   $ workforce flows export > export.jsonl
 
   $ workforce flows export --flow-id Q29udGVudEZsb3c6MzBjOTIxMGY= > export.jsonl
@@ -233,7 +229,7 @@ DESCRIPTION
   Get a content flow by id for the hub assigned to the default profile
 
 EXAMPLES
-  $ workforce flows get --id Q29udGVudEZsb3c6MzBjOTIxMGY=
+  $ workforce flows get --id Q29udGVudEZsb3c6MzBjOTIxMGY= --json > flow.json
 ```
 
 _See code: [src/commands/flows/get/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/get/index.ts)_
@@ -352,17 +348,13 @@ DESCRIPTION
   Export all content flow runs on the hub assigned to the default profile
 
 EXAMPLES
-  $ workforce flows runs export
-
-  $ workforce flows runs export --format json
-
   $ workforce flows runs export > export.jsonl
 
   $ workforce flows runs export --format json > export.json
 
-  $ workforce flows runs export --status FAILED,ABORTED
+  $ workforce flows runs export --status FAILED,ABORTED > failed-runs.jsonl
 
-  $ workforce flows runs export --flow-id Q29udGVudEZsb3c6YWJjMTIz --status FAILED
+  $ workforce flows runs export --flow-id Q29udGVudEZsb3c6YWJjMTIz --status FAILED > failed-runs.jsonl
 ```
 
 _See code: [src/commands/flows/runs/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/runs/export/index.ts)_
@@ -388,7 +380,7 @@ DESCRIPTION
   Get a content flow run by id for the hub assigned to the default profile
 
 EXAMPLES
-  $ workforce flows runs get --id Q29udGVudEZsb3dSdW46MzBjOTIxMGY=
+  $ workforce flows runs get --id Q29udGVudEZsb3dSdW46MzBjOTIxMGY= --json > run.json
 ```
 
 _See code: [src/commands/flows/runs/get/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/runs/get/index.ts)_

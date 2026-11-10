@@ -93,10 +93,6 @@ DESCRIPTION
   Export all tones of voice on the hub assigned to the default profile
 
 EXAMPLES
-  $ workforce tones export
-
-  $ workforce tones export --format json
-
   $ workforce tones export > export.jsonl
 
   $ workforce tones export --format json > export.json

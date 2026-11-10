@@ -11,8 +11,6 @@ export default class AIModelsExport extends BaseCommandWithProfile<typeof AIMode
   static description = 'Export all AI model configurations on the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
-    `<%= config.bin %> <%= command.id %>`,
-    `<%= config.bin %> <%= command.id %> --format json`,
     `<%= config.bin %> <%= command.id %> > models.jsonl`,
     `<%= config.bin %> <%= command.id %> --format json > models.json`,
   ]

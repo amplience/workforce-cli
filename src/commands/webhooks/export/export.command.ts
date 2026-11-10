@@ -11,8 +11,6 @@ export default class WebhooksExport extends BaseCommandWithProfile<typeof Webhoo
   static description = 'Export all webhooks on the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
-    `<%= config.bin %> <%= command.id %>`,
-    `<%= config.bin %> <%= command.id %> --format json`,
     `<%= config.bin %> <%= command.id %> > export.jsonl`,
     `<%= config.bin %> <%= command.id %> --format json > export.json`,
   ]

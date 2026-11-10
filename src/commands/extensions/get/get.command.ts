@@ -11,7 +11,6 @@ export default class ExtensionsGet extends BaseCommandWithProfile<typeof Extensi
   static description = 'Get an extension by id for the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
-    `<%= config.bin %> <%= command.id %> --id RXh0ZW5zaW9uOjMwYzkyMTBm`,
     `<%= config.bin %> <%= command.id %> --id RXh0ZW5zaW9uOjMwYzkyMTBm --json > extension.json`,
   ]
   static flags = {

@@ -100,10 +100,6 @@ DESCRIPTION
   voice each brand depends on. See docs/paradigms/import-export.md for details.
 
 EXAMPLES
-  $ workforce brands export
-
-  $ workforce brands export --format json
-
   $ workforce brands export > export.jsonl
 
   $ workforce brands export --with-dependencies --dependencies-outdir ./deps > export.jsonl

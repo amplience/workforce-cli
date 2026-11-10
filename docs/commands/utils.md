@@ -62,15 +62,13 @@ DESCRIPTION
   {"sku":"B-200","name":"Hat","price":15,"tags":["winter"],"inStock":false,"meta":{"channel":"web"}}
 
 EXAMPLES
-  $ workforce utils csv-to-json --csv products.csv --mapping mapping.json
-
   $ workforce utils csv-to-json --csv products.csv --mapping mapping.json > products.jsonl
 
   $ workforce utils csv-to-json --csv products.csv --mapping mapping.json --output products.jsonl
 
   $ workforce utils csv-to-json --csv products.csv --mapping mapping.json --format json --output ./out --filename-column SKU
 
-  cat products.csv | workforce utils csv-to-json --csv - --mapping mapping.json
+  cat products.csv | workforce utils csv-to-json --csv - --mapping mapping.json > products.jsonl
 ```
 
 _See code: [src/commands/utils/csv-to-json/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/utils/csv-to-json/index.ts)_
@@ -134,15 +132,15 @@ DESCRIPTION
   B-200,Hat,15,winter,,,false
 
 EXAMPLES
-  $ workforce utils json-to-csv --input results.jsonl --mapping mapping.json
+  $ workforce utils json-to-csv --input results.jsonl --mapping mapping.json > results.csv
 
   $ workforce utils json-to-csv --input results.jsonl --mapping mapping.json --file results.csv
 
   $ workforce utils json-to-csv --input ./out --mapping mapping.json --file results.csv
 
-  cat results.jsonl | workforce utils json-to-csv --input - --mapping mapping.json
+  cat results.jsonl | workforce utils json-to-csv --input - --mapping mapping.json > results.csv
 
-  cat mapping.json | workforce utils json-to-csv --input results.jsonl --mapping -
+  cat mapping.json | workforce utils json-to-csv --input results.jsonl --mapping - > results.csv
 ```
 
 _See code: [src/commands/utils/json-to-csv/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/utils/json-to-csv/index.ts)_

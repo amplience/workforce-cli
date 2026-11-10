@@ -96,10 +96,6 @@ DESCRIPTION
   Export all audiences on the hub assigned to the default profile
 
 EXAMPLES
-  $ workforce audiences export
-
-  $ workforce audiences export --format json
-
   $ workforce audiences export > export.jsonl
 
   $ workforce audiences export --format json > export.json

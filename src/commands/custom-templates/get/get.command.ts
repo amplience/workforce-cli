@@ -11,7 +11,6 @@ export default class CustomTemplatesGet extends BaseCommandWithProfile<typeof Cu
   static description = 'Get a custom template by id for the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
-    `<%= config.bin %> <%= command.id %> --id Q29udGVudEdlbmVyYXRpb25CcmllZlRlbXBsYXRlOjVhZTc4YjQ1`,
     `<%= config.bin %> <%= command.id %> --id Q29udGVudEdlbmVyYXRpb25CcmllZlRlbXBsYXRlOjVhZTc4YjQ1 --json > template.json`,
   ]
   static flags = {

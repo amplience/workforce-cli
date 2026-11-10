@@ -105,10 +105,6 @@ DESCRIPTION
   Export all webhooks on the hub assigned to the default profile
 
 EXAMPLES
-  $ workforce webhooks export
-
-  $ workforce webhooks export --format json
-
   $ workforce webhooks export > export.jsonl
 
   $ workforce webhooks export --format json > export.json
@@ -137,8 +133,6 @@ DESCRIPTION
   Get a webhook by id for the hub assigned to the default profile
 
 EXAMPLES
-  $ workforce webhooks get --id V2ViaG9va0xpc3RlbmVyOjMwZmI=
-
   $ workforce webhooks get --id V2ViaG9va0xpc3RlbmVyOjMwZmI= --json > webhook.json
 ```
 
