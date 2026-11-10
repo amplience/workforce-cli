@@ -4,7 +4,7 @@ import {BaseCommand} from '../../../base-commands/base-command.js'
 import {listProfiles, profileExists, removeProfile} from '../../../lib/credentials.js'
 import {select} from '../../../lib/prompts.js'
 
-export default class ProfilesRemove extends BaseCommand {
+export default class ProfilesRemove extends BaseCommand<typeof ProfilesRemove> {
   static args = {}
   static description = 'Remove a profile'
   static examples = [
@@ -18,23 +18,10 @@ export default class ProfilesRemove extends BaseCommand {
   }
 
   async run(): Promise<void> {
-    const {flags} = await this.parse(ProfilesRemove)
-
-    let {name} = flags
-
-    if (name === undefined) {
-      this.requireInteractive('The --name flag is required')
-      const profiles = await listProfiles()
-
-      if (profiles.length === 0) {
-        this.error('No profiles found. Add one with "workforce profiles add".')
-      }
-
-      name = await select({
-        choices: profiles.map((profile) => ({value: profile})),
-        message: 'Select a profile to remove',
-      })
-    }
+    const {value: name} = await this.resolveFlagValue('name', {
+      prompt: () => this.promptForProfile(),
+      required: true,
+    })
 
     if (!(await profileExists(name))) {
       this.error(`Profile "${name}" does not exist`)
@@ -49,5 +36,18 @@ export default class ProfilesRemove extends BaseCommand {
     await removeProfile(name)
 
     this.log(`Profile "${name}" removed`)
+  }
+
+  private async promptForProfile(): Promise<string> {
+    const profiles = await listProfiles()
+
+    if (profiles.length === 0) {
+      return this.error('No profiles found. Add one with "workforce profiles add".')
+    }
+
+    return select({
+      choices: profiles.map((profile) => ({value: profile})),
+      message: 'Select a profile to remove',
+    })
   }
 }

@@ -30,21 +30,18 @@ export default class ProfilesAdd extends BaseCommand<typeof ProfilesAdd> {
   }
 
   async run(): Promise<void> {
-    const {flags} = this
+    const {value: rawName} = await this.resolveFlagValue('name', {
+      prompt: () =>
+        input({
+          message: 'Profile name',
+          validate: (value) =>
+            isValidProfileName(value.trim()) ||
+            'Use lowercase letters, numbers, and hyphens (e.g. "dev" or "staging-eu").',
+        }),
+      required: true,
+    })
 
-    if (flags.name === undefined) {
-      this.requireInteractive('The --name flag is required')
-    }
-
-    const name = (
-      flags.name ??
-      (await input({
-        message: 'Profile name',
-        validate: (value) =>
-          isValidProfileName(value.trim()) ||
-          'Use lowercase letters, numbers, and hyphens (e.g. "dev" or "staging-eu").',
-      }))
-    ).trim()
+    const name = rawName.trim()
     if (!name) {
       this.error('A profile name is required')
     }
@@ -64,52 +61,59 @@ export default class ProfilesAdd extends BaseCommand<typeof ProfilesAdd> {
       this.error('A personal access token is required')
     }
 
-    let hubId = flags.hub
-
     // When the token was entered interactively, offer the available hubs so the
     // user can assign one as part of creating the profile.
-    if (hubId === undefined && flags.token === undefined && flags['token-file'] === undefined) {
-      let hubs
-      try {
-        hubs = await fetchHubs(token)
-      } catch (error) {
-        this.error(
-          error instanceof ApiError && (error.statusCode === 401 || error.statusCode === 403)
-            ? 'Could not authenticate with the provided token. Check your personal access token and try again.'
-            : (getApiErrorMessage(error) ?? (error instanceof Error ? error.message : String(error))),
-        )
-      }
-
-      if (hubs.length > 0) {
-        hubId = await select({
-          choices: hubs.map((hub) => ({name: hub.name, value: hub.id})),
-          message: 'Select a hub',
-        })
-      }
-    }
+    const tokenEntered = this.flags.token === undefined && this.flags['token-file'] === undefined
+    const {value: hubId} = await this.resolveFlagValue('hub', {
+      prompt: tokenEntered ? () => this.promptForHub(token) : undefined,
+    })
 
     await addProfile(name, hubId === undefined ? {token} : {hubId, token})
 
     this.log(`Profile "${name}" added`)
   }
 
-  private async resolveToken(): Promise<string> {
-    const {flags} = this
+  private async promptForHub(token: string): Promise<string | undefined> {
+    let hubs
+    try {
+      hubs = await fetchHubs(token)
+    } catch (error) {
+      return this.error(
+        error instanceof ApiError && (error.statusCode === 401 || error.statusCode === 403)
+          ? 'Could not authenticate with the provided token. Check your personal access token and try again.'
+          : (getApiErrorMessage(error) ?? (error instanceof Error ? error.message : String(error))),
+      )
+    }
 
+    if (hubs.length === 0) {
+      return undefined
+    }
+
+    return select({
+      choices: hubs.map((hub) => ({name: hub.name, value: hub.id})),
+      message: 'Select a hub',
+    })
+  }
+
+  private async resolveToken(): Promise<string> {
     const {value: tokenFromFile} = await this.resolveFlagFile('token-file')
 
     if (tokenFromFile !== undefined) {
       return tokenFromFile
     }
 
-    if (flags.token !== undefined) {
+    if (this.flags.token !== undefined) {
       this.error(
         'Passing --token directly exposes it in shell history and process listings. Use --token-file instead (accepts a file path or "-" for stdin).',
       )
     }
 
-    this.requireInteractive('The --token-file flag is required (use "-" to read the token from stdin)')
+    // Resolved as a plain value rather than a file: a typed token must never be read as a file path.
+    const {value} = await this.resolveFlagValue('token-file', {
+      prompt: () => password({mask: true, message: 'Personal access token'}),
+      required: true,
+    })
 
-    return password({mask: true, message: 'Personal access token'})
+    return value
   }
 }
