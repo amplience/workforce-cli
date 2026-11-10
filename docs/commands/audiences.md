@@ -1,14 +1,13 @@
-`workforce audiences`
-=====================
+# `workforce audiences`
 
 Manage content generation audiences
 
-* [`workforce audiences create`](#workforce-audiences-create)
-* [`workforce audiences delete`](#workforce-audiences-delete)
-* [`workforce audiences export`](#workforce-audiences-export)
-* [`workforce audiences import`](#workforce-audiences-import)
-* [`workforce audiences list`](#workforce-audiences-list)
-* [`workforce audiences update`](#workforce-audiences-update)
+- [`workforce audiences create`](#workforce-audiences-create)
+- [`workforce audiences delete`](#workforce-audiences-delete)
+- [`workforce audiences export`](#workforce-audiences-export)
+- [`workforce audiences import`](#workforce-audiences-import)
+- [`workforce audiences list`](#workforce-audiences-list)
+- [`workforce audiences update`](#workforce-audiences-update)
 
 ## `workforce audiences create`
 
@@ -16,8 +15,8 @@ Create an audience for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce audiences create [--json] [--verbose] [-p <value>] [--age-range-max <value> | --file <value>]
-    [--age-range-min <value> | ] [--description <value> | ] [-f] [--gender <value> | ] [--label <value> | ]
+  $ workforce audiences create [--json] [--no-input] [--verbose] [-p <value>] [--age-range-max <value> | --file
+    <value>] [--age-range-min <value> | ] [--description <value> | ] [-f] [--gender <value> | ] [--label <value> | ]
 
 FLAGS
   -f, --force                  Skip the confirmation prompt
@@ -29,6 +28,7 @@ FLAGS
                                export"), or the raw contents
       --gender=<value>         The gender of the audience
       --label=<value>          The label of the audience
+      --no-input               Never prompt for input; fail if required input is missing
       --verbose                Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -51,12 +51,13 @@ Delete an audience for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce audiences delete [--json] [--verbose] [-p <value>] [-f] [--id <value>]
+  $ workforce audiences delete [--json] [--no-input] [--verbose] [-p <value>] [-f] [--id <value>]
 
 FLAGS
   -f, --force            Skip the confirmation prompt
   -p, --profile=<value>  Profile to use instead of the default profile
       --id=<value>       The id of the audience to delete
+      --no-input         Never prompt for input; fail if required input is missing
       --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -79,12 +80,13 @@ Export all audiences on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce audiences export [--verbose] [-p <value>] [--format ndjson|json | --json]
+  $ workforce audiences export [--no-input] [--verbose] [-p <value>] [--format ndjson|json | --json]
 
 FLAGS
   -p, --profile=<value>  Profile to use instead of the default profile
       --format=<option>  [default: ndjson] Output format
                          <options: ndjson|json>
+      --no-input         Never prompt for input; fail if required input is missing
       --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -111,9 +113,9 @@ Import audiences from a .json or .jsonl file into the hub assigned to the defaul
 
 ```
 USAGE
-  $ workforce audiences import [--json] [--verbose] [-p <value>] [--backup] [--backup-dir <value>] [--dry-run] [--file
-    <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>] [--substitutions-output
-    <value>]
+  $ workforce audiences import [--json] [--no-input] [--verbose] [-p <value>] [--backup] [--backup-dir <value>]
+    [--dry-run] [--file <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>]
+    [--substitutions-output <value>]
 
 FLAGS
   -f, --force                         Skip the confirmation prompt
@@ -126,6 +128,7 @@ FLAGS
       --file=<value>                  Path to a .json or .jsonl file, or the raw file contents, to import
       --log-file=<value>              Append the action log to this file, in addition to writing it to stderr (defaults
                                       to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)
+      --no-input                      Never prompt for input; fail if required input is missing
       --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values
       --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to their replacement values
       --substitutions-output=<value>  Write the substituted (but not secret-replaced) import contents to this directory,
@@ -158,8 +161,8 @@ List audiences on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce audiences list [--json] [--verbose] [-p <value>] [--after <value>] [--before <value>] [--first
-    <value>] [--last <value>]
+  $ workforce audiences list [--json] [--no-input] [--verbose] [-p <value>] [--after <value>] [--before <value>]
+    [--first <value>] [--last <value>]
 
 FLAGS
   -p, --profile=<value>  Profile to use instead of the default profile
@@ -167,6 +170,7 @@ FLAGS
       --before=<value>   Fetch audiences before this cursor
       --first=<value>    Number of audiences to fetch from the start
       --last=<value>     Number of audiences to fetch from the end
+      --no-input         Never prompt for input; fail if required input is missing
       --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -193,8 +197,8 @@ Update an audience for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce audiences update [--json] [--verbose] [-p <value>] [--file <value> | --age-range-max <value> |
-    --age-range-min <value> | --description <value> | --gender <value> | --id <value> | --label <value>] [-f]
+  $ workforce audiences update [--json] [--no-input] [--verbose] [-p <value>] [--file <value> | --age-range-max
+    <value> | --age-range-min <value> | --description <value> | --gender <value> | --id <value> | --label <value>] [-f]
 
 FLAGS
   -f, --force                  Skip the confirmation prompt
@@ -207,6 +211,7 @@ FLAGS
       --gender=<value>         The new gender of the audience
       --id=<value>             The id of the audience to update
       --label=<value>          The new label of the audience
+      --no-input               Never prompt for input; fail if required input is missing
       --verbose                Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS

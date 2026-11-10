@@ -12,11 +12,12 @@ Generate a stub secrets file, ready to populate, for every placeholder in a dire
 
 ```
 USAGE
-  $ workforce exports secrets generate --dir <value> [--verbose]
+  $ workforce exports secrets generate --dir <value> [--no-input] [--verbose]
 
 FLAGS
   --dir=<value>  (required) Path to a directory of export files (.json/.jsonl, searched recursively) to scan for secret
                  placeholders
+  --no-input     Never prompt for input; fail if required input is missing
   --verbose      Print the full stack trace when an unexpected error occurs
 
 DESCRIPTION
@@ -34,11 +35,12 @@ List secret placeholders left in a directory of export files
 
 ```
 USAGE
-  $ workforce exports secrets list --dir <value> [--json] [--verbose]
+  $ workforce exports secrets list --dir <value> [--json] [--no-input] [--verbose]
 
 FLAGS
   --dir=<value>  (required) Path to a directory of export files (.json/.jsonl, searched recursively) to scan for secret
                  placeholders
+  --no-input     Never prompt for input; fail if required input is missing
   --verbose      Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS

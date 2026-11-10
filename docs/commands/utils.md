@@ -1,10 +1,9 @@
-`workforce utils`
-=================
+# `workforce utils`
 
 Utilities to support core commands
 
-* [`workforce utils csv-to-json`](#workforce-utils-csv-to-json)
-* [`workforce utils json-to-csv`](#workforce-utils-json-to-csv)
+- [`workforce utils csv-to-json`](#workforce-utils-csv-to-json)
+- [`workforce utils json-to-csv`](#workforce-utils-json-to-csv)
 
 ## `workforce utils csv-to-json`
 
@@ -12,8 +11,8 @@ Convert a CSV file into JSON files or a JSON Lines file using a mapping file.
 
 ```
 USAGE
-  $ workforce utils csv-to-json --csv <value> --mapping <value> [--verbose] [--filename-column <value>] [--format
-    ndjson|json] [--output <value>]
+  $ workforce utils csv-to-json --csv <value> --mapping <value> [--no-input] [--verbose] [--filename-column <value>]
+    [--format ndjson|json] [--output <value>]
 
 FLAGS
   --csv=<value>              (required) Path to the CSV file, or "-" to read it from stdin
@@ -21,6 +20,7 @@ FLAGS
   --format=<option>          [default: ndjson] Output format: JSON Lines, or one JSON file per row
                              <options: ndjson|json>
   --mapping=<value>          (required) Path to the mapping file, or "-" to read it from stdin
+  --no-input                 Never prompt for input; fail if required input is missing
   --output=<value>           File to write JSON Lines to instead of stdout (--format ndjson), or directory to write one
                              JSON file per row to (--format json)
   --verbose                  Print the full stack trace when an unexpected error occurs
@@ -81,12 +81,13 @@ Convert a JSON Lines file or a folder of JSON files into a CSV file using a mapp
 
 ```
 USAGE
-  $ workforce utils json-to-csv --input <value> --mapping <value> [--verbose] [--file <value>]
+  $ workforce utils json-to-csv --input <value> --mapping <value> [--no-input] [--verbose] [--file <value>]
 
 FLAGS
   --file=<value>     File to write the CSV to instead of stdout
   --input=<value>    (required) Path to a .jsonl file or a folder of .json files, or "-" to read JSON Lines from stdin
   --mapping=<value>  (required) Path to the mapping file, or "-" to read it from stdin
+  --no-input         Never prompt for input; fail if required input is missing
   --verbose          Print the full stack trace when an unexpected error occurs
 
 DESCRIPTION
