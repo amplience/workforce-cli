@@ -27,10 +27,24 @@ export type UnresolvedScan = Map<unknown, UnresolvedReference[]>
 export const NOT_IN_DEPENDENCY_FILES = 'not found in the dependency files'
 export const BLOCKED_DEPENDENCY = 'it has unresolved dependencies'
 
-const SKIP_REASONS: Record<string, ((item: unknown) => string | undefined) | undefined> = {
-  'ai-model': (item) => (isDeprecatedAiModel(item as AiModelImportItem) ? DEPRECATED_MODEL_REASON : undefined),
-  flow: (item) => (isInvalidFlowJson(item as FlowImportItem) ? INVALID_FLOW_JSON_REASON : undefined),
-  webhook: (item) => (isMissingWebhookSecret(item as WebhookImportItem) ? MISSING_SECRET_REASON : undefined),
+function skipReason(kind: string, item: unknown): string | undefined {
+  switch (kind) {
+    case 'ai-model': {
+      return isDeprecatedAiModel(item as AiModelImportItem) ? DEPRECATED_MODEL_REASON : undefined
+    }
+
+    case 'flow': {
+      return isInvalidFlowJson(item as FlowImportItem) ? INVALID_FLOW_JSON_REASON : undefined
+    }
+
+    case 'webhook': {
+      return isMissingWebhookSecret(item as WebhookImportItem) ? MISSING_SECRET_REASON : undefined
+    }
+
+    default: {
+      return undefined
+    }
+  }
 }
 
 /**
@@ -48,7 +62,7 @@ export function scanUnresolvedReferences(stages: Stage[], mainEntities: ScanEnti
 
   const blockedIds = new Map<string, string>()
   for (const {id, item, kind} of stageEntities) {
-    const reason = SKIP_REASONS[kind]?.(item)
+    const reason = skipReason(kind, item)
     if (id !== undefined && reason !== undefined) {
       blockedIds.set(id, reason)
     }
@@ -91,7 +105,7 @@ export function scanUnresolvedReferences(stages: Stage[], mainEntities: ScanEnti
 export function plannedSkips(stages: Stage[], mainEntities: ScanEntity[], scan: UnresolvedScan): SkippedEntity[] {
   return [...stages.flatMap((stage) => stageScanEntities(stage)), ...mainEntities].flatMap(({item, kind, label}) => {
     const unresolved = scan.get(item)
-    const reason = unresolved === undefined ? SKIP_REASONS[kind]?.(item) : describeUnresolved(unresolved)
+    const reason = unresolved === undefined ? skipReason(kind, item) : describeUnresolved(unresolved)
     return reason === undefined ? [] : [{kind, label, reason}]
   })
 }
