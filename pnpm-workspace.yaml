@@ -1,3 +1,6 @@
+minimumReleaseAgeExclude:
+  - '@oclif/core@5.1.12'
+
 allowBuilds:
   esbuild: true
   unrs-resolver: true
