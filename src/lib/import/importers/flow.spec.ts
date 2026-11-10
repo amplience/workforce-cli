@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest'
 
 import type {Flow} from '../../../types/flows.js'
 
-import {createFlowImporter, toFlow} from './flow.js'
+import {createFlowImporter, INVALID_FLOW_JSON_REASON, toFlow} from './flow.js'
 import {noopTransport} from './importer-test-utils.js'
 
 describe('flow importer', () => {
@@ -35,6 +35,34 @@ describe('flow importer', () => {
     const refs = def.dependencyReferences?.({description: 'desc', flow: JSON.stringify({toneId}), label: 'F'})
 
     expect(refs).toEqual([{id: toneId, kind: 'tone'}])
+  })
+
+  describe('decide', () => {
+    const def = createFlowImporter(noopTransport(), 'hub-1', () => [])
+    const index = {get() {}, isAmbiguous: () => false}
+    const existing = {id: 'flow-target', label: 'F'} as Flow
+    const invalid = {description: 'desc', flow: '{not json', label: 'F'}
+    const valid = {description: 'desc', flow: '{}', label: 'F'}
+
+    it('skips a flow whose definition is not valid JSON', () => {
+      expect(def.decide?.(invalid, existing, index, false)).toEqual({kind: 'skip', reason: INVALID_FLOW_JSON_REASON})
+      expect(def.decide?.(invalid, undefined, index, false)).toEqual({kind: 'skip', reason: INVALID_FLOW_JSON_REASON})
+    })
+
+    it('creates or updates a flow whose definition is valid JSON', () => {
+      expect(def.decide?.(valid, undefined, index, false)).toEqual({kind: 'create'})
+      expect(def.decide?.(valid, existing, index, false)).toEqual({existing, kind: 'update'})
+    })
+
+    it('still matches an invalid flow when only resolving ids', () => {
+      expect(def.decide?.(invalid, existing, index, true)).toEqual({existing, kind: 'update'})
+    })
+  })
+
+  it('reports no dependency references for a flow whose definition is not valid JSON', () => {
+    const def = createFlowImporter(noopTransport(), 'hub-1', () => [])
+
+    expect(def.dependencyReferences?.({description: 'desc', flow: '{not json', label: 'F'})).toEqual([])
   })
 
   it('parses a valid flow, including a source id and status', () => {

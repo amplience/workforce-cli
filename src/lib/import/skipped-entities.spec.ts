@@ -6,6 +6,8 @@ import type {StageResult} from './orchestrate.js'
 import {
   recordScannedItem,
   recordSkipped,
+  recordSkippedOutcomes,
+  reportSkippedOutcomes,
   reportStageResults,
   type SkippedEntities,
   skippedEntityRows,
@@ -25,7 +27,33 @@ describe('skipped-entities', () => {
       recordSkipped(skipped, {kind: 'flow', label: 'B'}, {dependency, reason: 'one'})
 
       expect(skipped.size).toBe(2)
-      expect(skipped.get('flow\0A')?.unresolved).toHaveLength(2)
+      expect(skipped.get('flow\0A')?.reasons).toHaveLength(2)
+    })
+  })
+
+  describe('recordSkippedOutcomes', () => {
+    it('records skipped outcomes without a dependency, ignoring entities already recorded and other actions', () => {
+      const skipped: SkippedEntities = new Map()
+      recordSkipped(skipped, {kind: 'flow', label: 'Blocked'}, {dependency, reason: 'missing'})
+
+      recordSkippedOutcomes(skipped, 'flow', [
+        {action: 'skipped', label: 'Blocked', reason: 'has unresolved dependencies - extension "dep-1"'},
+        {action: 'skipped', label: 'Broken', reason: 'The flow definition is not valid JSON'},
+        {action: 'created', label: 'Fine'},
+        {action: 'skipped', label: 'No reason'},
+      ])
+
+      expect([...skipped.keys()]).toEqual(['flow\0Blocked', 'flow\0Broken'])
+      expect(skipped.get('flow\0Broken')?.reasons).toEqual([{reason: 'The flow definition is not valid JSON'}])
+      expect(skipped.get('flow\0Blocked')?.reasons).toHaveLength(1)
+    })
+
+    it('is left out of the unresolved dependency summary and shown with a blank dependency in the table', () => {
+      const skipped: SkippedEntities = new Map()
+      recordSkippedOutcomes(skipped, 'flow', [{action: 'skipped', label: 'Broken', reason: 'bad json'}])
+
+      expect(summariseSkipped(skipped)).toEqual({dependencyCount: 0, lines: []})
+      expect(skippedEntityRows(skipped)).toEqual([['flow\nBroken', '', 'bad json']])
     })
   })
 
@@ -35,7 +63,7 @@ describe('skipped-entities', () => {
 
       recordScannedItem(skipped, 'flow', [{...dependency, from: 'A'}])
 
-      expect(skipped.get('flow\0A')?.unresolved).toEqual([{dependency: {...dependency, from: 'A'}, reason: ''}])
+      expect(skipped.get('flow\0A')?.reasons).toEqual([{dependency: {...dependency, from: 'A'}, reason: ''}])
     })
   })
 
@@ -75,6 +103,23 @@ describe('skipped-entities', () => {
     })
   })
 
+  describe('reportSkippedOutcomes', () => {
+    it('lists only skipped outcomes that have a reason on the terminal', () => {
+      const terminal: string[] = []
+      const reporter = {toTerminal: (message: string) => terminal.push(message)}
+      const outcomes = [
+        {action: 'skipped', label: 'A', reason: 'nope'},
+        {action: 'skipped', reason: 'no label', sourceId: 'src-2'},
+        {action: 'skipped', label: 'C'},
+        {action: 'created', label: 'D'},
+      ] as ImportOutcome[]
+
+      reportSkippedOutcomes(reporter as never, 'webhook', outcomes)
+
+      expect(terminal).toEqual(['Skipped webhook "A" - nope', 'Skipped webhook "src-2" - no label'])
+    })
+  })
+
   describe('reportStageResults', () => {
     it('reports skipped/failed items and records unresolved references discovered while running', () => {
       const terminal: string[] = []
@@ -102,7 +147,7 @@ describe('skipped-entities', () => {
       expect(both).toEqual([
         'Unresolved extension dependency "dep-1" in flow "A" - not found in the dependency files',
       ])
-      expect(skipped.get('flow\0A')?.unresolved[0].reason).toBe('not found in the dependency files')
+      expect(skipped.get('flow\0A')?.reasons[0].reason).toBe('not found in the dependency files')
     })
   })
 })

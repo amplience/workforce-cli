@@ -439,7 +439,7 @@ describe('extensions instances import', () => {
     expect(error).to.equal(undefined)
     expect(result?.counts.skipped).to.equal(1)
     expect(result?.counts.created).to.equal(0)
-    expect(stdout).to.contain('Entities skipped due to unresolved dependencies:')
+    expect(stdout).to.contain('Entities skipped:')
     expect(stdout).to.match(/│ extension instance\s+│ extension\s+│[^\n]*\n\s*│ New Instance\s+│ [^\n]+│/)
   })
 })

@@ -98,7 +98,7 @@ entity holding it to be skipped (and listed after the summary) - see
 [docs/paradigms/import-export.md](../paradigms/import-export.md#unresolved-reference-reporting).
 Unresolved references are gathered before any stage runs: `scanUnresolvedReferences()`
 (`src/lib/import/scan-unresolved.ts`) collects every id present in the stages, flags any reference outside that set
-(and any reference to an already-flagged item, transitively; an item its importer will skip counts as flagged from the start (a deprecated AI model, or a webhook with a missing or placeholder HMAC secret), since it never gets a target id; without `--with-dependencies` this is instead discovered when the model stage resolves, like any other unmapped reference), and `ImportBaseCommand.confirmUnresolvedDependencies()`
+(and any reference to an already-flagged item, transitively; an item its importer will skip counts as flagged from the start (a deprecated AI model, a webhook with a missing or placeholder HMAC secret, or a flow whose `flow` property is not valid JSON), since it never gets a target id; without `--with-dependencies` this is instead discovered when the model stage resolves, like any other unmapped reference), and `ImportBaseCommand.confirmUnresolvedDependencies()`
 tells the user how many entities will be skipped and offers to display them, continue with the resolved entities only, or cancel (no prompt or pre-import table under `--dry-run`/`--force`). The result
 is passed to `orchestrate()` as `knownUnresolved`. `orchestrate()` gates each (non-`resolveOnly`) stage before applying
 it, still checking the live id-map for anything only a running import can reveal (those are returned in
