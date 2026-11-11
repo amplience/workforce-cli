@@ -19,7 +19,6 @@ vi.mock('../../releases/get/get.service.js', async (importOriginal) => ({
   fetchExtensionRelease: vi.fn(async (_token: string, id: string) => ({extension: {id: 'ext-1'}, id})),
 }))
 
-
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
   return {
@@ -301,7 +300,6 @@ describe('extensions instances create', () => {
     )
 
     it('errors without creating when the extension does not exist', async () => {
-      // eslint-disable-next-line unicorn/no-useless-undefined
       vi.mocked(fetchExtension).mockResolvedValueOnce(undefined)
       const fetchMock = vi.fn()
       vi.stubGlobal('fetch', fetchMock)
