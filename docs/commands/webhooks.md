@@ -1,4 +1,5 @@
-# `workforce webhooks`
+`workforce webhooks`
+====================
 
 Manage webhooks that notify external systems of hub events
 
@@ -18,14 +19,13 @@ Create a webhook on the hub assigned to the default profile
 USAGE
   $ workforce webhooks create [--json] [--no-input] [--verbose] [-p <value>] [--file <value> | --label <value> |
     --schema <value> | --security-type hmac|none | --hmac-header <value> | --hmac-algorithm SHA1|SHA256|SHA512 |
-    --hmac-encoding BASE64|HEX] [-f]
+    --hmac-encoding BASE64|HEX | --secret <value> | --secret-file <value>] [-f]
 
 FLAGS
   -f, --force                    Skip the confirmation prompt
   -p, --profile=<value>          Profile to use instead of the default profile
-      --file=<value>             Path to a JSON file (or the raw contents) containing label, schema and security,
-                                 instead of passing the other flags. The webhook secret must still be provided
-                                 interactively unless included directly in the file
+      --file=<value>             Path to a JSON file (or the raw contents) containing label, schema and security
+                                 (including the secret), instead of passing the other flags
       --hmac-algorithm=<option>  The HMAC algorithm used to sign the webhook payload
                                  <options: SHA1|SHA256|SHA512>
       --hmac-encoding=<option>   The encoding of the HMAC digest
@@ -34,6 +34,8 @@ FLAGS
       --label=<value>            The label of the webhook
       --no-input                 Never prompt for input; fail if required input is missing
       --schema=<value>           Path to a JSON file (or the raw JSON) containing the webhook payload schema
+      --secret=<value>           Webhook signing secret but cannot be provided directly; use --secret-file instead
+      --secret-file=<value>      Path to a file containing the webhook signing secret, or "-" to read it from stdin
       --security-type=<option>   The type of security for the webhook
                                  <options: hmac|none>
       --verbose                  Print the full stack trace when an unexpected error occurs
@@ -49,7 +51,7 @@ EXAMPLES
 
   $ workforce webhooks create --label "Order created" --schema ./schema.json --security-type none
 
-  $ workforce webhooks create --label "Order created" --schema ./schema.json --security-type hmac --hmac-header X-Amplience-Signature --hmac-algorithm SHA256 --hmac-encoding HEX
+  $ workforce webhooks create --label "Order created" --schema ./schema.json --security-type hmac --hmac-header X-Amplience-Signature --hmac-algorithm SHA256 --hmac-encoding HEX --secret-file ./secret.txt
 ```
 
 _See code: [src/commands/webhooks/create/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/webhooks/create/index.ts)_
@@ -230,7 +232,7 @@ Update a webhook on the hub assigned to the default profile
 USAGE
   $ workforce webhooks update [--json] [--no-input] [--verbose] [-p <value>] [--file <value> | --id <value> | --label
     <value> | --schema <value> | --security-type hmac|none | --hmac-header <value> | --hmac-algorithm SHA1|SHA256|SHA512
-    | --hmac-encoding BASE64|HEX] [-f]
+    | --hmac-encoding BASE64|HEX | --secret <value> | --secret-file <value>] [-f]
 
 FLAGS
   -f, --force                    Skip the confirmation prompt
@@ -246,6 +248,8 @@ FLAGS
       --label=<value>            The new label of the webhook
       --no-input                 Never prompt for input; fail if required input is missing
       --schema=<value>           Path to a JSON file (or the raw JSON) containing the new webhook payload schema
+      --secret=<value>           Webhook signing secret but cannot be provided directly; use --secret-file instead
+      --secret-file=<value>      Path to a file containing the webhook signing secret, or "-" to read it from stdin
       --security-type=<option>   The new type of security for the webhook. For "hmac", only the fields provided via
                                  --hmac-* are changed; the rest are left as-is
                                  <options: hmac|none>
@@ -263,6 +267,8 @@ EXAMPLES
   $ workforce webhooks update --id V2ViaG9va0xpc3RlbmVyOjMwZmI= --schema ./schema.json
 
   $ workforce webhooks update --id V2ViaG9va0xpc3RlbmVyOjMwZmI= --security-type hmac --hmac-header X-New-Header
+
+  $ workforce webhooks update --id V2ViaG9va0xpc3RlbmVyOjMwZmI= --security-type hmac --secret-file ./secret.txt
 
   $ workforce webhooks update --file ./webhook.json
 ```

@@ -7,7 +7,7 @@ import {getApiErrorMessage} from '../lib/api-error.js'
 import {prepareOutputDir} from '../lib/dependencies/dependency-writer.js'
 import {writeErrorReport} from '../lib/error-report.js'
 import {Spinner} from '../lib/progress.js'
-import {confirm, input} from '../lib/prompts.js'
+import {confirm, input, password} from '../lib/prompts.js'
 import {describeRateLimitWait, setRateLimitListener} from '../lib/rate-limiter.js'
 
 const ISSUES_URL = 'https://github.com/amplience/workforce-cli/issues'
@@ -291,6 +291,58 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
     }
 
     return {source: 'the provided contents', value}
+  }
+
+  protected async resolveSecret(options: {prompt: string; required: true}): Promise<string>
+  protected async resolveSecret(options?: {prompt?: string; required?: boolean}): Promise<string | undefined>
+  /**
+   * Resolves a secret supplied via `--secret-file` (a path, or "-" for stdin), rejecting an inline `--secret`
+   * so it never reaches shell history. With `prompt`, falls back to a masked prompt when interactive; a blank
+   * answer yields `undefined` unless `required`. Needs the flags from `secretFlags()`.
+   */
+  protected async resolveSecret(options: {prompt?: string; required?: boolean} = {}): Promise<string | undefined> {
+    const {value: secretFromFile} = await this.resolveFlagFile('secret-file')
+
+    if (secretFromFile !== undefined) {
+      // A file normally ends with a newline that isn't part of the secret and would break signature verification.
+      // Deliberately not `.trim()`: a signing secret is arbitrary text, so leading or trailing spaces may be part
+      // of it and trimming them would silently break signature verification.
+      const secret = secretFromFile.replace(/\r?\n$/, '')
+
+      if (secret === '') {
+        this.error('The webhook secret must not be empty')
+      }
+
+      return secret
+    }
+
+    if (this.flags.secret !== undefined) {
+      this.error(
+        'Passing --secret directly exposes it in shell history and process listings. Use --secret-file instead (accepts a file path or "-" for stdin).',
+      )
+    }
+
+    const {prompt, required} = options
+
+    if (prompt === undefined) {
+      return undefined
+    }
+
+    // Resolved as a plain value rather than a file: a typed secret must never be read as a file path.
+    const {value} = await this.resolveFlagValue('secret-file', {
+      prompt: () => password({mask: true, message: prompt}),
+      required,
+    })
+
+    if (!value) {
+      if (required) {
+        this.error('The webhook secret must not be empty')
+      }
+
+      return undefined
+    }
+
+    return value
   }
 
   /**
