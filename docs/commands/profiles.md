@@ -16,14 +16,12 @@ Add a profile to store credentials for later CLI use
 
 ```
 USAGE
-  $ workforce profiles add [--no-input] [--verbose] [--hub <value>] [--name <value>] [--token <value> |
-    --token-file <value>]
+  $ workforce profiles add [--no-input] [--verbose] [--hub <value>] [--name <value>] [--token-file <value>]
 
 FLAGS
   --hub=<value>         ID of the hub to assign to the profile
   --name=<value>        Name of the profile
   --no-input            Never prompt for input; fail if required input is missing
-  --token=<value>       Personal access token but cannot be provided directly; use --token-file instead
   --token-file=<value>  Path to a file containing the personal access token, or "-" to read it from stdin
   --verbose             Print the full stack trace when an unexpected error occurs
 
@@ -149,7 +147,7 @@ Add a webhook configuration to the default profile
 ```
 USAGE
   $ workforce profiles webhooks add [--no-input] [--verbose] [-p <value>] [--id <value>] [--limit-per-hour <value>] [--name
-    <value>] [--secret <value> | --secret-file <value>]
+    <value>] [--secret-file <value>]
 
 FLAGS
   -p, --profile=<value>         Profile to use instead of the default profile
@@ -157,7 +155,6 @@ FLAGS
       --limit-per-hour=<value>  [default: 100] Maximum webhook requests per hour
       --name=<value>            Name for the webhook configuration
       --no-input                Never prompt for input; fail if required input is missing
-      --secret=<value>          Webhook signing secret but cannot be provided directly; use --secret-file instead
       --secret-file=<value>     Path to a file containing the webhook signing secret, or "-" to read it from stdin
       --verbose                 Print the full stack trace when an unexpected error occurs
 

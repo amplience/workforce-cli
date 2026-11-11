@@ -388,6 +388,59 @@ describe('BaseCommandWithProfile', () => {
       expect(error?.message).toContain('File not found: "not-found.json"')
     })
 
+    describe('strict', () => {
+      it('reads a file path given as the flag value', async () => {
+        statMock.mockResolvedValue({isFile: () => true} as Awaited<ReturnType<typeof stat>>)
+        readFileMock.mockResolvedValue('file contents')
+        fileOptions = {strict: 'flag'}
+
+        const {stdout} = await captureOutput(async () => ResolveFileCommand.run(['--value', './secret.txt']))
+        expect(JSON.parse(stdout)).toEqual({source: '"./secret.txt"', value: 'file contents'})
+      })
+
+      it.each(['flag', 'all'] as const)(
+        'rejects inline text as the flag value without echoing it (%s)',
+        async (strict) => {
+          statMock.mockRejectedValue(new Error('ENOENT'))
+          fileOptions = {strict}
+
+          const {error} = await captureOutput(async () => ResolveFileCommand.run(['--value', 'hunter2']))
+          expect(error?.message).toContain('The --value flag must be the path to an existing file')
+          expect(error?.message).not.toContain('hunter2')
+        },
+      )
+
+      it('uses a prompted answer exactly as typed when strict is "flag"', async () => {
+        statMock.mockResolvedValue({isFile: () => true} as Awaited<ReturnType<typeof stat>>)
+        fileOptions = {prompt: async () => './not/a/file.txt', strict: 'flag'}
+
+        const {stdout} = await captureOutput(async () => ResolveFileCommand.run([]))
+        expect(readFileMock).not.toHaveBeenCalled()
+        expect(JSON.parse(stdout)).toEqual({source: 'the provided contents', value: './not/a/file.txt'})
+      })
+
+      it('reads a prompted file path when strict is "all"', async () => {
+        statMock.mockResolvedValue({isFile: () => true} as Awaited<ReturnType<typeof stat>>)
+        readFileMock.mockResolvedValue('file contents')
+        fileOptions = {prompt: async () => './secret.txt', strict: 'all'}
+
+        const {stdout} = await captureOutput(async () => ResolveFileCommand.run([]))
+        expect(JSON.parse(stdout)).toEqual({source: '"./secret.txt"', value: 'file contents'})
+      })
+
+      it.each(['hunter2', '-'])(
+        'rejects a prompted answer that is not a file when strict is "all" (%s)',
+        async (answer) => {
+          statMock.mockRejectedValue(new Error('ENOENT'))
+          fileOptions = {prompt: async () => answer, strict: 'all'}
+
+          const {error} = await captureOutput(async () => ResolveFileCommand.run([]))
+          expect(error?.message).toContain('answer must be the path to an existing file')
+          expect(error?.message).not.toContain('hunter2')
+        },
+      )
+    })
+
     it('errors when the resolved file cannot be read', async () => {
       statMock.mockResolvedValue({isFile: () => true} as Awaited<ReturnType<typeof stat>>)
       readFileMock.mockRejectedValue(new Error('EACCES'))

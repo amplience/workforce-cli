@@ -19,7 +19,7 @@ Create a webhook on the hub assigned to the default profile
 USAGE
   $ workforce webhooks create [--json] [--no-input] [--verbose] [-p <value>] [--file <value> | --label <value> |
     --schema <value> | --security-type hmac|none | --hmac-header <value> | --hmac-algorithm SHA1|SHA256|SHA512 |
-    --hmac-encoding BASE64|HEX | --secret <value> | --secret-file <value>] [-f]
+    --hmac-encoding BASE64|HEX | --secret-file <value>] [-f]
 
 FLAGS
   -f, --force                    Skip the confirmation prompt
@@ -34,7 +34,6 @@ FLAGS
       --label=<value>            The label of the webhook
       --no-input                 Never prompt for input; fail if required input is missing
       --schema=<value>           Path to a JSON file (or the raw JSON) containing the webhook payload schema
-      --secret=<value>           Webhook signing secret but cannot be provided directly; use --secret-file instead
       --secret-file=<value>      Path to a file containing the webhook signing secret, or "-" to read it from stdin
       --security-type=<option>   The type of security for the webhook
                                  <options: hmac|none>
@@ -238,7 +237,7 @@ Update a webhook on the hub assigned to the default profile
 USAGE
   $ workforce webhooks update [--json] [--no-input] [--verbose] [-p <value>] [--file <value> | --id <value> | --label
     <value> | --schema <value> | --security-type hmac|none | --hmac-header <value> | --hmac-algorithm SHA1|SHA256|SHA512
-    | --hmac-encoding BASE64|HEX | --secret <value> | --secret-file <value>] [-f]
+    | --hmac-encoding BASE64|HEX | --secret-file <value>] [-f]
 
 FLAGS
   -f, --force                    Skip the confirmation prompt
@@ -254,7 +253,6 @@ FLAGS
       --label=<value>            The new label of the webhook
       --no-input                 Never prompt for input; fail if required input is missing
       --schema=<value>           Path to a JSON file (or the raw JSON) containing the new webhook payload schema
-      --secret=<value>           Webhook signing secret but cannot be provided directly; use --secret-file instead
       --secret-file=<value>      Path to a file containing the webhook signing secret, or "-" to read it from stdin
       --security-type=<option>   The new type of security for the webhook. For "hmac", only the fields provided via
                                  --hmac-* are changed; the rest are left as-is
