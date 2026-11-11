@@ -149,7 +149,7 @@ Add a webhook configuration to the default profile
 ```
 USAGE
   $ workforce profiles webhooks add [--no-input] [--verbose] [-p <value>] [--id <value>] [--limit-per-hour <value>] [--name
-    <value>] [--secret <value>]
+    <value>] [--secret <value> | --secret-file <value>]
 
 FLAGS
   -p, --profile=<value>         Profile to use instead of the default profile
@@ -157,7 +157,8 @@ FLAGS
       --limit-per-hour=<value>  [default: 100] Maximum webhook requests per hour
       --name=<value>            Name for the webhook configuration
       --no-input                Never prompt for input; fail if required input is missing
-      --secret=<value>          Webhook signing secret
+      --secret=<value>          Webhook signing secret but cannot be provided directly; use --secret-file instead
+      --secret-file=<value>     Path to a file containing the webhook signing secret, or "-" to read it from stdin
       --verbose                 Print the full stack trace when an unexpected error occurs
 
 DESCRIPTION
@@ -166,7 +167,7 @@ DESCRIPTION
 EXAMPLES
   $ workforce profiles webhooks add --name orders --id webhook-123
 
-  $ workforce profiles webhooks add --name orders --id webhook-123 --secret secret --limit-per-hour 50
+  $ workforce profiles webhooks add --name orders --id webhook-123 --secret-file ./secret.txt --limit-per-hour 50
 ```
 
 _See code: [src/commands/profiles/webhooks/add/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/profiles/webhooks/add/index.ts)_
