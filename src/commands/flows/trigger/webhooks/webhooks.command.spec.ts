@@ -204,14 +204,55 @@ describe('flows trigger webhooks', () => {
       expect(await readdir(folder)).toEqual(['a.json', 'b.json'])
     })
 
-    it('resumes without prompting when there is no terminal, and never sends completed items again', async () => {
+    it('needs no --resume on a first run without a terminal', async () => {
+      await withTty(false, async () => {
+        const bodies = mockFetch(rawWebhook(), () => 202)
+        const {error} = await run()
+
+        expect(error).toBeUndefined()
+        expect(bodies.map((body) => JSON.parse(body).id)).toEqual([1, 2])
+        expect(confirm).not.toHaveBeenCalled()
+      })
+    })
+
+    it('errors without sending when a previous run exists and there is no terminal or --resume', async () => {
+      await withTty(false, async () => {
+        const bodies = mockFetch(rawWebhook(), () => 202)
+        await run()
+        bodies.length = 0
+
+        const {error} = await run()
+
+        expect(error?.message).toContain('re-run with --resume to resume it or --restart to start again')
+        expect(bodies).toEqual([])
+        expect(confirm).not.toHaveBeenCalled()
+        expect((await runDirs(stateDir)).filter((name) => name.includes('.archived-'))).toHaveLength(0)
+      })
+    })
+
+    it('restarts without prompting or erroring when --restart is given and there is no terminal', async () => {
+      await withTty(false, async () => {
+        const bodies = mockFetch(rawWebhook(), () => 202)
+        await run()
+        bodies.length = 0
+
+        const {error} = await run('--restart')
+
+        expect(error).toBeUndefined()
+        expect(bodies.map((body) => JSON.parse(body).id)).toEqual([1, 2])
+        expect(confirm).not.toHaveBeenCalled()
+        expect((await runDirs(stateDir)).filter((name) => name.includes('.archived-'))).toHaveLength(1)
+      })
+    })
+
+    it('resumes without prompting when --resume is given and there is no terminal', async () => {
       await withTty(false, async () => {
         const bodies = mockFetch(rawWebhook(), (body) => (JSON.parse(body).id === 2 ? 400 : 202))
         await run()
         expect(bodies.map((body) => JSON.parse(body).id)).toEqual([1, 2])
 
         bodies.length = 0
-        const {error} = await run()
+        const {error} = await run('--resume')
 
         expect(bodies).toEqual([])
         expect(error?.message).toBe('1 of 2 payloads failed')
@@ -304,6 +345,21 @@ describe('flows trigger webhooks', () => {
       expect(bodies).toEqual([])
     })
 
+    it('resumes without asking when --resume is given', async () => {
+      const bodies = mockFetch(rawWebhook(), () => 202)
+      await run()
+      bodies.length = 0
+      vi.mocked(confirm).mockClear()
+
+      await withTty(true, async () => {
+        await run('--resume')
+      })
+
+      expect(confirm).not.toHaveBeenCalled()
+      expect(bodies).toEqual([])
+      expect((await runDirs(stateDir)).filter((name) => name.includes('.archived-'))).toHaveLength(0)
+    })
+
     it('starts again and archives the previous run when the answer is no', async () => {
       const bodies = mockFetch(rawWebhook(), () => 202)
       await run()
@@ -316,6 +372,14 @@ describe('flows trigger webhooks', () => {
 
       expect(bodies.map((body) => JSON.parse(body).id)).toEqual([1, 2])
       expect((await runDirs(stateDir)).filter((name) => name.includes('.archived-'))).toHaveLength(1)
+    })
+
+    it('does not resume and does not ask when --resume and --restart are both given', async () => {
+      mockFetch(rawWebhook(), () => 202)
+
+      const {error} = await run('--resume', '--restart')
+
+      expect(error?.message).toContain('cannot also be provided')
     })
 
     it('starts again without asking when --restart is given', async () => {

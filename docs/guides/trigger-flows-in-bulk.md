@@ -113,13 +113,13 @@ Run exactly the same command again — same profile, webhook name and payloads p
 workforce flows trigger webhooks --name orders --payloads ./payloads.jsonl
 ```
 
-The command finds its earlier progress and asks whether to continue where you left off. Then:
+The command finds its earlier progress and asks whether to continue where you left off (the default answer is yes; answering no archives the earlier run and starts again). Pass `--resume` to continue without being asked, or `--restart` to start again without being asked. Then:
 
 - payloads that already completed are never sent again;
 - payloads that were still in progress are checked, and only re-sent if no run for them can be found;
 - payloads that were never sent are sent.
 
-When there's no terminal to ask (a script or scheduled job), it resumes automatically.
+When there's no terminal to ask (a script or scheduled job) and an earlier run is found, the command stops without sending anything: pass `--resume` to resume it, or `--restart` to start again. Neither is needed for a first run.
 
 Good to know:
 

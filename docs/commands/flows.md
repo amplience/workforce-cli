@@ -444,7 +444,7 @@ Send each record of a .jsonl file, or each .json file in a folder, to a saved we
 USAGE
   $ workforce flows trigger webhooks [--no-input] [--verbose] [-p <value>] [--collect-output <value>...] [--dry-run]
     [--log-file <value>] [--match-timeout <value>] [--max-concurrency <value>] [--name <value>] [--payloads <value>]
-    [--restart] [--state-dir <value>]
+    [--restart | --resume] [--state-dir <value>]
 
 FLAGS
   -p, --profile=<value>            Profile to use instead of the default profile
@@ -466,6 +466,7 @@ FLAGS
                                    payloads
       --restart                    Do not resume a previous run of these payloads: archive it and send everything again
                                    from the start
+      --resume                     Resume a previous run of these payloads without asking, sending only what is left
       --state-dir=<value>          Directory to keep run state in, instead of the default ~/.amplience/workforce. Holds
                                    the in-progress, completed and failed payloads and a state file for each one.
       --verbose                    Print the full stack trace when an unexpected error occurs
@@ -487,6 +488,8 @@ EXAMPLES
   $ workforce flows trigger webhooks --name orders --payloads ./payloads
 
   $ workforce flows trigger webhooks --name orders --payloads ./payloads.jsonl --max-concurrency 3 --match-timeout 5
+
+  $ workforce flows trigger webhooks --name orders --payloads ./payloads.jsonl --resume
 
   $ workforce flows trigger webhooks --name orders --payloads ./payloads.jsonl --restart
 
