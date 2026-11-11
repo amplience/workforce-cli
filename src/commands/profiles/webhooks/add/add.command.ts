@@ -11,13 +11,22 @@ export default class ProfilesWebhooksAdd extends BaseCommandWithProfile<typeof P
   static description = 'Add a webhook configuration to the default profile'
   static examples = [
     `<%= config.bin %> <%= command.id %> --name orders --id webhook-123`,
-    `<%= config.bin %> <%= command.id %> --name orders --id webhook-123 --secret secret --limit-per-hour 50`,
+    `<%= config.bin %> <%= command.id %> --name orders --id webhook-123 --secret-file ./secret.txt --limit-per-hour 50`,
   ]
   static flags = {
     id: Flags.string({description: 'Webhook ID'}),
     'limit-per-hour': Flags.integer({default: 100, description: 'Maximum webhook requests per hour'}),
     name: Flags.string({description: 'Name for the webhook configuration'}),
-    secret: Flags.string({description: 'Webhook signing secret', required: false}),
+    secret: Flags.string({
+      description: 'Webhook signing secret but cannot be provided directly; use --secret-file instead',
+      exclusive: ['secret-file'],
+      required: false,
+    }),
+    'secret-file': Flags.string({
+      description: 'Path to a file containing the webhook signing secret, or "-" to read it from stdin',
+      exclusive: ['secret'],
+      required: false,
+    }),
   }
 
   async run(): Promise<void> {
@@ -43,15 +52,7 @@ export default class ProfilesWebhooksAdd extends BaseCommandWithProfile<typeof P
       this.error(`Webhook "${id}" does not belong to the hub assigned to profile "${profileName}"`)
     }
 
-    const secret =
-      existing.security.type === 'hmac'
-        ? (
-            await this.resolveFlagValue('secret', {
-              prompt: () => password({message: 'Webhook secret'}),
-              required: true,
-            })
-          ).value
-        : flags.secret
+    const secret = await this.resolveSecret(existing.security.type === 'hmac')
 
     const webhook = {
       id,
@@ -82,4 +83,37 @@ export default class ProfilesWebhooksAdd extends BaseCommandWithProfile<typeof P
       message: 'Select a webhook',
     })
   }
+
+  private async resolveSecret(isHmac: boolean): Promise<string | undefined> {
+    const {value: secretFromFile} = await this.resolveFlagFile('secret-file')
+
+    if (secretFromFile !== undefined) {
+      return stripTrailingNewline(secretFromFile)
+    }
+
+    if (this.flags.secret !== undefined) {
+      this.error(
+        'Passing --secret directly exposes it in shell history and process listings. Use --secret-file instead (accepts a file path or "-" for stdin).',
+      )
+    }
+
+    if (!isHmac) {
+      return undefined
+    }
+
+    // Resolved as a plain value rather than a file: a typed secret must never be read as a file path.
+    const {value} = await this.resolveFlagValue('secret-file', {
+      prompt: () => password({mask: true, message: 'Webhook secret'}),
+      required: true,
+    })
+
+    return value
+  }
+}
+
+// Files normally end with a newline that is not part of the secret and would break signature verification.
+// Deliberately not `.trim()`: unlike a token, a signing secret is arbitrary user-chosen text, so leading or
+// trailing spaces may be part of it and trimming them would silently break signature verification.
+function stripTrailingNewline(value: string): string {
+  return value.replace(/\r?\n$/, '')
 }
