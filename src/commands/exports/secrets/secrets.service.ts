@@ -31,7 +31,7 @@ async function readExportFiles(dir: string): Promise<string[]> {
     entries = await readdir(dir, {recursive: true})
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      throw new Error(`Directory not found: "${dir}"`)
+      throw new Error(`Directory not found: "${dir}"`, {cause: error})
     }
 
     throw error

@@ -131,7 +131,6 @@ describe('BaseCommandWithProfile', () => {
     })
 
     it('errors when no default profile is set', async () => {
-      // eslint-disable-next-line unicorn/no-useless-undefined
       vi.spyOn(credentials, 'getDefaultProfile').mockResolvedValue(undefined)
 
       const {error} = await captureOutput(async () => TestCommand.run([]))
@@ -140,7 +139,6 @@ describe('BaseCommandWithProfile', () => {
 
     it('errors when profile does not exist', async () => {
       vi.spyOn(credentials, 'getDefaultProfile').mockResolvedValue('test-profile')
-      // eslint-disable-next-line unicorn/no-useless-undefined
       vi.spyOn(credentials, 'getProfile').mockResolvedValue(undefined)
 
       const {error} = await captureOutput(async () => TestCommand.run([]))
@@ -170,7 +168,6 @@ describe('BaseCommandWithProfile', () => {
     })
 
     it('errors when the --profile profile does not exist', async () => {
-      // eslint-disable-next-line unicorn/no-useless-undefined
       vi.spyOn(credentials, 'getProfile').mockResolvedValue(undefined)
 
       const {error} = await captureOutput(async () => TestCommand.run(['--profile', 'missing-profile']))

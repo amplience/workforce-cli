@@ -69,7 +69,6 @@ export function useRunFixture() {
   }
   let pollSpy: ReturnType<typeof vi.spyOn>
 
-  /* eslint-disable mocha/no-top-level-hooks -- called from inside each spec's describe */
   beforeEach(async () => {
     fixture.dir = await mkdtemp(path.join(tmpdir(), 'trigger-webhooks-'))
     fixture.file = path.join(fixture.dir, 'data.jsonl')
@@ -89,7 +88,6 @@ export function useRunFixture() {
     await rm(fixture.dir, {force: true, recursive: true})
   })
 
-  /* eslint-enable mocha/no-top-level-hooks */
 
   return fixture
 }
