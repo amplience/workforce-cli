@@ -5,6 +5,7 @@ import type {CustomTemplate, CustomTemplateInputFieldInput} from '../../../types
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
 import {input} from '../../../lib/prompts.js'
 import {parseCustomTemplateFile, updateCustomTemplate} from '../custom-templates.service.js'
+import {fetchCustomTemplate} from '../get/get.service.js'
 import {renderUpdatedCustomTemplate} from './update.presenter.js'
 
 type ResolvedUpdateFields = {
@@ -47,6 +48,15 @@ export default class CustomTemplatesUpdate extends BaseCommandWithProfile<typeof
 
   async run(): Promise<CustomTemplate> {
     const fields = this.flags.file === undefined ? await this.resolveFromFlags() : await this.resolveFromFile()
+
+    const ownerHubId = await this.withProgress('Checking custom template...', async () => {
+      const entity = await fetchCustomTemplate(this.profile.token, fields.id)
+      return entity?.cmsHub?.id
+    })
+
+    if (ownerHubId !== this.profile.hubId) {
+      this.error(`Custom template "${fields.id}" does not exist on the hub assigned to profile "${this.profile.name}"`)
+    }
 
     const confirmed = await this.confirm(`Are you sure you want to update custom template "${fields.id}"?`)
 

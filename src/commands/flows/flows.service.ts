@@ -20,12 +20,10 @@ const GET_CONTENT_FLOW_QUERY = `query GetContentFlow($id: ID!) {
 }`
 
 type GetContentFlowResponse = {
-  node?: null | (Partial<Flow> & {cmsHub?: null | {id: string}})
+  node?: null | Partial<Flow>
 }
 
-export type FlowWithHubId = {flow: Flow; hubId: string | undefined}
-
-export async function fetchContentFlowWithHubId(token: string, id: string): Promise<FlowWithHubId | undefined> {
+export async function fetchContentFlow(token: string, id: string): Promise<Flow | undefined> {
   let data: GetContentFlowResponse
   try {
     data = await graphqlRequest<GetContentFlowResponse>(token, GET_CONTENT_FLOW_QUERY, 'fetch flow', {id})
@@ -41,13 +39,7 @@ export async function fetchContentFlowWithHubId(token: string, id: string): Prom
     return undefined
   }
 
-  const {cmsHub, ...flow} = node
-  return {flow: flow as Flow, hubId: cmsHub?.id}
-}
-
-export async function fetchContentFlow(token: string, id: string): Promise<Flow | undefined> {
-  const result = await fetchContentFlowWithHubId(token, id)
-  return result?.flow
+  return node as Flow
 }
 
 const LIST_CONTENT_FLOWS_QUERY = `query ListContentFlows(

@@ -60,7 +60,7 @@ export default class BrandsUpdate extends BaseCommandWithProfile<typeof BrandsUp
     )
 
     if (existing === undefined) {
-      return this.error(`No brand found with id "${id}"`)
+      return this.error(`Brand "${id}" does not exist on the hub assigned to profile "${this.profile.name}"`)
     }
 
     const confirmed = await this.confirm(`Are you sure you want to update brand "${existing.label}"?`)

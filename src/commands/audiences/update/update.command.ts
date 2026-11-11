@@ -59,7 +59,7 @@ export default class AudiencesUpdate extends BaseCommandWithProfile<typeof Audie
     )
 
     if (existing === undefined) {
-      return this.error(`No audience found with id "${id}"`)
+      return this.error(`Audience "${id}" does not exist on the hub assigned to profile "${this.profile.name}"`)
     }
 
     const confirmed = await this.confirm(`Are you sure you want to update audience "${existing.label}"?`)

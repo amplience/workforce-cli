@@ -4,7 +4,7 @@ import type {Tone} from '../../../types/tones.js'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
 import {input} from '../../../lib/prompts.js'
-import {updateContentGenerationTone} from '../tones.service.js'
+import {fetchAllContentGenerationTones, updateContentGenerationTone} from '../tones.service.js'
 import {renderUpdatedTone} from './update.presenter.js'
 
 type ResolvedToneFields = {
@@ -34,6 +34,12 @@ export default class TonesUpdate extends BaseCommandWithProfile<typeof TonesUpda
 
   async run(): Promise<Tone> {
     const fields = this.flags.file === undefined ? await this.resolveFromFlags() : await this.resolveFromFile()
+
+    const hubTones = await this.withProgress('Checking tone of voice...', () => fetchAllContentGenerationTones(this.profile.token, this.profile.hubId))
+
+    if (!hubTones.some((tone) => tone.id === fields.id)) {
+      this.error(`Tone of voice "${fields.id}" does not exist on the hub assigned to profile "${this.profile.name}"`)
+    }
 
     const confirmed = await this.confirm(`Are you sure you want to update tone "${fields.id}"?`)
 

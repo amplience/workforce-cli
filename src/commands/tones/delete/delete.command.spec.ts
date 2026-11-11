@@ -3,7 +3,14 @@ import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {confirm} from '../../../lib/prompts.js'
+import {fetchAllContentGenerationTones} from '../tones.service.js'
 import TonesDelete from './delete.command.js'
+
+vi.mock('../tones.service.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../tones.service.js')>()),
+  fetchAllContentGenerationTones: vi.fn(async () => [{id: 'tone-1'}]),
+}))
+
 
 vi.mock('../../../lib/prompts.js', () => ({
   confirm: vi.fn(),
@@ -95,5 +102,17 @@ describe('tones delete', () => {
     const {error, stderr} = await captureOutput(async () => TonesDelete.run(['--id', 'tone-1']))
     expect(stderr).to.contain('Aborted')
     expect(error?.oclif?.exit).to.equal(130)
+  })
+
+  it('errors without calling the API when the entity is not on the profile hub', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    vi.mocked(fetchAllContentGenerationTones).mockResolvedValueOnce([] as never)
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    const {error} = await captureOutput(async () => TonesDelete.run(['--id', 'id-1', '--force']))
+
+    expect(error?.message).to.contain('Tone of voice "id-1" does not exist on the hub assigned to profile "dev"')
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

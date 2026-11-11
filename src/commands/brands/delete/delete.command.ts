@@ -2,6 +2,7 @@ import {Flags} from '@oclif/core'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
 import {input} from '../../../lib/prompts.js'
+import {fetchBrands} from '../brands.service.js'
 import {deleteBrand} from './delete.service.js'
 
 export default class BrandsDelete extends BaseCommandWithProfile<typeof BrandsDelete> {
@@ -21,6 +22,12 @@ export default class BrandsDelete extends BaseCommandWithProfile<typeof BrandsDe
       prompt: () => input({message: 'Brand ID'}),
       required: true,
     })
+
+    const hubBrands = await this.withProgress('Checking brand...', () => fetchBrands(this.profile.token, this.profile.hubId))
+
+    if (!hubBrands.some((brand) => brand.id === id)) {
+      this.error(`Brand "${id}" does not exist on the hub assigned to profile "${this.profile.name}"`)
+    }
 
     const confirmed = await this.confirm(`Are you sure you want to delete brand "${id}"?`)
 

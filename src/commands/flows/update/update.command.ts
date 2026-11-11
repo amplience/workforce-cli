@@ -2,7 +2,7 @@ import {Flags} from '@oclif/core'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
 import {input} from '../../../lib/prompts.js'
-import {updateContentFlow, UpdatedFlow, UpdateFlowInput} from '../flows.service.js'
+import {fetchContentFlow, updateContentFlow, UpdatedFlow, UpdateFlowInput} from '../flows.service.js'
 import {renderUpdatedFlow} from './update.presenter.js'
 
 /** Treat a blank (or whitespace-only) interactive answer as "leave unchanged". */
@@ -33,6 +33,12 @@ export default class FlowsUpdate extends BaseCommandWithProfile<typeof FlowsUpda
 
   async run(): Promise<UpdatedFlow> {
     const fields = this.flags.file === undefined ? await this.resolveFromFlags() : await this.resolveFromFile()
+
+    const existing = await this.withProgress('Checking flow...', () => fetchContentFlow(this.profile.token, fields.id))
+
+    if (existing?.cmsHub?.id !== this.profile.hubId) {
+      this.error(`Flow "${fields.id}" does not exist on the hub assigned to profile "${this.profile.name}"`)
+    }
 
     const confirmed = await this.confirm(`Are you sure you want to update flow "${fields.id}"?`)
 

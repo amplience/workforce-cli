@@ -2,9 +2,17 @@ import {captureOutput} from '@oclif/test'
 import {readFile, stat, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import type {Flow} from '../../../types/flows.js'
+
 import {confirm, input} from '../../../lib/prompts.js'
-import {UpdatedFlow} from '../flows.service.js'
+import {fetchContentFlow, UpdatedFlow} from '../flows.service.js'
 import FlowsUpdate from './update.command.js'
+
+vi.mock('../flows.service.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../flows.service.js')>()),
+  fetchContentFlow: vi.fn(async () => ({cmsHub: {id: 'hub-123'}}) as Flow),
+}))
+
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
@@ -406,5 +414,17 @@ describe('flows update', () => {
 
     expect(inputMock).not.toHaveBeenCalled()
     expect(error?.message).to.contain('The --id flag is required when using --force')
+  })
+
+  it('errors without calling the API when the entity is not on the profile hub', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    vi.mocked(fetchContentFlow).mockResolvedValueOnce({cmsHub: {id: 'hub-other'}} as Flow)
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    const {error} = await captureOutput(async () => FlowsUpdate.run(['--id', 'id-1', '--label', 'New label', '--force']))
+
+    expect(error?.message).to.contain('Flow "id-1" does not exist on the hub assigned to profile "dev"')
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

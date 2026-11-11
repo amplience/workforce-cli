@@ -66,6 +66,7 @@ export type FlowRunEvent = {
 export type FlowStatus = 'DISABLED' | 'ENABLED' | 'QUARANTINED'
 
 export type Flow = {
+  cmsHub?: null | {id: string}
   createdDate: string
   description: string
   flow: string

@@ -2,6 +2,7 @@ import {Flags} from '@oclif/core'
 
 import {BaseCommandWithProfile} from '../../../../base-commands/base-command-with-profile.js'
 import {input} from '../../../../lib/prompts.js'
+import {fetchExtensionRelease} from '../get/get.service.js'
 import {deleteExtensionRelease} from './delete.service.js'
 
 export default class ExtensionsReleasesDelete extends BaseCommandWithProfile<typeof ExtensionsReleasesDelete> {
@@ -21,6 +22,15 @@ export default class ExtensionsReleasesDelete extends BaseCommandWithProfile<typ
       prompt: () => input({message: 'Extension release ID'}),
       required: true,
     })
+
+    const ownerHubId = await this.withProgress('Checking extension release...', async () => {
+      const entity = await fetchExtensionRelease(this.profile.token, id)
+      return entity?.extension.cmsHub?.id
+    })
+
+    if (ownerHubId !== this.profile.hubId) {
+      this.error(`Extension release "${id}" does not exist on the hub assigned to profile "${this.profile.name}"`)
+    }
 
     const confirmed = await this.confirm(`Are you sure you want to delete release "${id}"?`)
 

@@ -4,6 +4,8 @@ import type {ExtensionInstance} from '../../../../types/extensions.js'
 
 import {BaseCommandWithProfile} from '../../../../base-commands/base-command-with-profile.js'
 import {input} from '../../../../lib/prompts.js'
+import {fetchExtension} from '../../get/get.service.js'
+import {fetchExtensionRelease} from '../../releases/get/get.service.js'
 import {createExtensionInstance, toEnv} from '../instances.service.js'
 import {renderCreatedExtensionInstance} from './create.presenter.js'
 
@@ -107,6 +109,8 @@ export default class ExtensionsInstancesCreate extends BaseCommandWithProfile<ty
       extensionReleaseId = typeof fileData.extensionReleaseId === 'string' ? fileData.extensionReleaseId : undefined
     }
 
+    await this.checkReferencesOnProfileHub(extensionId, extensionReleaseId)
+
     const confirmed = await this.confirm(`Are you sure you want to create instance "${label}"?`)
 
     if (!confirmed) {
@@ -127,6 +131,35 @@ export default class ExtensionsInstancesCreate extends BaseCommandWithProfile<ty
     this.log(renderCreatedExtensionInstance(created))
 
     return created
+  }
+
+  /**
+   * The instance is created on the profile's hub, but its extension and release
+   * could come from any hub. Public extensions and those whose owning hub
+   * reports no READ permission are globally managed and can still be used.
+   */
+  private async checkReferencesOnProfileHub(extensionId: string, extensionReleaseId?: string): Promise<void> {
+    const {hubId, name, token} = this.profile
+    const extension = await this.withProgress('Checking extension...', () => fetchExtension(token, extensionId))
+    const permissions = extension?.cmsHub.userPermissions
+    const isGloballyManaged =
+      extension?.visibility === 'PUBLIC' || (permissions !== undefined && !permissions.includes('READ'))
+
+    if (extension === undefined || (extension.cmsHub.id !== hubId && !isGloballyManaged)) {
+      this.error(`Extension "${extensionId}" does not exist on the hub assigned to profile "${name}"`)
+    }
+
+    if (extensionReleaseId === undefined) {
+      return
+    }
+
+    const release = await this.withProgress('Checking extension release...', () =>
+      fetchExtensionRelease(token, extensionReleaseId),
+    )
+
+    if (release?.extension.id !== extensionId) {
+      this.error(`Extension release "${extensionReleaseId}" is not a release of extension "${extensionId}"`)
+    }
   }
 
   /**

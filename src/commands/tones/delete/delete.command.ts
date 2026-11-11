@@ -2,6 +2,7 @@ import {Flags} from '@oclif/core'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
 import {input} from '../../../lib/prompts.js'
+import {fetchAllContentGenerationTones} from '../tones.service.js'
 import {deleteContentGenerationTone} from './delete.service.js'
 
 export default class TonesDelete extends BaseCommandWithProfile<typeof TonesDelete> {
@@ -21,6 +22,12 @@ export default class TonesDelete extends BaseCommandWithProfile<typeof TonesDele
       prompt: () => input({message: 'Tone ID'}),
       required: true,
     })
+
+    const hubTones = await this.withProgress('Checking tone of voice...', () => fetchAllContentGenerationTones(this.profile.token, this.profile.hubId))
+
+    if (!hubTones.some((tone) => tone.id === id)) {
+      this.error(`Tone of voice "${id}" does not exist on the hub assigned to profile "${this.profile.name}"`)
+    }
 
     const confirmed = await this.confirm(`Are you sure you want to delete tone "${id}"?`)
 

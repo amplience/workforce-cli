@@ -117,7 +117,7 @@ Only entities that are actually **updated** are backed up (a create has nothing 
 Overwritten entities have been backed up to: ~/.amplience/workforce/backups/dev/2026-08-27T10-15-30-000Z-flows-import.
 ```
 
-Extension-instance and webhook secrets are backed up as placeholders, never real secret values. There is no built-in restore command — reverting a run is left to you, using the per-kind snapshot files as reference.
+Extension-instance and webhook secrets are backed up as placeholders, never real secret values. There is no built-in restore command — reverting a run is left to you, using the per-kind snapshot files as reference. If you import a backup directory with `hubs import --dir`, the hub recorded in its `manifest.json` must match the profile's hub.
 
 ```sh
 # Skip the backup entirely

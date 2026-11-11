@@ -3,7 +3,14 @@ import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {confirm, input} from '../../../../lib/prompts.js'
+import {fetchExtensionInstance} from '../get/get.service.js'
 import ExtensionsInstancesDelete from './delete.command.js'
+
+vi.mock('../get/get.service.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../get/get.service.js')>()),
+  fetchExtensionInstance: vi.fn(async (_token: string, id: string) => ({cmsHub: {id: 'hub-123'}, id})),
+}))
+
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
@@ -149,5 +156,17 @@ describe('extensions instances delete', () => {
     const {stdout} = await captureOutput(async () => ExtensionsInstancesDelete.run(['--id', 'inst-1']))
 
     expect(stdout).toEqual('Instance "inst-1" was not deleted\n')
+  })
+
+  it('errors without calling the API when the entity is not on the profile hub', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    vi.mocked(fetchExtensionInstance).mockResolvedValueOnce(({cmsHub: {id: 'hub-other'}, id: 'id-1'}) as never)
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    const {error} = await captureOutput(async () => ExtensionsInstancesDelete.run(['--id', 'id-1', '--force']))
+
+    expect(error?.message).to.contain('Extension instance "id-1" does not exist on the hub assigned to profile "dev"')
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

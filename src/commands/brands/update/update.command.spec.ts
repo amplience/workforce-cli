@@ -148,7 +148,7 @@ describe('brands update', () => {
     mockBrands([existing])
 
     const {error} = await captureOutput(async () => BrandsUpdate.run(['--id', 'missing', '--label', 'New']))
-    expect(error?.message).to.contain('No brand found with id "missing"')
+    expect(error?.message).to.contain('Brand "missing" does not exist on the hub assigned to profile "dev"')
   })
 
   it('errors when no update field is provided under --force', async () => {

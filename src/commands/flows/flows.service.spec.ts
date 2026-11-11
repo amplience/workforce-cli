@@ -79,6 +79,14 @@ describe('flows service', () => {
       expect(result).to.deep.equal(baseFlow)
     })
 
+    it('includes the hub the flow belongs to', async () => {
+      stubFetch({data: {node: {...baseFlow, cmsHub: {id: 'hub-1'}}}})
+
+      const result = await fetchContentFlow('token', 'flow-1')
+
+      expect(result?.cmsHub).to.deep.equal({id: 'hub-1'})
+    })
+
     it('returns undefined when node is null', async () => {
       stubFetch({data: {node: null}})
 
