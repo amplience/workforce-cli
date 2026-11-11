@@ -56,7 +56,7 @@ Every import command accepts `--secrets-file <path>`, applied to the `--file` co
 
 This is a **literal, character-for-character find/replace on the raw file text**, before it's parsed as JSON — the same as a plain text find/replace, with no understanding of JSON structure. It's your responsibility to make sure every `from`/`to` pair is correct: a `from` that also happens to match inside a key name or unrelated value gets replaced too, and a `to` that isn't valid JSON-escaped text produces output that fails to parse, breaking the import. Write `from`/`to` in the same JSON-escaped form they take inside the imported file — when in doubt, generate them with `JSON.stringify()` rather than typing escapes by hand.
 
-Anything left unreplaced afterwards is printed as a warning (naming the placeholder, never a secret) and imported as-is, except a webhook whose HMAC secret is still a placeholder, which is skipped (along with any flow that depends on it); a mapping that never matched anything is likewise warned about as unused. `--secrets-file` is optional — the warnings just give you a chance to catch a forgotten value before importing.
+Anything left unreplaced afterwards is printed as a warning (naming the placeholder, never a secret) and imported as-is, except a webhook whose HMAC secret is still a placeholder or an extension instance whose `env` still contains one, which is skipped (along with anything that depends on it, such as a flow); a mapping that never matched anything is likewise warned about as unused. `--secrets-file` is optional — the warnings just give you a chance to catch a forgotten value before importing.
 
 ## Injecting secrets without saving them
 

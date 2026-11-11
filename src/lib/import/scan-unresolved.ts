@@ -1,6 +1,7 @@
 import type {EntityRef} from '../dependencies/entity-kinds.js'
 import type {UnresolvedReference} from './importer.js'
 import type {AiModelImportItem} from './importers/ai-model.js'
+import type {InstanceImportItem} from './importers/extension-instance.js'
 import type {FlowImportItem} from './importers/flow.js'
 import type {WebhookImportItem} from './importers/webhook.js'
 import type {Stage} from './orchestrate.js'
@@ -9,6 +10,7 @@ import type {SkippedEntity} from './skipped-entities.js'
 import {collectReferences} from '../dependencies/extract-references.js'
 import {describeUnresolved} from './engine.js'
 import {DEPRECATED_MODEL_REASON, isDeprecatedAiModel} from './importers/ai-model.js'
+import {hasPlaceholderEnvSecret, PLACEHOLDER_ENV_SECRET_REASON} from './importers/extension-instance.js'
 import {INVALID_FLOW_JSON_REASON, isInvalidFlowJson} from './importers/flow.js'
 import {isMissingWebhookSecret, MISSING_SECRET_REASON} from './importers/webhook.js'
 
@@ -31,6 +33,12 @@ function skipReason(kind: string, item: unknown): string | undefined {
   switch (kind) {
     case 'ai-model': {
       return isDeprecatedAiModel(item as AiModelImportItem) ? DEPRECATED_MODEL_REASON : undefined
+    }
+
+    // Main-file entities are keyed by their display noun ("extension instance"), stage items by the importer kind.
+    case 'extension-instance':
+    case 'extension instance': {
+      return hasPlaceholderEnvSecret(item as InstanceImportItem) ? PLACEHOLDER_ENV_SECRET_REASON : undefined
     }
 
     case 'flow': {

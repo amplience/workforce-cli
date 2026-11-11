@@ -5,6 +5,7 @@ import type {ImporterDefinition} from './importer.js'
 import {extractReferences} from '../dependencies/extract-references.js'
 import {buildSecretPlaceholder} from '../secret-placeholder.js'
 import {createAiModelImporter} from './importers/ai-model.js'
+import {createExtensionInstanceImporter, type InstanceImportItem} from './importers/extension-instance.js'
 import {createFlowImporter, type FlowImportItem} from './importers/flow.js'
 import {noopTransport} from './importers/importer-test-utils.js'
 import {createWebhookImporter, type WebhookImportItem} from './importers/webhook.js'
@@ -47,6 +48,21 @@ const hmacWebhook = (id: string, secret: string): WebhookImportItem => ({
 })
 
 const flowId = (name: string): string => Buffer.from(`ContentFlow:${name}`).toString('base64')
+
+const instanceId = (name: string): string => Buffer.from(`ExtensionInstance:${name}`).toString('base64')
+
+const instanceStage = (...items: InstanceImportItem[]): Stage => ({
+  def: createExtensionInstanceImporter(noopTransport(), 'hub-1', () => []) as unknown as Stage['def'],
+  items,
+})
+
+const instance = (id: string, env: unknown): InstanceImportItem => ({
+  env,
+  extension: {id: 'ext-1'},
+  extensionRelease: {id: 'rel-1'},
+  id,
+  label: 'Instance',
+})
 
 const flowStage = (...items: FlowImportItem[]): Stage => ({
   def: createFlowImporter(noopTransport(), 'hub-1', () => []) as unknown as Stage['def'],
@@ -168,6 +184,31 @@ describe('scanUnresolvedReferences', () => {
     })
   })
 
+  describe('extension instances with a placeholder secret in env', () => {
+    const placeholder = buildSecretPlaceholder('EXTENSIONS', 'Ext', 'v1', 'Instance', 'API_KEY')
+
+    it('blocks an item referencing the instance, and its dependants', () => {
+      const inst = instance(instanceId('inst'), {API_KEY: placeholder})
+      const brand = {id: brandId('b'), inst: {id: instanceId('inst')}, label: 'Brand'}
+      const flow = {brand: {id: brandId('b')}, id: 'flow-1', label: 'Flow'}
+
+      const scan = scanUnresolvedReferences([instanceStage(inst), stage('brand', [brand]), stage('flow', [flow])])
+
+      expect(scan.has(inst)).toEqual(false)
+      expect(scan.get(brand)).toEqual([
+        {id: instanceId('inst'), kind: 'extension-instance', reason: 'Placeholder secret in env in the import data'},
+      ])
+      expect(scan.get(flow)).toEqual([{id: brandId('b'), kind: 'brand', reason: BLOCKED_DEPENDENCY}])
+    })
+
+    it('does not block references to an instance with real env values', () => {
+      const inst = instance(instanceId('inst'), {API_KEY: 'real'})
+      const brand = {id: brandId('b'), inst: {id: instanceId('inst')}, label: 'Brand'}
+
+      expect(scanUnresolvedReferences([instanceStage(inst), stage('brand', [brand])]).size).toEqual(0)
+    })
+  })
+
   describe('flows with invalid JSON', () => {
     it('blocks an item referencing a flow whose definition is not valid JSON', () => {
       const broken = {description: 'd', flow: '{not json', id: flowId('broken'), label: 'Broken'}
@@ -241,6 +282,20 @@ describe('scanUnresolvedReferences', () => {
           label: 'Main',
           reason: `has unresolved dependencies - brand "${brandId('b')}" (${BLOCKED_DEPENDENCY})`,
         },
+      ])
+    })
+
+    it('lists a main entity its importer will skip, keyed by its display noun', () => {
+      const placeholder = buildSecretPlaceholder('EXTENSIONS', 'Ext', 'v1', 'Instance', 'API_KEY')
+      const main = {
+        item: instance(instanceId('inst'), {API_KEY: placeholder}),
+        kind: 'extension instance',
+        label: 'Instance',
+        references: [],
+      }
+
+      expect(plannedSkips([], [main], new Map())).toEqual([
+        {kind: 'extension instance', label: 'Instance', reason: 'Placeholder secret in env in the import data'},
       ])
     })
 
