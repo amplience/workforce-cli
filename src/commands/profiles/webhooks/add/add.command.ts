@@ -1,9 +1,9 @@
 import {Flags} from '@oclif/core'
 
 import {BaseCommandWithProfile} from '../../../../base-commands/base-command-with-profile.js'
-import {secretFlags} from '../../../../base-commands/secret-flags.js'
 import {addProfileWebhook} from '../../../../lib/credentials.js'
-import {input, select} from '../../../../lib/prompts.js'
+import {input, password, select} from '../../../../lib/prompts.js'
+import {stripTrailingNewline} from '../../../../lib/secret-file.js'
 import {fetchWebhookListener} from '../../../webhooks/get/get.service.js'
 import {fetchAllWebhookListeners} from '../../../webhooks/webhooks.service.js'
 
@@ -18,7 +18,10 @@ export default class ProfilesWebhooksAdd extends BaseCommandWithProfile<typeof P
     id: Flags.string({description: 'Webhook ID'}),
     'limit-per-hour': Flags.integer({default: 100, description: 'Maximum webhook requests per hour'}),
     name: Flags.string({description: 'Name for the webhook configuration'}),
-    ...secretFlags(),
+    'secret-file': Flags.string({
+      description: 'Path to a file containing the webhook signing secret, or "-" to read it from stdin',
+      required: false,
+    }),
   }
 
   async run(): Promise<void> {
@@ -44,9 +47,17 @@ export default class ProfilesWebhooksAdd extends BaseCommandWithProfile<typeof P
       this.error(`Webhook "${id}" does not belong to the hub assigned to profile "${profileName}"`)
     }
 
-    const secret = await this.resolveSecret(
-      existing.security.type === 'hmac' ? {prompt: 'Webhook secret', required: true} : {},
-    )
+    const isHmac = existing.security.type === 'hmac'
+    const {value: rawSecret} = await this.resolveFlagFile('secret-file', {
+      prompt: isHmac ? () => password({mask: true, message: 'Webhook secret'}) : undefined,
+      required: isHmac,
+      strict: 'flag',
+    })
+    const secret = rawSecret === undefined ? undefined : stripTrailingNewline(rawSecret)
+
+    if (isHmac && !secret) {
+      this.error('The webhook secret must not be empty')
+    }
 
     const webhook = {
       id,

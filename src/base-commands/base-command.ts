@@ -7,7 +7,7 @@ import {getApiErrorMessage} from '../lib/api-error.js'
 import {prepareOutputDir} from '../lib/dependencies/dependency-writer.js'
 import {writeErrorReport} from '../lib/error-report.js'
 import {Spinner} from '../lib/progress.js'
-import {confirm, input, password} from '../lib/prompts.js'
+import {confirm, input} from '../lib/prompts.js'
 import {describeRateLimitWait, setRateLimitListener} from '../lib/rate-limiter.js'
 
 const ISSUES_URL = 'https://github.com/amplience/workforce-cli/issues'
@@ -25,6 +25,16 @@ interface ResolveFlagOptions<V extends number | string = string, R extends boole
   prompt?: () => Promise<undefined | V>
   /** Ensures a value is provided or prompted for. Throws when no value is given and prompting isn't possible */
   required?: R
+  /**
+   * `resolveFlagFile` only. Stops a value from being used as inline content, so a secret can never be typed
+   * into shell history:
+   * - `'flag'`: the flag must be the path to an existing file or "-" (stdin). A prompted answer is used exactly
+   *   as typed, since the prompt asks for the content itself.
+   * - `'all'`: as `'flag'`, and a prompted answer must also be the path to an existing file ("-" is not stdin).
+   *
+   * Left unset, a value that is neither a file nor path-like is used as inline content.
+   */
+  strict?: 'all' | 'flag'
 }
 
 /**
@@ -212,6 +222,7 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
   ): Promise<{source: string; value: undefined | V}>
   /**
    * Resolves a flag value, optionally checking if it is a path to a file and reading the file contents if so.
+   * With `strict`, only a file (or "-" for stdin) is accepted.
    * If the flag is not provided, it will prompt the user for a value if a prompt function is provided.
    */
   protected async resolveFlagFile<V extends number | string = string>(
@@ -225,8 +236,16 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
       return {source: 'stdin', value}
     }
 
+    let prompted = false
+
     if (value === undefined && options?.prompt && this.isInteractive()) {
       value = await options.prompt()
+
+      if (options.strict === 'flag' && value !== undefined) {
+        return {source: 'the provided contents', value}
+      }
+
+      prompted = true
     }
 
     if (value === undefined) {
@@ -245,6 +264,10 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
       } catch {
         return this.error(`Could not read file at "${value}"`)
       }
+    }
+
+    if (options?.strict && typeof value === 'string') {
+      return this.rejectInlineValue(flagName, prompted)
     }
 
     if (typeof value === 'string' && this.looksLikeFilePath(value)) {
@@ -291,58 +314,6 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
     }
 
     return {source: 'the provided contents', value}
-  }
-
-  protected async resolveSecret(options: {prompt: string; required: true}): Promise<string>
-  protected async resolveSecret(options?: {prompt?: string; required?: boolean}): Promise<string | undefined>
-  /**
-   * Resolves a secret supplied via `--secret-file` (a path, or "-" for stdin), rejecting an inline `--secret`
-   * so it never reaches shell history. With `prompt`, falls back to a masked prompt when interactive; a blank
-   * answer yields `undefined` unless `required`. Needs the flags from `secretFlags()`.
-   */
-  protected async resolveSecret(options: {prompt?: string; required?: boolean} = {}): Promise<string | undefined> {
-    const {value: secretFromFile} = await this.resolveFlagFile('secret-file')
-
-    if (secretFromFile !== undefined) {
-      // A file normally ends with a newline that isn't part of the secret and would break signature verification.
-      // Deliberately not `.trim()`: a signing secret is arbitrary text, so leading or trailing spaces may be part
-      // of it and trimming them would silently break signature verification.
-      const secret = secretFromFile.replace(/\r?\n$/, '')
-
-      if (secret === '') {
-        this.error('The webhook secret must not be empty')
-      }
-
-      return secret
-    }
-
-    if (this.flags.secret !== undefined) {
-      this.error(
-        'Passing --secret directly exposes it in shell history and process listings. Use --secret-file instead (accepts a file path or "-" for stdin).',
-      )
-    }
-
-    const {prompt, required} = options
-
-    if (prompt === undefined) {
-      return undefined
-    }
-
-    // Resolved as a plain value rather than a file: a typed secret must never be read as a file path.
-    const {value} = await this.resolveFlagValue('secret-file', {
-      prompt: () => password({mask: true, message: prompt}),
-      required,
-    })
-
-    if (!value) {
-      if (required) {
-        this.error('The webhook secret must not be empty')
-      }
-
-      return undefined
-    }
-
-    return value
   }
 
   /**
@@ -452,6 +423,15 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
     } catch {
       // No controlling terminal available; leave stdin as-is.
     }
+  }
+
+  // The value is deliberately not echoed: a secret passed inline must not be repeated in output or logs.
+  private rejectInlineValue(flagName: string, prompted: boolean): never {
+    return this.error(
+      prompted
+        ? `The --${flagName} answer must be the path to an existing file`
+        : `The --${flagName} flag must be the path to an existing file, or "-" to read from stdin`,
+    )
   }
 
   /**

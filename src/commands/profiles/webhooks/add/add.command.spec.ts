@@ -39,7 +39,9 @@ function setStdin(stream: NodeJS.ReadStream): void {
 }
 
 function mockSecretFile(path: string, contents: string): void {
-  statMock.mockImplementation(async (filePath) => ({isFile: () => filePath === path}) as Awaited<ReturnType<typeof stat>>)
+  statMock.mockImplementation(
+    async (filePath) => ({isFile: () => filePath === path}) as Awaited<ReturnType<typeof stat>>,
+  )
   const credentialsRead = readFileMock.getMockImplementation()!
   readFileMock.mockImplementation(async (filePath, ...rest) =>
     filePath === path ? contents : (credentialsRead as (...args: unknown[]) => Promise<string>)(filePath, ...rest),
@@ -137,14 +139,14 @@ describe('profiles webhooks add', () => {
     })
   })
 
-  it('errors and does not save when the secret is passed inline', async () => {
+  it('rejects the removed --secret flag', async () => {
     store = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-1', token: 'token'}}})
 
     const {error} = await captureOutput(async () =>
       ProfilesWebhooksAdd.run(['--name', 'orders', '--id', 'webhook-1', '--secret', 'secret']),
     )
 
-    expect(error?.message).toContain('Passing --secret directly exposes it')
+    expect(error?.message).toContain('Nonexistent flag: --secret')
     expect(writeFileMock).not.toHaveBeenCalled()
   })
 
@@ -155,7 +157,19 @@ describe('profiles webhooks add', () => {
       ProfilesWebhooksAdd.run(['--name', 'orders', '--id', 'webhook-1', '--secret-file', './missing.txt']),
     )
 
-    expect(error?.message).toContain('File not found: "./missing.txt"')
+    expect(error?.message).toContain('must be the path to an existing file, or "-" to read from stdin')
+    expect(error?.message).not.toContain('missing.txt')
+  })
+
+  it('errors when the --secret-file value is inline text, not a file', async () => {
+    store = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-1', token: 'token'}}})
+
+    const {error} = await captureOutput(async () =>
+      ProfilesWebhooksAdd.run(['--name', 'orders', '--id', 'webhook-1', '--secret-file', 'hunter2']),
+    )
+
+    expect(error?.message).toContain('must be the path to an existing file, or "-" to read from stdin')
+    expect(error?.message).not.toContain('hunter2')
   })
 
   it('rejects a duplicate webhook name', async () => {
@@ -219,6 +233,15 @@ describe('profiles webhooks add', () => {
 
       expect(passwordMock).toHaveBeenCalledWith(expect.objectContaining({mask: true}))
       expect(JSON.parse(store!).profiles.dev.webhooks.orders.secret).toBe('prompted-secret')
+    })
+
+    it('treats a prompted secret as literal text, never a file path', async () => {
+      passwordMock.mockResolvedValueOnce('./not/a/file.txt')
+      statMock.mockResolvedValue({isFile: () => true} as Awaited<ReturnType<typeof stat>>)
+
+      await captureOutput(async () => ProfilesWebhooksAdd.run(['--name', 'orders', '--id', 'webhook-1']))
+
+      expect(JSON.parse(store!).profiles.dev.webhooks.orders.secret).toBe('./not/a/file.txt')
     })
 
     it('does not prompt when --secret-file is provided', async () => {

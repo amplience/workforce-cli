@@ -122,7 +122,7 @@ describe('profiles add', () => {
   })
 
   it('errors when the profile name is not a valid slug', async () => {
-    const {error} = await captureOutput(async () => ProfilesAdd.run(['--name', 'My Profile', '--token', 'abc123']))
+    const {error} = await captureOutput(async () => ProfilesAdd.run(['--name', 'My Profile']))
     expect(error?.message).to.contain('Invalid profile name')
     expect(writeFileMock).not.toHaveBeenCalled()
   })
@@ -312,10 +312,22 @@ describe('profiles add', () => {
     expect(passwordMock).not.toHaveBeenCalled()
   })
 
-  it('errors when the token value is passed inline', async () => {
+  it('treats a prompted token as literal text, never a file path', async () => {
+    passwordMock.mockResolvedValue('./token.txt')
+    statMock.mockResolvedValue({isFile: () => true} as Awaited<ReturnType<typeof stat>>)
+    mockHubsResponse([])
+
+    const {stdout} = await captureOutput(async () => ProfilesAdd.run(['--name', 'dev']))
+
+    expect(stdout).toEqual(`Profile "dev" added\n`)
+    expect(writeFileMock.mock.calls[0][1]).toContain('./token.txt')
+  })
+
+  it('rejects the removed --token flag', async () => {
     const {error} = await captureOutput(async () => ProfilesAdd.run(['--name', 'dev', '--token', 'abc123']))
 
-    expect(error?.message).to.contain('Passing --token directly exposes it')
+    expect(error?.message).to.contain('Nonexistent flag: --token')
+    expect(writeFileMock).not.toHaveBeenCalled()
   })
 
   it('reads the token from a file via --token-file, without warning or fetching hubs', async () => {
@@ -345,7 +357,15 @@ describe('profiles add', () => {
   it('errors when the --token-file path does not exist', async () => {
     const {error} = await captureOutput(async () => ProfilesAdd.run(['--name', 'dev', '--token-file', './missing.txt']))
 
-    expect(error?.message).to.contain('File not found: "./missing.txt"')
+    expect(error?.message).to.contain('must be the path to an existing file, or "-" to read from stdin')
+    expect(error?.message).not.to.contain('missing.txt')
+  })
+
+  it('errors when the --token-file value is inline text, not a file', async () => {
+    const {error} = await captureOutput(async () => ProfilesAdd.run(['--name', 'dev', '--token-file', 'hunter2']))
+
+    expect(error?.message).to.contain('must be the path to an existing file, or "-" to read from stdin')
+    expect(error?.message).not.to.contain('hunter2')
   })
 
   it('reads the token from stdin via --token-file -, without warning or fetching hubs', async () => {

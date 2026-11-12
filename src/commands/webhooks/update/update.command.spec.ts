@@ -301,10 +301,31 @@ describe('webhooks update', () => {
       ]),
     )
 
-    expect(error?.message).to.contain('File not found: "./missing.txt"')
+    expect(error?.message).to.contain('must be the path to an existing file, or "-" to read from stdin')
+    expect(error?.message).not.to.contain('missing.txt')
   })
 
-  it('errors when the secret is passed inline', async () => {
+  it('errors when the --secret-file value is inline text, not a file', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+
+    const {error} = await captureOutput(async () =>
+      WebhooksUpdate.run([
+        '--id',
+        'wh-1',
+        '--security-type',
+        'hmac',
+        '--hmac-header',
+        'X-New-Header',
+        '--secret-file',
+        'hunter2',
+      ]),
+    )
+
+    expect(error?.message).to.contain('must be the path to an existing file, or "-" to read from stdin')
+    expect(error?.message).not.to.contain('hunter2')
+  })
+
+  it('rejects the removed --secret flag', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
 
     const {error} = await captureOutput(async () =>
@@ -320,7 +341,7 @@ describe('webhooks update', () => {
       ]),
     )
 
-    expect(error?.message).to.contain('Passing --secret directly exposes it')
+    expect(error?.message).to.contain('Nonexistent flag: --secret')
     expect(passwordMock).not.toHaveBeenCalled()
   })
 
@@ -332,6 +353,17 @@ describe('webhooks update', () => {
     )
 
     expect(error?.message).to.contain('can only be set with --security-type hmac')
+  })
+
+  it('treats a prompted secret as literal text, never a file path', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockUpdatedWebhook(rawWebhook)
+    passwordMock.mockResolvedValue('./not/a/file.txt')
+    statMock.mockResolvedValue({isFile: () => true} as Awaited<ReturnType<typeof stat>>)
+
+    await captureOutput(async () => WebhooksUpdate.run(['--id', 'wh-1', '--security-type', 'hmac']))
+
+    expect(getVariables()).to.deep.equal({id: 'wh-1', security: {hmac: {secret: './not/a/file.txt'}}})
   })
 
   it('updates from --file', async () => {
