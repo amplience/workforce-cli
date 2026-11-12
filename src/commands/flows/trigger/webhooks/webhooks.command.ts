@@ -19,6 +19,7 @@ export default class FlowsTriggerWebhooks extends BaseCommandWithProfile<typeof 
     `<%= config.bin %> <%= command.id %> --name orders --payloads ./payloads.jsonl`,
     `<%= config.bin %> <%= command.id %> --name orders --payloads ./payloads`,
     `<%= config.bin %> <%= command.id %> --name orders --payloads ./payloads.jsonl --max-concurrency 3 --match-timeout 5`,
+    `<%= config.bin %> <%= command.id %> --name orders --payloads ./payloads.jsonl --resume`,
     `<%= config.bin %> <%= command.id %> --name orders --payloads ./payloads.jsonl --restart`,
     `<%= config.bin %> <%= command.id %> --name orders --payloads ./payloads.jsonl --log-file ./trigger.log`,
     `<%= config.bin %> <%= command.id %> --name orders --payloads ./payloads.jsonl --dry-run`,
@@ -56,6 +57,11 @@ export default class FlowsTriggerWebhooks extends BaseCommandWithProfile<typeof 
     restart: Flags.boolean({
       description:
         'Do not resume a previous run of these payloads: archive it and send everything again from the start',
+      exclusive: ['resume'],
+    }),
+    resume: Flags.boolean({
+      description: 'Resume a previous run of these payloads without asking, sending only what is left',
+      exclusive: ['restart'],
     }),
     'state-dir': Flags.string({
       description:
@@ -116,8 +122,7 @@ export default class FlowsTriggerWebhooks extends BaseCommandWithProfile<typeof 
       collecting && !dryRun
         ? createRunOutputs({
             collector: await createOutputCollector({kind: run.kind, runDir: run.dir}),
-            fetchEvents: (runIds) =>
-              fetchFlowRunEvents(this.profile.token, runIds, {last: OUTPUT_EVENT_WINDOW}),
+            fetchEvents: (runIds) => fetchFlowRunEvents(this.profile.token, runIds, {last: OUTPUT_EVENT_WINDOW}),
             names: collectNames,
           })
         : undefined
@@ -200,11 +205,10 @@ export default class FlowsTriggerWebhooks extends BaseCommandWithProfile<typeof 
     return select({choices: names.map((name) => ({name, value: name})), message: 'Select a webhook'})
   }
 
-  // Without a terminal there is nobody to ask, and resuming is the safe choice: completed items are never sent again.
   private async shouldResume(previous: RunStore): Promise<boolean> {
-    if (!process.stderr.isTTY) {
-      return true
-    }
+    this.requireInteractive(
+      'A previous run of these payloads was found; re-run with --resume to resume it or --restart to start again',
+    )
 
     const {completed, failed, inProgress, pending} = previous.counts()
     return confirm({
@@ -219,7 +223,7 @@ export default class FlowsTriggerWebhooks extends BaseCommandWithProfile<typeof 
     const readOnly = this.flags['dry-run']
     const previous = await findRun(options, {readOnly})
 
-    if (previous !== undefined && !this.flags.restart && (await this.shouldResume(previous))) {
+    if (previous !== undefined && !this.flags.restart && (this.flags.resume || (await this.shouldResume(previous)))) {
       return previous
     }
 

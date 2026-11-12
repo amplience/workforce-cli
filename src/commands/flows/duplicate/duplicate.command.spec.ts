@@ -155,22 +155,24 @@ describe('flows duplicate', () => {
     expect(createVariables(fetchMock)).to.deep.include({flow: sourceFlow.flow})
   })
 
-  it('uses the original description under --force when --description is omitted', async () => {
+  it('uses the original description when non-interactive and --description is omitted', async () => {
     const fetchMock = mockApi()
 
-    await captureOutput(async () => FlowsDuplicate.run(['--id', 'flow-1', '--label', 'New label', '--force']))
+    await captureOutput(async () =>
+      FlowsDuplicate.run(['--id', 'flow-1', '--label', 'New label', '--force', '--no-input']),
+    )
 
     expect(inputMock).not.toHaveBeenCalled()
     expect(confirmMock).not.toHaveBeenCalled()
     expect(createVariables(fetchMock)).to.deep.include({description: 'Original description', label: 'New label'})
   })
 
-  it('errors under --force when --label is omitted', async () => {
+  it('errors under --no-input when --label is omitted', async () => {
     const fetchMock = mockApi()
 
-    const {error} = await captureOutput(async () => FlowsDuplicate.run(['--id', 'flow-1', '--force']))
+    const {error} = await captureOutput(async () => FlowsDuplicate.run(['--id', 'flow-1', '--no-input']))
 
-    expect(error?.message).to.contain('The --label flag is required when using --force')
+    expect(error?.message).to.contain('The --label flag is required')
     expect(createVariables(fetchMock)).to.equal(undefined)
   })
 
@@ -216,7 +218,7 @@ describe('flows duplicate', () => {
     mockApi()
 
     const {stdout} = await captureOutput(async () =>
-      FlowsDuplicate.run(['--id', 'flow-1', '--label', 'New label', '--force', '--json']),
+      FlowsDuplicate.run(['--id', 'flow-1', '--label', 'New label', '--force', '--no-input', '--json']),
     )
 
     expect(JSON.parse(stdout)).to.deep.equal({description: 'Original description', id: 'flow-2', label: 'New label'})

@@ -59,13 +59,13 @@ export function parseStatuses(value?: string): FlowRunStatus[] {
 }
 
 /**
- * Let the user pick zero or more statuses. Returns `undefined` when prompting
- * isn't appropriate: prompts render to stderr, so that must be a terminal, and
- * the caller can suppress it (e.g. `--json` output, which is meant for scripts).
+ * Let the user pick zero or more statuses. Returns `undefined` when the caller
+ * suppresses it (e.g. `--json` output, which is meant for scripts). Whether a terminal
+ * is available is decided by `resolveFlagValue`, which only invokes prompts when interactive.
  */
 export function createStatusPrompt(suppressed: boolean): () => Promise<string | undefined> {
   return async () => {
-    if (suppressed || !process.stderr.isTTY) {
+    if (suppressed) {
       return
     }
 

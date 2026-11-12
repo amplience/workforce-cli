@@ -563,7 +563,6 @@ Centralized in `BaseCommandWithProfile`:
 
 - `resolveFlagValue()` - String/number flag with optional prompt
 - `resolveFlagFile()` - File/stdin resolution with optional prompt
-- `resolveFlagBoolean()` - Boolean flag with optional prompt and --force handling
 
 All commands use these instead of reading `this.flags` directly.
 

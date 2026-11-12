@@ -1,15 +1,14 @@
-`workforce webhooks`
-====================
+# `workforce webhooks`
 
 Manage webhooks that notify external systems of hub events
 
-* [`workforce webhooks create`](#workforce-webhooks-create)
-* [`workforce webhooks delete`](#workforce-webhooks-delete)
-* [`workforce webhooks export`](#workforce-webhooks-export)
-* [`workforce webhooks get`](#workforce-webhooks-get)
-* [`workforce webhooks import`](#workforce-webhooks-import)
-* [`workforce webhooks list`](#workforce-webhooks-list)
-* [`workforce webhooks update`](#workforce-webhooks-update)
+- [`workforce webhooks create`](#workforce-webhooks-create)
+- [`workforce webhooks delete`](#workforce-webhooks-delete)
+- [`workforce webhooks export`](#workforce-webhooks-export)
+- [`workforce webhooks get`](#workforce-webhooks-get)
+- [`workforce webhooks import`](#workforce-webhooks-import)
+- [`workforce webhooks list`](#workforce-webhooks-list)
+- [`workforce webhooks update`](#workforce-webhooks-update)
 
 ## `workforce webhooks create`
 
@@ -17,9 +16,9 @@ Create a webhook on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce webhooks create [--json] [--verbose] [-p <value>] [--file <value> | --label <value> | --schema <value>
-    | --security-type hmac|none | --hmac-header <value> | --hmac-algorithm SHA1|SHA256|SHA512 | --hmac-encoding
-    BASE64|HEX] [-f]
+  $ workforce webhooks create [--json] [--no-input] [--verbose] [-p <value>] [--file <value> | --label <value> |
+    --schema <value> | --security-type hmac|none | --hmac-header <value> | --hmac-algorithm SHA1|SHA256|SHA512 |
+    --hmac-encoding BASE64|HEX] [-f]
 
 FLAGS
   -f, --force                    Skip the confirmation prompt
@@ -33,6 +32,7 @@ FLAGS
                                  <options: BASE64|HEX>
       --hmac-header=<value>      The HTTP header used to send the HMAC signature
       --label=<value>            The label of the webhook
+      --no-input                 Never prompt for input; fail if required input is missing
       --schema=<value>           Path to a JSON file (or the raw JSON) containing the webhook payload schema
       --security-type=<option>   The type of security for the webhook
                                  <options: hmac|none>
@@ -60,12 +60,13 @@ Delete a webhook on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce webhooks delete [--json] [--verbose] [-p <value>] [-f] [--id <value>]
+  $ workforce webhooks delete [--json] [--no-input] [--verbose] [-p <value>] [-f] [--id <value>]
 
 FLAGS
   -f, --force            Skip the confirmation prompt
   -p, --profile=<value>  Profile to use instead of the default profile
       --id=<value>       The id of the webhook to delete
+      --no-input         Never prompt for input; fail if required input is missing
       --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -88,12 +89,13 @@ Export all webhooks on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce webhooks export [--verbose] [-p <value>] [--format ndjson|json | --json]
+  $ workforce webhooks export [--no-input] [--verbose] [-p <value>] [--format ndjson|json | --json]
 
 FLAGS
   -p, --profile=<value>  Profile to use instead of the default profile
       --format=<option>  [default: ndjson] Output format
                          <options: ndjson|json>
+      --no-input         Never prompt for input; fail if required input is missing
       --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -120,11 +122,12 @@ Get a webhook by id for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce webhooks get [--json] [--verbose] [-p <value>] [--id <value>]
+  $ workforce webhooks get [--json] [--no-input] [--verbose] [-p <value>] [--id <value>]
 
 FLAGS
   -p, --profile=<value>  Profile to use instead of the default profile
       --id=<value>       The id of the webhook to fetch
+      --no-input         Never prompt for input; fail if required input is missing
       --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -147,9 +150,9 @@ Import webhooks from a .json or .jsonl file into the hub assigned to the default
 
 ```
 USAGE
-  $ workforce webhooks import [--json] [--verbose] [-p <value>] [--backup] [--backup-dir <value>] [--dry-run] [--file
-    <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>] [--substitutions-output
-    <value>]
+  $ workforce webhooks import [--json] [--no-input] [--verbose] [-p <value>] [--backup] [--backup-dir <value>]
+    [--dry-run] [--file <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>]
+    [--substitutions-output <value>]
 
 FLAGS
   -f, --force                         Skip the confirmation prompt
@@ -162,6 +165,7 @@ FLAGS
       --file=<value>                  Path to a .json or .jsonl file, or the raw file contents, to import
       --log-file=<value>              Append the action log to this file, in addition to writing it to stderr (defaults
                                       to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)
+      --no-input                      Never prompt for input; fail if required input is missing
       --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values
       --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to their replacement values
       --substitutions-output=<value>  Write the substituted (but not secret-replaced) import contents to this directory,
@@ -194,8 +198,8 @@ List webhooks on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce webhooks list [--json] [--verbose] [-p <value>] [--after <value>] [--before <value>] [--first
-    <value>] [--last <value>]
+  $ workforce webhooks list [--json] [--no-input] [--verbose] [-p <value>] [--after <value>] [--before <value>]
+    [--first <value>] [--last <value>]
 
 FLAGS
   -p, --profile=<value>  Profile to use instead of the default profile
@@ -203,6 +207,7 @@ FLAGS
       --before=<value>   Fetch webhooks before this cursor
       --first=<value>    Number of webhooks to fetch from the start
       --last=<value>     Number of webhooks to fetch from the end
+      --no-input         Never prompt for input; fail if required input is missing
       --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -229,9 +234,9 @@ Update a webhook on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce webhooks update [--json] [--verbose] [-p <value>] [--file <value> | --id <value> | --label <value> |
-    --schema <value> | --security-type hmac|none | --hmac-header <value> | --hmac-algorithm SHA1|SHA256|SHA512 |
-    --hmac-encoding BASE64|HEX] [-f]
+  $ workforce webhooks update [--json] [--no-input] [--verbose] [-p <value>] [--file <value> | --id <value> | --label
+    <value> | --schema <value> | --security-type hmac|none | --hmac-header <value> | --hmac-algorithm SHA1|SHA256|SHA512
+    | --hmac-encoding BASE64|HEX] [-f]
 
 FLAGS
   -f, --force                    Skip the confirmation prompt
@@ -245,6 +250,7 @@ FLAGS
       --hmac-header=<value>      The new HTTP header used to send the HMAC signature
       --id=<value>               The id of the webhook to update
       --label=<value>            The new label of the webhook
+      --no-input                 Never prompt for input; fail if required input is missing
       --schema=<value>           Path to a JSON file (or the raw JSON) containing the new webhook payload schema
       --security-type=<option>   The new type of security for the webhook. For "hmac", only the fields provided via
                                  --hmac-* are changed; the rest are left as-is

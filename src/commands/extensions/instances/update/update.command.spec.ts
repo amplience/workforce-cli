@@ -209,7 +209,7 @@ describe('extensions instances update', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockUpdatedInstance(sampleInstance)
 
-    const {error} = await captureOutput(async () => ExtensionsInstancesUpdate.run(['--id', 'inst-1', '--force']))
+    const {error} = await captureOutput(async () => ExtensionsInstancesUpdate.run(['--id', 'inst-1', '--no-input']))
 
     expect(inputMock).not.toHaveBeenCalled()
     expect(error?.message).to.contain('Provide at least one field to update')

@@ -1,14 +1,13 @@
-`workforce brands`
-==================
+# `workforce brands`
 
 Manage brands (content generation brand voices)
 
-* [`workforce brands create`](#workforce-brands-create)
-* [`workforce brands delete`](#workforce-brands-delete)
-* [`workforce brands export`](#workforce-brands-export)
-* [`workforce brands import`](#workforce-brands-import)
-* [`workforce brands list`](#workforce-brands-list)
-* [`workforce brands update`](#workforce-brands-update)
+- [`workforce brands create`](#workforce-brands-create)
+- [`workforce brands delete`](#workforce-brands-delete)
+- [`workforce brands export`](#workforce-brands-export)
+- [`workforce brands import`](#workforce-brands-import)
+- [`workforce brands list`](#workforce-brands-list)
+- [`workforce brands update`](#workforce-brands-update)
 
 ## `workforce brands create`
 
@@ -16,8 +15,8 @@ Create a brand for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce brands create [--json] [--verbose] [-p <value>] [--brand-name <value> | --file <value>] [-f] [--label
-    <value> | ] [--locale en_US|en_GB|fr_FR|de_DE|es_ES|it_IT|pt_PT | ] [--tone <value> | ]
+  $ workforce brands create [--json] [--no-input] [--verbose] [-p <value>] [--brand-name <value> | --file <value>]
+    [-f] [--label <value> | ] [--locale en_US|en_GB|fr_FR|de_DE|es_ES|it_IT|pt_PT | ] [--tone <value> | ]
 
 FLAGS
   -f, --force               Skip the confirmation prompt
@@ -28,6 +27,7 @@ FLAGS
       --label=<value>       The label of the brand
       --locale=<option>     The locale of the brand
                             <options: en_US|en_GB|fr_FR|de_DE|es_ES|it_IT|pt_PT>
+      --no-input            Never prompt for input; fail if required input is missing
       --tone=<value>        The id of the tone of voice to assign
       --verbose             Print the full stack trace when an unexpected error occurs
 
@@ -51,12 +51,13 @@ Delete a brand for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce brands delete [--json] [--verbose] [-p <value>] [-f] [--id <value>]
+  $ workforce brands delete [--json] [--no-input] [--verbose] [-p <value>] [-f] [--id <value>]
 
 FLAGS
   -f, --force            Skip the confirmation prompt
   -p, --profile=<value>  Profile to use instead of the default profile
       --id=<value>       The id of the brand to delete
+      --no-input         Never prompt for input; fail if required input is missing
       --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -79,14 +80,15 @@ Export all brands on the hub assigned to the default profile. Pass --with-depend
 
 ```
 USAGE
-  $ workforce brands export [--verbose] [-p <value>] [--dependencies-outdir <value>] [--with-dependencies]
-    [--format ndjson|json | --json]
+  $ workforce brands export [--no-input] [--verbose] [-p <value>] [--dependencies-outdir <value>]
+    [--with-dependencies] [--format ndjson|json | --json]
 
 FLAGS
   -p, --profile=<value>              Profile to use instead of the default profile
       --dependencies-outdir=<value>  Directory to write dependencies to (required with --with-dependencies)
       --format=<option>              [default: ndjson] Output format
                                      <options: ndjson|json>
+      --no-input                     Never prompt for input; fail if required input is missing
       --verbose                      Print the full stack trace when an unexpected error occurs
       --with-dependencies            Also export the entities each item depends on, into --dependencies-outdir
 
@@ -115,9 +117,9 @@ Import brands from a .json or .jsonl file into the hub assigned to the default p
 
 ```
 USAGE
-  $ workforce brands import [--json] [--verbose] [-p <value>] [--backup] [--backup-dir <value>] [--dry-run] [--file
-    <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>] [--substitutions-output
-    <value>] [--dependencies-dir <value>] [--with-dependencies]
+  $ workforce brands import [--json] [--no-input] [--verbose] [-p <value>] [--backup] [--backup-dir <value>]
+    [--dry-run] [--file <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>]
+    [--substitutions-output <value>] [--dependencies-dir <value>] [--with-dependencies]
 
 FLAGS
   -f, --force                         Skip the confirmation prompt
@@ -131,6 +133,7 @@ FLAGS
       --file=<value>                  Path to a .json or .jsonl file, or the raw file contents, to import
       --log-file=<value>              Append the action log to this file, in addition to writing it to stderr (defaults
                                       to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)
+      --no-input                      Never prompt for input; fail if required input is missing
       --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values
       --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to their replacement values
       --substitutions-output=<value>  Write the substituted (but not secret-replaced) import contents to this directory,
@@ -165,10 +168,11 @@ List brands on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce brands list [--json] [--verbose] [-p <value>]
+  $ workforce brands list [--json] [--no-input] [--verbose] [-p <value>]
 
 FLAGS
   -p, --profile=<value>  Profile to use instead of the default profile
+      --no-input         Never prompt for input; fail if required input is missing
       --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -191,8 +195,8 @@ Update a brand for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce brands update [--json] [--verbose] [-p <value>] [--file <value> | --brand-name <value> | --id <value>
-    | --label <value> | --locale en_US|en_GB|fr_FR|de_DE|es_ES|it_IT|pt_PT | --tone <value>] [-f]
+  $ workforce brands update [--json] [--no-input] [--verbose] [-p <value>] [--file <value> | --brand-name <value> |
+    --id <value> | --label <value> | --locale en_US|en_GB|fr_FR|de_DE|es_ES|it_IT|pt_PT | --tone <value>] [-f]
 
 FLAGS
   -f, --force               Skip the confirmation prompt
@@ -204,6 +208,7 @@ FLAGS
       --label=<value>       The new label of the brand
       --locale=<option>     The new locale of the brand
                             <options: en_US|en_GB|fr_FR|de_DE|es_ES|it_IT|pt_PT>
+      --no-input            Never prompt for input; fail if required input is missing
       --tone=<value>        The new tone of voice id to assign
       --verbose             Print the full stack trace when an unexpected error occurs
 

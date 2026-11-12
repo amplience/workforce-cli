@@ -90,6 +90,8 @@ describe('flows runs list', () => {
   let storedProfiles: string | undefined
 
   beforeEach(() => {
+    Object.defineProperty(process.stderr, 'isTTY', {configurable: true, value: false})
+
     // Render the table wide enough that cell values are not wrapped.
     vi.stubEnv('COLUMNS', '200')
 

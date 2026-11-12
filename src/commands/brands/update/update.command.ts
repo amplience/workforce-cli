@@ -173,7 +173,7 @@ export default class BrandsUpdate extends BaseCommandWithProfile<typeof BrandsUp
       tone: this.flags.tone,
     }
 
-    if (!this.hasUpdate(overrides) && !this.flags.force) {
+    if (!this.hasUpdate(overrides) && this.isInteractive()) {
       overrides = await this.promptForFields()
     }
 

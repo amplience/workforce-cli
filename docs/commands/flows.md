@@ -24,8 +24,8 @@ Create a content flow for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce flows create [--json] [--verbose] [-p <value>] [--description <value> | --file <value>] [--flow
-    <value> | ] [-f] [--label <value> | ]
+  $ workforce flows create [--json] [--no-input] [--verbose] [-p <value>] [--description <value> | --file <value>]
+    [--flow <value> | ] [-f] [--label <value> | ]
 
 FLAGS
   -f, --force                Skip the confirmation prompt
@@ -34,6 +34,7 @@ FLAGS
       --file=<value>         Path to an exported flow JSON file containing the label, description and flow
       --flow=<value>         The flow definition as an escaped JSON string, or a path to a file containing it
       --label=<value>        The label of the content flow
+      --no-input             Never prompt for input; fail if required input is missing
       --verbose              Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -56,12 +57,13 @@ Delete a content flow for the hub assigned to the default profile. An enabled fl
 
 ```
 USAGE
-  $ workforce flows delete [--json] [--verbose] [-p <value>] [-f] [--id <value>]
+  $ workforce flows delete [--json] [--no-input] [--verbose] [-p <value>] [-f] [--id <value>]
 
 FLAGS
   -f, --force            Skip the confirmation prompt
   -p, --profile=<value>  Profile to use instead of the default profile
       --id=<value>       The id of the content flow to delete
+      --no-input         Never prompt for input; fail if required input is missing
       --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -84,12 +86,13 @@ Disable a content flow for the hub assigned to the default profile.
 
 ```
 USAGE
-  $ workforce flows disable [--json] [--verbose] [-p <value>] [--force] [--id <value>]
+  $ workforce flows disable [--json] [--no-input] [--verbose] [-p <value>] [--force] [--id <value>]
 
 FLAGS
   -p, --profile=<value>  Profile to use instead of the default profile
       --force            Skip the confirmation prompt
       --id=<value>       The id of the content flow to disable
+      --no-input         Never prompt for input; fail if required input is missing
       --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -112,8 +115,8 @@ Duplicate a content flow within the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce flows duplicate [--json] [--verbose] [-p <value>] [--description <value>] [--force] [--id <value>]
-    [--label <value>]
+  $ workforce flows duplicate [--json] [--no-input] [--verbose] [-p <value>] [--description <value>] [--force] [--id
+    <value>] [--label <value>]
 
 FLAGS
   -p, --profile=<value>      Profile to use instead of the default profile
@@ -121,6 +124,7 @@ FLAGS
       --force                Skip the confirmation prompt
       --id=<value>           The id of the content flow to duplicate
       --label=<value>        The label of the new content flow
+      --no-input             Never prompt for input; fail if required input is missing
       --verbose              Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -143,12 +147,13 @@ Enable a content flow for the hub assigned to the default profile.
 
 ```
 USAGE
-  $ workforce flows enable [--json] [--verbose] [-p <value>] [--force] [--id <value>]
+  $ workforce flows enable [--json] [--no-input] [--verbose] [-p <value>] [--force] [--id <value>]
 
 FLAGS
   -p, --profile=<value>  Profile to use instead of the default profile
       --force            Skip the confirmation prompt
       --id=<value>       The id of the content flow to enable
+      --no-input         Never prompt for input; fail if required input is missing
       --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -171,8 +176,8 @@ Export all content flows on the hub assigned to the default profile. Pass --with
 
 ```
 USAGE
-  $ workforce flows export [--verbose] [-p <value>] [--dependencies-outdir <value>] [--with-dependencies]
-    [--flow-id <value>] [--format ndjson|json | --json]
+  $ workforce flows export [--no-input] [--verbose] [-p <value>] [--dependencies-outdir <value>]
+    [--with-dependencies] [--flow-id <value>] [--format ndjson|json | --json]
 
 FLAGS
   -p, --profile=<value>              Profile to use instead of the default profile
@@ -180,6 +185,7 @@ FLAGS
       --flow-id=<value>              Export a flow by ID
       --format=<option>              [default: ndjson] Output format
                                      <options: ndjson|json>
+      --no-input                     Never prompt for input; fail if required input is missing
       --verbose                      Print the full stack trace when an unexpected error occurs
       --with-dependencies            Also export the entities each item depends on, into --dependencies-outdir
 
@@ -212,11 +218,12 @@ Get a content flow by id for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce flows get [--json] [--verbose] [-p <value>] [--id <value>]
+  $ workforce flows get [--json] [--no-input] [--verbose] [-p <value>] [--id <value>]
 
 FLAGS
   -p, --profile=<value>  Profile to use instead of the default profile
       --id=<value>       The id of the content flow to fetch
+      --no-input         Never prompt for input; fail if required input is missing
       --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -237,9 +244,9 @@ Import content flows from a .json or .jsonl file into the hub assigned to the de
 
 ```
 USAGE
-  $ workforce flows import [--json] [--verbose] [-p <value>] [--backup] [--backup-dir <value>] [--dry-run] [--file
-    <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>] [--substitutions-output
-    <value>] [--dependencies-dir <value>] [--with-dependencies]
+  $ workforce flows import [--json] [--no-input] [--verbose] [-p <value>] [--backup] [--backup-dir <value>]
+    [--dry-run] [--file <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>]
+    [--substitutions-output <value>] [--dependencies-dir <value>] [--with-dependencies]
 
 FLAGS
   -f, --force                         Skip the confirmation prompt
@@ -253,6 +260,7 @@ FLAGS
       --file=<value>                  Path to a .json or .jsonl file, or the raw file contents, to import
       --log-file=<value>              Append the action log to this file, in addition to writing it to stderr (defaults
                                       to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)
+      --no-input                      Never prompt for input; fail if required input is missing
       --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values
       --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to their replacement values
       --substitutions-output=<value>  Write the substituted (but not secret-replaced) import contents to this directory,
@@ -288,8 +296,8 @@ List content flows on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce flows list [--json] [--verbose] [-p <value>] [--after <value>] [--before <value>] [--first
-    <value>] [--last <value>]
+  $ workforce flows list [--json] [--no-input] [--verbose] [-p <value>] [--after <value>] [--before <value>]
+    [--first <value>] [--last <value>]
 
 FLAGS
   -p, --profile=<value>  Profile to use instead of the default profile
@@ -297,6 +305,7 @@ FLAGS
       --before=<value>   Fetch flows before this cursor
       --first=<value>    Number of flows to fetch from the start
       --last=<value>     Number of flows to fetch from the end
+      --no-input         Never prompt for input; fail if required input is missing
       --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -323,14 +332,15 @@ Export all content flow runs on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce flows runs export [--verbose] [-p <value>] [--flow-id <value>] [--format ndjson|json | --json] [--status
-    <value>]
+  $ workforce flows runs export [--no-input] [--verbose] [-p <value>] [--flow-id <value>] [--format ndjson|json |
+    --json] [--status <value>]
 
 FLAGS
   -p, --profile=<value>  Profile to use instead of the default profile
       --flow-id=<value>  Only include runs of the content flow with this id
       --format=<option>  [default: ndjson] Output format
                          <options: ndjson|json>
+      --no-input         Never prompt for input; fail if required input is missing
       --status=<value>   Only include runs with these statuses, as a comma-separated list (QUEUED, RUNNING, PAUSED,
                          COMPLETE, ABORTED, EXPIRED, FAILED). Runs are not filtered by status when omitted
       --verbose          Print the full stack trace when an unexpected error occurs
@@ -363,11 +373,12 @@ Get a content flow run by id for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce flows runs get [--json] [--verbose] [-p <value>] [--id <value>]
+  $ workforce flows runs get [--json] [--no-input] [--verbose] [-p <value>] [--id <value>]
 
 FLAGS
   -p, --profile=<value>  Profile to use instead of the default profile
       --id=<value>       The id of the content flow run to fetch
+      --no-input         Never prompt for input; fail if required input is missing
       --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -388,8 +399,8 @@ List runs for content flows on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce flows runs list [--json] [--verbose] [-p <value>] [--after <value>] [--before <value>] [--first
-    <value>] [--last <value>] [--flow-id <value>] [--status <value>]
+  $ workforce flows runs list [--json] [--no-input] [--verbose] [-p <value>] [--after <value>] [--before <value>]
+    [--first <value>] [--last <value>] [--flow-id <value>] [--status <value>]
 
 FLAGS
   -p, --profile=<value>  Profile to use instead of the default profile
@@ -398,6 +409,7 @@ FLAGS
       --first=<value>    Number of runs to fetch from the start
       --flow-id=<value>  Only include runs of the content flow with this id
       --last=<value>     Number of runs to fetch from the end
+      --no-input         Never prompt for input; fail if required input is missing
       --status=<value>   Only include runs with these statuses, as a comma-separated list (QUEUED, RUNNING, PAUSED,
                          COMPLETE, ABORTED, EXPIRED, FAILED). Prompts when omitted in an interactive terminal
       --verbose          Print the full stack trace when an unexpected error occurs
@@ -430,9 +442,9 @@ Send each record of a .jsonl file, or each .json file in a folder, to a saved we
 
 ```
 USAGE
-  $ workforce flows trigger webhooks [--verbose] [-p <value>] [--collect-output <value>...] [--dry-run] [--log-file <value>]
-    [--match-timeout <value>] [--max-concurrency <value>] [--name <value>] [--payloads <value>] [--restart] [--state-dir
-    <value>]
+  $ workforce flows trigger webhooks [--no-input] [--verbose] [-p <value>] [--collect-output <value>...] [--dry-run]
+    [--log-file <value>] [--match-timeout <value>] [--max-concurrency <value>] [--name <value>] [--payloads <value>]
+    [--restart | --resume] [--state-dir <value>]
 
 FLAGS
   -p, --profile=<value>            Profile to use instead of the default profile
@@ -449,10 +461,12 @@ FLAGS
       --max-concurrency=<value>    [default: 10] Maximum number of runs started by this command that may be active at
                                    once
       --name=<value>               Name of a saved webhook (see "profiles webhooks add") or its id
+      --no-input                   Never prompt for input; fail if required input is missing
       --payloads=<value>           Path to a .jsonl file, or a folder of .json files, whose contents are sent as webhook
                                    payloads
       --restart                    Do not resume a previous run of these payloads: archive it and send everything again
                                    from the start
+      --resume                     Resume a previous run of these payloads without asking, sending only what is left
       --state-dir=<value>          Directory to keep run state in, instead of the default ~/.amplience/workforce. Holds
                                    the in-progress, completed and failed payloads and a state file for each one.
       --verbose                    Print the full stack trace when an unexpected error occurs
@@ -475,6 +489,8 @@ EXAMPLES
 
   $ workforce flows trigger webhooks --name orders --payloads ./payloads.jsonl --max-concurrency 3 --match-timeout 5
 
+  $ workforce flows trigger webhooks --name orders --payloads ./payloads.jsonl --resume
+
   $ workforce flows trigger webhooks --name orders --payloads ./payloads.jsonl --restart
 
   $ workforce flows trigger webhooks --name orders --payloads ./payloads.jsonl --log-file ./trigger.log
@@ -492,8 +508,8 @@ Update a content flow for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce flows update [--json] [--verbose] [-p <value>] [--file <value> | --id <value> | --label <value> |
-    --description <value> | --flow <value>] [-f]
+  $ workforce flows update [--json] [--no-input] [--verbose] [-p <value>] [--file <value> | --id <value> | --label
+    <value> | --description <value> | --flow <value>] [-f]
 
 FLAGS
   -f, --force                Skip the confirmation prompt
@@ -503,6 +519,7 @@ FLAGS
       --flow=<value>         The new flow definition as an escaped JSON string, or a path to a file containing it
       --id=<value>           The id of the content flow to update
       --label=<value>        The new label of the content flow
+      --no-input             Never prompt for input; fail if required input is missing
       --verbose              Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS

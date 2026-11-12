@@ -163,13 +163,13 @@ describe('flows delete', () => {
     expect(stdout).toEqual('Deleted flow "flow-1"\n')
   })
 
-  it('errors instead of prompting for the id when --force is used', async () => {
+  it('errors instead of prompting for the id when --no-input is used', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
 
-    const {error} = await captureOutput(async () => FlowsDelete.run(['--force']))
+    const {error} = await captureOutput(async () => FlowsDelete.run(['--no-input']))
 
     expect(inputMock).not.toHaveBeenCalled()
-    expect(error?.message).to.contain('The --id flag is required when using --force')
+    expect(error?.message).to.contain('The --id flag is required')
   })
 
   it('errors without prompting when the flow does not exist', async () => {

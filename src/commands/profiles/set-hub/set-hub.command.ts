@@ -6,7 +6,7 @@ import {getProfile, listProfiles, setProfileHub} from '../../../lib/credentials.
 import {select} from '../../../lib/prompts.js'
 import {fetchHubs} from '../profiles.service.js'
 
-export default class ProfilesSetHub extends BaseCommand {
+export default class ProfilesSetHub extends BaseCommand<typeof ProfilesSetHub> {
   static args = {}
   static description = 'Assign an Amplience hub to a profile'
   static examples = [
@@ -20,22 +20,10 @@ export default class ProfilesSetHub extends BaseCommand {
   }
 
   async run(): Promise<void> {
-    const {flags} = await this.parse(ProfilesSetHub)
-
-    let {name} = flags
-
-    if (name === undefined) {
-      const profiles = await listProfiles()
-
-      if (profiles.length === 0) {
-        this.error('No profiles found. Add one with "workforce profiles add".')
-      }
-
-      name = await select({
-        choices: profiles.map((profile) => ({value: profile})),
-        message: 'Select a profile',
-      })
-    }
+    const {value: name} = await this.resolveFlagValue('name', {
+      prompt: () => this.promptForProfile(),
+      required: true,
+    })
 
     const profile = await getProfile(name)
 
@@ -43,29 +31,45 @@ export default class ProfilesSetHub extends BaseCommand {
       this.error(`Profile "${name}" does not exist`)
     }
 
-    let hubId = flags.hub
-
-    if (hubId === undefined) {
-      let hubs
-      try {
-        hubs = await fetchHubs(profile.token)
-      } catch (error) {
-        const message = getApiErrorMessage(error) ?? (error instanceof Error ? error.message : String(error))
-        this.error(message)
-      }
-
-      if (hubs.length === 0) {
-        this.error('No hubs are available for this profile.')
-      }
-
-      hubId = await select({
-        choices: hubs.map((hub) => ({name: hub.name, value: hub.id})),
-        message: 'Select a hub',
-      })
-    }
+    const {value: hubId} = await this.resolveFlagValue('hub', {
+      prompt: () => this.promptForHub(profile.token),
+      required: true,
+    })
 
     await setProfileHub(name, hubId)
 
     this.log(`Hub "${hubId}" assigned to profile "${name}"`)
+  }
+
+  private async promptForHub(token: string): Promise<string> {
+    let hubs
+    try {
+      hubs = await fetchHubs(token)
+    } catch (error) {
+      const message = getApiErrorMessage(error) ?? (error instanceof Error ? error.message : String(error))
+      return this.error(message)
+    }
+
+    if (hubs.length === 0) {
+      return this.error('No hubs are available for this profile.')
+    }
+
+    return select({
+      choices: hubs.map((hub) => ({name: hub.name, value: hub.id})),
+      message: 'Select a hub',
+    })
+  }
+
+  private async promptForProfile(): Promise<string> {
+    const profiles = await listProfiles()
+
+    if (profiles.length === 0) {
+      return this.error('No profiles found. Add one with "workforce profiles add".')
+    }
+
+    return select({
+      choices: profiles.map((profile) => ({value: profile})),
+      message: 'Select a profile',
+    })
   }
 }

@@ -38,7 +38,7 @@ command.run()
     resolveWebhookTarget()               validates hub, URL, hourly limit, HMAC secret
     startRun()
       findRun()                          reads manifest + state files, repairs bucket files
-      shouldResume()                     TTY: confirm(); otherwise always true
+      shouldResume()                     only when a previous run exists and neither --resume nor --restart is given: confirm(), or error without a TTY
       createRun()                        archives any existing dir, then starts clean
   run.startSession()                     appends to manifest.history; no-op if nothing to do
   triggerPayloads()

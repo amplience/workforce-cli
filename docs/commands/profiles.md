@@ -1,15 +1,14 @@
-`workforce profiles`
-====================
+# `workforce profiles`
 
 Manage profiles that store credentials for CLI use — see docs/paradigms/profiles.md
 
-* [`workforce profiles add`](#workforce-profiles-add)
-* [`workforce profiles list`](#workforce-profiles-list)
-* [`workforce profiles remove`](#workforce-profiles-remove)
-* [`workforce profiles set-hub`](#workforce-profiles-set-hub)
-* [`workforce profiles use`](#workforce-profiles-use)
-* [`workforce profiles webhooks add`](#workforce-profiles-webhooks-add)
-* [`workforce profiles webhooks remove`](#workforce-profiles-webhooks-remove)
+- [`workforce profiles add`](#workforce-profiles-add)
+- [`workforce profiles list`](#workforce-profiles-list)
+- [`workforce profiles remove`](#workforce-profiles-remove)
+- [`workforce profiles set-hub`](#workforce-profiles-set-hub)
+- [`workforce profiles use`](#workforce-profiles-use)
+- [`workforce profiles webhooks add`](#workforce-profiles-webhooks-add)
+- [`workforce profiles webhooks remove`](#workforce-profiles-webhooks-remove)
 
 ## `workforce profiles add`
 
@@ -17,11 +16,13 @@ Add a profile to store credentials for later CLI use
 
 ```
 USAGE
-  $ workforce profiles add [--verbose] [--hub <value>] [--name <value>] [--token <value> | --token-file <value>]
+  $ workforce profiles add [--no-input] [--verbose] [--hub <value>] [--name <value>] [--token <value> |
+    --token-file <value>]
 
 FLAGS
   --hub=<value>         ID of the hub to assign to the profile
   --name=<value>        Name of the profile
+  --no-input            Never prompt for input; fail if required input is missing
   --token=<value>       Personal access token but cannot be provided directly; use --token-file instead
   --token-file=<value>  Path to a file containing the personal access token, or "-" to read it from stdin
   --verbose             Print the full stack trace when an unexpected error occurs
@@ -45,10 +46,11 @@ List available profiles
 
 ```
 USAGE
-  $ workforce profiles list [--json] [--verbose]
+  $ workforce profiles list [--json] [--no-input] [--verbose]
 
 FLAGS
-  --verbose  Print the full stack trace when an unexpected error occurs
+  --no-input  Never prompt for input; fail if required input is missing
+  --verbose   Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -68,11 +70,12 @@ Remove a profile
 
 ```
 USAGE
-  $ workforce profiles remove [--verbose] [-f] [--name <value>]
+  $ workforce profiles remove [--no-input] [--verbose] [-f] [--name <value>]
 
 FLAGS
   -f, --force         Skip the confirmation prompt
       --name=<value>  Name of the profile to remove
+      --no-input      Never prompt for input; fail if required input is missing
       --verbose       Print the full stack trace when an unexpected error occurs
 
 DESCRIPTION
@@ -94,11 +97,12 @@ Assign an Amplience hub to a profile
 
 ```
 USAGE
-  $ workforce profiles set-hub [--verbose] [--hub <value>] [--name <value>]
+  $ workforce profiles set-hub [--no-input] [--verbose] [--hub <value>] [--name <value>]
 
 FLAGS
   --hub=<value>   ID of the hub to assign to the profile
   --name=<value>  Name of the profile to assign the hub to
+  --no-input      Never prompt for input; fail if required input is missing
   --verbose       Print the full stack trace when an unexpected error occurs
 
 DESCRIPTION
@@ -120,10 +124,11 @@ Set the default profile used when commands are run
 
 ```
 USAGE
-  $ workforce profiles use [--verbose] [--name <value>]
+  $ workforce profiles use [--no-input] [--verbose] [--name <value>]
 
 FLAGS
   --name=<value>  Name of the profile to use as the default
+  --no-input      Never prompt for input; fail if required input is missing
   --verbose       Print the full stack trace when an unexpected error occurs
 
 DESCRIPTION
@@ -143,14 +148,15 @@ Add a webhook configuration to the default profile
 
 ```
 USAGE
-  $ workforce profiles webhooks add [--verbose] [-p <value>] [--id <value>] [--limit-per-hour <value>] [--name <value>]
-    [--secret <value>]
+  $ workforce profiles webhooks add [--no-input] [--verbose] [-p <value>] [--id <value>] [--limit-per-hour <value>] [--name
+    <value>] [--secret <value>]
 
 FLAGS
   -p, --profile=<value>         Profile to use instead of the default profile
       --id=<value>              Webhook ID
       --limit-per-hour=<value>  [default: 100] Maximum webhook requests per hour
       --name=<value>            Name for the webhook configuration
+      --no-input                Never prompt for input; fail if required input is missing
       --secret=<value>          Webhook signing secret
       --verbose                 Print the full stack trace when an unexpected error occurs
 
@@ -171,11 +177,12 @@ Remove a webhook configuration from the default profile
 
 ```
 USAGE
-  $ workforce profiles webhooks remove --name <value> [--verbose] [-f]
+  $ workforce profiles webhooks remove --name <value> [--no-input] [--verbose] [-f]
 
 FLAGS
   -f, --force         Skip the confirmation prompt
       --name=<value>  (required) Name of the webhook configuration to remove
+      --no-input      Never prompt for input; fail if required input is missing
       --verbose       Print the full stack trace when an unexpected error occurs
 
 DESCRIPTION

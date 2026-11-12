@@ -66,11 +66,6 @@ describe('status filter', () => {
       ])
     })
 
-    it('returns undefined without prompting when stderr is not a terminal', async () => {
-      expect(await createStatusPrompt(false)()).toBeUndefined()
-      expect(checkbox).not.toHaveBeenCalled()
-    })
-
     it('returns undefined without prompting when suppressed', async () => {
       Object.defineProperty(process.stderr, 'isTTY', {configurable: true, value: true})
 

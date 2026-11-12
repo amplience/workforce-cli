@@ -183,12 +183,21 @@ describe('webhooks update', () => {
     })
   })
 
-  it('skips the secret prompt under --force', async () => {
+  it('skips the secret prompt under --no-input', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockUpdatedWebhook(rawWebhook)
 
     await captureOutput(async () =>
-      WebhooksUpdate.run(['--id', 'wh-1', '--security-type', 'hmac', '--hmac-header', 'X-New-Header', '--force']),
+      WebhooksUpdate.run([
+        '--id',
+        'wh-1',
+        '--security-type',
+        'hmac',
+        '--hmac-header',
+        'X-New-Header',
+        '--force',
+        '--no-input',
+      ]),
     )
 
     expect(passwordMock).not.toHaveBeenCalled()
@@ -232,10 +241,10 @@ describe('webhooks update', () => {
     expect(error?.message).to.contain('at least one of')
   })
 
-  it('errors when no update flags are provided and --force is set', async () => {
+  it('errors when no update flags are provided and --no-input is set', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
 
-    const {error} = await captureOutput(async () => WebhooksUpdate.run(['--id', 'wh-1', '--force']))
+    const {error} = await captureOutput(async () => WebhooksUpdate.run(['--id', 'wh-1', '--no-input']))
 
     expect(error?.message).to.contain('Provide at least one field to update')
   })

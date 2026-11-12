@@ -1,15 +1,14 @@
-`workforce custom-templates`
-============================
+# `workforce custom-templates`
 
 Manage custom templates (content generation brief templates)
 
-* [`workforce custom-templates create`](#workforce-custom-templates-create)
-* [`workforce custom-templates delete`](#workforce-custom-templates-delete)
-* [`workforce custom-templates export`](#workforce-custom-templates-export)
-* [`workforce custom-templates get`](#workforce-custom-templates-get)
-* [`workforce custom-templates import`](#workforce-custom-templates-import)
-* [`workforce custom-templates list`](#workforce-custom-templates-list)
-* [`workforce custom-templates update`](#workforce-custom-templates-update)
+- [`workforce custom-templates create`](#workforce-custom-templates-create)
+- [`workforce custom-templates delete`](#workforce-custom-templates-delete)
+- [`workforce custom-templates export`](#workforce-custom-templates-export)
+- [`workforce custom-templates get`](#workforce-custom-templates-get)
+- [`workforce custom-templates import`](#workforce-custom-templates-import)
+- [`workforce custom-templates list`](#workforce-custom-templates-list)
+- [`workforce custom-templates update`](#workforce-custom-templates-update)
 
 ## `workforce custom-templates create`
 
@@ -17,7 +16,7 @@ Create a custom template for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce custom-templates create [--json] [--verbose] [-p <value>] [--category <value> | --file <value>]
+  $ workforce custom-templates create [--json] [--no-input] [--verbose] [-p <value>] [--category <value> | --file <value>]
     [--default-model-id <value> | ] [--description <value> | ] [-f] [--image-url <value> | ] [--instructions <value> | ]
     [--label <value> | ]
 
@@ -32,6 +31,7 @@ FLAGS
       --image-url=<value>         The image URL of the template
       --instructions=<value>      The instructions for the template
       --label=<value>             The label of the template
+      --no-input                  Never prompt for input; fail if required input is missing
       --verbose                   Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -54,12 +54,13 @@ Delete a custom template for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce custom-templates delete [--json] [--verbose] [-p <value>] [-f] [--id <value>]
+  $ workforce custom-templates delete [--json] [--no-input] [--verbose] [-p <value>] [-f] [--id <value>]
 
 FLAGS
   -f, --force            Skip the confirmation prompt
   -p, --profile=<value>  Profile to use instead of the default profile
       --id=<value>       The id of the custom template to delete
+      --no-input         Never prompt for input; fail if required input is missing
       --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -82,14 +83,15 @@ Export all custom templates on the hub assigned to the default profile. Pass --w
 
 ```
 USAGE
-  $ workforce custom-templates export [--verbose] [-p <value>] [--dependencies-outdir <value>] [--with-dependencies]
-    [--format ndjson|json | --json]
+  $ workforce custom-templates export [--no-input] [--verbose] [-p <value>] [--dependencies-outdir <value>]
+    [--with-dependencies] [--format ndjson|json | --json]
 
 FLAGS
   -p, --profile=<value>              Profile to use instead of the default profile
       --dependencies-outdir=<value>  Directory to write dependencies to (required with --with-dependencies)
       --format=<option>              [default: ndjson] Output format
                                      <options: ndjson|json>
+      --no-input                     Never prompt for input; fail if required input is missing
       --verbose                      Print the full stack trace when an unexpected error occurs
       --with-dependencies            Also export the entities each item depends on, into --dependencies-outdir
 
@@ -118,11 +120,12 @@ Get a custom template by id for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce custom-templates get [--json] [--verbose] [-p <value>] [--id <value>]
+  $ workforce custom-templates get [--json] [--no-input] [--verbose] [-p <value>] [--id <value>]
 
 FLAGS
   -p, --profile=<value>  Profile to use instead of the default profile
       --id=<value>       The id of the custom template to fetch
+      --no-input         Never prompt for input; fail if required input is missing
       --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -145,9 +148,9 @@ Import custom templates from a .json or .jsonl file into the hub assigned to the
 
 ```
 USAGE
-  $ workforce custom-templates import [--json] [--verbose] [-p <value>] [--backup] [--backup-dir <value>] [--dry-run] [--file
-    <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>] [--substitutions-output
-    <value>] [--dependencies-dir <value>] [--with-dependencies]
+  $ workforce custom-templates import [--json] [--no-input] [--verbose] [-p <value>] [--backup] [--backup-dir <value>]
+    [--dry-run] [--file <value>] [-f] [--log-file <value>] [--secrets-file <value>] [--substitutions-file <value>]
+    [--substitutions-output <value>] [--dependencies-dir <value>] [--with-dependencies]
 
 FLAGS
   -f, --force                         Skip the confirmation prompt
@@ -161,6 +164,7 @@ FLAGS
       --file=<value>                  Path to a .json or .jsonl file, or the raw file contents, to import
       --log-file=<value>              Append the action log to this file, in addition to writing it to stderr (defaults
                                       to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)
+      --no-input                      Never prompt for input; fail if required input is missing
       --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values
       --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to their replacement values
       --substitutions-output=<value>  Write the substituted (but not secret-replaced) import contents to this directory,
@@ -195,10 +199,11 @@ List custom templates on the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce custom-templates list [--json] [--verbose] [-p <value>]
+  $ workforce custom-templates list [--json] [--no-input] [--verbose] [-p <value>]
 
 FLAGS
   -p, --profile=<value>  Profile to use instead of the default profile
+      --no-input         Never prompt for input; fail if required input is missing
       --verbose          Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS
@@ -221,7 +226,7 @@ Update a custom template for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce custom-templates update [--json] [--verbose] [-p <value>] [--file <value> | --category <value> |
+  $ workforce custom-templates update [--json] [--no-input] [--verbose] [-p <value>] [--file <value> | --category <value> |
     --default-model-id <value> | --description <value> | --id <value> | --image-url <value> | --instructions <value> |
     --label <value>] [-f]
 
@@ -238,6 +243,7 @@ FLAGS
       --image-url=<value>         The new image URL of the template
       --instructions=<value>      The new instructions for the template
       --label=<value>             The new label of the template
+      --no-input                  Never prompt for input; fail if required input is missing
       --verbose                   Print the full stack trace when an unexpected error occurs
 
 GLOBAL FLAGS

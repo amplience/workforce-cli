@@ -20,7 +20,7 @@
 
 ## Flags, prompts, output
 
-- Use `resolveFlagValue`/`resolveFlagFile`/`resolveFlagBoolean` (not raw `this.flags.foo`) — they handle prompting, `--force`, `required`, and file/stdin resolution consistently.
+- Use `resolveFlagValue`/`resolveFlagFile` (not raw `this.flags.foo`) — they handle prompting (only when interactive), `required`, and file/stdin resolution consistently. `--force` only skips confirmations.
 - Import prompts from `src/lib/prompts.ts` (never `@inquirer/prompts` directly) — they write to stderr so stdout stays pipeable.
 - Use `this.confirm(message)` before destructive actions; always pair with a `--force` flag.
 - Short flags are reserved: `-f` = `--force`, `-p` = `--profile`. Other `char`s should be avoided unless absolutely necessary.

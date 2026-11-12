@@ -392,12 +392,12 @@ describe('flows create', () => {
     expect(globalThis.fetch).toHaveBeenCalledOnce()
   })
 
-  it('errors instead of prompting for missing fields when --force is used', async () => {
+  it('errors instead of prompting for missing fields when --no-input is used', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
 
-    const {error} = await captureOutput(async () => FlowsCreate.run(['--force']))
+    const {error} = await captureOutput(async () => FlowsCreate.run(['--no-input']))
 
     expect(inputMock).not.toHaveBeenCalled()
-    expect(error?.message).to.contain('The --flow flag is required when using --force')
+    expect(error?.message).to.contain('The --flow flag is required')
   })
 })

@@ -222,20 +222,14 @@ export default class WebhooksUpdate extends BaseCommandWithProfile<typeof Webhoo
       required: true,
     })
 
-    // `--schema` may be a path to a JSON file or the raw JSON, so resolve it as a
-    // file before use. Only resolve when the flag is provided, so an omitted
-    // `--schema` doesn't trip resolveFlagFile's `--force` guard.
-    let schema: string | undefined
-    if (flags.schema !== undefined) {
-      const {value: schemaValue} = await this.resolveFlagFile('schema')
-      schema = schemaValue
-    }
+    // `--schema` may be a path to a JSON file or the raw JSON, so resolve it as a file before use.
+    const {value: schema} = await this.resolveFlagFile('schema')
 
     const security = flags['security-type'] === undefined ? undefined : await this.resolveSecurityFromFlags()
 
     let fields: ResolvedUpdateFields = {id, label: flags.label, schema, security}
 
-    if (!this.hasUpdate(fields) && !flags.force) {
+    if (!this.hasUpdate(fields) && this.isInteractive()) {
       fields = await this.promptForFields(id)
     }
 
@@ -256,7 +250,7 @@ export default class WebhooksUpdate extends BaseCommandWithProfile<typeof Webhoo
     const header = this.flags['hmac-header']
 
     let secret: string | undefined
-    if (!this.flags.force) {
+    if (this.isInteractive()) {
       const entered = await password({message: 'New HMAC secret (leave blank to keep the current secret)'})
       secret = entered === '' ? undefined : entered
     }
