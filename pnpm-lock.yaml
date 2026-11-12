@@ -200,6 +200,9 @@ importers:
       '@oclif/core':
         specifier: ^5.1.12
         version: 5.1.12
+      '@oclif/plugin-autocomplete':
+        specifier: ^4.0.6
+        version: 4.0.6(supports-color@8.1.1)
       '@oclif/plugin-help':
         specifier: ^7.0.7
         version: 7.0.7
@@ -1090,6 +1093,10 @@ packages:
 
   '@oclif/core@5.1.12':
     resolution: {integrity: sha512-t8W/ljOb9DIsFNXbfLU4UpZ8+C/X0QuvJOuQXQVCthiw5zSdwKnKoq7HmyBUJwwo28302eiN0rRj8vN9k1U1Mw==}
+    engines: {node: '>=22.0.0'}
+
+  '@oclif/plugin-autocomplete@4.0.6':
+    resolution: {integrity: sha512-TCdtU3jMG2OJPTIUu9a4qpG/CW6t0ymbk4/GdLfc/o2455AhdYJphIaIpNe772xFhcqceVDg1kWUB5lacDaw2w==}
     engines: {node: '>=22.0.0'}
 
   '@oclif/plugin-help@7.0.7':
@@ -4858,6 +4865,15 @@ snapshots:
       wordwrap: 1.0.0
       wrap-ansi: 7.0.0
       wsl-utils: 0.4.0
+
+  '@oclif/plugin-autocomplete@4.0.6(supports-color@8.1.1)':
+    dependencies:
+      '@oclif/core': 5.1.12
+      ansis: 3.17.0
+      debug: 4.4.3(supports-color@8.1.1)
+      ejs: 3.1.10
+    transitivePeerDependencies:
+      - supports-color
 
   '@oclif/plugin-help@7.0.7':
     dependencies:
