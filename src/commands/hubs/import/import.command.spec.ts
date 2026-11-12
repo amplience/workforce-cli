@@ -94,6 +94,8 @@ describe('hubs import', () => {
   let toneFile: string | undefined
   let audienceFile: string | undefined
   let brandFile: string | undefined
+  let webhookFile: string | undefined
+  let instanceFile: string | undefined
   let manifestFile: string | undefined
   let logDir: string
 
@@ -125,6 +127,16 @@ describe('hubs import', () => {
         return brandFile
       }
 
+      if (p.endsWith('webhooks.jsonl')) {
+        if (webhookFile === undefined) throw enoent()
+        return webhookFile
+      }
+
+      if (p.endsWith('extension-instances.jsonl')) {
+        if (instanceFile === undefined) throw enoent()
+        return instanceFile
+      }
+
       if (p.endsWith('manifest.json')) {
         if (manifestFile === undefined) throw enoent()
         return manifestFile
@@ -141,6 +153,8 @@ describe('hubs import', () => {
     toneFile = undefined
     audienceFile = undefined
     brandFile = undefined
+    webhookFile = undefined
+    instanceFile = undefined
     manifestFile = undefined
     await rm(logDir, {force: true, recursive: true})
   })
@@ -216,6 +230,57 @@ describe('hubs import', () => {
     expect(stderr).to.contain('Aborted')
     expect(error?.oclif?.exit).to.equal(130)
     expect(fetchCallsMatching('CreateContentGenerationTone')).to.have.length(0)
+  })
+
+  describe('placeholder secrets', () => {
+    it('skips a webhook with a placeholder HMAC secret and imports the rest', async () => {
+      withProfile()
+      mockFetch()
+      toneFile = JSON.stringify({description: 'Warm', label: 'Friendly'})
+      webhookFile = JSON.stringify({
+        label: 'Hooked',
+        schema: 'https://example.com/schema.json',
+        security: {
+          algorithm: 'SHA256',
+          encoding: 'HEX',
+          header: 'x-sig',
+          secret: '{{WORKFORCE_CLI:WEBHOOKS:Hooked:secret}}',
+          type: 'hmac',
+        },
+      })
+
+      const {error, result, stderr} = await captureOutput<AllStagesImportSummary>(async () =>
+        HubsImport.run(['--dir', './backup', '--force', '--log-file', logFile(), '--json']),
+      )
+
+      expect(error).to.equal(undefined)
+      expect(result?.counts.webhook?.skipped).to.equal(1)
+      expect(result?.counts.tone?.created).to.equal(1)
+      expect(stderr).to.contain('Missing or placeholder HMAC secret')
+      expect(fetchCallsMatching('CreateWebhookListener')).to.have.length(0)
+    })
+
+    it('skips an extension instance whose env has a placeholder secret and imports the rest', async () => {
+      withProfile()
+      mockFetch()
+      toneFile = JSON.stringify({description: 'Warm', label: 'Friendly'})
+      instanceFile = JSON.stringify({
+        env: {API_KEY: '{{WORKFORCE_CLI:EXTENSIONS:My Extension:v1.0.0:Instance:API_KEY}}'},
+        extension: {id: 'ext-1', label: 'My Extension'},
+        extensionRelease: {id: 'rel-1', label: 'v1.0.0'},
+        label: 'Instance',
+      })
+
+      const {error, result, stderr} = await captureOutput<AllStagesImportSummary>(async () =>
+        HubsImport.run(['--dir', './backup', '--force', '--log-file', logFile(), '--json']),
+      )
+
+      expect(error).to.equal(undefined)
+      expect(result?.counts['extension-instance']?.skipped).to.equal(1)
+      expect(result?.counts.tone?.created).to.equal(1)
+      expect(stderr).to.contain('Placeholder secret in env')
+      expect(fetchCallsMatching('CreateExtensionInstance')).to.have.length(0)
+    })
   })
 
   describe('restoring a backup', () => {
