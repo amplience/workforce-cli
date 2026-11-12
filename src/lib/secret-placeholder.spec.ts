@@ -66,6 +66,12 @@ describe('secret-placeholder', () => {
       )
     })
 
+    it('finds a placeholder whose label contains a single closing brace', () => {
+      const placeholder = '{{WORKFORCE_CLI:EXTENSIONS:Ext:v1:My } Instance:API_KEY}}'
+
+      expect(findSecretPlaceholders(`{"k":"${placeholder}"}`)).toEqual(new Set([placeholder]))
+    })
+
     it('finds every distinct placeholder without duplicates', () => {
       const contents = [
         '{{WORKFORCE_CLI:WEBHOOKS:A:SECRET}}',
