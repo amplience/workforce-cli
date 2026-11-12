@@ -13,7 +13,6 @@ vi.mock('../flows.service.js', async (importOriginal) => ({
   fetchContentFlow: vi.fn(async () => ({cmsHub: {id: 'hub-123'}}) as Flow),
 }))
 
-
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
   return {
@@ -422,7 +421,9 @@ describe('flows update', () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
 
-    const {error} = await captureOutput(async () => FlowsUpdate.run(['--id', 'id-1', '--label', 'New label', '--force']))
+    const {error} = await captureOutput(async () =>
+      FlowsUpdate.run(['--id', 'id-1', '--label', 'New label', '--force']),
+    )
 
     expect(error?.message).to.contain('Flow "id-1" does not exist on the hub assigned to profile "dev"')
     expect(fetchMock).not.toHaveBeenCalled()
