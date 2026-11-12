@@ -10,7 +10,10 @@ import {renderFlow} from './get.presenter.js'
 export default class FlowsGet extends BaseCommandWithProfile<typeof FlowsGet> {
   static description = 'Get a content flow by id for the hub assigned to the default profile'
   static enableJsonFlag = true
-  static examples = [`<%= config.bin %> <%= command.id %> --id Q29udGVudEZsb3c6MzBjOTIxMGY=`]
+  static examples = [
+    `<%= config.bin %> <%= command.id %> --id Q29udGVudEZsb3c6MzBjOTIxMGY=`,
+    `<%= config.bin %> <%= command.id %> --id Q29udGVudEZsb3c6MzBjOTIxMGY= --json > flow.json`,
+  ]
   static flags = {
     id: Flags.string({description: 'The id of the content flow to fetch'}),
   }

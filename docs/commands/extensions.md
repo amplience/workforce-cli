@@ -110,10 +110,6 @@ DESCRIPTION
   Export all extensions on the hub assigned to the default profile
 
 EXAMPLES
-  $ workforce extensions export
-
-  $ workforce extensions export --format json
-
   $ workforce extensions export > export.jsonl
 
   $ workforce extensions export --format json > export.json
@@ -142,8 +138,6 @@ DESCRIPTION
   Get an extension by id for the hub assigned to the default profile
 
 EXAMPLES
-  $ workforce extensions get --id RXh0ZW5zaW9uOjMwYzkyMTBm
-
   $ workforce extensions get --id RXh0ZW5zaW9uOjMwYzkyMTBm --json > extension.json
 ```
 
@@ -292,10 +286,6 @@ DESCRIPTION
   docs/paradigms/secrets.md.
 
 EXAMPLES
-  $ workforce extensions instances export
-
-  $ workforce extensions instances export --format json
-
   $ workforce extensions instances export > export.jsonl
 
   $ workforce extensions instances export --with-dependencies --dependencies-outdir ./deps > export.jsonl
@@ -324,8 +314,6 @@ DESCRIPTION
   Get an extension instance by id for the hub assigned to the default profile
 
 EXAMPLES
-  $ workforce extensions instances get --id RXh0ZW5zaW9uSW5zdGFuY2U6MzBmYg==
-
   $ workforce extensions instances get --id RXh0ZW5zaW9uSW5zdGFuY2U6MzBmYg== --json > instance.json
 ```
 
@@ -581,10 +569,6 @@ DESCRIPTION
   (extension, label).
 
 EXAMPLES
-  $ workforce extensions releases export
-
-  $ workforce extensions releases export --format json
-
   $ workforce extensions releases export > export.jsonl
 
   $ workforce extensions releases export --with-dependencies --dependencies-outdir ./deps > export.jsonl
@@ -613,8 +597,6 @@ DESCRIPTION
   Get an extension release by id for the hub assigned to the default profile
 
 EXAMPLES
-  $ workforce extensions releases get --id RXh0ZW5zaW9uUmVsZWFzZTozMGZi
-
   $ workforce extensions releases get --id RXh0ZW5zaW9uUmVsZWFzZTozMGZi --json > release.json
 ```
 

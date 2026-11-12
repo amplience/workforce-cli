@@ -12,12 +12,10 @@ export default class FlowsRunsExport extends BaseCommandWithProfile<typeof Flows
   static description = 'Export all content flow runs on the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
-    `<%= config.bin %> <%= command.id %>`,
-    `<%= config.bin %> <%= command.id %> --format json`,
     `<%= config.bin %> <%= command.id %> > export.jsonl`,
     `<%= config.bin %> <%= command.id %> --format json > export.json`,
-    `<%= config.bin %> <%= command.id %> --status FAILED,ABORTED`,
-    `<%= config.bin %> <%= command.id %> --flow-id Q29udGVudEZsb3c6YWJjMTIz --status FAILED`,
+    `<%= config.bin %> <%= command.id %> --status FAILED,ABORTED > failed-runs.jsonl`,
+    `<%= config.bin %> <%= command.id %> --flow-id Q29udGVudEZsb3c6YWJjMTIz --status FAILED > failed-runs.jsonl`,
   ]
   static flags = {
     'flow-id': flowIdFlag,

@@ -51,11 +51,11 @@ Output (CSV):
   A-100,Shirt,29.99,outdoor,summer,,true
   B-200,Hat,15,winter,,,false`
   static examples = [
-    `<%= config.bin %> <%= command.id %> --input results.jsonl --mapping mapping.json`,
+    `<%= config.bin %> <%= command.id %> --input results.jsonl --mapping mapping.json > results.csv`,
     `<%= config.bin %> <%= command.id %> --input results.jsonl --mapping mapping.json --file results.csv`,
     `<%= config.bin %> <%= command.id %> --input ./out --mapping mapping.json --file results.csv`,
-    `cat results.jsonl | <%= config.bin %> <%= command.id %> --input - --mapping mapping.json`,
-    `cat mapping.json | <%= config.bin %> <%= command.id %> --input results.jsonl --mapping -`,
+    `cat results.jsonl | <%= config.bin %> <%= command.id %> --input - --mapping mapping.json > results.csv`,
+    `cat mapping.json | <%= config.bin %> <%= command.id %> --input results.jsonl --mapping - > results.csv`,
   ]
   static flags = {
     file: Flags.string({

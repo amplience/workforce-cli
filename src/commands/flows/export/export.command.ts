@@ -14,8 +14,6 @@ export default class FlowsExport extends ExportBaseCommand<typeof FlowsExport> {
     'Export all content flows on the hub assigned to the default profile. Pass --with-dependencies to also export the entities each flow depends on. See docs/paradigms/import-export.md for details.'
   static enableJsonFlag = true
   static examples = [
-    `<%= config.bin %> <%= command.id %>`,
-    `<%= config.bin %> <%= command.id %> --format json`,
     `<%= config.bin %> <%= command.id %> > export.jsonl`,
     `<%= config.bin %> <%= command.id %> --flow-id Q29udGVudEZsb3c6MzBjOTIxMGY= > export.jsonl`,
     `<%= config.bin %> <%= command.id %> --format json > export.json`,

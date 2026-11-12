@@ -13,8 +13,6 @@ export default class ExtensionsReleasesExport extends ExportBaseCommand<typeof E
     'Export every release of every extension on the hub assigned to the default profile. Pass --with-dependencies to also export the extensions each release belongs to — required to import into a different hub, since releases are matched by (extension, label).'
   static enableJsonFlag = true
   static examples = [
-    `<%= config.bin %> <%= command.id %>`,
-    `<%= config.bin %> <%= command.id %> --format json`,
     `<%= config.bin %> <%= command.id %> > export.jsonl`,
     `<%= config.bin %> <%= command.id %> --with-dependencies --dependencies-outdir ./deps > export.jsonl`,
   ]

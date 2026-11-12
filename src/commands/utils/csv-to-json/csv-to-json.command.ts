@@ -64,11 +64,10 @@ Output (JSON Lines):
   {"sku":"A-100","name":"Shirt","price":29.99,"tags":["outdoor","summer"],"inStock":true,"meta":{"channel":"web"}}
   {"sku":"B-200","name":"Hat","price":15,"tags":["winter"],"inStock":false,"meta":{"channel":"web"}}`
   static examples = [
-    `<%= config.bin %> <%= command.id %> --csv products.csv --mapping mapping.json`,
     `<%= config.bin %> <%= command.id %> --csv products.csv --mapping mapping.json > products.jsonl`,
     `<%= config.bin %> <%= command.id %> --csv products.csv --mapping mapping.json --output products.jsonl`,
     `<%= config.bin %> <%= command.id %> --csv products.csv --mapping mapping.json --format json --output ./out --filename-column SKU`,
-    `cat products.csv | <%= config.bin %> <%= command.id %> --csv - --mapping mapping.json`,
+    `cat products.csv | <%= config.bin %> <%= command.id %> --csv - --mapping mapping.json > products.jsonl`,
   ]
   static flags = {
     csv: Flags.string({

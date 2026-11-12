@@ -103,10 +103,6 @@ DESCRIPTION
   models each template depends on. See docs/paradigms/import-export.md for details.
 
 EXAMPLES
-  $ workforce custom-templates export
-
-  $ workforce custom-templates export --format json
-
   $ workforce custom-templates export > export.jsonl
 
   $ workforce custom-templates export --with-dependencies --dependencies-outdir ./deps > export.jsonl
@@ -135,8 +131,6 @@ DESCRIPTION
   Get a custom template by id for the hub assigned to the default profile
 
 EXAMPLES
-  $ workforce custom-templates get --id Q29udGVudEdlbmVyYXRpb25CcmllZlRlbXBsYXRlOjVhZTc4YjQ1
-
   $ workforce custom-templates get --id Q29udGVudEdlbmVyYXRpb25CcmllZlRlbXBsYXRlOjVhZTc4YjQ1 --json > template.json
 ```
 

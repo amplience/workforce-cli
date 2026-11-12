@@ -88,10 +88,6 @@ DESCRIPTION
   Export all AI model configurations on the hub assigned to the default profile
 
 EXAMPLES
-  $ workforce ai-models export
-
-  $ workforce ai-models export --format json
-
   $ workforce ai-models export > models.jsonl
 
   $ workforce ai-models export --format json > models.json
