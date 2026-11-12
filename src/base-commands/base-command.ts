@@ -230,12 +230,13 @@ export abstract class BaseCommand<T extends typeof Command = typeof Command> ext
     options?: ResolveFlagOptions<V, boolean>,
   ): Promise<{source: string; value: undefined | V}> {
     let value = this.flags[flagName] as undefined | V
-    let prompted = false
 
     if (value === '-') {
       value = (this.stdinCache ?? (await this.readStdin())) as V
       return {source: 'stdin', value}
     }
+
+    let prompted = false
 
     if (value === undefined && options?.prompt && this.isInteractive()) {
       value = await options.prompt()
