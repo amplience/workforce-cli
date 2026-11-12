@@ -17,14 +17,8 @@ export default class ProfilesAdd extends BaseCommand<typeof ProfilesAdd> {
   static flags = {
     hub: Flags.string({description: 'ID of the hub to assign to the profile', required: false}),
     name: Flags.string({description: 'Name of the profile', required: false}),
-    token: Flags.string({
-      description: 'Personal access token but cannot be provided directly; use --token-file instead',
-      exclusive: ['token-file'],
-      required: false,
-    }),
     'token-file': Flags.string({
       description: 'Path to a file containing the personal access token, or "-" to read it from stdin',
-      exclusive: ['token'],
       required: false,
     }),
   }
@@ -56,14 +50,19 @@ export default class ProfilesAdd extends BaseCommand<typeof ProfilesAdd> {
       this.error(`Profile "${name}" already exists`)
     }
 
-    const token = (await this.resolveToken()).trim()
+    const {value: rawToken} = await this.resolveFlagFile('token-file', {
+      prompt: () => password({mask: true, message: 'Personal access token'}),
+      required: true,
+      strict: 'flag',
+    })
+    const token = rawToken.trim()
     if (!token) {
       this.error('A personal access token is required')
     }
 
     // When the token was entered interactively, offer the available hubs so the
     // user can assign one as part of creating the profile.
-    const tokenEntered = this.flags.token === undefined && this.flags['token-file'] === undefined
+    const tokenEntered = this.flags['token-file'] === undefined
     const {value: hubId} = await this.resolveFlagValue('hub', {
       prompt: tokenEntered ? () => this.promptForHub(token) : undefined,
     })
@@ -93,27 +92,5 @@ export default class ProfilesAdd extends BaseCommand<typeof ProfilesAdd> {
       choices: hubs.map((hub) => ({name: hub.name, value: hub.id})),
       message: 'Select a hub',
     })
-  }
-
-  private async resolveToken(): Promise<string> {
-    const {value: tokenFromFile} = await this.resolveFlagFile('token-file')
-
-    if (tokenFromFile !== undefined) {
-      return tokenFromFile
-    }
-
-    if (this.flags.token !== undefined) {
-      this.error(
-        'Passing --token directly exposes it in shell history and process listings. Use --token-file instead (accepts a file path or "-" for stdin).',
-      )
-    }
-
-    // Resolved as a plain value rather than a file: a typed token must never be read as a file path.
-    const {value} = await this.resolveFlagValue('token-file', {
-      prompt: () => password({mask: true, message: 'Personal access token'}),
-      required: true,
-    })
-
-    return value
   }
 }

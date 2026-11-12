@@ -4,6 +4,7 @@ import type {CreateWebhookListenerSecurity, WebhookListener} from '../../../type
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
 import {input, password, select} from '../../../lib/prompts.js'
+import {stripTrailingNewline} from '../../../lib/secret-file.js'
 import {createWebhookListener} from '../webhooks.service.js'
 import {renderCreatedWebhookListener} from './create.presenter.js'
 
@@ -22,13 +23,13 @@ export default class WebhooksCreate extends BaseCommandWithProfile<typeof Webhoo
   static examples = [
     `<%= config.bin %> <%= command.id %> --file ./exported-webhook.json`,
     `<%= config.bin %> <%= command.id %> --label "Order created" --schema ./schema.json --security-type none`,
-    `<%= config.bin %> <%= command.id %> --label "Order created" --schema ./schema.json --security-type hmac --hmac-header X-Amplience-Signature --hmac-algorithm SHA256 --hmac-encoding HEX`,
+    `<%= config.bin %> <%= command.id %> --label "Order created" --schema ./schema.json --security-type hmac --hmac-header X-Amplience-Signature --hmac-algorithm SHA256 --hmac-encoding HEX --secret-file ./secret.txt`,
   ]
   static flags = {
     file: Flags.string({
       description:
-        'Path to a JSON file (or the raw contents) containing label, schema and security, instead of passing the other flags. The webhook secret must still be provided interactively unless included directly in the file',
-      exclusive: ['label', 'schema', 'security-type', 'hmac-header', 'hmac-algorithm', 'hmac-encoding'],
+        'Path to a JSON file (or the raw contents) containing label, schema and security (including the secret), instead of passing the other flags',
+      exclusive: ['label', 'schema', 'security-type', 'hmac-header', 'hmac-algorithm', 'hmac-encoding', 'secret-file'],
     }),
     force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
     'hmac-algorithm': Flags.string({
@@ -49,6 +50,11 @@ export default class WebhooksCreate extends BaseCommandWithProfile<typeof Webhoo
     schema: Flags.string({
       description: 'Path to a JSON file (or the raw JSON) containing the webhook payload schema',
       exclusive: ['file'],
+    }),
+    'secret-file': Flags.string({
+      description: 'Path to a file containing the webhook signing secret, or "-" to read it from stdin',
+      exclusive: ['file'],
+      required: false,
     }),
     'security-type': Flags.string({
       description: 'The type of security for the webhook',
@@ -159,6 +165,10 @@ export default class WebhooksCreate extends BaseCommandWithProfile<typeof Webhoo
       required: true,
     })
 
+    if (securityType !== 'hmac' && this.flags['secret-file'] !== undefined) {
+      this.error('The webhook secret can only be set with --security-type hmac')
+    }
+
     const security: CreateWebhookListenerSecurity =
       securityType === 'hmac' ? await this.resolveHmacSecurity() : {type: 'none'}
 
@@ -179,14 +189,15 @@ export default class WebhooksCreate extends BaseCommandWithProfile<typeof Webhoo
       required: true,
     })
 
-    this.requireInteractive(
-      'The webhook secret is required; it cannot be passed as a flag, so provide the full webhook via --file or run interactively',
-    )
-
-    const secret = await password({message: 'HMAC secret'})
+    const {value: rawSecret} = await this.resolveFlagFile('secret-file', {
+      prompt: () => password({mask: true, message: 'HMAC secret'}),
+      required: true,
+      strict: 'flag',
+    })
+    const secret = stripTrailingNewline(rawSecret)
 
     if (!secret) {
-      return this.error('The webhook secret is required')
+      return this.error('The webhook secret must not be empty')
     }
 
     return {algorithm, encoding, header, secret, type: 'hmac'}

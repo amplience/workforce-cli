@@ -75,6 +75,34 @@ function getVariables(): Record<string, unknown> {
   return (JSON.parse(init.body) as {variables: Record<string, unknown>}).variables
 }
 
+function fakeStdin(data: string): NodeJS.ReadStream {
+  return {
+    isTTY: false,
+    setEncoding: vi.fn(),
+    async *[Symbol.asyncIterator]() {
+      yield data
+    },
+  } as unknown as NodeJS.ReadStream
+}
+
+function setStdin(stream: NodeJS.ReadStream): void {
+  Object.defineProperty(process, 'stdin', {configurable: true, get: () => stream})
+}
+
+function mockSecretFile(path: string, contents: string): void {
+  statMock.mockImplementation(async (filePath) => {
+    if (filePath === path) {
+      return {isFile: () => true} as Awaited<ReturnType<typeof stat>>
+    }
+
+    throw new Error('ENOENT')
+  })
+  const credentialsRead = readFileMock.getMockImplementation()!
+  readFileMock.mockImplementation(async (filePath, ...rest) =>
+    filePath === path ? contents : (credentialsRead as (...args: unknown[]) => Promise<string>)(filePath, ...rest),
+  )
+}
+
 describe('webhooks create', () => {
   let storedProfiles: string | undefined
 
@@ -171,7 +199,7 @@ describe('webhooks create', () => {
     })
   })
 
-  it('errors when --no-input is used without a secret for HMAC security', async () => {
+  it('errors when --no-input is used without a --secret-file for HMAC security', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
 
     const {error} = await captureOutput(async () =>
@@ -192,8 +220,187 @@ describe('webhooks create', () => {
       ]),
     )
 
-    expect(error?.message).to.contain('--file')
+    expect(error?.message).to.contain('The --secret-file flag is required')
     expect(passwordMock).not.toHaveBeenCalled()
+  })
+
+  it('reads the HMAC secret from --secret-file without prompting', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockCreatedWebhook(rawWebhook)
+    mockSecretFile('./secret.txt', 'file-secret\n')
+
+    await captureOutput(async () =>
+      WebhooksCreate.run([
+        '--label',
+        'Order created',
+        '--schema',
+        '{"type":"object"}',
+        '--security-type',
+        'hmac',
+        '--hmac-header',
+        'X-Amplience-Signature',
+        '--hmac-algorithm',
+        'SHA256',
+        '--hmac-encoding',
+        'HEX',
+        '--secret-file',
+        './secret.txt',
+      ]),
+    )
+
+    expect(passwordMock).not.toHaveBeenCalled()
+    expect((getVariables().security as {hmac: {secret: string}}).hmac.secret).toBe('file-secret')
+  })
+
+  it('reads the HMAC secret from stdin via --secret-file -', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockCreatedWebhook(rawWebhook)
+    setStdin(fakeStdin('stdin-secret\n'))
+
+    await captureOutput(async () =>
+      WebhooksCreate.run([
+        '--label',
+        'Order created',
+        '--schema',
+        '{"type":"object"}',
+        '--security-type',
+        'hmac',
+        '--hmac-header',
+        'X-Amplience-Signature',
+        '--hmac-algorithm',
+        'SHA256',
+        '--hmac-encoding',
+        'HEX',
+        '--secret-file',
+        '-',
+      ]),
+    )
+
+    expect(passwordMock).not.toHaveBeenCalled()
+    expect((getVariables().security as {hmac: {secret: string}}).hmac.secret).toBe('stdin-secret')
+  })
+
+  it('errors when the --secret-file path does not exist', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+
+    const {error} = await captureOutput(async () =>
+      WebhooksCreate.run([
+        '--label',
+        'Order created',
+        '--schema',
+        '{"type":"object"}',
+        '--security-type',
+        'hmac',
+        '--hmac-header',
+        'X-Amplience-Signature',
+        '--hmac-algorithm',
+        'SHA256',
+        '--hmac-encoding',
+        'HEX',
+        '--secret-file',
+        './missing.txt',
+      ]),
+    )
+
+    expect(error?.message).to.contain('must be the path to an existing file, or "-" to read from stdin')
+    expect(error?.message).not.to.contain('missing.txt')
+  })
+
+  it('errors when the --secret-file value is inline text, not a file', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+
+    const {error} = await captureOutput(async () =>
+      WebhooksCreate.run([
+        '--label',
+        'Order created',
+        '--schema',
+        '{"type":"object"}',
+        '--security-type',
+        'hmac',
+        '--hmac-header',
+        'X-Amplience-Signature',
+        '--hmac-algorithm',
+        'SHA256',
+        '--hmac-encoding',
+        'HEX',
+        '--secret-file',
+        'hunter2',
+      ]),
+    )
+
+    expect(error?.message).to.contain('must be the path to an existing file, or "-" to read from stdin')
+    expect(error?.message).not.to.contain('hunter2')
+  })
+
+  it('rejects the removed --secret flag', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+
+    const {error} = await captureOutput(async () =>
+      WebhooksCreate.run([
+        '--label',
+        'Order created',
+        '--schema',
+        '{"type":"object"}',
+        '--security-type',
+        'hmac',
+        '--hmac-header',
+        'X-Amplience-Signature',
+        '--hmac-algorithm',
+        'SHA256',
+        '--hmac-encoding',
+        'HEX',
+        '--secret',
+        'abc',
+      ]),
+    )
+
+    expect(error?.message).to.contain('Nonexistent flag: --secret')
+    expect(passwordMock).not.toHaveBeenCalled()
+  })
+
+  it('errors when --secret-file is used without HMAC security', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+
+    const {error} = await captureOutput(async () =>
+      WebhooksCreate.run([
+        '--label',
+        'Order created',
+        '--schema',
+        '{"type":"object"}',
+        '--security-type',
+        'none',
+        '--secret-file',
+        './secret.txt',
+      ]),
+    )
+
+    expect(error?.message).to.contain('can only be set with --security-type hmac')
+  })
+
+  it('treats a prompted HMAC secret as literal text, never a file path', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockCreatedWebhook(rawWebhook)
+    passwordMock.mockResolvedValue('./not/a/file.txt')
+    statMock.mockResolvedValue({isFile: () => true} as Awaited<ReturnType<typeof stat>>)
+
+    await captureOutput(async () =>
+      WebhooksCreate.run([
+        '--label',
+        'Order created',
+        '--schema',
+        '{"type":"object"}',
+        '--security-type',
+        'hmac',
+        '--hmac-header',
+        'X-Amplience-Signature',
+        '--hmac-algorithm',
+        'SHA256',
+        '--hmac-encoding',
+        'HEX',
+      ]),
+    )
+
+    expect((getVariables().security as {hmac: {secret: string}}).hmac.secret).toBe('./not/a/file.txt')
   })
 
   it('creates a webhook from --file', async () => {
