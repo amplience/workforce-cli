@@ -296,6 +296,27 @@ describe('extensions instances import', () => {
     expect(operations.some((query) => query.includes('UpdateExtensionInstance'))).toBe(false)
   })
 
+  it('skips new and existing instances whose env still has a secret placeholder', async () => {
+    withProfile()
+    const fetchMock = mockFetch()
+    const env = {API_KEY: '{{WORKFORCE_CLI:EXTENSIONS:My Extension:v1.0.0:Instance:API_KEY}}'}
+
+    importFileContent = [makeInstance('Existing Instance', {env}), makeInstance('New Instance', {env})]
+      .map((instance) => JSON.stringify(instance))
+      .join('\n')
+
+    const {result, stdout} = await captureOutput<DependencyImportSummary>(async () =>
+      ExtensionsInstancesImport.run(['--file', './export.jsonl', '--dependencies-dir', './deps', '--force']),
+    )
+
+    expect(result?.counts.skipped).to.equal(2)
+    expect(stdout).to.contain('Placeholder secret in env')
+
+    const operations = fetchMock.mock.calls.map(([, init]) => JSON.parse((init as {body: string}).body).query as string)
+    expect(operations.some((query) => query.includes('CreateExtensionInstance'))).toBe(false)
+    expect(operations.some((query) => query.includes('UpdateExtensionInstance'))).toBe(false)
+  })
+
   it('skips an instance whose extension id + label is duplicated in the existing hub data', async () => {
     withProfile()
 

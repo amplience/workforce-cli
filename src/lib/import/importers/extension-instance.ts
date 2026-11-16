@@ -1,6 +1,10 @@
 import type {ExtensionInstance} from '../../../types/extensions.js'
 import type {ImporterDefinition, ImporterTransport} from '../importer.js'
 
+import {findSecretPlaceholders} from '../../secret-placeholder.js'
+
+export const PLACEHOLDER_ENV_SECRET_REASON = 'Placeholder secret in env in the import data'
+
 /** An extension instance as read from an exported dependency file. */
 export type InstanceImportItem = {
   description?: null | string
@@ -36,6 +40,14 @@ export type InstanceTransport = ImporterTransport<ExtensionInstance, InstanceCre
  */
 const instanceKey = (extensionId: string, label: string): string => `${extensionId}:${label}`
 
+export function hasPlaceholderEnvSecret(item: InstanceImportItem): boolean {
+  if (item.env === undefined || item.env === null) {
+    return false
+  }
+
+  return findSecretPlaceholders(JSON.stringify(item.env)).size > 0
+}
+
 function toItem(parsed: unknown, location: string): InstanceImportItem {
   const data = parsed as InstanceImportItem
   if (
@@ -53,7 +65,7 @@ function toItem(parsed: unknown, location: string): InstanceImportItem {
  * Importer for extension instances — matched by `extension.id` and label
  * together, since a label is only unique within its extension. The `extension.id`
  * and `extensionRelease.id` references are remapped by the orchestrator before the
- * payload is built; `env` (which may contain secret placeholders) is sent as-is.
+ * payload is built. Instances whose `env` still contains a secret placeholder are skipped.
  */
 export function createExtensionInstanceImporter(
   transport: InstanceTransport,
@@ -61,14 +73,20 @@ export function createExtensionInstanceImporter(
   parse: (contents: string) => InstanceImportItem[],
 ): ImporterDefinition<InstanceImportItem, ExtensionInstance, InstanceCreateInput, InstanceUpdateInput> {
   return {
-    buildCreate: (item) => ({
-      cmsHubId: hubId,
-      description: item.description ?? undefined,
-      env: item.env,
-      extensionId: item.extension.id,
-      extensionReleaseId: item.extensionRelease.id,
-      label: item.label,
-    }),
+    buildCreate(item) {
+      if (hasPlaceholderEnvSecret(item)) {
+        throw new Error('The env still contains a secret placeholder — provide the real value before importing')
+      }
+
+      return {
+        cmsHubId: hubId,
+        description: item.description ?? undefined,
+        env: item.env,
+        extensionId: item.extension.id,
+        extensionReleaseId: item.extensionRelease.id,
+        label: item.label,
+      }
+    },
     buildUpdate: (item, existing) => ({
       description: item.description ?? undefined,
       env: item.env,
@@ -76,6 +94,13 @@ export function createExtensionInstanceImporter(
       id: existing.id,
       label: item.label,
     }),
+    decide(item, existing, _index, resolveOnly) {
+      if (!resolveOnly && hasPlaceholderEnvSecret(item)) {
+        return {kind: 'skip', reason: PLACEHOLDER_ENV_SECRET_REASON}
+      }
+
+      return existing === undefined ? {kind: 'create'} : {existing, kind: 'update'}
+    },
     existingKey: (entity) => instanceKey(entity.extension.id, entity.label),
     kind: 'extension-instance',
     label: (item) => item.label,

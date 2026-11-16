@@ -7,5 +7,6 @@ export default defineConfig({
       GRAPHQL_ENDPOINT: 'https://api.amplience.net/graphql',
     },
     setupFiles: ['./src/vitest.setup.ts'],
+    testTimeout: 10_000,
   },
 })

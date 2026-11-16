@@ -714,6 +714,65 @@ describe('flows import - dependencies and backups', () => {
     ).toEqual(false)
   })
 
+  it('skips the flow when a referenced extension instance still has a placeholder secret, with --with-dependencies', async () => {
+    setProfile()
+    const instanceId = Buffer.from('ExtensionInstance:src').toString('base64')
+    const fetchMock = mockFetch()
+    importFileContent = JSON.stringify({
+      description: 'New description',
+      flow: JSON.stringify({instance: instanceId}),
+      id: 'src-new',
+      label: 'Instance Flow',
+    })
+
+    readFileMock.mockImplementation(async (filePath) => {
+      const requested = String(filePath)
+      if (requested.endsWith('credentials.json')) {
+        return storedProfiles as string
+      }
+
+      if (requested.endsWith('extension-instances.jsonl')) {
+        return JSON.stringify({
+          env: {API_KEY: '{{WORKFORCE_CLI:EXTENSIONS:Ext:v1:My instance:API_KEY}}'},
+          extension: {id: 'ext-1'},
+          extensionRelease: {id: 'rel-1'},
+          id: instanceId,
+          label: 'My instance',
+        })
+      }
+
+      if (requested.includes('deps')) {
+        const error = new Error('ENOENT') as Error & {code: string}
+        error.code = 'ENOENT'
+        throw error
+      }
+
+      return importFileContent
+    })
+
+    const {error, stdout} = await captureOutput(async () =>
+      FlowsImport.run([
+        '--file',
+        './export.jsonl',
+        '--with-dependencies',
+        '--dependencies-dir',
+        './deps',
+        '--force',
+        '--log-file',
+        path.join(logDir, 'import.log'),
+      ]),
+    )
+
+    expect(error).toBeUndefined()
+    expect(stdout).to.contain('Placeholder secret in env')
+    expect(
+      fetchMock.mock.calls.some(([, init]) => {
+        const {query} = JSON.parse((init as {body: string}).body) as {query: string}
+        return query.includes('CreateContentFlow') || query.includes('CreateExtensionInstance')
+      }),
+    ).toEqual(false)
+  })
+
   it('skips the flow when a referenced audience has no match on the target hub without --with-dependencies', async () => {
     setProfile()
     mockFetch()
