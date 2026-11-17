@@ -136,7 +136,7 @@ describe('extensions instances get', () => {
     expect(error?.message).to.contain('No extension instance found with id "missing"')
   })
 
-  it('returns the instance in the export shape, with placeholders for write-only env vars', async () => {
+  it('returns the instance in the export shape without secret placeholders', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockInstance(sampleInstance)
 
@@ -147,10 +147,8 @@ describe('extensions instances get', () => {
     expect(result?.id).to.equal('inst-1')
     expect(result?.label).to.equal('My instance')
     expect(result?.extension.id).to.equal('ext-1')
-    expect(result?.env).to.deep.equal({
-      apiKey: '{{WORKFORCE_CLI:EXTENSIONS:My Extension:v1.0.0:My instance:apiKey}}',
-      key: 'value',
-    })
+    expect(result?.env).to.deep.equal({key: 'value'})
+    expect(result?.extensionRelease.label).to.equal('v1.0.0')
   })
 
   it('prompts for the id when no --id flag is provided', async () => {

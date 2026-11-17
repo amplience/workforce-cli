@@ -2,7 +2,7 @@ import {captureOutput} from '@oclif/test'
 import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import type {ExportedWebhookListener} from '../../../types/webhooks.js'
+import type {WebhookListener} from '../../../types/webhooks.js'
 
 import {input} from '../../../lib/prompts.js'
 import WebhooksGet from './get.command.js'
@@ -137,13 +137,11 @@ describe('webhooks get', () => {
     expect(error?.message).to.contain('No webhook found with id "missing"')
   })
 
-  it('returns the webhook in the export shape, with a secret placeholder', async () => {
+  it('returns the webhook as JSON without a secret, normalizing the security union', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockWebhook(rawWebhook)
 
-    const {result} = await captureOutput<ExportedWebhookListener>(async () =>
-      WebhooksGet.run(['--id', 'wh-1', '--json']),
-    )
+    const {result} = await captureOutput<WebhookListener>(async () => WebhooksGet.run(['--id', 'wh-1', '--json']))
 
     expect(result?.id).to.equal('wh-1')
     expect(result?.label).to.equal('My webhook')
@@ -152,7 +150,6 @@ describe('webhooks get', () => {
       digestPrefix: null,
       encoding: 'HEX',
       header: 'X-Amplience-Signature',
-      secret: '{{WORKFORCE_CLI:WEBHOOKS:My webhook:SECRET}}',
       type: 'hmac',
     })
   })
