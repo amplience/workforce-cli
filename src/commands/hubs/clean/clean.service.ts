@@ -4,7 +4,7 @@ import type {AIModel} from '../../../types/ai-models.js'
 import type {Audience} from '../../../types/audiences.js'
 import type {Brand} from '../../../types/brands.js'
 import type {CustomTemplate} from '../../../types/custom-templates.js'
-import type {ExportedExtensionInstance, Extension, ExtensionRelease} from '../../../types/extensions.js'
+import type {Extension, ExtensionInstance, ExtensionRelease} from '../../../types/extensions.js'
 import type {Flow} from '../../../types/flows.js'
 import type {Tone} from '../../../types/tones.js'
 import type {ExportedWebhookListener} from '../../../types/webhooks.js'
@@ -79,7 +79,7 @@ export function collectCleanTargets(collection: DependencyCollection, hubId: str
       brand: entriesOf<Brand>(collection, 'brand'),
       'custom-template': customTemplates,
       extension: extensions,
-      'extension-instance': entriesOf<ExportedExtensionInstance>(collection, 'extension-instance'),
+      'extension-instance': entriesOf<ExtensionInstance>(collection, 'extension-instance'),
       flow: entriesOf<Flow>(collection, 'flow'),
       tone: entriesOf<Tone>(collection, 'tone'),
       webhook: entriesOf<ExportedWebhookListener>(collection, 'webhook'),

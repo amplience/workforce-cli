@@ -1,4 +1,4 @@
-import type {ExportedExtensionInstance, ExtensionInstance} from '../../../../types/extensions.js'
+import type {ExtensionInstance} from '../../../../types/extensions.js'
 
 import {graphqlRequest} from '../../../../lib/graphql.js'
 import {buildSecretPlaceholder} from '../../../../lib/secret-placeholder.js'
@@ -54,10 +54,7 @@ export function applyWriteOnlyPlaceholders(
   return result
 }
 
-export async function fetchExtensionInstancesForExport(
-  token: string,
-  hubId: string,
-): Promise<ExportedExtensionInstance[]> {
+export async function fetchExtensionInstancesForExport(token: string, hubId: string): Promise<ExtensionInstance[]> {
   const data = await graphqlRequest<ListInstancesForExportResponse>(
     token,
     LIST_INSTANCES_FOR_EXPORT_QUERY,

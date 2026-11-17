@@ -83,12 +83,6 @@ export type ExtensionRelease = {
   updatedDate: string
 }
 
-/**
- * An extension instance as returned by the GraphQL API. The `env` is untyped on the
- * API; `ExportedExtensionInstance` narrows it once secret placeholders are applied.
- */
-export type ExtensionInstance = Omit<ExportedExtensionInstance, 'env'> & {env: unknown}
-
 /** A page of extension releases along with the cursors needed to navigate. */
 export type ExtensionReleasesPage = {
   pageInfo: PageInfo
@@ -103,7 +97,7 @@ export type ExtensionReleasesPagination = {
   last?: number
 }
 
-export type ExportedExtensionInstance = {
+export type ExtensionInstance = {
   cmsHub: {id: string; label: string; name: string}
   createdBy: {id: string}
   createdDate: string

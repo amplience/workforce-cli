@@ -1,7 +1,7 @@
 import {Flags} from '@oclif/core'
 
 import type {ExportFormat} from '../../../../lib/export.js'
-import type {ExportedExtensionInstance} from '../../../../types/extensions.js'
+import type {ExtensionInstance} from '../../../../types/extensions.js'
 
 import {dependencyExportFlags, ExportBaseCommand} from '../../../../base-commands/export-base-command.js'
 import {formatExport} from '../../../../lib/export.js'
@@ -25,7 +25,7 @@ export default class ExtensionsInstancesExport extends ExportBaseCommand<typeof 
     }),
   }
 
-  async run(): Promise<ExportedExtensionInstance[]> {
+  async run(): Promise<ExtensionInstance[]> {
     const {hubId, token} = this.profile
     const {value: format} = await this.resolveFlagValue('format', {required: true})
     const outdir = this.flags['with-dependencies'] ? await this.resolveDependenciesOutdir() : undefined

@@ -1,11 +1,12 @@
 import {describe, expect, it} from 'vitest'
 
-import type {ExportedExtensionInstance} from '../../../../types/extensions.js'
+import type {ExtensionInstance} from '../../../../types/extensions.js'
 
 import {renderExtensionInstance} from './get.presenter.js'
 
-const instance: ExportedExtensionInstance = {
+const instance: ExtensionInstance = {
   cmsHub: {id: 'hub-123', label: 'My Hub', name: 'my-hub'},
+  createdBy: {id: 'user-1'},
   createdDate: '2024-01-01T00:00:00Z',
   description: 'An example instance',
   env: {key: 'value'},
@@ -34,6 +35,8 @@ describe('renderExtensionInstance', () => {
         │ Label              │ My instance          │
         ├────────────────────┼──────────────────────┤
         │ Description        │ An example instance  │
+        ├────────────────────┼──────────────────────┤
+        │ Created By         │ user-1               │
         ├────────────────────┼──────────────────────┤
         │ Hub                │ hub-123              │
         ├────────────────────┼──────────────────────┤

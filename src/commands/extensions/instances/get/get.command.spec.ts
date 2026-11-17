@@ -2,7 +2,7 @@ import {captureOutput} from '@oclif/test'
 import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import type {ExportedExtensionInstance} from '../../../../types/extensions.js'
+import type {ExtensionInstance} from '../../../../types/extensions.js'
 
 import {input} from '../../../../lib/prompts.js'
 import ExtensionsInstancesGet from './get.command.js'
@@ -26,7 +26,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 const readFileMock = vi.mocked(readFile)
 const writeFileMock = vi.mocked(writeFile)
 
-function mockInstance(instance: ExportedExtensionInstance | null): void {
+function mockInstance(instance: ExtensionInstance | null): void {
   const fetchMock = vi.fn(async () => ({
     json: async () => ({
       data: {
@@ -40,8 +40,9 @@ function mockInstance(instance: ExportedExtensionInstance | null): void {
   vi.stubGlobal('fetch', fetchMock)
 }
 
-const sampleInstance: ExportedExtensionInstance = {
+const sampleInstance: ExtensionInstance = {
   cmsHub: {id: 'hub-123', label: 'My Hub', name: 'my-hub'},
+  createdBy: {id: 'user-1'},
   createdDate: '2024-01-01T00:00:00Z',
   description: 'An example instance',
   env: {key: 'value'},
@@ -111,6 +112,8 @@ describe('extensions instances get', () => {
         ├────────────────────┼──────────────────────┤
         │ Description        │ An example instance  │
         ├────────────────────┼──────────────────────┤
+        │ Created By         │ user-1               │
+        ├────────────────────┼──────────────────────┤
         │ Hub                │ hub-123              │
         ├────────────────────┼──────────────────────┤
         │ Organization       │ org-1                │
@@ -140,7 +143,7 @@ describe('extensions instances get', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockInstance(sampleInstance)
 
-    const {result} = await captureOutput<ExportedExtensionInstance>(async () =>
+    const {result} = await captureOutput<ExtensionInstance>(async () =>
       ExtensionsInstancesGet.run(['--id', 'inst-1', '--json']),
     )
 
