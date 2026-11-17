@@ -1,9 +1,10 @@
 import {Flags} from '@oclif/core'
 
-import type {WebhookListener} from '../../../types/webhooks.js'
+import type {ExportedWebhookListener} from '../../../types/webhooks.js'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
 import {input} from '../../../lib/prompts.js'
+import {toExportedWebhookListener} from '../webhooks.service.js'
 import {renderWebhookListener} from './get.presenter.js'
 import {fetchWebhookListener} from './get.service.js'
 
@@ -18,7 +19,7 @@ export default class WebhooksGet extends BaseCommandWithProfile<typeof WebhooksG
     id: Flags.string({description: 'The id of the webhook to fetch'}),
   }
 
-  async run(): Promise<WebhookListener> {
+  async run(): Promise<ExportedWebhookListener> {
     const {value: id} = await this.resolveFlagValue('id', {
       prompt: () => input({message: 'Webhook ID'}),
       required: true,
@@ -32,6 +33,6 @@ export default class WebhooksGet extends BaseCommandWithProfile<typeof WebhooksG
 
     this.log(renderWebhookListener(webhook))
 
-    return webhook
+    return toExportedWebhookListener(webhook)
   }
 }

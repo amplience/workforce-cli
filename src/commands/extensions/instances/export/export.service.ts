@@ -43,6 +43,14 @@ const LIST_INSTANCES_FOR_EXPORT_QUERY = `query ListExtensionInstancesForExport($
   }
 }`
 
+const GET_INSTANCE_FOR_EXPORT_QUERY = `query GetExtensionInstanceForExport($id: ID!) {
+  node(id: $id) {
+    ... on ExtensionInstance {
+      ${EXPORTED_INSTANCE_BODY}
+    }
+  }
+}`
+
 // The API returns `env` untyped; placeholders are applied before it is exported.
 type RawExportedInstance = Omit<ExportedExtensionInstance, 'env'> & {env: unknown}
 
@@ -50,6 +58,10 @@ type ListInstancesForExportResponse = {
   node?: {
     extensionInstances?: RawExportedInstance[]
   }
+}
+
+type GetInstanceForExportResponse = {
+  node?: null | Partial<RawExportedInstance>
 }
 
 export function applyWriteOnlyPlaceholders(
@@ -86,6 +98,17 @@ export function applyWriteOnlyPlaceholders(
   return result
 }
 
+function toExportedInstance(instance: RawExportedInstance): ExportedExtensionInstance {
+  return {
+    ...instance,
+    env: applyWriteOnlyPlaceholders(instance.env, instance.extensionRelease.envSchema, {
+      extensionLabel: instance.extension.label,
+      instanceLabel: instance.label,
+      releaseLabel: instance.extensionRelease.label,
+    }),
+  }
+}
+
 export async function fetchExtensionInstancesForExport(
   token: string,
   hubId: string,
@@ -97,14 +120,25 @@ export async function fetchExtensionInstancesForExport(
     {hubId},
   )
 
-  const instances = data.node?.extensionInstances ?? []
+  return (data.node?.extensionInstances ?? []).map((instance) => toExportedInstance(instance))
+}
 
-  return instances.map((instance) => ({
-    ...instance,
-    env: applyWriteOnlyPlaceholders(instance.env, instance.extensionRelease.envSchema, {
-      extensionLabel: instance.extension.label,
-      instanceLabel: instance.label,
-      releaseLabel: instance.extensionRelease.label,
-    }),
-  }))
+export async function fetchExtensionInstanceForExport(
+  token: string,
+  id: string,
+): Promise<ExportedExtensionInstance | undefined> {
+  const data = await graphqlRequest<GetInstanceForExportResponse>(
+    token,
+    GET_INSTANCE_FOR_EXPORT_QUERY,
+    'fetch extension instance',
+    {id},
+  )
+
+  const {node} = data
+
+  if (!node || node.id === undefined) {
+    return undefined
+  }
+
+  return toExportedInstance(node as RawExportedInstance)
 }

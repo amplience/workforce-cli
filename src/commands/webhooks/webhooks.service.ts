@@ -303,14 +303,18 @@ export async function fetchAllWebhookListeners(token: string, hubId: string): Pr
   return webhookListeners
 }
 
+export function toExportedWebhookListener(webhookListener: WebhookListener): ExportedWebhookListener {
+  return {
+    ...webhookListener,
+    security: toExportedSecurity(webhookListener.security, webhookListener.label),
+  }
+}
+
 export async function fetchAllWebhookListenersForExport(
   token: string,
   hubId: string,
 ): Promise<ExportedWebhookListener[]> {
   const webhookListeners = await fetchAllWebhookListeners(token, hubId)
 
-  return webhookListeners.map((webhookListener) => ({
-    ...webhookListener,
-    security: toExportedSecurity(webhookListener.security, webhookListener.label),
-  }))
+  return webhookListeners.map((webhookListener) => toExportedWebhookListener(webhookListener))
 }

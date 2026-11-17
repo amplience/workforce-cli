@@ -1,7 +1,14 @@
 import type {Flow, FlowRunsPagination, FlowsPage, FlowStatus, PageInfo} from '../../types/flows.js'
 
 import {ApiError} from '../../lib/api-error.js'
+import {pruneVirtualActions} from '../../lib/dependencies/prune-virtual-actions.js'
 import {graphqlRequest} from '../../lib/graphql.js'
+
+// virtualActions embeds full picker metadata for the flow editor (e.g. every
+// webhook or extension release on the hub) rather than just what the flow uses.
+export function toExportedFlow(flow: Flow): Flow {
+  return {...flow, flow: pruneVirtualActions(flow.flow)}
+}
 
 const GET_CONTENT_FLOW_QUERY = `query GetContentFlow($id: ID!) {
   node(id: $id) {

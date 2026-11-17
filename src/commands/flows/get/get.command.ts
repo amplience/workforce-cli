@@ -4,7 +4,7 @@ import type {Flow} from '../../../types/flows.js'
 
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
 import {input} from '../../../lib/prompts.js'
-import {fetchContentFlow} from '../flows.service.js'
+import {fetchContentFlow, toExportedFlow} from '../flows.service.js'
 import {renderFlow} from './get.presenter.js'
 
 export default class FlowsGet extends BaseCommandWithProfile<typeof FlowsGet> {
@@ -32,6 +32,6 @@ export default class FlowsGet extends BaseCommandWithProfile<typeof FlowsGet> {
 
     this.log(renderFlow(flow))
 
-    return flow
+    return toExportedFlow(flow)
   }
 }

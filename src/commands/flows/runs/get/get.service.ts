@@ -7,12 +7,31 @@ const GET_CONTENT_FLOW_RUN_QUERY = `query GetContentFlowRun($id: ID!) {
   node(id: $id) {
     ... on ContentFlowRun {
       id
-      status
       label
+      flow {
+        id
+      }
+      status
       createdDate
       updatedDate
       tags
       attributes { key value }
+      cmsHub {
+        id
+      }
+      organization {
+        id
+      }
+      invoker {
+        ... on User {
+          id
+          __typename
+        }
+        ... on WebhookListener {
+          id
+          __typename
+        }
+      }
     }
   }
 }`

@@ -5,9 +5,8 @@ import type {Flow} from '../../../types/flows.js'
 
 import {dependencyExportFlags, ExportBaseCommand} from '../../../base-commands/export-base-command.js'
 import {extractReferences} from '../../../lib/dependencies/extract-references.js'
-import {pruneVirtualActions} from '../../../lib/dependencies/prune-virtual-actions.js'
 import {type ExportFormat, formatExport} from '../../../lib/export.js'
-import {fetchAllContentFlows, fetchContentFlow} from '../flows.service.js'
+import {fetchAllContentFlows, fetchContentFlow, toExportedFlow} from '../flows.service.js'
 
 export default class FlowsExport extends ExportBaseCommand<typeof FlowsExport> {
   static description =
@@ -46,9 +45,7 @@ export default class FlowsExport extends ExportBaseCommand<typeof FlowsExport> {
       ? [await this.resolveFlowById(profile.token, flowId)]
       : await this.resolveAllFlows(profile.token, profile.hubId)
 
-    // virtualActions embeds full picker metadata for the flow editor UI (e.g. every
-    // webhook or extension release on the hub) rather than just what the flow uses.
-    const flows = fetchedFlows.map((flow) => ({...flow, flow: pruneVirtualActions(flow.flow)}))
+    const flows = fetchedFlows.map((flow) => toExportedFlow(flow))
 
     this.log(formatExport(flows, format as ExportFormat))
 

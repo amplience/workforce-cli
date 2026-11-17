@@ -1,11 +1,11 @@
 import {Flags} from '@oclif/core'
 
-import type {ExtensionInstance} from '../../../../types/extensions.js'
+import type {ExportedExtensionInstance} from '../../../../types/extensions.js'
 
 import {BaseCommandWithProfile} from '../../../../base-commands/base-command-with-profile.js'
 import {input} from '../../../../lib/prompts.js'
+import {fetchExtensionInstanceForExport} from '../export/export.service.js'
 import {renderExtensionInstance} from './get.presenter.js'
-import {fetchExtensionInstance} from './get.service.js'
 
 export default class ExtensionsInstancesGet extends BaseCommandWithProfile<typeof ExtensionsInstancesGet> {
   static description = 'Get an extension instance by id for the hub assigned to the default profile'
@@ -18,14 +18,14 @@ export default class ExtensionsInstancesGet extends BaseCommandWithProfile<typeo
     id: Flags.string({description: 'The id of the extension instance to fetch'}),
   }
 
-  async run(): Promise<ExtensionInstance> {
+  async run(): Promise<ExportedExtensionInstance> {
     const {value: id} = await this.resolveFlagValue('id', {
       prompt: () => input({message: 'Extension instance ID'}),
       required: true,
     })
 
     const instance = await this.withProgress('Fetching extension instance...', () =>
-      fetchExtensionInstance(this.profile.token, id),
+      fetchExtensionInstanceForExport(this.profile.token, id),
     )
 
     if (instance === undefined) {

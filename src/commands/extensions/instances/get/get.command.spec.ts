@@ -2,7 +2,7 @@ import {captureOutput} from '@oclif/test'
 import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import type {ExtensionInstance} from '../../../../types/extensions.js'
+import type {ExportedExtensionInstance} from '../../../../types/extensions.js'
 
 import {input} from '../../../../lib/prompts.js'
 import ExtensionsInstancesGet from './get.command.js'
@@ -26,7 +26,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 const readFileMock = vi.mocked(readFile)
 const writeFileMock = vi.mocked(writeFile)
 
-function mockInstance(instance: ExtensionInstance | null): void {
+function mockInstance(instance: ExportedExtensionInstance | null): void {
   const fetchMock = vi.fn(async () => ({
     json: async () => ({
       data: {
@@ -40,17 +40,20 @@ function mockInstance(instance: ExtensionInstance | null): void {
   vi.stubGlobal('fetch', fetchMock)
 }
 
-const sampleInstance: ExtensionInstance = {
-  cmsHub: {id: 'hub-123'},
-  createdBy: {id: 'user-1'},
+const sampleInstance: ExportedExtensionInstance = {
+  cmsHub: {id: 'hub-123', label: 'My Hub', name: 'my-hub'},
   createdDate: '2024-01-01T00:00:00Z',
   description: 'An example instance',
   env: {key: 'value'},
-  extension: {id: 'ext-1'},
-  extensionRelease: {id: 'rel-1'},
+  extension: {cmsHub: {id: 'hub-123', userPermissions: ['READ']}, id: 'ext-1', label: 'My Extension'},
+  extensionRelease: {
+    envSchema: {properties: {apiKey: {writeOnly: true}, key: {}}, type: 'object'},
+    id: 'rel-1',
+    label: 'v1.0.0',
+  },
   id: 'inst-1',
   label: 'My instance',
-  organization: {id: 'org-1'},
+  organization: {id: 'org-1', label: 'My Org', name: 'my-org'},
   updatedDate: '2024-01-02T00:00:00Z',
 }
 
@@ -108,8 +111,6 @@ describe('extensions instances get', () => {
         ├────────────────────┼──────────────────────┤
         │ Description        │ An example instance  │
         ├────────────────────┼──────────────────────┤
-        │ Created By         │ user-1               │
-        ├────────────────────┼──────────────────────┤
         │ Hub                │ hub-123              │
         ├────────────────────┼──────────────────────┤
         │ Organization       │ org-1                │
@@ -135,17 +136,21 @@ describe('extensions instances get', () => {
     expect(error?.message).to.contain('No extension instance found with id "missing"')
   })
 
-  it('returns the instance as JSON', async () => {
+  it('returns the instance in the export shape, with placeholders for write-only env vars', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockInstance(sampleInstance)
 
-    const {result} = await captureOutput<ExtensionInstance>(async () =>
+    const {result} = await captureOutput<ExportedExtensionInstance>(async () =>
       ExtensionsInstancesGet.run(['--id', 'inst-1', '--json']),
     )
 
     expect(result?.id).to.equal('inst-1')
     expect(result?.label).to.equal('My instance')
     expect(result?.extension.id).to.equal('ext-1')
+    expect(result?.env).to.deep.equal({
+      apiKey: '{{WORKFORCE_CLI:EXTENSIONS:My Extension:v1.0.0:My instance:apiKey}}',
+      key: 'value',
+    })
   })
 
   it('prompts for the id when no --id flag is provided', async () => {
