@@ -10,10 +10,11 @@ export function toExportedFlow(flow: Flow): Flow {
   return {...flow, flow: pruneVirtualActions(flow.flow)}
 }
 
-const GET_CONTENT_FLOW_QUERY = `query GetContentFlow($id: ID!) {
-  node(id: $id) {
-    ... on ContentFlow {
-      id
+/**
+ * GraphQL selection set for a `ContentFlow`, shared by every operation that returns
+ * one (get, list, create, update, export) so their output shape is identical.
+ */
+export const FLOW_FIELDS = `id
       label
       description
       status
@@ -21,7 +22,12 @@ const GET_CONTENT_FLOW_QUERY = `query GetContentFlow($id: ID!) {
       createdDate
       updatedDate
       lastRunDate
-      cmsHub { id }
+      cmsHub { id }`
+
+const GET_CONTENT_FLOW_QUERY = `query GetContentFlow($id: ID!) {
+  node(id: $id) {
+    ... on ContentFlow {
+      ${FLOW_FIELDS}
     }
   }
 }`
@@ -60,7 +66,7 @@ const LIST_CONTENT_FLOWS_QUERY = `query ListContentFlows(
     ... on CMSHub {
       contentFlows( first: $first last: $last before: $before after: $after ) {
         pageInfo { hasNextPage hasPreviousPage startCursor endCursor }
-        edges { node { id flow status label description createdDate lastRunDate updatedDate } }
+        edges { node { ${FLOW_FIELDS} } }
       }
     }
   }
@@ -137,9 +143,7 @@ const CREATE_CONTENT_FLOW_MUTATION = `mutation CreateContentFlow(
     flow: $flow
     cmsHubId: $cmsHubId
   }) {
-    id
-    label
-    description
+    ${FLOW_FIELDS}
   }
 }`
 
@@ -181,15 +185,14 @@ const OPTIONAL_FIELDS = ['label', 'description', 'flow'] as const
 /**
  * Update a content flow via the Amplience GraphQL API. Only the `id` is
  * required; `label`, `description` and `flow` are optional and only the
- * properties present on `input` are included in the mutation arguments,
- * selection set and variables. Returns the updated flow.
+ * properties present on `input` are included in the mutation arguments and
+ * variables. Returns the updated flow.
  */
 export async function updateContentFlow(token: string, input: UpdateFlowInput): Promise<UpdatedFlow> {
   const providedFields = OPTIONAL_FIELDS.filter((name) => input[name] !== undefined)
 
   const variableDefinitions = ['$id: ID!', ...providedFields.map((name) => `$${name}: String`)]
   const inputArguments = ['id: $id', ...providedFields.map((name) => `${name}: $${name}`)]
-  const selectionSet = ['id', ...providedFields.map((name) => name)]
 
   const UPDATE_CONTENT_FLOW_MUTATION = `mutation UpdateContentFlow(
     ${variableDefinitions.join('\n    ')}
@@ -197,7 +200,7 @@ export async function updateContentFlow(token: string, input: UpdateFlowInput): 
     updateContentFlow(input: {
       ${inputArguments.join(',\n      ')}
     }) {
-      ${selectionSet.join('\n      ')}
+      ${FLOW_FIELDS}
     }
   }`
 

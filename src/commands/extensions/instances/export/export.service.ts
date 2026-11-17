@@ -1,37 +1,8 @@
-import type {ExportedExtensionInstance} from '../../../../types/extensions.js'
+import type {ExportedExtensionInstance, ExtensionInstance} from '../../../../types/extensions.js'
 
 import {graphqlRequest} from '../../../../lib/graphql.js'
 import {buildSecretPlaceholder} from '../../../../lib/secret-placeholder.js'
-
-export const EXPORTED_INSTANCE_BODY = `id
-    label
-    description
-    createdDate
-    updatedDate
-    env
-    cmsHub {
-      id
-      label
-      name
-    }
-    organization {
-      id
-      label
-      name
-    }
-    extensionRelease {
-      id
-      label
-      envSchema
-    }
-    extension {
-      id
-      label
-      cmsHub {
-        id
-        userPermissions
-      }
-    }`
+import {EXPORTED_INSTANCE_BODY} from '../instances.service.js'
 
 const LIST_INSTANCES_FOR_EXPORT_QUERY = `query ListExtensionInstancesForExport($hubId: ID!) {
   node(id: $hubId) {
@@ -43,12 +14,9 @@ const LIST_INSTANCES_FOR_EXPORT_QUERY = `query ListExtensionInstancesForExport($
   }
 }`
 
-// The API returns `env` untyped; placeholders are applied before it is exported.
-type RawExportedInstance = Omit<ExportedExtensionInstance, 'env'> & {env: unknown}
-
 type ListInstancesForExportResponse = {
   node?: {
-    extensionInstances?: RawExportedInstance[]
+    extensionInstances?: ExtensionInstance[]
   }
 }
 

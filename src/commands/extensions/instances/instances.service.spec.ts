@@ -21,16 +21,16 @@ function requestBody(fetchMock: ReturnType<typeof vi.fn>): {query: string; varia
 }
 
 const baseInstance: ExtensionInstance = {
-  cmsHub: {id: 'hub-1'},
+  cmsHub: {id: 'hub-1', label: 'My Hub', name: 'my-hub'},
   createdBy: {id: 'user-1'},
   createdDate: '2024-01-01T00:00:00Z',
   description: null,
   env: {},
-  extension: {id: 'ext-1'},
-  extensionRelease: {id: 'rel-1'},
+  extension: {cmsHub: {id: 'hub-1', userPermissions: ['READ']}, id: 'ext-1', label: 'My Extension'},
+  extensionRelease: {envSchema: {}, id: 'rel-1', label: 'v1.0.0'},
   id: 'inst-1',
   label: 'My Instance',
-  organization: {id: 'org-1'},
+  organization: {id: 'org-1', label: 'My Org', name: 'my-org'},
   updatedDate: '2024-01-02T00:00:00Z',
 }
 

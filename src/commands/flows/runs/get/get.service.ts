@@ -2,36 +2,12 @@ import type {FlowRun} from '../../../../types/flows.js'
 
 import {ApiError} from '../../../../lib/api-error.js'
 import {graphqlRequest} from '../../../../lib/graphql.js'
+import {FLOW_RUN_FIELDS} from '../runs.service.js'
 
 const GET_CONTENT_FLOW_RUN_QUERY = `query GetContentFlowRun($id: ID!) {
   node(id: $id) {
     ... on ContentFlowRun {
-      id
-      label
-      flow {
-        id
-      }
-      status
-      createdDate
-      updatedDate
-      tags
-      attributes { key value }
-      cmsHub {
-        id
-      }
-      organization {
-        id
-      }
-      invoker {
-        ... on User {
-          id
-          __typename
-        }
-        ... on WebhookListener {
-          id
-          __typename
-        }
-      }
+      ${FLOW_RUN_FIELDS}
     }
   }
 }`

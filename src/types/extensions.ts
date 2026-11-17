@@ -84,24 +84,10 @@ export type ExtensionRelease = {
 }
 
 /**
- * All top-level properties of the GraphQL `ExtensionInstance` type. The
- * object-typed `extension`, `extensionRelease`, `createdBy`, `cmsHub` and
- * `organization` references are represented by their id. `ExtensionInstance` has
- * no paginated list properties, so every field is included.
+ * An extension instance as returned by the GraphQL API. The `env` is untyped on the
+ * API; `ExportedExtensionInstance` narrows it once secret placeholders are applied.
  */
-export type ExtensionInstance = {
-  cmsHub: {id: string}
-  createdBy: {id: string}
-  createdDate: string
-  description: null | string
-  env: unknown
-  extension: {id: string}
-  extensionRelease: {id: string}
-  id: string
-  label: string
-  organization: {id: string}
-  updatedDate: string
-}
+export type ExtensionInstance = Omit<ExportedExtensionInstance, 'env'> & {env: unknown}
 
 /** A page of extension releases along with the cursors needed to navigate. */
 export type ExtensionReleasesPage = {
@@ -119,6 +105,7 @@ export type ExtensionReleasesPagination = {
 
 export type ExportedExtensionInstance = {
   cmsHub: {id: string; label: string; name: string}
+  createdBy: {id: string}
   createdDate: string
   description: null | string
   env: Record<string, unknown>

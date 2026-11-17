@@ -11,6 +11,7 @@ import {applyWriteOnlyPlaceholders, fetchExtensionInstancesForExport} from './ex
 function makeInstance(id: string, overrides: Partial<ExportedExtensionInstance> = {}): ExportedExtensionInstance {
   return {
     cmsHub: {id: 'hub-123', label: 'My Hub', name: 'my-hub'},
+    createdBy: {id: 'user-1'},
     createdDate: '2026-01-01T00:00:00.000Z',
     description: null,
     env: {},

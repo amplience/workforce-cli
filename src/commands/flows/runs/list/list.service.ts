@@ -2,6 +2,7 @@ import type {FlowRun, FlowRunsFilter, FlowRunsPage, FlowRunsPagination, PageInfo
 
 import {ApiError} from '../../../../lib/api-error.js'
 import {graphqlRequest} from '../../../../lib/graphql.js'
+import {FLOW_RUN_FIELDS} from '../runs.service.js'
 
 const LIST_CONTENT_FLOW_RUNS_QUERY = `query ListContentFlowRuns(
   $hubId: ID!
@@ -28,32 +29,7 @@ const LIST_CONTENT_FLOW_RUNS_QUERY = `query ListContentFlowRuns(
         }
         edges {
           node {
-            id
-            label
-            flow {
-              id
-            }
-            status
-            createdDate
-            updatedDate
-            tags
-            attributes { key value }
-            cmsHub {
-              id
-            }
-            organization {
-              id
-            }
-            invoker {
-              ... on User {
-                id
-                __typename
-              }
-              ... on WebhookListener {
-                id
-                __typename
-              }
-            }
+            ${FLOW_RUN_FIELDS}
           }
         }
       }
@@ -86,32 +62,7 @@ const LIST_CONTENT_FLOW_RUNS_BY_FLOW_QUERY = `query ListContentFlowRuns(
         }
         edges {
           node {
-            id
-            label
-            flow {
-              id
-            }
-            status
-            createdDate
-            updatedDate
-            tags
-            attributes { key value }
-            cmsHub {
-              id
-            }
-            organization {
-              id
-            }
-            invoker {
-              ... on User {
-                id
-                __typename
-              }
-              ... on WebhookListener {
-                id
-                __typename
-              }
-            }
+            ${FLOW_RUN_FIELDS}
           }
         }
       }

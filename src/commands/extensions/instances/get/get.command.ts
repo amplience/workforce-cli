@@ -1,6 +1,6 @@
 import {Flags} from '@oclif/core'
 
-import type {ExportedExtensionInstance} from '../../../../types/extensions.js'
+import type {ExtensionInstance} from '../../../../types/extensions.js'
 
 import {BaseCommandWithProfile} from '../../../../base-commands/base-command-with-profile.js'
 import {input} from '../../../../lib/prompts.js'
@@ -18,7 +18,7 @@ export default class ExtensionsInstancesGet extends BaseCommandWithProfile<typeo
     id: Flags.string({description: 'The id of the extension instance to fetch'}),
   }
 
-  async run(): Promise<ExportedExtensionInstance> {
+  async run(): Promise<ExtensionInstance> {
     const {value: id} = await this.resolveFlagValue('id', {
       prompt: () => input({message: 'Extension instance ID'}),
       required: true,

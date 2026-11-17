@@ -3,21 +3,41 @@ import type {ExtensionInstance} from '../../../types/extensions.js'
 import {graphqlRequest} from '../../../lib/graphql.js'
 
 /**
- * GraphQL selection set for every top-level property of the `ExtensionInstance`
- * type. Shared by the get, create and update operations so their output shape is
- * consistent. The object-typed references are represented by their id.
+ * GraphQL selection set for an extension instance, shared by every operation that
+ * returns one (get, list, create, update, export) so their output shape is identical.
  */
-export const EXTENSION_INSTANCE_FIELDS = `id
-      extension { id }
-      extensionRelease { id }
+export const EXPORTED_INSTANCE_BODY = `id
+    label
+    description
+    createdDate
+    updatedDate
+    env
+    createdBy {
+      id
+    }
+    cmsHub {
+      id
       label
-      description
-      env
-      createdBy { id }
-      cmsHub { id }
-      organization { id }
-      createdDate
-      updatedDate`
+      name
+    }
+    organization {
+      id
+      label
+      name
+    }
+    extensionRelease {
+      id
+      label
+      envSchema
+    }
+    extension {
+      id
+      label
+      cmsHub {
+        id
+        userPermissions
+      }
+    }`
 
 /**
  * Parse a raw JSON string into a value suitable for the `env` argument, or
@@ -84,7 +104,7 @@ export async function createExtensionInstance(
     createExtensionInstance(input: {
       ${inputArguments.join(',\n      ')}
     }) {
-      ${EXTENSION_INSTANCE_FIELDS}
+      ${EXPORTED_INSTANCE_BODY}
     }
   }`
 
@@ -153,7 +173,7 @@ export async function updateExtensionInstance(
     updateExtensionInstance(input: {
       ${inputArguments.join(',\n      ')}
     }) {
-      ${EXTENSION_INSTANCE_FIELDS}
+      ${EXPORTED_INSTANCE_BODY}
     }
   }`
 
@@ -175,7 +195,7 @@ export async function updateExtensionInstance(
 const LIST_EXTENSION_INSTANCES_QUERY = `query ListExtensionInstances($hubId: ID!) {
   node(id: $hubId) {
     ... on CMSHub {
-      extensionInstances { ${EXTENSION_INSTANCE_FIELDS} }
+      extensionInstances { ${EXPORTED_INSTANCE_BODY} }
     }
   }
 }`
