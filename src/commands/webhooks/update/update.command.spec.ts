@@ -495,6 +495,28 @@ describe('webhooks update', () => {
     })
   })
 
+  it('leaves the secret unchanged when the file holds an export placeholder', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockUpdatedWebhook(rawWebhook)
+
+    const fileContents = JSON.stringify({
+      id: 'wh-1',
+      security: {
+        algorithm: 'SHA256',
+        encoding: 'HEX',
+        header: 'X-New-Header',
+        secret: '{{WORKFORCE_CLI:WEBHOOKS:Order created:SECRET}}',
+        type: 'hmac',
+      },
+    })
+    await captureOutput(async () => WebhooksUpdate.run(['--file', fileContents]))
+
+    expect(getVariables()).to.deep.equal({
+      id: 'wh-1',
+      security: {hmac: {algorithm: 'SHA256', encoding: 'HEX', header: 'X-New-Header'}},
+    })
+  })
+
   it('errors without calling the API when the entity is not on the profile hub', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     vi.mocked(fetchWebhookListener).mockResolvedValueOnce(({cmsHub: {id: 'hub-other'}, id: 'id-1'}) as never)

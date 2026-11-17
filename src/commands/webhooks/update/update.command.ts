@@ -5,6 +5,7 @@ import type {UpdateWebhookListenerSecurity, WebhookListener} from '../../../type
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
 import {confirm, input, password, select} from '../../../lib/prompts.js'
 import {stripTrailingNewline} from '../../../lib/secret-file.js'
+import {isSecretPlaceholder} from '../../../lib/secret-placeholder.js'
 import {fetchWebhookListener} from '../get/get.service.js'
 import {updateWebhookListener} from '../webhooks.service.js'
 import {renderUpdatedWebhookListener} from './update.presenter.js'
@@ -35,7 +36,7 @@ export default class WebhooksUpdate extends BaseCommandWithProfile<typeof Webhoo
   static flags = {
     file: Flags.string({
       description:
-        'Path to a JSON file (or the raw contents) containing the webhook data to update, instead of passing the other flags',
+        'Path to a webhook JSON file (as produced by "webhooks get --json" or "webhooks export"), or the raw contents, to update from instead of the other flags. A placeholder secret from an export leaves the current secret unchanged',
       exclusive: [
         'id',
         'label',
@@ -140,7 +141,7 @@ export default class WebhooksUpdate extends BaseCommandWithProfile<typeof Webhoo
       algorithm: algorithm as (typeof HMAC_ALGORITHMS)[number] | undefined,
       encoding: encoding as (typeof HMAC_ENCODINGS)[number] | undefined,
       header,
-      secret,
+      secret: secret !== undefined && isSecretPlaceholder(secret, 'WEBHOOKS') ? undefined : secret,
       type: 'hmac',
     }
   }

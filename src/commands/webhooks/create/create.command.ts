@@ -5,6 +5,7 @@ import type {CreateWebhookListenerSecurity, WebhookListener} from '../../../type
 import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
 import {input, password, select} from '../../../lib/prompts.js'
 import {stripTrailingNewline} from '../../../lib/secret-file.js'
+import {isSecretPlaceholder} from '../../../lib/secret-placeholder.js'
 import {createWebhookListener} from '../webhooks.service.js'
 import {renderCreatedWebhookListener} from './create.presenter.js'
 
@@ -22,14 +23,15 @@ export default class WebhooksCreate extends BaseCommandWithProfile<typeof Webhoo
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --file ./exported-webhook.json`,
+    `<%= config.bin %> <%= command.id %> --file ./exported-webhook.json --secret-file ./secret.txt`,
     `<%= config.bin %> <%= command.id %> --label "Order created" --schema ./schema.json --security-type none`,
     `<%= config.bin %> <%= command.id %> --label "Order created" --schema ./schema.json --security-type hmac --hmac-header X-Amplience-Signature --hmac-algorithm SHA256 --hmac-encoding HEX --secret-file ./secret.txt`,
   ]
   static flags = {
     file: Flags.string({
       description:
-        'Path to a JSON file (or the raw contents) containing label, schema and security (including the secret), instead of passing the other flags',
-      exclusive: ['label', 'schema', 'security-type', 'hmac-header', 'hmac-algorithm', 'hmac-encoding', 'secret-file'],
+        'Path to a webhook JSON file (as produced by "webhooks get --json" or "webhooks export"), or the raw contents. For HMAC webhooks without a real secret in the file, pass --secret-file or enter it when prompted',
+      exclusive: ['label', 'schema', 'security-type', 'hmac-header', 'hmac-algorithm', 'hmac-encoding'],
     }),
     force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
     'hmac-algorithm': Flags.string({
@@ -52,8 +54,8 @@ export default class WebhooksCreate extends BaseCommandWithProfile<typeof Webhoo
       exclusive: ['file'],
     }),
     'secret-file': Flags.string({
-      description: 'Path to a file containing the webhook signing secret, or "-" to read it from stdin',
-      exclusive: ['file'],
+      description:
+        'Path to a file containing the webhook signing secret, or "-" to read it from stdin. With --file, overrides the secret in the file',
       required: false,
     }),
     'security-type': Flags.string({
@@ -88,10 +90,14 @@ export default class WebhooksCreate extends BaseCommandWithProfile<typeof Webhoo
     return created
   }
 
-  private parseSecurityFromFile(raw: unknown, source: string): CreateWebhookListenerSecurity {
+  private async parseSecurityFromFile(raw: unknown, source: string): Promise<CreateWebhookListenerSecurity> {
     const security = raw as Partial<CreateWebhookListenerSecurity> | undefined
 
     if (security?.type === 'none') {
+      if (this.flags['secret-file'] !== undefined) {
+        this.error('The webhook secret can only be set for webhooks with "hmac" security')
+      }
+
       return {type: 'none'}
     }
 
@@ -99,18 +105,23 @@ export default class WebhooksCreate extends BaseCommandWithProfile<typeof Webhoo
       return this.error(`Webhook data from ${source} must contain a "security" object with "type": "hmac" or "none"`)
     }
 
-    const {algorithm, encoding, header, secret} = security
+    const {algorithm, encoding, header, secret: fileSecret} = security
 
     if (
       typeof header !== 'string' ||
-      typeof secret !== 'string' ||
+      (fileSecret !== undefined && typeof fileSecret !== 'string') ||
       !HMAC_ALGORITHMS.includes(algorithm as (typeof HMAC_ALGORITHMS)[number]) ||
       !HMAC_ENCODINGS.includes(encoding as (typeof HMAC_ENCODINGS)[number])
     ) {
       return this.error(
-        `Webhook data from ${source} HMAC security must contain "header", "secret" strings and valid "algorithm" (${HMAC_ALGORITHMS.join(', ')}) and "encoding" (${HMAC_ENCODINGS.join(', ')}) values`,
+        `Webhook data from ${source} HMAC security must contain a "header" string and valid "algorithm" (${HMAC_ALGORITHMS.join(', ')}) and "encoding" (${HMAC_ENCODINGS.join(', ')}) values`,
       )
     }
+
+    // `get` omits the secret and `export` replaces it with a placeholder, so it is
+    // taken from --secret-file (or a prompt) unless the file holds a real value.
+    const hasFileSecret = fileSecret !== undefined && !isSecretPlaceholder(fileSecret, 'WEBHOOKS')
+    const secret = hasFileSecret && this.flags['secret-file'] === undefined ? fileSecret : await this.resolveSecret()
 
     return {
       algorithm: algorithm as (typeof HMAC_ALGORITHMS)[number],
@@ -140,7 +151,7 @@ export default class WebhooksCreate extends BaseCommandWithProfile<typeof Webhoo
     return {
       label: fileData.label,
       schema: fileData.schema,
-      security: this.parseSecurityFromFile(fileData.security, source),
+      security: await this.parseSecurityFromFile(fileData.security, source),
     }
   }
 
@@ -189,6 +200,12 @@ export default class WebhooksCreate extends BaseCommandWithProfile<typeof Webhoo
       required: true,
     })
 
+    const secret = await this.resolveSecret()
+
+    return {algorithm, encoding, header, secret, type: 'hmac'}
+  }
+
+  private async resolveSecret(): Promise<string> {
     const {value: rawSecret} = await this.resolveFlagFile('secret-file', {
       prompt: () => password({mask: true, message: 'HMAC secret'}),
       required: true,
@@ -200,6 +217,6 @@ export default class WebhooksCreate extends BaseCommandWithProfile<typeof Webhoo
       return this.error('The webhook secret must not be empty')
     }
 
-    return {algorithm, encoding, header, secret, type: 'hmac'}
+    return secret
   }
 }
