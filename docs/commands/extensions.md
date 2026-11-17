@@ -208,8 +208,8 @@ FLAGS
                                       instance
       --extension-id=<value>          The id of the extension to create the instance for
       --extension-release-id=<value>  The id of the extension release to pin the instance to
-      --file=<value>                  Path to an exported instance JSON file (or the raw contents) containing
-                                      extensionId, label, env and optionally description and extensionReleaseId
+      --file=<value>                  Path to an instance JSON file (as produced by "extensions instances get --json" or
+                                      "extensions instances export"), or the raw contents
       --label=<value>                 The label of the instance
       --no-input                      Never prompt for input; fail if required input is missing
       --verbose                       Print the full stack trace when an unexpected error occurs
@@ -412,8 +412,9 @@ FLAGS
       --env=<value>                   Path to a JSON file (or the raw JSON) containing the new env configuration for the
                                       instance
       --extension-release-id=<value>  The id of the extension release to pin the instance to
-      --file=<value>                  Path to a JSON file (or the raw contents) containing the instance data to update,
-                                      instead of passing the other flags
+      --file=<value>                  Path to an instance JSON file (as produced by "extensions instances get --json" or
+                                      "extensions instances export"), or the raw contents, to update from instead of the
+                                      other flags
       --id=<value>                    The id of the extension instance to update
       --label=<value>                 The new label of the instance
       --no-input                      Never prompt for input; fail if required input is missing
@@ -488,8 +489,8 @@ FLAGS
   -p, --profile=<value>        Profile to use instead of the default profile
       --[no-]draft             Whether the release is a draft (defaults to true). Use --no-draft to publish on creation
       --extension-id=<value>   The id of the extension to create the release for
-      --file=<value>           Path to an exported release JSON file (or the raw contents) containing extensionId,
-                               label, sourceFiles and optionally releaseNotes, draft and latest
+      --file=<value>           Path to a release JSON file (as produced by "extensions releases get --json" or
+                               "extensions releases export"), or the raw contents
       --label=<value>          The label of the release (e.g. a version number)
       --[no-]latest            Whether to mark the release as latest (defaults to false)
       --no-input               Never prompt for input; fail if required input is missing
@@ -705,8 +706,9 @@ FLAGS
   -p, --profile=<value>        Profile to use instead of the default profile
       --[no-]deprecated        Whether the release is archived. Use --deprecated to archive it
       --[no-]draft             Whether the release is a draft. Use --no-draft to publish it
-      --file=<value>           Path to a JSON file (or the raw contents) containing the release data to update, instead
-                               of passing the other flags
+      --file=<value>           Path to a release JSON file (as produced by "extensions releases get --json" or
+                               "extensions releases export"), or the raw contents, to update from instead of the other
+                               flags
       --id=<value>             The id of the extension release to update
       --label=<value>          The new label of the release
       --[no-]latest            Whether the release is the latest. Use --latest to mark it as latest

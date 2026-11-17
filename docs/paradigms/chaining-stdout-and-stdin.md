@@ -55,6 +55,10 @@ Because `get --json`/`export` return the same shape `create`/`update`/`import` a
 workforce flows get --id <id> --json | workforce flows update --file - --label "New label"
 ```
 
+This applies to every `create` and `update` command: `--file` always takes the shape `get --json` or `export` produces (for example an extension release or instance references its extension as `extension: {"id": ...}`), never a command-specific shape.
+
+Write-only secrets are the one gap, since the API never returns them. For `webhooks create`, pass `--secret-file` (or enter it when prompted) alongside `--file` when the file has no real secret. For `webhooks update`, an export placeholder secret leaves the current secret unchanged. Placeholders in an instance `env` are sent as-is by `extensions instances create`/`update`; see [Secrets](secrets.md).
+
 Both commands must run against the same hub: an `update` or `delete` refuses an id that belongs to a different hub than its profile's (see [Hub ownership](hub-ownership.md)). To copy an entity to another hub, use `export` and `import` instead, or use a profile with the correct hub assigned.
 
 ## Output vs. messaging streams
