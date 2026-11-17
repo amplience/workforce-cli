@@ -163,7 +163,7 @@ describe('extensions releases create', () => {
     mockCreatedRelease(sampleRelease)
 
     const contents = JSON.stringify({
-      extensionId: 'ext-1',
+      extension: {id: 'ext-1'},
       label: '1.0.0',
       releaseNotes: 'From file',
       sourceFiles: [{content: 'export default {}', path: 'index.js'}],
@@ -180,6 +180,17 @@ describe('extensions releases create', () => {
       releaseNotes: 'From file',
       sourceFiles: [{content: 'export default {}', path: 'index.js'}],
     })
+  })
+
+  it('errors when the file uses a flat extensionId instead of the exported extension object', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockCreatedRelease(sampleRelease)
+
+    const contents = JSON.stringify({extensionId: 'ext-1', label: '1.0.0', sourceFiles: []})
+    const {error} = await captureOutput(async () => ExtensionsReleasesCreate.run(['--file', contents]))
+
+    expect(error?.message).to.contain('must contain an "extension" object with an "id" string')
+    expect(globalThis.fetch).not.toHaveBeenCalled()
   })
 
   it('errors when --source-files is not a valid source files array', async () => {

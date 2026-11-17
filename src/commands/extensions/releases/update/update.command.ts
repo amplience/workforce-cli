@@ -43,7 +43,7 @@ export default class ExtensionsReleasesUpdate extends BaseCommandWithProfile<typ
     }),
     file: Flags.string({
       description:
-        'Path to a JSON file (or the raw contents) containing the release data to update, instead of passing the other flags',
+        'Path to a release JSON file (as produced by "extensions releases get --json" or "extensions releases export"), or the raw contents, to update from instead of the other flags',
       exclusive: ['deprecated', 'draft', 'id', 'label', 'latest', 'release-notes', 'source-files'],
     }),
     force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
