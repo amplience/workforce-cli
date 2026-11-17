@@ -13,7 +13,6 @@ vi.mock('../get/get.service.js', async (importOriginal) => ({
   fetchExtensionInstance: vi.fn(async (_token: string, id: string) => ({cmsHub: {id: 'hub-123'}, id})),
 }))
 
-
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
   return {
@@ -159,6 +158,29 @@ describe('extensions instances update', () => {
     expect(getVariables()).to.deep.equal({extensionReleaseId: 'rel-2', id: 'inst-1'})
   })
 
+  it('updates from an instance file in the get/export shape', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockUpdatedInstance(sampleInstance)
+
+    const contents = JSON.stringify({
+      description: 'From file',
+      env: {key: 'value'},
+      extension: {id: 'ext-1'},
+      extensionRelease: {id: 'rel-2'},
+      id: 'inst-1',
+      label: 'From file label',
+    })
+    await captureOutput(async () => ExtensionsInstancesUpdate.run(['--file', contents]))
+
+    expect(getVariables()).to.deep.equal({
+      description: 'From file',
+      env: {key: 'value'},
+      extensionReleaseId: 'rel-2',
+      id: 'inst-1',
+      label: 'From file label',
+    })
+  })
+
   it('errors when --env is not valid JSON', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockUpdatedInstance(sampleInstance)
@@ -276,11 +298,13 @@ describe('extensions instances update', () => {
 
   it('errors without calling the API when the entity is not on the profile hub', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
-    vi.mocked(fetchExtensionInstance).mockResolvedValueOnce(({cmsHub: {id: 'hub-other'}, id: 'id-1'}) as never)
+    vi.mocked(fetchExtensionInstance).mockResolvedValueOnce({cmsHub: {id: 'hub-other'}, id: 'id-1'} as never)
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
 
-    const {error} = await captureOutput(async () => ExtensionsInstancesUpdate.run(['--id', 'id-1', '--label', 'New label', '--force']))
+    const {error} = await captureOutput(async () =>
+      ExtensionsInstancesUpdate.run(['--id', 'id-1', '--label', 'New label', '--force']),
+    )
 
     expect(error?.message).to.contain('Extension instance "id-1" does not exist on the hub assigned to profile "dev"')
     expect(fetchMock).not.toHaveBeenCalled()
