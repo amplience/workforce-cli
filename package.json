@@ -1,7 +1,7 @@
 {
   "name": "@amplience/workforce-cli",
   "description": "A CLI for Amplience Workforce",
-  "version": "0.0.0",
+  "version": "0.0.0-development",
   "author": "Amplience",
   "bin": {
     "workforce": "./bin/run.js"
@@ -61,6 +61,7 @@
   "oclif": {
     "bin": "workforce",
     "dirname": "workforce",
+    "repositoryPrefix": "<%- repo %>/blob/main/<%- commandPath %>",
     "commands": {
       "strategy": "pattern",
       "target": "./dist/commands",
@@ -131,7 +132,14 @@
       }
     }
   },
-  "repository": "https://github.com/amplience/workforce-cli",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/amplience/workforce-cli.git"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "scripts": {
     "build": "shx rm -rf dist && tsc -b ./tsconfig.build.json",
     "lint": "eslint",
