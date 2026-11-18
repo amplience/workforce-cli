@@ -13,6 +13,7 @@ export default class ExtensionsInstancesImport extends ImportBaseCommand<typeof 
     `<%= config.bin %> <%= command.id %> --file ./instances.jsonl --dependencies-dir ./deps --dry-run`,
     `<%= config.bin %> <%= command.id %> --file ./instances.jsonl --dependencies-dir ./deps --secrets-file ./secrets.json`,
     `<%= config.bin %> <%= command.id %> --file ./instances.jsonl --with-dependencies --dependencies-dir ./deps --force`,
+    `<%= config.bin %> <%= command.id %> --profile target-hub --file ./instances.jsonl --dependencies-dir ./deps`,
   ]
   static flags = {
     ...importFlags,

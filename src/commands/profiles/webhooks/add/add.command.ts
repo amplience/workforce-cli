@@ -15,7 +15,7 @@ export default class ProfilesWebhooksAdd extends BaseCommandWithProfile<typeof P
     `<%= config.bin %> <%= command.id %> --name orders --id webhook-123 --secret-file ./secret.txt --limit-per-hour 50`,
   ]
   static flags = {
-    id: Flags.string({description: 'Webhook ID'}),
+    id: Flags.string({description: 'The id of the webhook to save'}),
     'limit-per-hour': Flags.integer({default: 100, description: 'Maximum webhook requests per hour'}),
     name: Flags.string({description: 'Name for the webhook configuration'}),
     'secret-file': Flags.string({

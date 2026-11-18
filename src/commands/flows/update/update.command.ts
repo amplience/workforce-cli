@@ -20,7 +20,7 @@ export default class FlowsUpdate extends BaseCommandWithProfile<typeof FlowsUpda
   static flags = {
     description: Flags.string({description: 'The new description of the content flow'}),
     file: Flags.string({
-      description: 'Path to a JSON file containing the flow data to update, instead of passing the other flags',
+      description: 'Path to a content flow JSON file (as produced by "flows get --json" or "flows export"), or the raw contents, to update from instead of the other flags',
       exclusive: ['id', 'label', 'description', 'flow'],
     }),
     flow: Flags.string({

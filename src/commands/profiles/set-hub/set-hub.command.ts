@@ -15,7 +15,7 @@ export default class ProfilesSetHub extends BaseCommand<typeof ProfilesSetHub> {
     `<%= config.bin %> <%= command.id %> --name dev --hub 5f9b2c1d4e6a7b8c9d0e1f23`,
   ]
   static flags = {
-    hub: Flags.string({description: 'ID of the hub to assign to the profile', required: false}),
+    hub: Flags.string({description: 'The id of the hub to assign to the profile', required: false}),
     name: Flags.string({description: 'Name of the profile to assign the hub to', required: false}),
   }
 

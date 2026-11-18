@@ -11,8 +11,8 @@ export default class ExtensionsCreate extends BaseCommandWithProfile<typeof Exte
   static description = 'Create an extension for the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
-    `<%= config.bin %> <%= command.id %> --file ./exported-extension.json`,
-    `<%= config.bin %> <%= command.id %> --label "The Label" --description "The description" --url "https://example.com" --icon "https://example.com/icon.png"`,
+    `<%= config.bin %> <%= command.id %> --file ./extension.json`,
+    `<%= config.bin %> <%= command.id %> --label "Product lookup" --description "Look up products in the catalogue" --url "https://example.com" --icon "https://example.com/icon.png"`,
   ]
   static flags = {
     description: Flags.string({
@@ -21,7 +21,7 @@ export default class ExtensionsCreate extends BaseCommandWithProfile<typeof Exte
     }),
     file: Flags.string({
       description:
-        'Path to an exported extension JSON file (or the raw contents) containing the label, description, url and icon',
+        'Path to an extension JSON file (as produced by "extensions get --json" or "extensions export"), or the raw contents',
       exclusive: ['description', 'icon', 'label', 'url'],
     }),
     force: Flags.boolean({

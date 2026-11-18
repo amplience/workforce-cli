@@ -14,7 +14,7 @@ export default class FlowsRunsList extends PaginatedListCommand<typeof FlowsRuns
     `<%= config.bin %> <%= command.id %> --first 10 --after Y3Vyc29yOjEw`,
     `<%= config.bin %> <%= command.id %> --last 10 --before Y3Vyc29yOjEw`,
     `<%= config.bin %> <%= command.id %> --status FAILED,ABORTED`,
-    `<%= config.bin %> <%= command.id %> --flow-id Q29udGVudEZsb3c6YWJjMTIz --status FAILED`,
+    `<%= config.bin %> <%= command.id %> --flow-id Q29udGVudEZsb3c6MzBjOTIxMGY= --status FAILED`,
   ]
   static flags = {
     ...paginationFlags('runs'),

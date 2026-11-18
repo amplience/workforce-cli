@@ -38,8 +38,8 @@ FLAGS
   -f, --force                Skip the confirmation prompt
   -p, --profile=<value>      Profile to use instead of the default profile
       --description=<value>  The description of the extension
-      --file=<value>         Path to an exported extension JSON file (or the raw contents) containing the label,
-                             description, url and icon
+      --file=<value>         Path to an extension JSON file (as produced by "extensions get --json" or "extensions
+                             export"), or the raw contents
       --icon=<value>         The icon URL of the extension
       --label=<value>        The label of the extension
       --no-input             Never prompt for input; fail if required input is missing
@@ -53,9 +53,9 @@ DESCRIPTION
   Create an extension for the hub assigned to the default profile
 
 EXAMPLES
-  $ workforce extensions create --file ./exported-extension.json
+  $ workforce extensions create --file ./extension.json
 
-  $ workforce extensions create --label "The Label" --description "The description" --url "https://example.com" --icon "https://example.com/icon.png"
+  $ workforce extensions create --label "Product lookup" --description "Look up products in the catalogue" --url "https://example.com" --icon "https://example.com/icon.png"
 ```
 
 _See code: [src/commands/extensions/create/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/create/index.ts)_
@@ -111,9 +111,9 @@ DESCRIPTION
   Export all extensions on the hub assigned to the default profile
 
 EXAMPLES
-  $ workforce extensions export > export.jsonl
+  $ workforce extensions export > extensions.jsonl
 
-  $ workforce extensions export --format json > export.json
+  $ workforce extensions export --format json > extensions.json
 ```
 
 _See code: [src/commands/extensions/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/export/index.ts)_
@@ -224,11 +224,11 @@ DESCRIPTION
   Create an extension instance for the hub assigned to the default profile
 
 EXAMPLES
-  $ workforce extensions instances create --file ./exported-instance.json
+  $ workforce extensions instances create --file ./instance.json
 
-  $ workforce extensions instances create --extension-id RXh0ZW5zaW9uOjMwZmI= --label "My instance" --env ./env.json
+  $ workforce extensions instances create --extension-id RXh0ZW5zaW9uOjMwYzkyMTBm --label "My instance" --env ./env.json
 
-  $ workforce extensions instances create --extension-id RXh0ZW5zaW9uOjMwZmI= --label "My instance" --env '{"key":"value"}' --extension-release-id RXh0ZW5zaW9uUmVsZWFzZTozMGZi
+  $ workforce extensions instances create --extension-id RXh0ZW5zaW9uOjMwYzkyMTBm --label "My instance" --env '{"key":"value"}' --extension-release-id RXh0ZW5zaW9uUmVsZWFzZTozMGZi
 ```
 
 _See code: [src/commands/extensions/instances/create/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/instances/create/index.ts)_
@@ -264,7 +264,7 @@ _See code: [src/commands/extensions/instances/delete/index.ts](https://github.co
 
 ## `workforce extensions instances export`
 
-Export all installed extension instances on the hub assigned to the default profile. Pass --with-dependencies to also export the extensions and releases each instance depends on. Write-only env vars are replaced with placeholders — see docs/paradigms/secrets.md.
+Export all extension instances on the hub assigned to the default profile. Pass --with-dependencies to also export the extensions and releases each instance depends on. Write-only env vars are replaced with placeholders. See docs/paradigms/secrets.md for details.
 
 ```
 USAGE
@@ -284,14 +284,16 @@ GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  Export all installed extension instances on the hub assigned to the default profile. Pass --with-dependencies to also
-  export the extensions and releases each instance depends on. Write-only env vars are replaced with placeholders — see
-  docs/paradigms/secrets.md.
+  Export all extension instances on the hub assigned to the default profile. Pass --with-dependencies to also export the
+  extensions and releases each instance depends on. Write-only env vars are replaced with placeholders. See
+  docs/paradigms/secrets.md for details.
 
 EXAMPLES
-  $ workforce extensions instances export > export.jsonl
+  $ workforce extensions instances export > instances.jsonl
 
-  $ workforce extensions instances export --with-dependencies --dependencies-outdir ./deps > export.jsonl
+  $ workforce extensions instances export --format json > instances.json
+
+  $ workforce extensions instances export --with-dependencies --dependencies-outdir ./deps > instances.jsonl
 ```
 
 _See code: [src/commands/extensions/instances/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/instances/export/index.ts)_
@@ -372,6 +374,8 @@ EXAMPLES
   $ workforce extensions instances import --file ./instances.jsonl --dependencies-dir ./deps --secrets-file ./secrets.json
 
   $ workforce extensions instances import --file ./instances.jsonl --with-dependencies --dependencies-dir ./deps --force
+
+  $ workforce extensions instances import --profile target-hub --file ./instances.jsonl --dependencies-dir ./deps
 ```
 
 _See code: [src/commands/extensions/instances/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/instances/import/index.ts)_
@@ -397,6 +401,8 @@ DESCRIPTION
 
 EXAMPLES
   $ workforce extensions instances list
+
+  $ workforce extensions instances list --json
 ```
 
 _See code: [src/commands/extensions/instances/list/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/instances/list/index.ts)_
@@ -510,11 +516,11 @@ DESCRIPTION
   Create an extension release for the hub assigned to the default profile
 
 EXAMPLES
-  $ workforce extensions releases create --file ./exported-release.json
+  $ workforce extensions releases create --file ./release.json
 
-  $ workforce extensions releases create --extension-id RXh0ZW5zaW9uOjMwZmI= --label "1.0.0" --source-files ./source-files.json
+  $ workforce extensions releases create --extension-id RXh0ZW5zaW9uOjMwYzkyMTBm --label "1.0.0" --source-files ./source-files.json
 
-  $ workforce extensions releases create --extension-id RXh0ZW5zaW9uOjMwZmI= --label "1.0.0" --source-files ./source-files.json --no-draft --latest
+  $ workforce extensions releases create --extension-id RXh0ZW5zaW9uOjMwYzkyMTBm --label "1.0.0" --source-files ./source-files.json --no-draft --latest
 ```
 
 _See code: [src/commands/extensions/releases/create/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/releases/create/index.ts)_
@@ -550,7 +556,7 @@ _See code: [src/commands/extensions/releases/delete/index.ts](https://github.com
 
 ## `workforce extensions releases export`
 
-Export every release of every extension on the hub assigned to the default profile. Pass --with-dependencies to also export the extensions each release belongs to — required to import into a different hub, since releases are matched by (extension, label).
+Export all extension releases on the hub assigned to the default profile. Pass --with-dependencies to also export the extensions each release belongs to — required to import into a different hub, since releases are matched by (extension, label).
 
 ```
 USAGE
@@ -570,14 +576,16 @@ GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  Export every release of every extension on the hub assigned to the default profile. Pass --with-dependencies to also
-  export the extensions each release belongs to — required to import into a different hub, since releases are matched by
+  Export all extension releases on the hub assigned to the default profile. Pass --with-dependencies to also export the
+  extensions each release belongs to — required to import into a different hub, since releases are matched by
   (extension, label).
 
 EXAMPLES
-  $ workforce extensions releases export > export.jsonl
+  $ workforce extensions releases export > releases.jsonl
 
-  $ workforce extensions releases export --with-dependencies --dependencies-outdir ./deps > export.jsonl
+  $ workforce extensions releases export --format json > releases.json
+
+  $ workforce extensions releases export --with-dependencies --dependencies-outdir ./deps > releases.jsonl
 ```
 
 _See code: [src/commands/extensions/releases/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/releases/export/index.ts)_
@@ -612,7 +620,7 @@ _See code: [src/commands/extensions/releases/get/index.ts](https://github.com/am
 
 ## `workforce extensions releases import`
 
-Import extension releases from a .json or .jsonl file into the hub assigned to the default profile. Releases are matched by (extension, label); the extension each release belongs to is resolved by label against the target hub, and pass --with-dependencies to also create or update it there from --dependencies-dir. See docs/paradigms/import-export.md, docs/paradigms/secrets.md and docs/paradigms/substitutions.md for details.
+Import extension releases from a .json or .jsonl file into the hub assigned to the default profile. Releases are matched by (extension, label); the extension each release belongs to is resolved by label against the target hub; pass --with-dependencies to also create or update it there from --dependencies-dir. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.
 
 ```
 USAGE
@@ -646,9 +654,9 @@ GLOBAL FLAGS
 
 DESCRIPTION
   Import extension releases from a .json or .jsonl file into the hub assigned to the default profile. Releases are
-  matched by (extension, label); the extension each release belongs to is resolved by label against the target hub, and
-  pass --with-dependencies to also create or update it there from --dependencies-dir. See
-  docs/paradigms/import-export.md, docs/paradigms/secrets.md and docs/paradigms/substitutions.md for details.
+  matched by (extension, label); the extension each release belongs to is resolved by label against the target hub; pass
+  --with-dependencies to also create or update it there from --dependencies-dir. See docs/paradigms/import-export.md and
+  docs/paradigms/substitutions.md for details.
 
 EXAMPLES
   $ workforce extensions releases import --file ./releases.jsonl --dependencies-dir ./deps
@@ -688,13 +696,13 @@ DESCRIPTION
   List releases for an extension on the hub assigned to the default profile
 
 EXAMPLES
-  $ workforce extensions releases list --extension-id RXh0ZW5zaW9uOjMwZmI=
+  $ workforce extensions releases list --extension-id RXh0ZW5zaW9uOjMwYzkyMTBm
 
-  $ workforce extensions releases list --extension-id RXh0ZW5zaW9uOjMwZmI= --first 10
+  $ workforce extensions releases list --extension-id RXh0ZW5zaW9uOjMwYzkyMTBm --first 10
 
-  $ workforce extensions releases list --extension-id RXh0ZW5zaW9uOjMwZmI= --first 10 --after Y3Vyc29yOjEw
+  $ workforce extensions releases list --extension-id RXh0ZW5zaW9uOjMwYzkyMTBm --first 10 --after Y3Vyc29yOjEw
 
-  $ workforce extensions releases list --extension-id RXh0ZW5zaW9uOjMwZmI= --last 10 --before Y3Vyc29yOjEw
+  $ workforce extensions releases list --extension-id RXh0ZW5zaW9uOjMwYzkyMTBm --last 10 --before Y3Vyc29yOjEw
 ```
 
 _See code: [src/commands/extensions/releases/list/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/releases/list/index.ts)_
@@ -757,8 +765,8 @@ FLAGS
   -f, --force                Skip the confirmation prompt
   -p, --profile=<value>      Profile to use instead of the default profile
       --description=<value>  The new description of the extension
-      --file=<value>         Path to a JSON file (or the raw contents) containing the extension data to update, instead
-                             of passing the other flags
+      --file=<value>         Path to an extension JSON file (as produced by "extensions get --json" or "extensions
+                             export"), or the raw contents, to update from instead of the other flags
       --icon=<value>         The new icon URL of the extension
       --id=<value>           The id of the extension to update
       --label=<value>        The new label of the extension

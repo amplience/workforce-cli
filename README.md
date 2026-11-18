@@ -83,7 +83,7 @@ For [local installation](docs/development.md#development), [package validation](
 * [`workforce help`](docs/commands/help.md) - Display help for workforce.
 * [`workforce hubs`](docs/commands/hubs.md) - Export and manage entire hubs
 * [`workforce plugins`](docs/commands/plugins.md) - List installed plugins.
-* [`workforce profiles`](docs/commands/profiles.md) - Manage profiles that store credentials for CLI use — see docs/paradigms/profiles.md
+* [`workforce profiles`](docs/commands/profiles.md) - Manage profiles that store credentials for CLI use
 * [`workforce tones`](docs/commands/tones.md) - Manage tones of voice
 * [`workforce utils`](docs/commands/utils.md) - Utilities to support core commands
 * [`workforce webhooks`](docs/commands/webhooks.md) - Manage webhooks that notify external systems of hub events

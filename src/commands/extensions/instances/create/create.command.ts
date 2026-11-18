@@ -13,9 +13,9 @@ export default class ExtensionsInstancesCreate extends BaseCommandWithProfile<ty
   static description = 'Create an extension instance for the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
-    `<%= config.bin %> <%= command.id %> --file ./exported-instance.json`,
-    `<%= config.bin %> <%= command.id %> --extension-id RXh0ZW5zaW9uOjMwZmI= --label "My instance" --env ./env.json`,
-    `<%= config.bin %> <%= command.id %> --extension-id RXh0ZW5zaW9uOjMwZmI= --label "My instance" --env '{"key":"value"}' --extension-release-id RXh0ZW5zaW9uUmVsZWFzZTozMGZi`,
+    `<%= config.bin %> <%= command.id %> --file ./instance.json`,
+    `<%= config.bin %> <%= command.id %> --extension-id RXh0ZW5zaW9uOjMwYzkyMTBm --label "My instance" --env ./env.json`,
+    `<%= config.bin %> <%= command.id %> --extension-id RXh0ZW5zaW9uOjMwYzkyMTBm --label "My instance" --env '{"key":"value"}' --extension-release-id RXh0ZW5zaW9uUmVsZWFzZTozMGZi`,
   ]
   static flags = {
     description: Flags.string({description: 'The description of the instance', exclusive: ['file']}),

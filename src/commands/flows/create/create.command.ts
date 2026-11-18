@@ -9,8 +9,8 @@ export default class FlowsCreate extends BaseCommandWithProfile<typeof FlowsCrea
   static description = 'Create a content flow for the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
-    `<%= config.bin %> <%= command.id %> --file ./exported-flow.json`,
-    `<%= config.bin %> <%= command.id %> --label "The Label" --description "The description" --flow "<escaped flow JSON string>"`,
+    `<%= config.bin %> <%= command.id %> --file ./flow.json`,
+    `<%= config.bin %> <%= command.id %> --label "Product descriptions" --description "Generate product descriptions" --flow "<escaped flow JSON string>"`,
   ]
   static flags = {
     description: Flags.string({
@@ -18,7 +18,7 @@ export default class FlowsCreate extends BaseCommandWithProfile<typeof FlowsCrea
       exclusive: ['file'],
     }),
     file: Flags.string({
-      description: 'Path to an exported flow JSON file containing the label, description and flow',
+      description: 'Path to a content flow JSON file (as produced by "flows get --json" or "flows export"), or the raw contents',
       exclusive: ['description', 'flow', 'label'],
     }),
     flow: Flags.string({

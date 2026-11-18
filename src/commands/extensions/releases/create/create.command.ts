@@ -12,9 +12,9 @@ export default class ExtensionsReleasesCreate extends BaseCommandWithProfile<typ
   static description = 'Create an extension release for the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
-    `<%= config.bin %> <%= command.id %> --file ./exported-release.json`,
-    `<%= config.bin %> <%= command.id %> --extension-id RXh0ZW5zaW9uOjMwZmI= --label "1.0.0" --source-files ./source-files.json`,
-    `<%= config.bin %> <%= command.id %> --extension-id RXh0ZW5zaW9uOjMwZmI= --label "1.0.0" --source-files ./source-files.json --no-draft --latest`,
+    `<%= config.bin %> <%= command.id %> --file ./release.json`,
+    `<%= config.bin %> <%= command.id %> --extension-id RXh0ZW5zaW9uOjMwYzkyMTBm --label "1.0.0" --source-files ./source-files.json`,
+    `<%= config.bin %> <%= command.id %> --extension-id RXh0ZW5zaW9uOjMwYzkyMTBm --label "1.0.0" --source-files ./source-files.json --no-draft --latest`,
   ]
   static flags = {
     draft: Flags.boolean({

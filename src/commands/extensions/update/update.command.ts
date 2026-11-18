@@ -33,7 +33,7 @@ export default class ExtensionsUpdate extends BaseCommandWithProfile<typeof Exte
     description: Flags.string({description: 'The new description of the extension'}),
     file: Flags.string({
       description:
-        'Path to a JSON file (or the raw contents) containing the extension data to update, instead of passing the other flags',
+        'Path to an extension JSON file (as produced by "extensions get --json" or "extensions export"), or the raw contents, to update from instead of the other flags',
       exclusive: ['description', 'icon', 'id', 'label', 'url', 'visibility'],
     }),
     force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),

@@ -23,8 +23,8 @@ FLAGS
   -f, --force                Skip the confirmation prompt
   -p, --profile=<value>      Profile to use instead of the default profile
       --description=<value>  The description of the tone of voice
-      --file=<value>         Path to an exported tone JSON file (or the raw contents) containing the label and
-                             description
+      --file=<value>         Path to a tone of voice JSON file (as produced by "tones list --json" or "tones export"),
+                             or the raw contents
       --label=<value>        The label of the tone of voice
       --no-input             Never prompt for input; fail if required input is missing
       --verbose              Print the full stack trace when an unexpected error occurs
@@ -36,9 +36,9 @@ DESCRIPTION
   Create a tone of voice for the hub assigned to the default profile
 
 EXAMPLES
-  $ workforce tones create --file ./exported-tone.json
+  $ workforce tones create --file ./tone.json
 
-  $ workforce tones create --label "The Label" --description "The description"
+  $ workforce tones create --label "Friendly" --description "Warm, upbeat and conversational"
 ```
 
 _See code: [src/commands/tones/create/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/tones/create/index.ts)_
@@ -94,9 +94,9 @@ DESCRIPTION
   Export all tones of voice on the hub assigned to the default profile
 
 EXAMPLES
-  $ workforce tones export > export.jsonl
+  $ workforce tones export > tones.jsonl
 
-  $ workforce tones export --format json > export.json
+  $ workforce tones export --format json > tones.json
 ```
 
 _See code: [src/commands/tones/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/tones/export/index.ts)_
@@ -198,8 +198,8 @@ FLAGS
   -f, --force                Skip the confirmation prompt
   -p, --profile=<value>      Profile to use instead of the default profile
       --description=<value>  The new description of the tone of voice
-      --file=<value>         Path to a JSON file (or the raw contents) containing the tone data to update, instead of
-                             passing the other flags
+      --file=<value>         Path to a tone of voice JSON file (as produced by "tones list --json" or "tones export"),
+                             or the raw contents, to update from instead of the other flags
       --id=<value>           The id of the tone of voice to update
       --label=<value>        The new label of the tone of voice
       --no-input             Never prompt for input; fail if required input is missing

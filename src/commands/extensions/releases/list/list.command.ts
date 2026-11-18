@@ -11,10 +11,10 @@ export default class ExtensionsReleasesList extends PaginatedListCommand<typeof 
   static description = 'List releases for an extension on the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
-    `<%= config.bin %> <%= command.id %> --extension-id RXh0ZW5zaW9uOjMwZmI=`,
-    `<%= config.bin %> <%= command.id %> --extension-id RXh0ZW5zaW9uOjMwZmI= --first 10`,
-    `<%= config.bin %> <%= command.id %> --extension-id RXh0ZW5zaW9uOjMwZmI= --first 10 --after Y3Vyc29yOjEw`,
-    `<%= config.bin %> <%= command.id %> --extension-id RXh0ZW5zaW9uOjMwZmI= --last 10 --before Y3Vyc29yOjEw`,
+    `<%= config.bin %> <%= command.id %> --extension-id RXh0ZW5zaW9uOjMwYzkyMTBm`,
+    `<%= config.bin %> <%= command.id %> --extension-id RXh0ZW5zaW9uOjMwYzkyMTBm --first 10`,
+    `<%= config.bin %> <%= command.id %> --extension-id RXh0ZW5zaW9uOjMwYzkyMTBm --first 10 --after Y3Vyc29yOjEw`,
+    `<%= config.bin %> <%= command.id %> --extension-id RXh0ZW5zaW9uOjMwYzkyMTBm --last 10 --before Y3Vyc29yOjEw`,
   ]
   static flags = {
     ...paginationFlags('releases'),

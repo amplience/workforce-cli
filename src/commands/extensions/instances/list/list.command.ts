@@ -7,7 +7,7 @@ import {renderExtensionInstances} from './list.presenter.js'
 export default class ExtensionsInstancesList extends BaseCommandWithProfile<typeof ExtensionsInstancesList> {
   static description = 'List extension instances on the hub assigned to the default profile'
   static enableJsonFlag = true
-  static examples = [`<%= config.bin %> <%= command.id %>`]
+  static examples = [`<%= config.bin %> <%= command.id %>`, `<%= config.bin %> <%= command.id %> --json`]
 
   async run(): Promise<ExtensionInstance[]> {
     const {hubId, token} = this.profile

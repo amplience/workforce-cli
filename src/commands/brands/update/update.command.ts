@@ -39,7 +39,7 @@ export default class BrandsUpdate extends BaseCommandWithProfile<typeof BrandsUp
     'brand-name': Flags.string({description: 'The new brand name of the brand'}),
     file: Flags.string({
       description:
-        'Path to a brand JSON file (or the raw contents) containing the brand data to update, instead of passing the other flags',
+        'Path to a brand JSON file (as produced by "brands list --json" or "brands export"), or the raw contents, to update from instead of the other flags',
       exclusive: ['brand-name', 'id', 'label', 'locale', 'tone'],
     }),
     force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),

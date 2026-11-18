@@ -19,11 +19,11 @@ type ResolvedCreateFields = {
 }
 
 export default class WebhooksCreate extends BaseCommandWithProfile<typeof WebhooksCreate> {
-  static description = 'Create a webhook on the hub assigned to the default profile'
+  static description = 'Create a webhook for the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
-    `<%= config.bin %> <%= command.id %> --file ./exported-webhook.json`,
-    `<%= config.bin %> <%= command.id %> --file ./exported-webhook.json --secret-file ./secret.txt`,
+    `<%= config.bin %> <%= command.id %> --file ./webhook.json`,
+    `<%= config.bin %> <%= command.id %> --file ./webhook.json --secret-file ./secret.txt`,
     `<%= config.bin %> <%= command.id %> --label "Order created" --schema ./schema.json --security-type none`,
     `<%= config.bin %> <%= command.id %> --label "Order created" --schema ./schema.json --security-type hmac --hmac-header X-Amplience-Signature --hmac-algorithm SHA256 --hmac-encoding HEX --secret-file ./secret.txt`,
   ]

@@ -11,8 +11,8 @@ export default class ExtensionsExport extends BaseCommandWithProfile<typeof Exte
   static description = 'Export all extensions on the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
-    `<%= config.bin %> <%= command.id %> > export.jsonl`,
-    `<%= config.bin %> <%= command.id %> --format json > export.json`,
+    `<%= config.bin %> <%= command.id %> > extensions.jsonl`,
+    `<%= config.bin %> <%= command.id %> --format json > extensions.json`,
   ]
   static flags = {
     format: Flags.string({

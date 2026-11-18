@@ -13,7 +13,7 @@ Manage webhooks that notify external systems of hub events
 
 ## `workforce webhooks create`
 
-Create a webhook on the hub assigned to the default profile
+Create a webhook for the hub assigned to the default profile
 
 ```
 USAGE
@@ -45,12 +45,12 @@ GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  Create a webhook on the hub assigned to the default profile
+  Create a webhook for the hub assigned to the default profile
 
 EXAMPLES
-  $ workforce webhooks create --file ./exported-webhook.json
+  $ workforce webhooks create --file ./webhook.json
 
-  $ workforce webhooks create --file ./exported-webhook.json --secret-file ./secret.txt
+  $ workforce webhooks create --file ./webhook.json --secret-file ./secret.txt
 
   $ workforce webhooks create --label "Order created" --schema ./schema.json --security-type none
 
@@ -61,7 +61,7 @@ _See code: [src/commands/webhooks/create/index.ts](https://github.com/amplience/
 
 ## `workforce webhooks delete`
 
-Delete a webhook on the hub assigned to the default profile
+Delete a webhook for the hub assigned to the default profile
 
 ```
 USAGE
@@ -78,7 +78,7 @@ GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  Delete a webhook on the hub assigned to the default profile
+  Delete a webhook for the hub assigned to the default profile
 
 EXAMPLES
   $ workforce webhooks delete --id V2ViaG9va0xpc3RlbmVyOjMwZmI=
@@ -90,7 +90,7 @@ _See code: [src/commands/webhooks/delete/index.ts](https://github.com/amplience/
 
 ## `workforce webhooks export`
 
-Export all webhooks on the hub assigned to the default profile
+Export all webhooks on the hub assigned to the default profile. The HMAC secret of each webhook is replaced with a placeholder. See docs/paradigms/secrets.md for details.
 
 ```
 USAGE
@@ -107,12 +107,13 @@ GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  Export all webhooks on the hub assigned to the default profile
+  Export all webhooks on the hub assigned to the default profile. The HMAC secret of each webhook is replaced with a
+  placeholder. See docs/paradigms/secrets.md for details.
 
 EXAMPLES
-  $ workforce webhooks export > export.jsonl
+  $ workforce webhooks export > webhooks.jsonl
 
-  $ workforce webhooks export --format json > export.json
+  $ workforce webhooks export --format json > webhooks.json
 ```
 
 _See code: [src/commands/webhooks/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/webhooks/export/index.ts)_
@@ -189,6 +190,8 @@ EXAMPLES
   $ workforce webhooks import --file ./webhooks.jsonl --secrets-file ./secrets.json
 
   $ workforce webhooks import --file ./webhooks.jsonl --force
+
+  $ workforce webhooks import --profile target-hub --file ./webhooks.jsonl
 ```
 
 _See code: [src/commands/webhooks/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/webhooks/import/index.ts)_
@@ -231,7 +234,7 @@ _See code: [src/commands/webhooks/list/index.ts](https://github.com/amplience/wo
 
 ## `workforce webhooks update`
 
-Update a webhook on the hub assigned to the default profile
+Update a webhook for the hub assigned to the default profile
 
 ```
 USAGE
@@ -264,7 +267,7 @@ GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  Update a webhook on the hub assigned to the default profile
+  Update a webhook for the hub assigned to the default profile
 
 EXAMPLES
   $ workforce webhooks update --id V2ViaG9va0xpc3RlbmVyOjMwZmI= --label "New label"

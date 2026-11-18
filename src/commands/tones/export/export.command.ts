@@ -11,8 +11,8 @@ export default class TonesExport extends BaseCommandWithProfile<typeof TonesExpo
   static description = 'Export all tones of voice on the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
-    `<%= config.bin %> <%= command.id %> > export.jsonl`,
-    `<%= config.bin %> <%= command.id %> --format json > export.json`,
+    `<%= config.bin %> <%= command.id %> > tones.jsonl`,
+    `<%= config.bin %> <%= command.id %> --format json > tones.json`,
   ]
   static flags = {
     format: Flags.string({
