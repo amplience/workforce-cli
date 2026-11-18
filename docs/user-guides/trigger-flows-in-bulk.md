@@ -8,7 +8,9 @@ This guide uses the profile's default hub. Add `--profile <name>` to any command
 
 ## 1. Set up the webhook in your profile
 
-The flow needs a webhook on your hub that triggers it. If you don't have one yet, create it first (`workforce webhooks create`). To see what's available on your hub:
+The flow needs a webhook on your hub that triggers it. If you don't have one yet, create it first (`workforce webhooks create`).
+
+To see what's available on your hub:
 
 ```sh
 workforce webhooks list
@@ -21,7 +23,7 @@ workforce profiles webhooks add --name orders --id <webhook-id>
 ```
 
 - If the webhook is signed, you'll be asked for its signing secret. It's stored in your profile alongside your other credentials.
-- `--limit-per-hour` sets the most requests the command will send to this webhook in an hour (default 100). Set it to match what your hub allows.
+- `--limit-per-hour` sets the most requests the command will send to this webhook in an hour (default 100). Set it to match what your webhook allows.
 - Run the command without flags to pick the webhook from a list.
 
 The webhook must belong to the hub assigned to the profile. To remove a saved webhook, use `workforce profiles webhooks remove --name orders`.
@@ -45,6 +47,47 @@ A few things to know:
 - A line or file that isn't a JSON object is counted as a failed payload; the rest carry on.
 - Your own files are never changed, moved or deleted.
 - Each payload is sent with an extra `amp:flow-cli:id` field. It's how the command tells which flow run belongs to which payload, so don't use that name for your own data.
+
+### Create payloads from a CSV
+
+If your data is in a spreadsheet, export it as a comma-separated CSV with a heading row, then use `workforce utils csv-to-json` to turn each row into a payload.
+
+For example, save this as `products.csv`:
+
+```csv
+Product ID,Language
+1001,en-GB
+1002,en-GB
+1003,fr-FR
+```
+
+Create a `mapping.json` file to map the CSV headings to the fields your webhook expects:
+
+```json
+{
+  "productId": {"column": "Product ID"},
+  "language": {"column": "Language"}
+}
+```
+
+Generate the JSON Lines file used in the next steps:
+
+```sh
+workforce utils csv-to-json --csv ./products.csv --mapping ./mapping.json --output ./payloads.jsonl
+```
+
+This produces the three payloads shown above. JSON Lines is the default output format; values are strings unless the mapping specifies another type.
+
+Alternatively, create a folder with one JSON file per row, named using the product ID:
+
+```sh
+workforce utils csv-to-json --csv ./products.csv --mapping ./mapping.json \
+  --format json --output ./payloads --filename-column "Product ID"
+```
+
+Use an empty output folder (or a new folder), then pass `--payloads ./payloads` instead of `--payloads ./payloads.jsonl` in the following commands.
+
+Mappings also support nested fields (such as `product.id`), numbers, booleans, arrays, constant values and defaults for empty cells. Empty cells are omitted unless a default is set. See the [CSV-to-JSON command reference](../commands/utils.md#workforce-utils-csv-to-json) for mapping examples and all options.
 
 ## 3. Try a dry run
 
