@@ -36,7 +36,8 @@ The command principles are common to most actions, of course there are some anom
 ## Requirements
 
 - Node.js >= 24.0.0
-- [pnpm](https://pnpm.io) >= 12.0.0
+
+Development additionally needs [pnpm](https://pnpm.io) >= 12.0.0, see [docs/development.md](docs/development.md).
 
 ## Installation
 
@@ -64,6 +65,7 @@ USAGE
 
 <!-- usagestop -->
 
+Upgrade with `npm install -g @amplience/workforce-cli@latest`. Release notes for every version are on the [GitHub Releases](https://github.com/amplience/workforce-cli/releases) page.
 ### Shell autocomplete
 
 Tab-completion of commands and flags is a one-time setup per machine and shell. Show the instructions for your shell (`zsh`, `bash` or `powershell`):

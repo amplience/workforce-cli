@@ -53,6 +53,10 @@ When changing user-visible CLI behavior, update affected [user guides](../docs/u
 
 Conventional Commits: `<type>(<scope>): <description>` (`feat`, `fix`, `chore`, `docs`, `test`, `refactor`, `ci`).
 
+## Releases
+
+semantic-release publishes `@amplience/workforce-cli` through the manually started `Release` workflow (approval-gated `npm-release` environment). Nothing is committed back to `main`: don't change the `0.0.0-development` version in `package.json` or edit `CHANGELOG.md`. The commit type (the PR title, as PRs are squash-merged) decides the next version. See [docs/development/releasing.md](../docs/development/releasing.md).
+
 ## Scripts
 
 | Command        | Description                |

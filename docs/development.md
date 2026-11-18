@@ -30,7 +30,11 @@ npm install -g ./amplience-workforce-cli-*.tgz
 
 ## Commit Convention
 
-This project follows [Conventional Commits](https://www.conventionalcommits.org/). Commit messages are linted with [commitlint](https://commitlint.js.org/).
+This project follows [Conventional Commits](https://www.conventionalcommits.org/). Commit messages are linted with [commitlint](https://commitlint.js.org/). The commit type decides the next version when releasing, and pull requests are squash-merged so the pull request title must follow the convention too. See [releasing.md](development/releasing.md).
+
+## Releasing
+
+Releases are published to npm with semantic-release through a manually started, approval-gated workflow. See [releasing.md](development/releasing.md) for how to cut a release, preview the next version and roll back.
 
 ## Import/export architecture
 
