@@ -1,13 +1,14 @@
-# `workforce audiences`
+`workforce audiences`
+=====================
 
 Manage content generation audiences
 
-- [`workforce audiences create`](#workforce-audiences-create)
-- [`workforce audiences delete`](#workforce-audiences-delete)
-- [`workforce audiences export`](#workforce-audiences-export)
-- [`workforce audiences import`](#workforce-audiences-import)
-- [`workforce audiences list`](#workforce-audiences-list)
-- [`workforce audiences update`](#workforce-audiences-update)
+* [`workforce audiences create`](#workforce-audiences-create)
+* [`workforce audiences delete`](#workforce-audiences-delete)
+* [`workforce audiences export`](#workforce-audiences-export)
+* [`workforce audiences import`](#workforce-audiences-import)
+* [`workforce audiences list`](#workforce-audiences-list)
+* [`workforce audiences update`](#workforce-audiences-update)
 
 ## `workforce audiences create`
 

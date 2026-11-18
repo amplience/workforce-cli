@@ -1,12 +1,13 @@
-# `workforce ai-models`
+`workforce ai-models`
+=====================
 
 Manage AI models available to content generation
 
-- [`workforce ai-models disable`](#workforce-ai-models-disable)
-- [`workforce ai-models enable`](#workforce-ai-models-enable)
-- [`workforce ai-models export`](#workforce-ai-models-export)
-- [`workforce ai-models import`](#workforce-ai-models-import)
-- [`workforce ai-models list`](#workforce-ai-models-list)
+* [`workforce ai-models disable`](#workforce-ai-models-disable)
+* [`workforce ai-models enable`](#workforce-ai-models-enable)
+* [`workforce ai-models export`](#workforce-ai-models-export)
+* [`workforce ai-models import`](#workforce-ai-models-import)
+* [`workforce ai-models list`](#workforce-ai-models-list)
 
 ## `workforce ai-models disable`
 

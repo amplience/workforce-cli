@@ -42,7 +42,7 @@ $ npm install -g workforce-cli
 $ workforce COMMAND
 running command...
 $ workforce (--version)
-workforce-cli/0.0.1-internal-uat0 darwin-arm64 node-v26.13.0
+workforce-cli/0.0.1-internal-uat0 darwin-arm64 node-v26.13.1
 $ workforce --help [COMMAND]
 USAGE
   $ workforce COMMAND
@@ -73,7 +73,7 @@ For [local installation](docs/development.md#development), [package validation](
 
 <!-- commands -->
 
-## Command Topics
+# Command Topics
 
 - [`workforce ai-models`](docs/commands/ai-models.md) - Manage AI models available to content generation
 - [`workforce audiences`](docs/commands/audiences.md) - Manage content generation audiences

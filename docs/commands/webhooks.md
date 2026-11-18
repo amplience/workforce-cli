@@ -3,13 +3,13 @@
 
 Manage webhooks that notify external systems of hub events
 
-- [`workforce webhooks create`](#workforce-webhooks-create)
-- [`workforce webhooks delete`](#workforce-webhooks-delete)
-- [`workforce webhooks export`](#workforce-webhooks-export)
-- [`workforce webhooks get`](#workforce-webhooks-get)
-- [`workforce webhooks import`](#workforce-webhooks-import)
-- [`workforce webhooks list`](#workforce-webhooks-list)
-- [`workforce webhooks update`](#workforce-webhooks-update)
+* [`workforce webhooks create`](#workforce-webhooks-create)
+* [`workforce webhooks delete`](#workforce-webhooks-delete)
+* [`workforce webhooks export`](#workforce-webhooks-export)
+* [`workforce webhooks get`](#workforce-webhooks-get)
+* [`workforce webhooks import`](#workforce-webhooks-import)
+* [`workforce webhooks list`](#workforce-webhooks-list)
+* [`workforce webhooks update`](#workforce-webhooks-update)
 
 ## `workforce webhooks create`
 
@@ -28,7 +28,7 @@ FLAGS
                                  export"), or the raw contents. For HMAC webhooks without a real secret in the file,
                                  pass --secret-file or enter it when prompted
       --hmac-algorithm=<option>  The HMAC algorithm used to sign the webhook payload
-                                 <options: SHA1|SHA256|SHA512>
+                                 <options: SHA1|SHA256|SHA384|SHA512>
       --hmac-encoding=<option>   The encoding of the HMAC digest
                                  <options: BASE64|HEX>
       --hmac-header=<value>      The HTTP header used to send the HMAC signature
@@ -138,6 +138,8 @@ DESCRIPTION
   Get a webhook by id for the hub assigned to the default profile
 
 EXAMPLES
+  $ workforce webhooks get --id V2ViaG9va0xpc3RlbmVyOjMwZmI=
+
   $ workforce webhooks get --id V2ViaG9va0xpc3RlbmVyOjMwZmI= --json > webhook.json
 ```
 
@@ -234,8 +236,8 @@ Update a webhook on the hub assigned to the default profile
 ```
 USAGE
   $ workforce webhooks update [--json] [--no-input] [--verbose] [-p <value>] [--file <value> | --id <value> | --label
-    <value> | --schema <value> | --security-type hmac|none | --hmac-header <value> | --hmac-algorithm SHA1|SHA256|SHA512
-    | --hmac-encoding BASE64|HEX | --secret-file <value>] [-f]
+    <value> | --schema <value> | --security-type hmac|none | --hmac-header <value> | --hmac-algorithm
+    SHA1|SHA256|SHA384|SHA512 | --hmac-encoding BASE64|HEX | --secret-file <value>] [-f]
 
 FLAGS
   -f, --force                    Skip the confirmation prompt
@@ -244,7 +246,7 @@ FLAGS
                                  export"), or the raw contents, to update from instead of the other flags. A placeholder
                                  secret from an export leaves the current secret unchanged
       --hmac-algorithm=<option>  The new HMAC algorithm used to sign the webhook payload
-                                 <options: SHA1|SHA256|SHA512>
+                                 <options: SHA1|SHA256|SHA384|SHA512>
       --hmac-encoding=<option>   The new encoding of the HMAC digest
                                  <options: BASE64|HEX>
       --hmac-header=<value>      The new HTTP header used to send the HMAC signature

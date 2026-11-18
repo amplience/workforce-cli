@@ -1,13 +1,14 @@
-# `workforce tones`
+`workforce tones`
+=================
 
 Manage tones of voice
 
-- [`workforce tones create`](#workforce-tones-create)
-- [`workforce tones delete`](#workforce-tones-delete)
-- [`workforce tones export`](#workforce-tones-export)
-- [`workforce tones import`](#workforce-tones-import)
-- [`workforce tones list`](#workforce-tones-list)
-- [`workforce tones update`](#workforce-tones-update)
+* [`workforce tones create`](#workforce-tones-create)
+* [`workforce tones delete`](#workforce-tones-delete)
+* [`workforce tones export`](#workforce-tones-export)
+* [`workforce tones import`](#workforce-tones-import)
+* [`workforce tones list`](#workforce-tones-list)
+* [`workforce tones update`](#workforce-tones-update)
 
 ## `workforce tones create`
 

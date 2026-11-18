@@ -1,14 +1,15 @@
-# `workforce custom-templates`
+`workforce custom-templates`
+============================
 
 Manage custom templates (content generation brief templates)
 
-- [`workforce custom-templates create`](#workforce-custom-templates-create)
-- [`workforce custom-templates delete`](#workforce-custom-templates-delete)
-- [`workforce custom-templates export`](#workforce-custom-templates-export)
-- [`workforce custom-templates get`](#workforce-custom-templates-get)
-- [`workforce custom-templates import`](#workforce-custom-templates-import)
-- [`workforce custom-templates list`](#workforce-custom-templates-list)
-- [`workforce custom-templates update`](#workforce-custom-templates-update)
+* [`workforce custom-templates create`](#workforce-custom-templates-create)
+* [`workforce custom-templates delete`](#workforce-custom-templates-delete)
+* [`workforce custom-templates export`](#workforce-custom-templates-export)
+* [`workforce custom-templates get`](#workforce-custom-templates-get)
+* [`workforce custom-templates import`](#workforce-custom-templates-import)
+* [`workforce custom-templates list`](#workforce-custom-templates-list)
+* [`workforce custom-templates update`](#workforce-custom-templates-update)
 
 ## `workforce custom-templates create`
 
@@ -131,6 +132,8 @@ DESCRIPTION
   Get a custom template by id for the hub assigned to the default profile
 
 EXAMPLES
+  $ workforce custom-templates get --id Q29udGVudEdlbmVyYXRpb25CcmllZlRlbXBsYXRlOjVhZTc4YjQ1
+
   $ workforce custom-templates get --id Q29udGVudEdlbmVyYXRpb25CcmllZlRlbXBsYXRlOjVhZTc4YjQ1 --json > template.json
 ```
 
