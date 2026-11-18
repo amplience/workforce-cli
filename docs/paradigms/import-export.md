@@ -121,10 +121,10 @@ Extension-instance and webhook secrets are backed up as placeholders, never real
 
 ```sh
 # Skip the backup entirely
-workforce flows import --file ./export.jsonl --no-backup --log-file ./import.log
+workforce flows import --file ./export.jsonl --dependencies-dir ./deps --no-backup --log-file ./import.log
 
 # Write the backup somewhere other than the default location
-workforce flows import --file ./export.jsonl --backup-dir ./my-backup --log-file ./import.log
+workforce flows import --file ./export.jsonl --dependencies-dir ./deps --backup-dir ./my-backup --log-file ./import.log
 ```
 
 A failure while preparing the backup (e.g. a non-empty `--backup-dir`) aborts the import before anything is changed.

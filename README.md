@@ -2,7 +2,7 @@
 
 A CLI for [Amplience Workforce](https://amplience.com/developers/docs/workforce/), built with [oclif](https://oclif.io).
 
-`workforce` manages the entities behind Amplience Workforce content generation — profiles, flows, extensions, brands, tones, audiences, custom templates, webhooks and AI models — from the terminal or a CI pipeline. Every entity type supports listing and inspection, create/update/delete, NDJSON-based export/import so you can back up a hub, move content between hubs, or script bulk changes. Flow runs can also be started in bulk by [sending a file of payloads to a webhook](docs/guides/trigger-flows-in-bulk.md).
+`workforce` manages the entities behind Amplience Workforce content generation — profiles, flows, extensions, brands, tones, audiences, custom templates, webhooks and AI models — from the terminal or a CI pipeline. Every entity type supports listing and inspection, create/update/delete, NDJSON-based export/import so you can back up a hub, move content between hubs, or script bulk changes. Flow runs can also be started in bulk by [sending a file of payloads to a webhook](docs/user-guides/trigger-flows-in-bulk.md).
 
 - [Amplience Workforce CLI](#amplience-workforce-cli)
   - [Principles of operation](#principles-of-operation)

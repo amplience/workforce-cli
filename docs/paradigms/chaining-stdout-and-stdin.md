@@ -36,23 +36,23 @@ Every command that reads input data (`import` commands, `create`/`update` comman
 
 ```sh
 # From a file on disk
-workforce flows import --file ./export.jsonl --log-file ./import.log
+workforce flows import --file ./export.jsonl --dependencies-dir ./deps --log-file ./import.log
 
 # Passing the raw contents directly
-workforce flows import --file "$(cat ./export.jsonl)" --log-file ./import.log
+workforce flows import --file "$(cat ./export.jsonl)" --dependencies-dir ./deps --log-file ./import.log
 
 # Reading from stdin
-cat ./export.jsonl | workforce flows import --file - --log-file ./import.log
+cat ./export.jsonl | workforce flows import --file - --dependencies-dir ./deps --log-file ./import.log
 ```
 
 This lets you pipe or paste an export inline without ever writing it to disk first.
 
 ## Chaining commands
 
-Because `get --json`/`export` return the same shape `create`/`update`/`import` accept via `--file`, output from one command can be saved to a file (or piped) and fed straight into another:
+Because `get --json`/`export` return the same shape `create`/`update`/`import` accept via `--file`, output from one command can be saved to a file (or piped), optionally edited, and fed straight into another. `--file` cannot be combined with field flags such as `--label`, so make any changes to the JSON itself:
 
 ```sh
-workforce flows get --id <id> --json | workforce flows update --file - --label "New label"
+workforce flows get --id <id> --json | jq '.label = "New label"' | workforce flows update --file -
 ```
 
 This applies to every `create` and `update` command: `--file` always takes the shape `get --json` or `export` produces (for example an extension release or instance references its extension as `extension: {"id": ...}`), never a command-specific shape.

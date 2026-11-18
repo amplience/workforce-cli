@@ -11,16 +11,15 @@ The API does not return some values, such as write-only extension-instance field
 ## 1. Find placeholders
 
 ```sh
-workforce exports secrets list --file ./flows.jsonl --dependencies ./deps
+workforce exports secrets list --dir ./deps
 ```
 
-The table lists the placeholders found in the flow and dependency files. If there are none, a secrets file is not needed for this bundle.
+`--dir` scans every `.json`/`.jsonl` file in the directory, recursively. Placeholders are only written for extension instances and webhooks, which a flow export places in the dependency directory, so scanning `./deps` is enough. The table lists the placeholders found. If there are none, a secrets file is not needed for this bundle.
 
 ## 2. Generate a mapping file
 
 ```sh
-workforce exports secrets generate \
-  --file ./flows.jsonl --dependencies ./deps > secrets.json
+workforce exports secrets generate --dir ./deps > secrets.json
 ```
 
 Open `secrets.json` in an editor. The generated structure has a `secrets` array with `from` and `to` for each placeholder. Keep every generated `from` unchanged and fill each `to` with the correct destination value.
@@ -73,10 +72,10 @@ workforce flows import \
 workforce flows list
 ```
 
-Check the destination before confirming. Review all counts and warnings and check the imported configuration in Workforce. A remaining placeholder may be imported as text rather than blocking the import, so do not ignore the warning.
+Check the destination before confirming. Review all counts and warnings and check the imported configuration in Workforce. Do not ignore unresolved-placeholder warnings: an extension instance or webhook that still contains a placeholder is skipped, along with anything that depends on it (such as the flow), and a placeholder anywhere else is imported as literal text.
 
 After use, remove the populated mapping file according to your organization's handling policy. Keep the placeholder-based export only if its other data is safe to retain. Backups cannot recover the original write-only secret values.
 
-For a standalone webhook export, use the same list/generate approach with its exported file (omit `--dependencies` if there is no directory), then supply the mapping to `workforce webhooks import`. See the [webhooks reference](../commands/webhooks.md) for its flags.
+For a standalone webhook export, write the export into its own directory (for example `mkdir webhooks-export && workforce webhooks export > webhooks-export/webhooks.jsonl`), run the same list/generate commands with `--dir ./webhooks-export`, then supply the mapping to `workforce webhooks import`. See the [webhooks reference](../commands/webhooks.md) for its flags.
 
 Reference: [Secrets commands](../commands/exports.md), [secret behavior](../paradigms/secrets.md), and [cross-hub migration](migrate-to-another-hub.md).

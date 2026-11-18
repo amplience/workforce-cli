@@ -15,13 +15,13 @@ The workforce-cli project uses a sophisticated, modular architecture for importi
 
 ### ImportBaseCommand
 
-**Location:** [src/base-commands/import-base-command.ts](src/base-commands/import-base-command.ts)
+**Location:** [src/base-commands/import-base-command.ts](../../src/base-commands/import-base-command.ts)
 
 Provides shared functionality for all import commands. The class only holds what needs the command's flags,
 profile and prompts; the rest lives in `src/lib/import/` (`skipped-entities`, `replacement-reports`,
 `orchestration-hooks`, `snapshot`, `substitutions-output`, `summary-render`, `rewrite-main-items`).
 
-**Shared Flags** (via `importFlags` / `dependencyImportFlags` in [src/base-commands/import-flags.ts](src/base-commands/import-flags.ts)):
+**Shared Flags** (via `importFlags` / `dependencyImportFlags` in [src/base-commands/import-flags.ts](../../src/base-commands/import-flags.ts)):
 
 - `--file/-F` - Path to a .json or .jsonl file, or raw file contents
 - `--dry-run` - Preview changes without applying them
@@ -49,7 +49,7 @@ profile and prompts; the rest lives in `src/lib/import/` (`skipped-entities`, `r
 
 ### ExportBaseCommand
 
-**Location:** [src/base-commands/export-base-command.ts](src/base-commands/export-base-command.ts)
+**Location:** [src/base-commands/export-base-command.ts](../../src/base-commands/export-base-command.ts)
 
 Provides shared functionality for exports that can optionally export dependencies:
 
@@ -113,7 +113,7 @@ extension/extension-release/custom-template "reuse global entity" branches) that
 
 ### Example: Whole-Hub Import (hubs import)
 
-**Location:** [src/commands/hubs/import/import.command.ts](src/commands/hubs/import/import.command.ts)
+**Location:** [src/commands/hubs/import/import.command.ts](../../src/commands/hubs/import/import.command.ts)
 
 Unlike every other import command, `hubs import` has no single "main" entity — it reads a `--dir` in
 the same per-kind layout `hubs export` writes and imports every kind found, directly. It uses
@@ -127,7 +127,7 @@ references it.
 
 ### Example: Simple Import (audiences)
 
-**Location:** [src/commands/audiences/import/import.command.ts](src/commands/audiences/import/import.command.ts)
+**Location:** [src/commands/audiences/import/import.command.ts](../../src/commands/audiences/import/import.command.ts)
 
 ```typescript
 export default class AudiencesImport extends ImportBaseCommand<typeof AudiencesImport> {
@@ -145,7 +145,7 @@ export default class AudiencesImport extends ImportBaseCommand<typeof AudiencesI
 
 ### Example: Complex Import with Dependencies (flows)
 
-**Location:** [src/commands/flows/import/import.command.ts](src/commands/flows/import/import.command.ts)
+**Location:** [src/commands/flows/import/import.command.ts](../../src/commands/flows/import/import.command.ts)
 
 ```typescript
 static flags = {
@@ -183,7 +183,7 @@ All other commands (audiences, tones, webhooks, ai-models) do simple NDJSON expo
 
 ### Example: Export with Dependencies (flows)
 
-**Location:** [src/commands/flows/export/export.command.ts](src/commands/flows/export/export.command.ts)
+**Location:** [src/commands/flows/export/export.command.ts](../../src/commands/flows/export/export.command.ts)
 
 ```typescript
 static flags = {
@@ -388,7 +388,7 @@ extension-release lookups are scoped by the target-hub's already-created parent 
 
 ### src/commands/shared/backup.service.ts
 
-`createSnapshotter(token, hubId)` wraps `createResolvers()` (from [src/commands/shared/dependencies.service.ts](src/commands/shared/dependencies.service.ts),
+`createSnapshotter(token, hubId)` wraps `createResolvers()` (from [src/commands/shared/dependencies.service.ts](../../src/commands/shared/dependencies.service.ts),
 the same per-kind resolvers export dependency resolution uses) but, unlike `resolveDependencies()`, never
 follows transitive references — the entities about to be overwritten are already fully known, so only those
 need capturing.
@@ -521,7 +521,7 @@ For entities with dependencies:
 
 `src/commands/exports/secrets/` (`generate`, `list`) scans an exported `.json`/`.jsonl` file (`--file`) and/or
 a `--dependencies-outdir`-produced directory (`--dependencies`) for `{{WORKFORCE_CLI:...}}` secret
-placeholders, via `collectExportSecrets()` in [src/commands/exports/secrets/secrets.service.ts](src/commands/exports/secrets/secrets.service.ts).
+placeholders, via `collectExportSecrets()` in [src/commands/exports/secrets/secrets.service.ts](../../src/commands/exports/secrets/secrets.service.ts).
 This is the read side of the `--secrets-file` import flag: `list` reports which placeholders are present,
 `generate` scaffolds a `--secrets-file`-shaped mapping file for them to fill in.
 

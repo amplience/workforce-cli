@@ -11,10 +11,10 @@ An export is configuration data, not a complete service backup: it cannot recove
 ```sh
 workforce profiles use --name source-hub
 workforce whoami
-workforce hubs export --outdir ./hub-backup
+workforce hubs export --output ./hub-backup
 ```
 
-`hub-backup` must be empty or not yet exist. The CLI writes one file per exported entity type, normally using `.jsonl`. Add `--output json` to write arrays in `.json` files instead.
+`hub-backup` must be empty or not yet exist. The CLI writes one file per exported entity type, normally using `.jsonl`. Add `--format json` to write arrays in `.json` files instead.
 
 Check the reported entity/file counts and inspect the directory. Read warnings and make sure the export command succeeded before treating it as a backup.
 
@@ -38,8 +38,8 @@ workforce whoami
 To find missing secret values and generate a mapping:
 
 ```sh
-workforce exports secrets list --dependencies ./hub-backup
-workforce exports secrets generate --dependencies ./hub-backup > secrets.json
+workforce exports secrets list --dir ./hub-backup
+workforce exports secrets generate --dir ./hub-backup > secrets.json
 ```
 
 If placeholders exist, populate `secrets.json` as described in [Supply secrets](supply-secrets.md). If none exist, omit `--secrets-file ./secrets.json` from both following imports. Add a [substitutions file](change-values-on-import.md) to both if non-secret values need to change.

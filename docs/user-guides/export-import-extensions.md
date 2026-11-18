@@ -16,7 +16,7 @@ workforce extensions export > extensions.jsonl
 
 Check that the command succeeded and inspect `extensions.jsonl`. By default this exports all extension definitions on the source hub.
 
-For a JSON array instead, use `--output json > extensions.json` and change the input filename in subsequent commands.
+For a JSON array instead, use `--format json > extensions.json` and change the input filename in subsequent commands.
 
 ## 2. Preview target changes
 

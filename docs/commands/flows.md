@@ -430,7 +430,7 @@ _See code: [src/commands/flows/runs/list/index.ts](https://github.com/amplience/
 
 ## `workforce flows trigger webhooks`
 
-Send each record of a .jsonl file, or each .json file in a folder, to a saved webhook that starts a flow run. A unique "amp:flow-cli:id" is added to every payload and used to find the flow run each webhook starts. Requests are sent one at a time, kept within the saved hourly limit for the webhook, and back off when the webhook responds with 429. No more webhooks are sent while the maximum number of runs started by this command are still active. Not suitable for flows with human reviews. A record of the progress of each payload is kept in the state directory, so a run that is interrupted can be resumed by running the same command again. Pass --collect-output to also write the output of completed runs, with the correlation id and the line or file each came from, to the run directory, in the shape of the input: output.jsonl for a .jsonl file, an output folder with a file per payload file for a folder of .json files. Your own files are never changed or moved. See docs/guides/trigger-flows-in-bulk.md for details.
+Send each record of a .jsonl file, or each .json file in a folder, to a saved webhook that starts a flow run. A unique "amp:flow-cli:id" is added to every payload and used to find the flow run each webhook starts. Requests are sent one at a time, kept within the saved hourly limit for the webhook, and back off when the webhook responds with 429. No more webhooks are sent while the maximum number of runs started by this command are still active. Not suitable for flows with human reviews. A record of the progress of each payload is kept in the state directory, so a run that is interrupted can be resumed by running the same command again. Pass --collect-output to also write the output of completed runs, with the correlation id and the line or file each came from, to the run directory, in the shape of the input: output.jsonl for a .jsonl file, an output folder with a file per payload file for a folder of .json files. Your own files are never changed or moved. See docs/user-guides/trigger-flows-in-bulk.md for details.
 
 ```
 USAGE
@@ -472,7 +472,7 @@ DESCRIPTION
   interrupted can be resumed by running the same command again. Pass --collect-output to also write the output of
   completed runs, with the correlation id and the line or file each came from, to the run directory, in the shape of the
   input: output.jsonl for a .jsonl file, an output folder with a file per payload file for a folder of .json files. Your
-  own files are never changed or moved. See docs/guides/trigger-flows-in-bulk.md for details.
+  own files are never changed or moved. See docs/user-guides/trigger-flows-in-bulk.md for details.
 
 EXAMPLES
   $ workforce flows trigger webhooks --name orders --payloads ./payloads.jsonl

@@ -25,7 +25,7 @@ workforce flows export --flow-id FLOW_ID \
 
 The flow goes into `flows.jsonl`; referenced entities go into per-type files under `deps`. The dependency directory must be empty or not yet exist. Inspect both the flow and dependency files and resolve export warnings before importing.
 
-To export **all flows**, omit `--flow-id FLOW_ID`. To write a JSON array instead, add `--output json` and save to `flows.json`; use that filename in later imports. Do not rerun an export into a populated dependency directory.
+To export **all flows**, omit `--flow-id FLOW_ID`. To write a JSON array instead, add `--format json` and save to `flows.json`; use that filename in later imports. Do not rerun an export into a populated dependency directory.
 
 ## 3. Prepare the destination
 

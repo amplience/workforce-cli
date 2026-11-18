@@ -40,6 +40,6 @@ Commands such as `workforce flows update` can ask which flow and fields to chang
 
 Create, update, and delete commands can change hub configuration. Read the final confirmation and answer **no** unless you intend to apply the change. Use Ctrl+C to cancel a prompt.
 
-`--force` is not a way to get more help: it disables value prompts and skips confirmations. Missing required values then cause an error. Leave it out while learning; scripts must supply the required inputs explicitly.
+`--force` only skips confirmation prompts; in a terminal, missing values are still prompted for. `--no-input` stops all prompting, so missing required values (or an unconfirmed action) cause an error instead. Leave both out while learning; scripts must supply the required inputs explicitly and usually need `--force` to proceed without a confirmation.
 
 Reference: [Interactive prompts](../paradigms/interactive-prompts.md), [profiles commands](../commands/profiles.md), and [flows commands](../commands/flows.md).

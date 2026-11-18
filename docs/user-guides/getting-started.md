@@ -8,7 +8,7 @@ To install from a local tarball, obtain a packed CLI tarball (`.tgz`) from your 
 
 You need:
 
-- Node.js & NPM. Node 24 is a suitable choice; the current package declares support for Node 22 or later.
+- Node.js 24 or later, with npm. The package declares `node >= 24.0.0`.
 - A Bash/zsh terminal and access to a Workforce hub.
 - Your own personal access token with permission to access that hub. Ask your administrator if you do not have one.
 
@@ -29,7 +29,7 @@ workforce --version
 workforce --help
 ```
 
-The version command should show the installed CLI version, and help should list commands. If pnpm reports that its global binary directory is missing, run `pnpm setup`, reopen your terminal, and retry. If `workforce` is still not found, check the global binary directory with `pnpm bin --global` and your shell's `PATH`.
+The version command should show the installed CLI version, and help should list commands. If `workforce` is not found, reopen your terminal and retry. If it is still not found, check that npm's global binary directory (`$(npm prefix -g)/bin`) is on your shell's `PATH`.
 
 ## 2. Add a profile
 
@@ -49,7 +49,7 @@ workforce profiles set-hub --name source-hub
 workforce whoami
 ```
 
-Tokens are stored locally in `~/.amplience/workforce/credentials.json`. Do not share or commit that file, and do not pass your token with `--token`.
+Tokens are stored locally in `~/.amplience/workforce/credentials.json`. Do not share or commit that file. There is no `--token` flag: for scripted setup, use `--token-file` with a path to a file containing the token (or `-` to read it from stdin) rather than typing the token into a command.
 
 ## 3. Read the hub's flows
 

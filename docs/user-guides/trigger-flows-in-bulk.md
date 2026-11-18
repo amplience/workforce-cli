@@ -2,7 +2,9 @@
 
 Start a flow run for every record in a file — hundreds or thousands of them — by sending each record to a webhook that triggers the flow. The command paces itself, keeps track of every record, and can pick up where it left off if it is interrupted.
 
-This guide uses the profile's default hub. Add `--profile <name>` to any command to use another profile (see [Profiles](../paradigms/profiles.md)).
+**Prerequisites:** Bash/zsh, a verified default [profile](manage-profiles.md) (check it with `workforce whoami`), a flow that is started by a webhook on that hub, and permission to trigger it.
+
+This guide uses the default profile. Most commands also accept `--profile <name>` to use another profile for one command (`whoami` and `profiles webhooks remove` do not; see [Profiles](../paradigms/profiles.md)).
 
 > **Good to know:** this is not suitable for flows that wait for a human review, because the command waits for each run to finish before it considers the record done.
 
@@ -130,10 +132,10 @@ Large batches can take a long time. Leave it running in a terminal you won't clo
 The command keeps a record of every payload so it knows what has been done. By default it lives under:
 
 ```
-~/.amplience/workforce/trigger/<profile>/<webhook>-<id>/
+~/.amplience/workforce/trigger/<profile>/<webhook-name>-<hash>/
 ```
 
-The summary prints the exact folder, and there is one per profile, webhook and payloads path. Inside:
+`<hash>` is derived from the payloads path. The summary prints the exact folder, and there is one per profile, webhook and payloads path. Inside:
 
 | What | Contains |
 | --- | --- |

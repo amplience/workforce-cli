@@ -29,7 +29,7 @@ workforce flows export --flow-id FLOW_ID > flows.jsonl
 The default is NDJSON: one JSON entity per line, conventionally named `.jsonl`. For a JSON array, use:
 
 ```sh
-workforce flows export --flow-id FLOW_ID --output json > flows.json
+workforce flows export --flow-id FLOW_ID --format json > flows.json
 ```
 
 These files alone do not include dependency files. For an import-ready flow bundle, follow [Export and import flows](export-import-flows.md).

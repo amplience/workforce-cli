@@ -6,14 +6,14 @@ Examples use Bash/zsh. Start with read-only checks; do not retry an import blind
 
 ## The command is not found
 
-Check Node and the pnpm global binary directory:
+Check Node (24 or later is required) and npm's global prefix:
 
 ```sh
 node --version
-pnpm bin --global
+npm prefix -g
 ```
 
-Reopen your terminal after installation or `pnpm setup`. Confirm your shell's `PATH` includes the global binary directory and follow [local installation](getting-started.md).
+Reopen your terminal after installation. Confirm your shell's `PATH` includes the `bin` directory under that prefix and follow [local installation](getting-started.md).
 
 ## No default profile or no hub is selected
 
@@ -49,7 +49,7 @@ These commands use the default profile checked above. Copy an ID from the approp
 
 ## Export fails because a directory is not empty
 
-Choose a fresh `--dependencies-outdir` or `--outdir`. Do not delete existing exports just to make the command succeed. If stdout was redirected, a failed export may still leave an empty or partial data file; repeat the export with a new filename and directory.
+Choose a fresh `--dependencies-outdir` (flow and release exports) or `--output` directory (`hubs export`). Do not delete existing exports just to make the command succeed. If stdout was redirected, a failed export may still leave an empty or partial data file; repeat the export with a new filename and directory.
 
 ## Import skips entities or warns about secrets
 
