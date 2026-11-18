@@ -55,7 +55,7 @@ $ npm install -g @amplience/workforce-cli
 $ workforce COMMAND
 running command...
 $ workforce (--version)
-@amplience/workforce-cli/0.0.0 darwin-arm64 node-v26.13.0
+@amplience/workforce-cli/0.0.0-development darwin-arm64 node-v26.13.0
 $ workforce --help [COMMAND]
 USAGE
   $ workforce COMMAND
