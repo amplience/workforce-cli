@@ -47,7 +47,7 @@ Follow [clig.dev](https://clig.dev): flags over positional args, human-readable 
 
 ## Documentation
 
-When changing user-visible CLI behavior, update affected [user guides](../docs/user-guides/README.md) and technical documentation in the same change. Check the guide index for affected workflows, follow the [guide-writing guidance](../docs/development.md#writing-user-guides), and keep examples consistent with the implementation. Regenerate command references with `pnpm docs:build` when needed; never hand-edit `docs/commands/`.
+When changing user-visible CLI behavior, update affected [user guides](../docs/user-guides/README.md) and technical documentation in the same change. Check the guide index for affected workflows, follow the [guide-writing guidance](../docs/development.md#writing-user-guides), and keep examples consistent with the implementation. Regenerate command references with `pnpm build && pnpm docs:build` when needed (`docs:build` reads the compiled `dist/`, so build first); never hand-edit `docs/commands/`.
 
 ## Commits
 

@@ -106,7 +106,7 @@ An unreplaced [secret](secrets.md) or [substitution](substitutions.md) placehold
 
 ### Automatic backups
 
-Every import command backs up, by default, the existing entities it's about to overwrite — before making any changes — so a bad import can be undone. The backup is written to `~/.amplience/workforce/backups/<profile>/<timestamp>-<command>/`, in the same per-kind layout `--dependencies-outdir` produces, plus:
+Every import command backs up, by default, the existing entities it's about to overwrite — before making any changes — so you have a record to recover from if an import goes wrong. Dry runs (`--dry-run`) and `--no-backup` skip the backup. The backup is written to `~/.amplience/workforce/backups/<profile>/<timestamp>-<command>/`, in the same per-kind layout `--dependencies-outdir` produces, plus:
 
 - `journal.jsonl` — one line per entity created, updated, skipped or failed, in the order it happened.
 - `manifest.json` — a summary of the run (profile, hub, counts, and how many entities of each kind were backed up).

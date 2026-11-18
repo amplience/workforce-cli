@@ -42,7 +42,7 @@ See [trigger-webhooks-architecture.md](development/trigger-webhooks-architecture
 
 ## Writing user guides
 
-[User guides and recipes](user-guides/README.md) explain tasks, not implementation details. When changing user-visible behavior, update affected guides alongside the code. Keep shared explanations in [paradigms](paradigms/) and link to them; command references in [commands](commands/) are generated with `pnpm docs:build`, not hand-edited.
+[User guides and recipes](user-guides/README.md) explain tasks, not implementation details. When changing user-visible behavior, update affected guides alongside the code. Keep shared explanations in [paradigms](paradigms/) and link to them; command references in [commands](commands/) are generated with `pnpm build && pnpm docs:build`, not hand-edited. `docs:build` reads the compiled `dist/` output, so always build first; otherwise the references describe whatever was last built, which may be another branch.
 
 Keep each guide small and self-contained:
 
