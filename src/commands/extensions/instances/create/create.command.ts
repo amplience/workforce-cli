@@ -33,7 +33,7 @@ export default class ExtensionsInstancesCreate extends BaseCommandWithProfile<ty
     }),
     file: Flags.string({
       description:
-        'Path to an exported instance JSON file (or the raw contents) containing extensionId, label, env and optionally description and extensionReleaseId',
+        'Path to an instance JSON file (as produced by "extensions instances get --json" or "extensions instances export"), or the raw contents',
       exclusive: ['description', 'env', 'extension-id', 'extension-release-id', 'label'],
     }),
     force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
@@ -87,14 +87,14 @@ export default class ExtensionsInstancesCreate extends BaseCommandWithProfile<ty
       const fileData = parsedFile as {
         description?: unknown
         env?: unknown
-        extensionId?: unknown
-        extensionReleaseId?: unknown
+        extension?: {id?: unknown}
+        extensionRelease?: null | {id?: unknown}
         label?: unknown
       }
 
-      if (typeof fileData?.extensionId !== 'string' || typeof fileData?.label !== 'string') {
+      if (typeof fileData?.extension?.id !== 'string' || typeof fileData?.label !== 'string') {
         return this.error(
-          `Extension instance data from ${source} must contain "extensionId" and "label" string properties`,
+          `Extension instance data from ${source} must contain an "extension" object with an "id" string and a "label" string property`,
         )
       }
 
@@ -102,11 +102,12 @@ export default class ExtensionsInstancesCreate extends BaseCommandWithProfile<ty
         return this.error(`Extension instance data from ${source} must contain an "env" property`)
       }
 
-      extensionId = fileData.extensionId
+      extensionId = fileData.extension.id
       label = fileData.label
       env = fileData.env
       description = typeof fileData.description === 'string' ? fileData.description : undefined
-      extensionReleaseId = typeof fileData.extensionReleaseId === 'string' ? fileData.extensionReleaseId : undefined
+      extensionReleaseId =
+        typeof fileData.extensionRelease?.id === 'string' ? fileData.extensionRelease.id : undefined
     }
 
     await this.checkReferencesOnProfileHub(extensionId, extensionReleaseId)

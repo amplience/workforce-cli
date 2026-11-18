@@ -19,13 +19,14 @@ Create a webhook on the hub assigned to the default profile
 USAGE
   $ workforce webhooks create [--json] [--no-input] [--verbose] [-p <value>] [--file <value> | --label <value> |
     --schema <value> | --security-type hmac|none | --hmac-header <value> | --hmac-algorithm SHA1|SHA256|SHA512 |
-    --hmac-encoding BASE64|HEX | --secret-file <value>] [-f]
+    --hmac-encoding BASE64|HEX] [-f] [--secret-file <value>]
 
 FLAGS
   -f, --force                    Skip the confirmation prompt
   -p, --profile=<value>          Profile to use instead of the default profile
-      --file=<value>             Path to a JSON file (or the raw contents) containing label, schema and security
-                                 (including the secret), instead of passing the other flags
+      --file=<value>             Path to a webhook JSON file (as produced by "webhooks get --json" or "webhooks
+                                 export"), or the raw contents. For HMAC webhooks without a real secret in the file,
+                                 pass --secret-file or enter it when prompted
       --hmac-algorithm=<option>  The HMAC algorithm used to sign the webhook payload
                                  <options: SHA1|SHA256|SHA512>
       --hmac-encoding=<option>   The encoding of the HMAC digest
@@ -34,7 +35,8 @@ FLAGS
       --label=<value>            The label of the webhook
       --no-input                 Never prompt for input; fail if required input is missing
       --schema=<value>           Path to a JSON file (or the raw JSON) containing the webhook payload schema
-      --secret-file=<value>      Path to a file containing the webhook signing secret, or "-" to read it from stdin
+      --secret-file=<value>      Path to a file containing the webhook signing secret, or "-" to read it from stdin.
+                                 With --file, overrides the secret in the file
       --security-type=<option>   The type of security for the webhook
                                  <options: hmac|none>
       --verbose                  Print the full stack trace when an unexpected error occurs
@@ -47,6 +49,8 @@ DESCRIPTION
 
 EXAMPLES
   $ workforce webhooks create --file ./exported-webhook.json
+
+  $ workforce webhooks create --file ./exported-webhook.json --secret-file ./secret.txt
 
   $ workforce webhooks create --label "Order created" --schema ./schema.json --security-type none
 
@@ -236,8 +240,9 @@ USAGE
 FLAGS
   -f, --force                    Skip the confirmation prompt
   -p, --profile=<value>          Profile to use instead of the default profile
-      --file=<value>             Path to a JSON file (or the raw contents) containing the webhook data to update,
-                                 instead of passing the other flags
+      --file=<value>             Path to a webhook JSON file (as produced by "webhooks get --json" or "webhooks
+                                 export"), or the raw contents, to update from instead of the other flags. A placeholder
+                                 secret from an export leaves the current secret unchanged
       --hmac-algorithm=<option>  The new HMAC algorithm used to sign the webhook payload
                                  <options: SHA1|SHA256|SHA512>
       --hmac-encoding=<option>   The new encoding of the HMAC digest

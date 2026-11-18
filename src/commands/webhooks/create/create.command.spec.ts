@@ -438,6 +438,86 @@ describe('webhooks create', () => {
     })
   })
 
+  it('uses --secret-file for an HMAC webhook file without a secret (get shape)', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockCreatedWebhook(rawWebhook)
+    mockSecretFile('./secret.txt', 'file-secret\n')
+
+    const fileContents = JSON.stringify({
+      cmsHub: {id: 'hub-123'},
+      id: 'wh-1',
+      label: 'Order created',
+      schema: '{"type":"object"}',
+      security: {algorithm: 'SHA256', digestPrefix: null, encoding: 'HEX', header: 'X-Sig', type: 'hmac'},
+    })
+
+    await captureOutput(async () => WebhooksCreate.run(['--file', fileContents, '--secret-file', './secret.txt']))
+
+    expect(passwordMock).not.toHaveBeenCalled()
+    expect((getVariables().security as {hmac: {secret: string}}).hmac.secret).toBe('file-secret')
+  })
+
+  it('replaces an export placeholder secret with the --secret-file value', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockCreatedWebhook(rawWebhook)
+    mockSecretFile('./secret.txt', 'real-secret')
+
+    const fileContents = JSON.stringify({
+      label: 'Order created',
+      schema: '{"type":"object"}',
+      security: {
+        algorithm: 'SHA256',
+        encoding: 'HEX',
+        header: 'X-Sig',
+        secret: '{{WORKFORCE_CLI:WEBHOOKS:Order created:SECRET}}',
+        type: 'hmac',
+      },
+    })
+
+    await captureOutput(async () => WebhooksCreate.run(['--file', fileContents, '--secret-file', './secret.txt']))
+
+    expect((getVariables().security as {hmac: {secret: string}}).hmac.secret).toBe('real-secret')
+  })
+
+  it('prompts for the secret when the file has none', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockCreatedWebhook(rawWebhook)
+    passwordMock.mockResolvedValue('prompted-secret')
+
+    const fileContents = JSON.stringify({
+      label: 'Order created',
+      schema: '{"type":"object"}',
+      security: {algorithm: 'SHA256', encoding: 'HEX', header: 'X-Sig', type: 'hmac'},
+    })
+
+    await captureOutput(async () => WebhooksCreate.run(['--file', fileContents]))
+
+    expect(passwordMock).toHaveBeenCalledTimes(1)
+    expect((getVariables().security as {hmac: {secret: string}}).hmac.secret).toBe('prompted-secret')
+  })
+
+  it('errors with --no-input when the file has no real secret and no --secret-file is given', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockCreatedWebhook(rawWebhook)
+
+    const fileContents = JSON.stringify({
+      label: 'Order created',
+      schema: '{"type":"object"}',
+      security: {
+        algorithm: 'SHA256',
+        encoding: 'HEX',
+        header: 'X-Sig',
+        secret: '{{WORKFORCE_CLI:WEBHOOKS:Order created:SECRET}}',
+        type: 'hmac',
+      },
+    })
+
+    const {error} = await captureOutput(async () => WebhooksCreate.run(['--file', fileContents, '--no-input']))
+
+    expect(error?.message).to.contain('The --secret-file flag is required')
+    expect(globalThis.fetch).not.toHaveBeenCalled()
+  })
+
   it('aborts when the confirmation is declined', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     confirmMock.mockResolvedValue(false)

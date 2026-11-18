@@ -28,7 +28,7 @@ export default class ExtensionsReleasesCreate extends BaseCommandWithProfile<typ
     }),
     file: Flags.string({
       description:
-        'Path to an exported release JSON file (or the raw contents) containing extensionId, label, sourceFiles and optionally releaseNotes, draft and latest',
+        'Path to a release JSON file (as produced by "extensions releases get --json" or "extensions releases export"), or the raw contents',
       exclusive: ['draft', 'extension-id', 'label', 'latest', 'release-notes', 'source-files'],
     }),
     force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
@@ -96,16 +96,16 @@ export default class ExtensionsReleasesCreate extends BaseCommandWithProfile<typ
 
       const fileData = parsedFile as {
         draft?: unknown
-        extensionId?: unknown
+        extension?: {id?: unknown}
         label?: unknown
         latest?: unknown
         releaseNotes?: unknown
         sourceFiles?: unknown
       }
 
-      if (typeof fileData?.extensionId !== 'string' || typeof fileData?.label !== 'string') {
+      if (typeof fileData?.extension?.id !== 'string' || typeof fileData?.label !== 'string') {
         return this.error(
-          `Extension release data from ${source} must contain "extensionId" and "label" string properties`,
+          `Extension release data from ${source} must contain an "extension" object with an "id" string and a "label" string property`,
         )
       }
 
@@ -116,7 +116,7 @@ export default class ExtensionsReleasesCreate extends BaseCommandWithProfile<typ
         )
       }
 
-      extensionId = fileData.extensionId
+      extensionId = fileData.extension.id
       label = fileData.label
       sourceFiles = fileSourceFiles
       releaseNotes = typeof fileData.releaseNotes === 'string' ? fileData.releaseNotes : undefined

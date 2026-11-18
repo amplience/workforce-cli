@@ -185,7 +185,8 @@ describe('extensions instances create', () => {
     const contents = JSON.stringify({
       description: 'From file',
       env: {key: 'value'},
-      extensionId: 'ext-1',
+      extension: {id: 'ext-1'},
+      extensionRelease: {id: 'rel-1'},
       label: 'My instance',
     })
 
@@ -196,6 +197,7 @@ describe('extensions instances create', () => {
       description: 'From file',
       env: {key: 'value'},
       extensionId: 'ext-1',
+      extensionReleaseId: 'rel-1',
       label: 'My instance',
     })
   })

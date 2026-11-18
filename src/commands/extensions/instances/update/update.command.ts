@@ -39,7 +39,7 @@ export default class ExtensionsInstancesUpdate extends BaseCommandWithProfile<ty
     }),
     file: Flags.string({
       description:
-        'Path to a JSON file (or the raw contents) containing the instance data to update, instead of passing the other flags',
+        'Path to an instance JSON file (as produced by "extensions instances get --json" or "extensions instances export"), or the raw contents, to update from instead of the other flags',
       exclusive: ['description', 'env', 'extension-release-id', 'id', 'label'],
     }),
     force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
@@ -128,7 +128,7 @@ export default class ExtensionsInstancesUpdate extends BaseCommandWithProfile<ty
     const fileData = parsedFile as {
       description?: unknown
       env?: unknown
-      extensionReleaseId?: unknown
+      extensionRelease?: null | {id?: unknown}
       id?: unknown
       label?: unknown
     }
@@ -140,7 +140,7 @@ export default class ExtensionsInstancesUpdate extends BaseCommandWithProfile<ty
     const fields: ResolvedInstanceFields = {
       description: typeof fileData.description === 'string' ? fileData.description : undefined,
       env: fileData.env,
-      extensionReleaseId: typeof fileData.extensionReleaseId === 'string' ? fileData.extensionReleaseId : undefined,
+      extensionReleaseId: typeof fileData.extensionRelease?.id === 'string' ? fileData.extensionRelease.id : undefined,
       id: fileData.id,
       label: typeof fileData.label === 'string' ? fileData.label : undefined,
     }
