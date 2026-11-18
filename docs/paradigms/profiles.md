@@ -2,6 +2,8 @@
 
 Almost every command needs a hub and a personal access token to talk to the Amplience API. Rather than passing these on every invocation, the CLI stores named **profiles** and resolves one automatically.
 
+The token's user determines what the CLI is allowed to do — see [Permissions](permissions.md).
+
 ## Storage
 
 Profiles are saved to `~/.amplience/workforce/credentials.json`. Profile names must be kebab-case slugs — lowercase letters and numbers separated by single hyphens (e.g. `dev` or `staging-eu`).
