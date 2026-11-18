@@ -1,4 +1,4 @@
-# Guide: trigger flows in bulk
+# Trigger flows in bulk
 
 Start a flow run for every record in a file — hundreds or thousands of them — by sending each record to a webhook that triggers the flow. The command paces itself, keeps track of every record, and can pick up where it left off if it is interrupted.
 

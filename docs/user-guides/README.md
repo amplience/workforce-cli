@@ -24,6 +24,10 @@ These guides cover installation and everyday CLI workflows. They replace the pre
 - [Supply secrets during an import](supply-secrets.md)
 - [Change values during an import](change-values-on-import.md)
 
+## Bulk actions
+
+- [Trigger flows in bulk](trigger-flows-in-bulk.md)
+
 ## Backups and help
 
 - [Back up and restore hub configuration](backup-and-restore.md)
