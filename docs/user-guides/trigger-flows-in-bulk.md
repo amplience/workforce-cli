@@ -123,6 +123,7 @@ Useful options:
 | `--match-timeout <minutes>` | How long to wait for a sent webhook to show up as a flow run before counting it as failed (default 10). |
 | `--log-file <path>` | Also appends a log of everything that happened to this file. Payloads and secrets are never written to it. |
 | `--collect-output <name>` | Saves the output of each completed run — see [Collect the output](#7-collect-the-output-of-each-run). |
+| `--collect-output-dir <path>` | Write collected output to this directory instead of the run directory. |
 | `--state-dir <path>` | Keep progress somewhere other than the default location. |
 
 Large batches can take a long time. Leave it running in a terminal you won't close, or on a machine that won't go to sleep. If you do have to stop (<kbd>Ctrl</kbd>+<kbd>C</kbd>, a lost connection, a restart), nothing is lost — see [Resume a previous run](#6-resume-a-previous-run).
@@ -182,7 +183,7 @@ workforce flows trigger webhooks --name orders --payloads ./payloads.jsonl \
   --collect-output "Product description"
 ```
 
-For a `.jsonl` input, the outputs are written to `output.jsonl` in the state folder; for a folder of `.json` files, to an `output` folder with one file per payload. Each output is tied back to the payload it came from by line number or file name, and the run it belongs to. Pass the option more than once to collect several outputs. Only JSON output is collected; a completed run with nothing to collect is reported but isn't treated as a failure.
+By default, for a `.jsonl` input the outputs are written to `output.jsonl` in the run folder inside the state folder; for a folder of `.json` files, to an `output` folder with one file per payload. Use `--collect-output-dir <path>` to write them elsewhere. Each output is tied back to the payload it came from by line number or file name, and the run it belongs to. Pass `--collect-output` more than once to collect several outputs. Only JSON output is collected; a completed run with nothing to collect is reported but isn't treated as a failure.
 
 Outputs are kept up to date when you resume, without duplicating those already collected.
 

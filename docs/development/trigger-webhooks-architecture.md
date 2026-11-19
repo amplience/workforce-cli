@@ -113,7 +113,7 @@ Invariants that the rest of the code relies on:
 
 ## Output collection (`webhooks.output.service.ts`)
 
-`createRunOutputs()` is created only when `--collect-output` is passed and the run is not a dry run. `collect()` is called from `applyRunUpdates()` **before** the matching items are marked completed, so a crash re-collects instead of losing output. For each name it takes the last `ContentFlowRunActionResultEvent` (of the final `OUTPUT_EVENT_WINDOW` = 5 events) whose `inMessages.in.name` matches, then the `out` port messages whose content type is `application/json`. Records are `{correlationId, data, name, ref, runId}`; a `(runId, name)` pair already in the output file is skipped, which is what makes re-collection idempotent. `collect()` never throws: failures are returned as `error`/`missing` and surfaced as a warning, never as an item failure.
+`createRunOutputs()` is created only when `--collect-output` is passed and the run is not a dry run. Its output root is the run directory unless `--collect-output-dir` overrides it. `collect()` is called from `applyRunUpdates()` **before** the matching items are marked completed, so a crash re-collects instead of losing output. For each name it takes the last `ContentFlowRunActionResultEvent` (of the final `OUTPUT_EVENT_WINDOW` = 5 events) whose `inMessages.in.name` matches, then the `out` port messages whose content type is `application/json`. Records are `{correlationId, data, name, ref, runId}`; a `(runId, name)` pair already in the output file is skipped, which is what makes re-collection idempotent. `collect()` never throws: failures are returned as `error`/`missing` and surfaced as a warning, never as an item failure.
 
 ## Presentation
 
