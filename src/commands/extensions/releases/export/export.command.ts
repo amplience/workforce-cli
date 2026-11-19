@@ -10,11 +10,12 @@ import {fetchAllExtensionReleasesForExport} from './export.service.js'
 
 export default class ExtensionsReleasesExport extends ExportBaseCommand<typeof ExtensionsReleasesExport> {
   static description =
-    'Export every release of every extension on the hub assigned to the default profile. Pass --with-dependencies to also export the extensions each release belongs to — required to import into a different hub, since releases are matched by (extension, label).'
+    'Export all extension releases on the hub assigned to the default profile. Pass --with-dependencies to also export the extensions each release belongs to — required to import into a different hub, since releases are matched by (extension, label).'
   static enableJsonFlag = true
   static examples = [
-    `<%= config.bin %> <%= command.id %> > export.jsonl`,
-    `<%= config.bin %> <%= command.id %> --with-dependencies --dependencies-outdir ./deps > export.jsonl`,
+    `<%= config.bin %> <%= command.id %> > releases.jsonl`,
+    `<%= config.bin %> <%= command.id %> --format json > releases.json`,
+    `<%= config.bin %> <%= command.id %> --with-dependencies --dependencies-outdir ./deps > releases.jsonl`,
   ]
   static flags = {
     ...dependencyExportFlags,

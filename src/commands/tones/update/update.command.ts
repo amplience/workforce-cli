@@ -24,7 +24,7 @@ export default class TonesUpdate extends BaseCommandWithProfile<typeof TonesUpda
     description: Flags.string({description: 'The new description of the tone of voice'}),
     file: Flags.string({
       description:
-        'Path to a JSON file (or the raw contents) containing the tone data to update, instead of passing the other flags',
+        'Path to a tone of voice JSON file (as produced by "tones list --json" or "tones export"), or the raw contents, to update from instead of the other flags',
       exclusive: ['description', 'id', 'label'],
     }),
     force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),

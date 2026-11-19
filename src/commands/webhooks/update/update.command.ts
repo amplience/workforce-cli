@@ -24,7 +24,7 @@ const blankToUndefined = (value: string | undefined): string | undefined =>
   value === undefined || value.trim() === '' ? undefined : value
 
 export default class WebhooksUpdate extends BaseCommandWithProfile<typeof WebhooksUpdate> {
-  static description = 'Update a webhook on the hub assigned to the default profile'
+  static description = 'Update a webhook for the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --id V2ViaG9va0xpc3RlbmVyOjMwZmI= --label "New label"`,

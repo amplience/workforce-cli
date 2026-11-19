@@ -12,13 +12,14 @@ export default class FlowsDuplicate extends BaseCommandWithProfile<typeof FlowsD
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --id Q29udGVudEZsb3c6MzBjOTIxMGY=`,
-    `<%= config.bin %> <%= command.id %> --id Q29udGVudEZsb3c6MzBjOTIxMGY= --label "The Label" --description "The description" --force`,
+    `<%= config.bin %> <%= command.id %> --id Q29udGVudEZsb3c6MzBjOTIxMGY= --label "Product descriptions (copy)" --description "Generate product descriptions" --force`,
   ]
   static flags = {
     description: Flags.string({
       description: 'The description of the new content flow (defaults to the original description)',
     }),
     force: Flags.boolean({
+      char: 'f',
       description: 'Skip the confirmation prompt',
     }),
     id: Flags.string({description: 'The id of the content flow to duplicate'}),

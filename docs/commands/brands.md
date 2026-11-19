@@ -101,9 +101,11 @@ DESCRIPTION
   voice each brand depends on. See docs/paradigms/import-export.md for details.
 
 EXAMPLES
-  $ workforce brands export > export.jsonl
+  $ workforce brands export > brands.jsonl
 
-  $ workforce brands export --with-dependencies --dependencies-outdir ./deps > export.jsonl
+  $ workforce brands export --format json > brands.json
+
+  $ workforce brands export --with-dependencies --dependencies-outdir ./deps > brands.jsonl
 ```
 
 _See code: [src/commands/brands/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/brands/export/index.ts)_
@@ -199,8 +201,8 @@ FLAGS
   -f, --force               Skip the confirmation prompt
   -p, --profile=<value>     Profile to use instead of the default profile
       --brand-name=<value>  The new brand name of the brand
-      --file=<value>        Path to a brand JSON file (or the raw contents) containing the brand data to update, instead
-                            of passing the other flags
+      --file=<value>        Path to a brand JSON file (as produced by "brands list --json" or "brands export"), or the
+                            raw contents, to update from instead of the other flags
       --id=<value>          The id of the brand to update
       --label=<value>       The new label of the brand
       --locale=<option>     The new locale of the brand

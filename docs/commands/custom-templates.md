@@ -44,7 +44,7 @@ DESCRIPTION
 EXAMPLES
   $ workforce custom-templates create --file ./template.json
 
-  $ workforce custom-templates create --label "My Template" --description "A template" --category "General Purpose" --instructions "Write copy" --default-model-id <model-id>
+  $ workforce custom-templates create --label "My Template" --description "A template" --category "General Purpose" --instructions "Write copy" --default-model-id Q29udGVudEdlbmVyYXRpb25Nb2RlbDoxMjM=
 ```
 
 _See code: [src/commands/custom-templates/create/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/custom-templates/create/index.ts)_
@@ -104,9 +104,11 @@ DESCRIPTION
   models each template depends on. See docs/paradigms/import-export.md for details.
 
 EXAMPLES
-  $ workforce custom-templates export > export.jsonl
+  $ workforce custom-templates export > templates.jsonl
 
-  $ workforce custom-templates export --with-dependencies --dependencies-outdir ./deps > export.jsonl
+  $ workforce custom-templates export --format json > templates.json
+
+  $ workforce custom-templates export --with-dependencies --dependencies-outdir ./deps > templates.jsonl
 ```
 
 _See code: [src/commands/custom-templates/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/custom-templates/export/index.ts)_
@@ -141,7 +143,7 @@ _See code: [src/commands/custom-templates/get/index.ts](https://github.com/ampli
 
 ## `workforce custom-templates import`
 
-Import custom templates from a .json or .jsonl file into the hub assigned to the default profile. AI model dependencies are resolved by their global id against the target hub; pass --with-dependencies to also create or update them from --dependencies-dir. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.
+Import custom templates from a .json or .jsonl file into the hub assigned to the default profile. AI model dependencies are resolved by their global id against the target hub; pass --with-dependencies to also create or update them there from --dependencies-dir. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.
 
 ```
 USAGE
@@ -176,7 +178,8 @@ GLOBAL FLAGS
 DESCRIPTION
   Import custom templates from a .json or .jsonl file into the hub assigned to the default profile. AI model
   dependencies are resolved by their global id against the target hub; pass --with-dependencies to also create or update
-  them from --dependencies-dir. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.
+  them there from --dependencies-dir. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for
+  details.
 
 EXAMPLES
   $ workforce custom-templates import --file ./templates.jsonl --dependencies-dir ./deps

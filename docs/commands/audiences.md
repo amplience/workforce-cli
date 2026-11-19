@@ -97,9 +97,9 @@ DESCRIPTION
   Export all audiences on the hub assigned to the default profile
 
 EXAMPLES
-  $ workforce audiences export > export.jsonl
+  $ workforce audiences export > audiences.jsonl
 
-  $ workforce audiences export --format json > export.json
+  $ workforce audiences export --format json > audiences.json
 ```
 
 _See code: [src/commands/audiences/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/audiences/export/index.ts)_
@@ -203,8 +203,8 @@ FLAGS
       --age-range-max=<value>  The new maximum age of the audience
       --age-range-min=<value>  The new minimum age of the audience
       --description=<value>    The new description of the audience
-      --file=<value>           Path to an audience JSON file (or the raw contents) containing the audience data to
-                               update, instead of passing the other flags
+      --file=<value>           Path to an audience JSON file (as produced by "audiences list --json" or "audiences
+                               export"), or the raw contents, to update from instead of the other flags
       --gender=<value>         The new gender of the audience
       --id=<value>             The id of the audience to update
       --label=<value>          The new label of the audience

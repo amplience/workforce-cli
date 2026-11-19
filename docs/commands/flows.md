@@ -31,7 +31,8 @@ FLAGS
   -f, --force                Skip the confirmation prompt
   -p, --profile=<value>      Profile to use instead of the default profile
       --description=<value>  The description of the content flow
-      --file=<value>         Path to an exported flow JSON file containing the label, description and flow
+      --file=<value>         Path to a content flow JSON file (as produced by "flows get --json" or "flows export"), or
+                             the raw contents
       --flow=<value>         The flow definition as an escaped JSON string, or a path to a file containing it
       --label=<value>        The label of the content flow
       --no-input             Never prompt for input; fail if required input is missing
@@ -44,9 +45,9 @@ DESCRIPTION
   Create a content flow for the hub assigned to the default profile
 
 EXAMPLES
-  $ workforce flows create --file ./exported-flow.json
+  $ workforce flows create --file ./flow.json
 
-  $ workforce flows create --label "The Label" --description "The description" --flow "<escaped flow JSON string>"
+  $ workforce flows create --label "Product descriptions" --description "Generate product descriptions" --flow "<escaped flow JSON string>"
 ```
 
 _See code: [src/commands/flows/create/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/create/index.ts)_
@@ -82,15 +83,15 @@ _See code: [src/commands/flows/delete/index.ts](https://github.com/amplience/wor
 
 ## `workforce flows disable`
 
-Disable a content flow for the hub assigned to the default profile.
+Disable a content flow for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce flows disable [--json] [--no-input] [--verbose] [-p <value>] [--force] [--id <value>]
+  $ workforce flows disable [--json] [--no-input] [--verbose] [-p <value>] [-f] [--id <value>]
 
 FLAGS
+  -f, --force            Skip the confirmation prompt
   -p, --profile=<value>  Profile to use instead of the default profile
-      --force            Skip the confirmation prompt
       --id=<value>       The id of the content flow to disable
       --no-input         Never prompt for input; fail if required input is missing
       --verbose          Print the full stack trace when an unexpected error occurs
@@ -99,7 +100,7 @@ GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  Disable a content flow for the hub assigned to the default profile.
+  Disable a content flow for the hub assigned to the default profile
 
 EXAMPLES
   $ workforce flows disable --id Q29udGVudEZsb3c6MzBjOTIxMGY=
@@ -115,13 +116,13 @@ Duplicate a content flow within the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce flows duplicate [--json] [--no-input] [--verbose] [-p <value>] [--description <value>] [--force] [--id
+  $ workforce flows duplicate [--json] [--no-input] [--verbose] [-p <value>] [--description <value>] [-f] [--id
     <value>] [--label <value>]
 
 FLAGS
+  -f, --force                Skip the confirmation prompt
   -p, --profile=<value>      Profile to use instead of the default profile
       --description=<value>  The description of the new content flow (defaults to the original description)
-      --force                Skip the confirmation prompt
       --id=<value>           The id of the content flow to duplicate
       --label=<value>        The label of the new content flow
       --no-input             Never prompt for input; fail if required input is missing
@@ -136,22 +137,22 @@ DESCRIPTION
 EXAMPLES
   $ workforce flows duplicate --id Q29udGVudEZsb3c6MzBjOTIxMGY=
 
-  $ workforce flows duplicate --id Q29udGVudEZsb3c6MzBjOTIxMGY= --label "The Label" --description "The description" --force
+  $ workforce flows duplicate --id Q29udGVudEZsb3c6MzBjOTIxMGY= --label "Product descriptions (copy)" --description "Generate product descriptions" --force
 ```
 
 _See code: [src/commands/flows/duplicate/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/duplicate/index.ts)_
 
 ## `workforce flows enable`
 
-Enable a content flow for the hub assigned to the default profile.
+Enable a content flow for the hub assigned to the default profile
 
 ```
 USAGE
-  $ workforce flows enable [--json] [--no-input] [--verbose] [-p <value>] [--force] [--id <value>]
+  $ workforce flows enable [--json] [--no-input] [--verbose] [-p <value>] [-f] [--id <value>]
 
 FLAGS
+  -f, --force            Skip the confirmation prompt
   -p, --profile=<value>  Profile to use instead of the default profile
-      --force            Skip the confirmation prompt
       --id=<value>       The id of the content flow to enable
       --no-input         Never prompt for input; fail if required input is missing
       --verbose          Print the full stack trace when an unexpected error occurs
@@ -160,7 +161,7 @@ GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  Enable a content flow for the hub assigned to the default profile.
+  Enable a content flow for the hub assigned to the default profile
 
 EXAMPLES
   $ workforce flows enable --id Q29udGVudEZsb3c6MzBjOTIxMGY=
@@ -182,7 +183,7 @@ USAGE
 FLAGS
   -p, --profile=<value>              Profile to use instead of the default profile
       --dependencies-outdir=<value>  Directory to write dependencies to (required with --with-dependencies)
-      --flow-id=<value>              Export a flow by ID
+      --flow-id=<value>              Only export the content flow with this id
       --format=<option>              [default: ndjson] Output format
                                      <options: ndjson|json>
       --no-input                     Never prompt for input; fail if required input is missing
@@ -197,13 +198,13 @@ DESCRIPTION
   entities each flow depends on. See docs/paradigms/import-export.md for details.
 
 EXAMPLES
-  $ workforce flows export > export.jsonl
+  $ workforce flows export > flows.jsonl
 
-  $ workforce flows export --flow-id Q29udGVudEZsb3c6MzBjOTIxMGY= > export.jsonl
+  $ workforce flows export --flow-id Q29udGVudEZsb3c6MzBjOTIxMGY= > flows.jsonl
 
-  $ workforce flows export --format json > export.json
+  $ workforce flows export --format json > flows.json
 
-  $ workforce flows export --with-dependencies --dependencies-outdir ./deps > export.jsonl
+  $ workforce flows export --with-dependencies --dependencies-outdir ./deps > flows.jsonl
 ```
 
 _See code: [src/commands/flows/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/export/index.ts)_
@@ -238,7 +239,7 @@ _See code: [src/commands/flows/get/index.ts](https://github.com/amplience/workfo
 
 ## `workforce flows import`
 
-Import content flows from a .json or .jsonl file into the hub assigned to the default profile. Dependency references (e.g. brands, extensions) are resolved by label against the target hub; pass --with-dependencies to also create or update them there from --dependencies-dir. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.
+Import content flows from a .json or .jsonl file into the hub assigned to the default profile. Dependency references (e.g. brands, extensions) are resolved by label against the target hub; pass --with-dependencies to also create or update them there from --dependencies-dir. See docs/paradigms/import-export.md, docs/paradigms/secrets.md and docs/paradigms/substitutions.md for details.
 
 ```
 USAGE
@@ -273,17 +274,19 @@ GLOBAL FLAGS
 DESCRIPTION
   Import content flows from a .json or .jsonl file into the hub assigned to the default profile. Dependency references
   (e.g. brands, extensions) are resolved by label against the target hub; pass --with-dependencies to also create or
-  update them there from --dependencies-dir. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for
-  details.
+  update them there from --dependencies-dir. See docs/paradigms/import-export.md, docs/paradigms/secrets.md and
+  docs/paradigms/substitutions.md for details.
 
 EXAMPLES
   $ workforce flows import --file ./flows.jsonl --dependencies-dir ./deps
 
   $ workforce flows import --file ./flows.jsonl --dependencies-dir ./deps --dry-run
 
+  $ workforce flows import --file ./flows.jsonl --dependencies-dir ./deps --secrets-file ./secrets.json
+
   $ workforce flows import --file ./flows.jsonl --with-dependencies --dependencies-dir ./deps --force
 
-  $ workforce flows import --profile target-hub --file ./flows.jsonl --dependencies-dir ./deps --secrets-file ./secrets.json
+  $ workforce flows import --profile target-hub --file ./flows.jsonl --dependencies-dir ./deps
 ```
 
 _See code: [src/commands/flows/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/import/index.ts)_
@@ -350,13 +353,13 @@ DESCRIPTION
   Export all content flow runs on the hub assigned to the default profile
 
 EXAMPLES
-  $ workforce flows runs export > export.jsonl
+  $ workforce flows runs export > runs.jsonl
 
-  $ workforce flows runs export --format json > export.json
+  $ workforce flows runs export --format json > runs.json
 
   $ workforce flows runs export --status FAILED,ABORTED > failed-runs.jsonl
 
-  $ workforce flows runs export --flow-id Q29udGVudEZsb3c6YWJjMTIz --status FAILED > failed-runs.jsonl
+  $ workforce flows runs export --flow-id Q29udGVudEZsb3c6MzBjOTIxMGY= --status FAILED > failed-runs.jsonl
 ```
 
 _See code: [src/commands/flows/runs/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/runs/export/index.ts)_
@@ -427,7 +430,7 @@ EXAMPLES
 
   $ workforce flows runs list --status FAILED,ABORTED
 
-  $ workforce flows runs list --flow-id Q29udGVudEZsb3c6YWJjMTIz --status FAILED
+  $ workforce flows runs list --flow-id Q29udGVudEZsb3c6MzBjOTIxMGY= --status FAILED
 ```
 
 _See code: [src/commands/flows/runs/list/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/runs/list/index.ts)_
@@ -511,7 +514,8 @@ FLAGS
   -f, --force                Skip the confirmation prompt
   -p, --profile=<value>      Profile to use instead of the default profile
       --description=<value>  The new description of the content flow
-      --file=<value>         Path to a JSON file containing the flow data to update, instead of passing the other flags
+      --file=<value>         Path to a content flow JSON file (as produced by "flows get --json" or "flows export"), or
+                             the raw contents, to update from instead of the other flags
       --flow=<value>         The new flow definition as an escaped JSON string, or a path to a file containing it
       --id=<value>           The id of the content flow to update
       --label=<value>        The new label of the content flow

@@ -11,13 +11,13 @@ export default class TonesCreate extends BaseCommandWithProfile<typeof TonesCrea
   static description = 'Create a tone of voice for the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
-    `<%= config.bin %> <%= command.id %> --file ./exported-tone.json`,
-    `<%= config.bin %> <%= command.id %> --label "The Label" --description "The description"`,
+    `<%= config.bin %> <%= command.id %> --file ./tone.json`,
+    `<%= config.bin %> <%= command.id %> --label "Friendly" --description "Warm, upbeat and conversational"`,
   ]
   static flags = {
     description: Flags.string({description: 'The description of the tone of voice', exclusive: ['file']}),
     file: Flags.string({
-      description: 'Path to an exported tone JSON file (or the raw contents) containing the label and description',
+      description: 'Path to a tone of voice JSON file (as produced by "tones list --json" or "tones export"), or the raw contents',
       exclusive: ['description', 'label'],
     }),
     force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),

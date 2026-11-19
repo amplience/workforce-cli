@@ -22,7 +22,7 @@ export default class CustomTemplatesCreate extends BaseCommandWithProfile<typeof
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --file ./template.json`,
-    `<%= config.bin %> <%= command.id %> --label "My Template" --description "A template" --category "General Purpose" --instructions "Write copy" --default-model-id <model-id>`,
+    `<%= config.bin %> <%= command.id %> --label "My Template" --description "A template" --category "General Purpose" --instructions "Write copy" --default-model-id Q29udGVudEdlbmVyYXRpb25Nb2RlbDoxMjM=`,
   ]
   static flags = {
     category: Flags.string({description: 'The category of the template', exclusive: ['file']}),

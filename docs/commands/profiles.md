@@ -1,7 +1,7 @@
 `workforce profiles`
 ====================
 
-Manage profiles that store credentials for CLI use — see docs/paradigms/profiles.md
+Manage profiles that store credentials for CLI use
 
 * [`workforce profiles add`](#workforce-profiles-add)
 * [`workforce profiles list`](#workforce-profiles-list)
@@ -20,7 +20,7 @@ USAGE
   $ workforce profiles add [--no-input] [--verbose] [--hub <value>] [--name <value>] [--token-file <value>]
 
 FLAGS
-  --hub=<value>         ID of the hub to assign to the profile
+  --hub=<value>         The id of the hub to assign to the profile
   --name=<value>        Name of the profile
   --no-input            Never prompt for input; fail if required input is missing
   --token-file=<value>  Path to a file containing the personal access token, or "-" to read it from stdin
@@ -30,11 +30,11 @@ DESCRIPTION
   Add a profile to store credentials for later CLI use
 
 EXAMPLES
+  $ workforce profiles add
+
   $ workforce profiles add --name dev --token-file ./token.txt
 
-  $ workforce profiles add --name dev --token-file ./token.txt --hub <hub-id>
-
-  $ workforce profiles add
+  $ workforce profiles add --name dev --token-file ./token.txt --hub 5f9b2c1d4e6a7b8c9d0e1f23
 ```
 
 _See code: [src/commands/profiles/add/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/profiles/add/index.ts)_
@@ -59,6 +59,8 @@ DESCRIPTION
 
 EXAMPLES
   $ workforce profiles list
+
+  $ workforce profiles list --json
 ```
 
 _See code: [src/commands/profiles/list/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/profiles/list/index.ts)_
@@ -99,7 +101,7 @@ USAGE
   $ workforce profiles set-hub [--no-input] [--verbose] [--hub <value>] [--name <value>]
 
 FLAGS
-  --hub=<value>   ID of the hub to assign to the profile
+  --hub=<value>   The id of the hub to assign to the profile
   --name=<value>  Name of the profile to assign the hub to
   --no-input      Never prompt for input; fail if required input is missing
   --verbose       Print the full stack trace when an unexpected error occurs
@@ -152,7 +154,7 @@ USAGE
 
 FLAGS
   -p, --profile=<value>         Profile to use instead of the default profile
-      --id=<value>              Webhook ID
+      --id=<value>              The id of the webhook to save
       --limit-per-hour=<value>  [default: 100] Maximum webhook requests per hour
       --name=<value>            Name for the webhook configuration
       --no-input                Never prompt for input; fail if required input is missing

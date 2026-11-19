@@ -11,8 +11,8 @@ export default class AudiencesExport extends BaseCommandWithProfile<typeof Audie
   static description = 'Export all audiences on the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
-    `<%= config.bin %> <%= command.id %> > export.jsonl`,
-    `<%= config.bin %> <%= command.id %> --format json > export.json`,
+    `<%= config.bin %> <%= command.id %> > audiences.jsonl`,
+    `<%= config.bin %> <%= command.id %> --format json > audiences.json`,
   ]
   static flags = {
     format: Flags.string({

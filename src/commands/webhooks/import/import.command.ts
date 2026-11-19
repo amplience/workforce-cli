@@ -13,6 +13,7 @@ export default class WebhooksImport extends ImportBaseCommand<typeof WebhooksImp
     `<%= config.bin %> <%= command.id %> --file ./webhooks.jsonl --dry-run`,
     `<%= config.bin %> <%= command.id %> --file ./webhooks.jsonl --secrets-file ./secrets.json`,
     `<%= config.bin %> <%= command.id %> --file ./webhooks.jsonl --force`,
+    `<%= config.bin %> <%= command.id %> --profile target-hub --file ./webhooks.jsonl`,
   ]
   static flags = {...importFlags}
 

@@ -86,17 +86,35 @@
       "exports": {
         "description": "Work with data produced by export commands, such as secret placeholders"
       },
+      "exports:secrets": {
+        "description": "List and fill in the secret placeholders left in export files"
+      },
       "extensions": {
         "description": "Manage extensions that can be used in content flows"
       },
+      "extensions:instances": {
+        "description": "Manage instances of extensions installed on a hub"
+      },
+      "extensions:releases": {
+        "description": "Manage releases of extensions"
+      },
       "flows": {
         "description": "Manage content flows, inspect their runs and start runs through webhooks"
+      },
+      "flows:runs": {
+        "description": "Inspect and export content flow runs"
+      },
+      "flows:trigger": {
+        "description": "Start content flow runs in bulk"
       },
       "hubs": {
         "description": "Export and manage entire hubs"
       },
       "profiles": {
-        "description": "Manage profiles that store credentials for CLI use — see docs/paradigms/profiles.md"
+        "description": "Manage profiles that store credentials for CLI use"
+      },
+      "profiles:webhooks": {
+        "description": "Manage webhooks saved on the default profile for starting flow runs"
       },
       "tones": {
         "description": "Manage tones of voice"

@@ -39,7 +39,7 @@ export default class AudiencesUpdate extends BaseCommandWithProfile<typeof Audie
     description: Flags.string({description: 'The new description of the audience'}),
     file: Flags.string({
       description:
-        'Path to an audience JSON file (or the raw contents) containing the audience data to update, instead of passing the other flags',
+        'Path to an audience JSON file (as produced by "audiences list --json" or "audiences export"), or the raw contents, to update from instead of the other flags',
       exclusive: ['age-range-max', 'age-range-min', 'description', 'gender', 'id', 'label'],
     }),
     force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),

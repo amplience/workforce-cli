@@ -8,11 +8,11 @@ import {formatExport} from '../../../lib/export.js'
 import {fetchAllWebhookListenersForExport} from '../webhooks.service.js'
 
 export default class WebhooksExport extends BaseCommandWithProfile<typeof WebhooksExport> {
-  static description = 'Export all webhooks on the hub assigned to the default profile'
+  static description = 'Export all webhooks on the hub assigned to the default profile. The HMAC secret of each webhook is replaced with a placeholder. See docs/paradigms/secrets.md for details.'
   static enableJsonFlag = true
   static examples = [
-    `<%= config.bin %> <%= command.id %> > export.jsonl`,
-    `<%= config.bin %> <%= command.id %> --format json > export.json`,
+    `<%= config.bin %> <%= command.id %> > webhooks.jsonl`,
+    `<%= config.bin %> <%= command.id %> --format json > webhooks.json`,
   ]
   static flags = {
     format: Flags.string({

@@ -9,11 +9,12 @@ import {fetchExtensionInstancesForExport} from './export.service.js'
 
 export default class ExtensionsInstancesExport extends ExportBaseCommand<typeof ExtensionsInstancesExport> {
   static description =
-    'Export all installed extension instances on the hub assigned to the default profile. Pass --with-dependencies to also export the extensions and releases each instance depends on. Write-only env vars are replaced with placeholders — see docs/paradigms/secrets.md.'
+    'Export all extension instances on the hub assigned to the default profile. Pass --with-dependencies to also export the extensions and releases each instance depends on. Write-only env vars are replaced with placeholders. See docs/paradigms/secrets.md for details.'
   static enableJsonFlag = true
   static examples = [
-    `<%= config.bin %> <%= command.id %> > export.jsonl`,
-    `<%= config.bin %> <%= command.id %> --with-dependencies --dependencies-outdir ./deps > export.jsonl`,
+    `<%= config.bin %> <%= command.id %> > instances.jsonl`,
+    `<%= config.bin %> <%= command.id %> --format json > instances.json`,
+    `<%= config.bin %> <%= command.id %> --with-dependencies --dependencies-outdir ./deps > instances.jsonl`,
   ]
   static flags = {
     ...dependencyExportFlags,
