@@ -111,3 +111,7 @@ Answers to common questions, such as how to check which version you are on, are 
 ## Support 
 
 See [Support](support.md).
+
+## Contributing
+
+See [Contributing](CONTRIBUTING.md).
