@@ -106,7 +106,7 @@ An unreplaced [secret](secrets.md) or [substitution](substitutions.md) placehold
 
 ### Automatic backups
 
-Every import command backs up, by default, the existing entities it's about to overwrite — before making any changes — so a bad import can be undone. The backup is written to `~/.amplience/workforce/backups/<profile>/<timestamp>-<command>/`, in the same per-kind layout `--dependencies-outdir` produces, plus:
+Every import command backs up, by default, the existing entities it's about to overwrite — before making any changes — so you have a record to recover from if an import goes wrong. Dry runs (`--dry-run`) and `--no-backup` skip the backup. The backup is written to `~/.amplience/workforce/backups/<profile>/<timestamp>-<command>/`, in the same per-kind layout `--dependencies-outdir` produces, plus:
 
 - `journal.jsonl` — one line per entity created, updated, skipped or failed, in the order it happened.
 - `manifest.json` — a summary of the run (profile, hub, counts, and how many entities of each kind were backed up).
@@ -121,10 +121,10 @@ Extension-instance and webhook secrets are backed up as placeholders, never real
 
 ```sh
 # Skip the backup entirely
-workforce flows import --file ./export.jsonl --no-backup --log-file ./import.log
+workforce flows import --file ./export.jsonl --dependencies-dir ./deps --no-backup --log-file ./import.log
 
 # Write the backup somewhere other than the default location
-workforce flows import --file ./export.jsonl --backup-dir ./my-backup --log-file ./import.log
+workforce flows import --file ./export.jsonl --dependencies-dir ./deps --backup-dir ./my-backup --log-file ./import.log
 ```
 
 A failure while preparing the backup (e.g. a non-empty `--backup-dir`) aborts the import before anything is changed.

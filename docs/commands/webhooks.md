@@ -3,13 +3,13 @@
 
 Manage webhooks that notify external systems of hub events
 
-- [`workforce webhooks create`](#workforce-webhooks-create)
-- [`workforce webhooks delete`](#workforce-webhooks-delete)
-- [`workforce webhooks export`](#workforce-webhooks-export)
-- [`workforce webhooks get`](#workforce-webhooks-get)
-- [`workforce webhooks import`](#workforce-webhooks-import)
-- [`workforce webhooks list`](#workforce-webhooks-list)
-- [`workforce webhooks update`](#workforce-webhooks-update)
+* [`workforce webhooks create`](#workforce-webhooks-create)
+* [`workforce webhooks delete`](#workforce-webhooks-delete)
+* [`workforce webhooks export`](#workforce-webhooks-export)
+* [`workforce webhooks get`](#workforce-webhooks-get)
+* [`workforce webhooks import`](#workforce-webhooks-import)
+* [`workforce webhooks list`](#workforce-webhooks-list)
+* [`workforce webhooks update`](#workforce-webhooks-update)
 
 ## `workforce webhooks create`
 
@@ -138,6 +138,8 @@ DESCRIPTION
   Get a webhook by id for the hub assigned to the default profile
 
 EXAMPLES
+  $ workforce webhooks get --id V2ViaG9va0xpc3RlbmVyOjMwZmI=
+
   $ workforce webhooks get --id V2ViaG9va0xpc3RlbmVyOjMwZmI= --json > webhook.json
 ```
 

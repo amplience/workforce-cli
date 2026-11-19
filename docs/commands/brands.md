@@ -1,13 +1,14 @@
-# `workforce brands`
+`workforce brands`
+==================
 
 Manage brands (content generation brand voices)
 
-- [`workforce brands create`](#workforce-brands-create)
-- [`workforce brands delete`](#workforce-brands-delete)
-- [`workforce brands export`](#workforce-brands-export)
-- [`workforce brands import`](#workforce-brands-import)
-- [`workforce brands list`](#workforce-brands-list)
-- [`workforce brands update`](#workforce-brands-update)
+* [`workforce brands create`](#workforce-brands-create)
+* [`workforce brands delete`](#workforce-brands-delete)
+* [`workforce brands export`](#workforce-brands-export)
+* [`workforce brands import`](#workforce-brands-import)
+* [`workforce brands list`](#workforce-brands-list)
+* [`workforce brands update`](#workforce-brands-update)
 
 ## `workforce brands create`
 

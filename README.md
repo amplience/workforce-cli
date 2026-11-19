@@ -2,15 +2,15 @@
 
 A CLI for [Amplience Workforce](https://amplience.com/developers/docs/workforce/), built with [oclif](https://oclif.io).
 
-`workforce` manages the entities behind Amplience Workforce content generation — profiles, flows, extensions, brands, tones, audiences, custom templates, webhooks and AI models — from the terminal or a CI pipeline. Every entity type supports listing and inspection, create/update/delete, NDJSON-based export/import so you can back up a hub, move content between hubs, or script bulk changes. Flow runs can also be started in bulk by [sending a file of payloads to a webhook](docs/guides/trigger-flows-in-bulk.md).
+`workforce` manages the entities behind Amplience Workforce content generation — profiles, flows, extensions, brands, tones, audiences, custom templates, webhooks and AI models — from the terminal or a CI pipeline. Every entity type supports listing and inspection, create/update/delete, NDJSON-based export/import so you can back up a hub, move content between hubs, or script bulk changes. Flow runs can also be started in bulk by [sending a file of payloads to a webhook](docs/user-guides/trigger-flows-in-bulk.md).
 
 - [Amplience Workforce CLI](#amplience-workforce-cli)
   - [Principles of operation](#principles-of-operation)
   - [Requirements](#requirements)
   - [Installation](#installation)
   - [Local installation, development and validation](#local-installation-development-and-validation)
-  - [Command Topics](#command-topics)
-  - [Guides](#guides)
+- [Command Topics](#command-topics)
+  - [User guides and recipes](#user-guides-and-recipes)
   - [Development](#development)
   - [Troubleshooting](#troubleshooting)
 
@@ -33,13 +33,15 @@ The command principles are common to most actions, of course there are some anom
 
 ## Installation
 
+Start with the [local tarball installation and first-use guide](docs/user-guides/getting-started.md) to install the CLI and connect to a hub.
+
 <!-- usage -->
 ```sh-session
 $ npm install -g workforce-cli
 $ workforce COMMAND
 running command...
 $ workforce (--version)
-workforce-cli/0.0.1-internal-uat0 darwin-arm64 node-v26.13.0
+workforce-cli/0.0.1-internal-uat0 darwin-arm64 node-v26.13.1
 $ workforce --help [COMMAND]
 USAGE
   $ workforce COMMAND
@@ -89,13 +91,9 @@ For [local installation](docs/development.md#development), [package validation](
 
 <!-- commandsstop -->
 
-## Guides
+## User guides and recipes
 
-Step-by-step walkthroughs for common tasks:
-
-- [Back up a hub to source control](docs/guides/backup-to-source-control.md)
-- [Migrate content to another hub](docs/guides/migrate-to-another-hub.md)
-- [Trigger flow runs in bulk from a file of payloads](docs/guides/trigger-flows-in-bulk.md)
+New to the CLI? Follow the [user guides and recipes](docs/user-guides/README.md) for step-by-step instructions.
 
 ## Development
 

@@ -1,28 +1,29 @@
-# `workforce extensions`
+`workforce extensions`
+======================
 
 Manage extensions that can be used in content flows
 
-- [`workforce extensions create`](#workforce-extensions-create)
-- [`workforce extensions delete`](#workforce-extensions-delete)
-- [`workforce extensions export`](#workforce-extensions-export)
-- [`workforce extensions get`](#workforce-extensions-get)
-- [`workforce extensions import`](#workforce-extensions-import)
-- [`workforce extensions instances create`](#workforce-extensions-instances-create)
-- [`workforce extensions instances delete`](#workforce-extensions-instances-delete)
-- [`workforce extensions instances export`](#workforce-extensions-instances-export)
-- [`workforce extensions instances get`](#workforce-extensions-instances-get)
-- [`workforce extensions instances import`](#workforce-extensions-instances-import)
-- [`workforce extensions instances list`](#workforce-extensions-instances-list)
-- [`workforce extensions instances update`](#workforce-extensions-instances-update)
-- [`workforce extensions list`](#workforce-extensions-list)
-- [`workforce extensions releases create`](#workforce-extensions-releases-create)
-- [`workforce extensions releases delete`](#workforce-extensions-releases-delete)
-- [`workforce extensions releases export`](#workforce-extensions-releases-export)
-- [`workforce extensions releases get`](#workforce-extensions-releases-get)
-- [`workforce extensions releases import`](#workforce-extensions-releases-import)
-- [`workforce extensions releases list`](#workforce-extensions-releases-list)
-- [`workforce extensions releases update`](#workforce-extensions-releases-update)
-- [`workforce extensions update`](#workforce-extensions-update)
+* [`workforce extensions create`](#workforce-extensions-create)
+* [`workforce extensions delete`](#workforce-extensions-delete)
+* [`workforce extensions export`](#workforce-extensions-export)
+* [`workforce extensions get`](#workforce-extensions-get)
+* [`workforce extensions import`](#workforce-extensions-import)
+* [`workforce extensions instances create`](#workforce-extensions-instances-create)
+* [`workforce extensions instances delete`](#workforce-extensions-instances-delete)
+* [`workforce extensions instances export`](#workforce-extensions-instances-export)
+* [`workforce extensions instances get`](#workforce-extensions-instances-get)
+* [`workforce extensions instances import`](#workforce-extensions-instances-import)
+* [`workforce extensions instances list`](#workforce-extensions-instances-list)
+* [`workforce extensions instances update`](#workforce-extensions-instances-update)
+* [`workforce extensions list`](#workforce-extensions-list)
+* [`workforce extensions releases create`](#workforce-extensions-releases-create)
+* [`workforce extensions releases delete`](#workforce-extensions-releases-delete)
+* [`workforce extensions releases export`](#workforce-extensions-releases-export)
+* [`workforce extensions releases get`](#workforce-extensions-releases-get)
+* [`workforce extensions releases import`](#workforce-extensions-releases-import)
+* [`workforce extensions releases list`](#workforce-extensions-releases-list)
+* [`workforce extensions releases update`](#workforce-extensions-releases-update)
+* [`workforce extensions update`](#workforce-extensions-update)
 
 ## `workforce extensions create`
 
@@ -138,6 +139,8 @@ DESCRIPTION
   Get an extension by id for the hub assigned to the default profile
 
 EXAMPLES
+  $ workforce extensions get --id RXh0ZW5zaW9uOjMwYzkyMTBm
+
   $ workforce extensions get --id RXh0ZW5zaW9uOjMwYzkyMTBm --json > extension.json
 ```
 
@@ -314,6 +317,8 @@ DESCRIPTION
   Get an extension instance by id for the hub assigned to the default profile
 
 EXAMPLES
+  $ workforce extensions instances get --id RXh0ZW5zaW9uSW5zdGFuY2U6MzBmYg==
+
   $ workforce extensions instances get --id RXh0ZW5zaW9uSW5zdGFuY2U6MzBmYg== --json > instance.json
 ```
 
@@ -598,6 +603,8 @@ DESCRIPTION
   Get an extension release by id for the hub assigned to the default profile
 
 EXAMPLES
+  $ workforce extensions releases get --id RXh0ZW5zaW9uUmVsZWFzZTozMGZi
+
   $ workforce extensions releases get --id RXh0ZW5zaW9uUmVsZWFzZTozMGZi --json > release.json
 ```
 

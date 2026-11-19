@@ -1,14 +1,15 @@
-# `workforce profiles`
+`workforce profiles`
+====================
 
 Manage profiles that store credentials for CLI use — see docs/paradigms/profiles.md
 
-- [`workforce profiles add`](#workforce-profiles-add)
-- [`workforce profiles list`](#workforce-profiles-list)
-- [`workforce profiles remove`](#workforce-profiles-remove)
-- [`workforce profiles set-hub`](#workforce-profiles-set-hub)
-- [`workforce profiles use`](#workforce-profiles-use)
-- [`workforce profiles webhooks add`](#workforce-profiles-webhooks-add)
-- [`workforce profiles webhooks remove`](#workforce-profiles-webhooks-remove)
+* [`workforce profiles add`](#workforce-profiles-add)
+* [`workforce profiles list`](#workforce-profiles-list)
+* [`workforce profiles remove`](#workforce-profiles-remove)
+* [`workforce profiles set-hub`](#workforce-profiles-set-hub)
+* [`workforce profiles use`](#workforce-profiles-use)
+* [`workforce profiles webhooks add`](#workforce-profiles-webhooks-add)
+* [`workforce profiles webhooks remove`](#workforce-profiles-webhooks-remove)
 
 ## `workforce profiles add`
 

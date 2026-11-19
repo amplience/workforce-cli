@@ -1,8 +1,9 @@
-# `workforce whoami`
+`workforce whoami`
+==================
 
 Show the user and hub for the default profile
 
-- [`workforce whoami`](#workforce-whoami)
+* [`workforce whoami`](#workforce-whoami)
 
 ## `workforce whoami`
 

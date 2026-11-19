@@ -38,4 +38,19 @@ See [import-export-architecture.md](development/import-export-architecture.md) f
 
 ## Trigger webhooks architecture
 
-See [trigger-webhooks-architecture.md](development/trigger-webhooks-architecture.md) for how `flows trigger webhooks` sends payloads, tracks the runs they start, persists state so it can be resumed, and keeps within rate limits. The user-facing behaviour is documented in [trigger-flows-in-bulk.md](guides/trigger-flows-in-bulk.md).
+See [trigger-webhooks-architecture.md](development/trigger-webhooks-architecture.md) for how `flows trigger webhooks` sends payloads, tracks the runs they start, persists state so it can be resumed, and keeps within rate limits. The user-facing behaviour is documented in [trigger-flows-in-bulk.md](user-guides/trigger-flows-in-bulk.md).
+
+## Writing user guides
+
+[User guides and recipes](user-guides/README.md) explain tasks, not implementation details. When changing user-visible behavior, update affected guides alongside the code. Keep shared explanations in [paradigms](paradigms/) and link to them; command references in [commands](commands/) are generated with `pnpm build && pnpm docs:build`, not hand-edited. `docs:build` reads the compiled `dist/` output, so always build first; otherwise the references describe whatever was last built, which may be another branch.
+
+Keep each guide small and self-contained:
+
+- State the goal, prerequisites, shell, and expected result.
+- Explain placeholders and required files before the commands that use them.
+- Use numbered steps, copyable commands, consistent filenames, and fictitious data.
+- Use the default profile in guide examples. For transfers, switch it with `workforce profiles use` and verify the hub with `workforce whoami` before exporting or importing. Show supported dry runs before writes and explain warnings, overwrite behavior, and recovery limits.
+- Include a way to verify the result and links to the relevant concepts and command reference.
+- Make videos optional: no required step should exist only in a recording.
+
+Keep local tarball installation instructions available. Check examples against command definitions and existing tests, and review rendered Markdown and links through the normal team workflow. Do not execute live writes solely to check documentation without explicit authorization.

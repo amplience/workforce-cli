@@ -1,6 +1,6 @@
 # `flows trigger webhooks` architecture
 
-How the `workforce flows trigger webhooks` command is built. For what it does from a user's point of view see [trigger-flows-in-bulk.md](../guides/trigger-flows-in-bulk.md); read that first.
+How the `workforce flows trigger webhooks` command is built. For what it does from a user's point of view see [trigger-flows-in-bulk.md](../user-guides/trigger-flows-in-bulk.md); read that first.
 
 All code lives in [src/commands/flows/trigger/webhooks/](../../src/commands/flows/trigger/webhooks). Unlike most commands it is split into several services, because it is a long-running, resumable process rather than a single request. As elsewhere, `index.ts` is the only file oclif discovers: `*.command.*`, `*.service.*` and `*.presenter.*` are excluded by the `globPatterns` in `package.json`, so everything can sit side by side.
 
@@ -137,4 +137,4 @@ Specs are co-located and follow the repo convention of calling the command's `ru
 - **A new setting** that changes behaviour across sessions belongs in `SessionSettings` so it is recorded in `manifest.history`.
 - **A new item status or event** must be handled in `describeEvent()`, the `Layout` implementations, `counts()` and `repair()`, and be backwards compatible with `loadStates()` reading older state files (it already defaults missing `events` and `session`).
 - **A new failure cause** goes through `recordFailure()` so the item moves to `failed`, the state file records the message/HTTP status, and the counts and reporter stay consistent. Pass `alreadyCounted` only for items previously counted as succeeded.
-- When the command's flags or description change, update [the user documentation](../guides/trigger-flows-in-bulk.md) and the generated section in [flows.md](../commands/flows.md) (`pnpm docs:build` regenerates the latter, after `pnpm build`).
+- When the command's flags or description change, update [the user documentation](../user-guides/trigger-flows-in-bulk.md) and the generated section in [flows.md](../commands/flows.md) (`pnpm docs:build` regenerates the latter, after `pnpm build`).
