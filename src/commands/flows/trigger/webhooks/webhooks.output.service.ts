@@ -116,8 +116,8 @@ function isRecord(value: unknown): value is OutputRecord {
 }
 
 /** Every record is appended as a line of `output.jsonl`, so nothing is lost if the process dies. */
-async function jsonlCollector(runDir: string): Promise<OutputCollector> {
-  const file = path.join(runDir, JSONL_FILE)
+async function jsonlCollector(outputDir: string): Promise<OutputCollector> {
+  const file = path.join(outputDir, JSONL_FILE)
   const lines = (await readFile(file, 'utf8').catch(() => '')).split('\n')
   const seen = new Set(
     lines
@@ -134,6 +134,7 @@ async function jsonlCollector(runDir: string): Promise<OutputCollector> {
       }
 
       if (fresh.length > 0) {
+        await mkdir(outputDir, {recursive: true})
         await appendFile(file, fresh.map((record) => `${JSON.stringify(record)}\n`).join(''))
       }
 
@@ -145,8 +146,8 @@ async function jsonlCollector(runDir: string): Promise<OutputCollector> {
 }
 
 /** Each source file has an output file of the same name holding an array of the records collected for it. */
-function folderCollector(runDir: string): OutputCollector {
-  const dir = path.join(runDir, FOLDER_NAME)
+function folderCollector(outputDir: string): OutputCollector {
+  const dir = path.join(outputDir, FOLDER_NAME)
 
   return {
     async collect(incoming) {
@@ -175,8 +176,14 @@ function folderCollector(runDir: string): OutputCollector {
 }
 
 /** The output has the shape of the input: a JSONL input gives one JSONL file, a folder of JSON files gives a folder. */
-export async function createOutputCollector({kind, runDir}: {kind: RunKind; runDir: string}): Promise<OutputCollector> {
-  return kind === 'folder' ? folderCollector(runDir) : jsonlCollector(runDir)
+export async function createOutputCollector({
+  kind,
+  outputDir,
+}: {
+  kind: RunKind
+  outputDir: string
+}): Promise<OutputCollector> {
+  return kind === 'folder' ? folderCollector(outputDir) : jsonlCollector(outputDir)
 }
 
 export type RunOutputsOptions = {

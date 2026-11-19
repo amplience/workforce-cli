@@ -14,7 +14,7 @@ import {createHubRunTracker} from './webhooks.tracker.service.js'
 
 export default class FlowsTriggerWebhooks extends BaseCommandWithProfile<typeof FlowsTriggerWebhooks> {
   static description =
-    'Send each record of a .jsonl file, or each .json file in a folder, to a saved webhook that starts a flow run. A unique "amp:flow-cli:id" is added to every payload and used to find the flow run each webhook starts. Requests are sent one at a time, kept within the saved hourly limit for the webhook, and back off when the webhook responds with 429. No more webhooks are sent while the maximum number of runs started by this command are still active. Not suitable for flows with human reviews. A record of the progress of each payload is kept in the state directory, so a run that is interrupted can be resumed by running the same command again. Pass --collect-output to also write the output of completed runs, with the correlation id and the line or file each came from, to the run directory, in the shape of the input: output.jsonl for a .jsonl file, an output folder with a file per payload file for a folder of .json files. Your own files are never changed or moved. See docs/user-guides/trigger-flows-in-bulk.md for details.'
+    'Send each record of a .jsonl file, or each .json file in a folder, to a saved webhook that starts a flow run. A unique "amp:flow-cli:id" is added to every payload and used to find the flow run each webhook starts. Requests are sent one at a time, kept within the saved hourly limit for the webhook, and back off when the webhook responds with 429. No more webhooks are sent while the maximum number of runs started by this command are still active. Not suitable for flows with human reviews. A record of the progress of each payload is kept in the state directory, so a run that is interrupted can be resumed by running the same command again. Pass --collect-output to also write the output of completed runs, with the correlation id and the line or file each came from, to the run directory by default, or to --collect-output-dir if specified. Outputs match the input shape: output.jsonl for a .jsonl file, an output folder with a file per payload file for a folder of .json files. Your own files are never changed or moved. See docs/user-guides/trigger-flows-in-bulk.md for details.'
   static examples = [
     `<%= config.bin %> <%= command.id %> --name orders --payloads ./payloads.jsonl`,
     `<%= config.bin %> <%= command.id %> --name orders --payloads ./payloads`,
@@ -28,8 +28,11 @@ export default class FlowsTriggerWebhooks extends BaseCommandWithProfile<typeof 
   static flags = {
     'collect-output': Flags.string({
       description:
-        'Collect the output of completed runs: the last of the final 5 events of a run whose input is named this (inMessages.in.name, the name set on the flow action) is collected, if its output is JSON. The output is written to the run directory in the shape of the input: a .jsonl file gives output.jsonl, a folder of .json files gives an output folder with a file of the same name for each. Can be passed more than once.',
+        'Collect the output of completed runs: the last of the final 5 events of a run whose input is named this (inMessages.in.name, the name set on the flow action) is collected, if its output is JSON. The output is written to the run directory, or --collect-output-dir if specified, in the shape of the input: a .jsonl file gives output.jsonl, a folder of .json files gives an output folder with a file of the same name for each. Can be passed more than once.',
       multiple: true,
+    }),
+    'collect-output-dir': Flags.string({
+      description: 'Directory to write collected output to, instead of the run directory inside --state-dir.',
     }),
     'dry-run': Flags.boolean({
       description:
@@ -121,7 +124,10 @@ export default class FlowsTriggerWebhooks extends BaseCommandWithProfile<typeof 
     const outputs =
       collecting && !dryRun
         ? createRunOutputs({
-            collector: await createOutputCollector({kind: run.kind, runDir: run.dir}),
+            collector: await createOutputCollector({
+              kind: run.kind,
+              outputDir: path.resolve(this.flags['collect-output-dir'] ?? run.dir),
+            }),
             fetchEvents: (runIds) => fetchFlowRunEvents(this.profile.token, runIds, {last: OUTPUT_EVENT_WINDOW}),
             names: collectNames,
           })

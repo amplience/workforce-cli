@@ -131,7 +131,7 @@ describe('createOutputCollector', () => {
   })
 
   it('appends each record as a line of output.jsonl for a JSONL input', async () => {
-    const collector = await createOutputCollector({kind: 'jsonl', runDir: dir})
+    const collector = await createOutputCollector({kind: 'jsonl', outputDir: dir})
 
     expect(await collector.collect([record('1')])).toBe(1)
     expect(await collector.collect([record('2')])).toBe(1)
@@ -144,10 +144,10 @@ describe('createOutputCollector', () => {
   })
 
   it('does not write a run and name that an earlier session already collected', async () => {
-    await (await createOutputCollector({kind: 'jsonl', runDir: dir})).collect([record('1')])
+    await (await createOutputCollector({kind: 'jsonl', outputDir: dir})).collect([record('1')])
     await appendFile(path.join(dir, 'output.jsonl'), 'not json\n')
 
-    const resumed = await createOutputCollector({kind: 'jsonl', runDir: dir})
+    const resumed = await createOutputCollector({kind: 'jsonl', outputDir: dir})
 
     expect(await resumed.collect([record('1'), record('1', 'B'), record('2')])).toBe(2)
     expect(await resumed.collect([record('2')])).toBe(0)
@@ -155,7 +155,7 @@ describe('createOutputCollector', () => {
   })
 
   it('writes a file of the same name in an output folder for each file of a folder input', async () => {
-    const collector = await createOutputCollector({kind: 'folder', runDir: dir})
+    const collector = await createOutputCollector({kind: 'folder', outputDir: dir})
 
     expect(await collector.collect([record('1', NAME, 'one', 'a.json')])).toBe(1)
     expect(await collector.collect([record('2', NAME, 'two', 'b.json')])).toBe(1)
@@ -168,7 +168,7 @@ describe('createOutputCollector', () => {
   })
 
   it('keeps the record of each collected name in the file of its source file', async () => {
-    const collector = await createOutputCollector({kind: 'folder', runDir: dir})
+    const collector = await createOutputCollector({kind: 'folder', outputDir: dir})
 
     await collector.collect([record('1', NAME, 'one', 'a.json'), record('1', 'B', 'two', 'a.json')])
 
@@ -180,9 +180,9 @@ describe('createOutputCollector', () => {
   })
 
   it('does not write a folder output again that an earlier session already collected', async () => {
-    await (await createOutputCollector({kind: 'folder', runDir: dir})).collect([record('1', NAME, 'one', 'a.json')])
+    await (await createOutputCollector({kind: 'folder', outputDir: dir})).collect([record('1', NAME, 'one', 'a.json')])
 
-    const resumed = await createOutputCollector({kind: 'folder', runDir: dir})
+    const resumed = await createOutputCollector({kind: 'folder', outputDir: dir})
 
     expect(await resumed.collect([record('1', NAME, 'one', 'a.json'), record('1', 'B', 'two', 'a.json')])).toBe(1)
     expect(await resumed.collect([record('1', 'B', 'two', 'a.json')])).toBe(0)
@@ -190,8 +190,8 @@ describe('createOutputCollector', () => {
   })
 
   it('creates nothing until there is something to write', async () => {
-    await createOutputCollector({kind: 'folder', runDir: dir})
-    await createOutputCollector({kind: 'jsonl', runDir: dir})
+    await createOutputCollector({kind: 'folder', outputDir: dir})
+    await createOutputCollector({kind: 'jsonl', outputDir: dir})
 
     expect(await readdir(dir)).toEqual([])
   })
