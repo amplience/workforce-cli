@@ -106,4 +106,8 @@ Every command reports failures the same way — friendly messages for common API
 
 ## FAQ
 
-Answers to common questions, such as how to check which version you are on, are in [docs/faq.md](docs/faq.md).
+Answers to common questions, such as how to check which version you are on, are in [FAQ](docs/faq.md).
+
+## Support 
+
+See [Support](support.md).
