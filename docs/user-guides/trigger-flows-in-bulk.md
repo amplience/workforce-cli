@@ -186,6 +186,10 @@ For a `.jsonl` input, the outputs are written to `output.jsonl` in the state fol
 
 Outputs are kept up to date when you resume, without duplicating those already collected.
 
+## Useful Utilities
+
+Your source data may not be in JSON format.  This CLI provides helpers to automatically transforms CSV to JSON, or JSON to CSV with mapped properties. See [Utils Commands](commands/utils.md) 
+
 ## Troubleshooting
 
 - **"No webhooks saved in profile"** — do step 1 for the profile you're using, or pass `--profile`.

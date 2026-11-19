@@ -42,19 +42,24 @@ workforce profiles use --name target-hub
 workforce whoami
 workforce flows import \
   --file ./flows.jsonl --with-dependencies --dependencies-dir ./deps \
-  --dry-run --log-file ./preview.log
+  --secrets-file ./flow-secrets.json \
+  --substitution-file ./flow-substitutions.json \
+  --dry-run
 ```
 
 This previews creating/updating dependencies as well as flows. Read the summary, warnings, and skipped-item report. Resolve missing dependencies and secret values before proceeding.
 
-If dependencies should **already exist** on the target, omit `--with-dependencies` from this and the real import. Keep `--dependencies-dir ./deps`: it is still required. In this mode dependencies are only resolved against the target, not created or updated.
+Keep `--dependencies-dir ./deps`: it is still required. In this mode dependencies are only resolved against the target, not created or updated. 
+
+If dependencies should **already exist** on the target, omit `--with-dependencies` from this and the real import. 
 
 ## 5. Import for real
 
 ```sh
 workforce flows import \
   --file ./flows.jsonl --with-dependencies --dependencies-dir ./deps \
-  --log-file ./import.log
+  --secrets-file ./flow-secrets.json \
+  --substitution-file ./flow-substitutions.json
 ```
 
 Confirm only after checking the destination and preview. Existing configuration being overwritten is backed up by default; note the printed backup path. See [Backup limits and recovery](backup-and-restore.md#automatic-import-backups).
@@ -74,3 +79,7 @@ workforce flows get --id TARGET_FLOW_ID
 Also check the target in Workforce to confirm the flow's configuration and referenced entities. Importing does not prove a flow can run successfully. Review `import.log` for skipped or failed entities even if the command completed.
 
 For a complete cross-hub checklist, see [Move configuration to another hub](migrate-to-another-hub.md). Reference: [Import/export](../paradigms/import-export.md) and [flows commands](../commands/flows.md).
+
+## 7 Import backups
+
+Backups are always created during an import.  See [Backup and Restore](backup-and-restore.md#automatic-import-backups).

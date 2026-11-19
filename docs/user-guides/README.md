@@ -6,10 +6,10 @@ These guides cover installation and everyday CLI workflows. They replace the pre
 
 ## Start here
 
-1. [Install the CLI and connect to a hub](getting-started.md).
-2. [Manage profiles and choose a hub](manage-profiles.md).
-3. [Use interactive prompts](use-interactive-prompts.md).
-4. [Everyday commands quick reference](basic-commands.md).
+1. [Install the CLI and connect to a hub](getting-started.md)
+2. [Manage profiles and choose a hub](manage-profiles.md)
+3. [Use interactive prompts](use-interactive-prompts.md)
+4. [Everyday commands quick reference](basic-commands.md)
 
 ## Work with files
 

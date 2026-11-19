@@ -15,7 +15,7 @@ These steps will guide you through contributing to this project:
 pnpm install
 ```
 
-Run the CLI without building using `./bin/dev.js <COMMAND>`. See
+See
 [docs/development.md](docs/development.md) for more detail, including packaging
 and architecture notes.
 

@@ -103,3 +103,15 @@ Building, linting, testing, and the conventions commands are expected to follow 
 ## Troubleshooting
 
 Every command reports failures the same way — friendly messages for common API errors, a `--verbose`/`DEBUG` flag for full stack traces, and a rolling error log at `~/.amplience/workforce/logs/error.log`. See [docs/troubleshooting.md](docs/troubleshooting.md) for details.
+
+## FAQ
+
+Answers to common questions, such as how to check which version you are on, are in [FAQ](docs/faq.md).
+
+## Support 
+
+See [Support](support.md).
+
+## Contributing
+
+See [Contributing](CONTRIBUTING.md).
