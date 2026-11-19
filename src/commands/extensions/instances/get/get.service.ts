@@ -1,12 +1,12 @@
 import type {ExtensionInstance} from '../../../../types/extensions.js'
 
 import {graphqlRequest} from '../../../../lib/graphql.js'
-import {EXTENSION_INSTANCE_FIELDS} from '../instances.service.js'
+import {EXPORTED_INSTANCE_BODY} from '../instances.service.js'
 
 const GET_EXTENSION_INSTANCE_QUERY = `query GetExtensionInstance($id: ID!) {
   node(id: $id) {
     ... on ExtensionInstance {
-      ${EXTENSION_INSTANCE_FIELDS}
+      ${EXPORTED_INSTANCE_BODY}
     }
   }
 }`

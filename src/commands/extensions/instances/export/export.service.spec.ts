@@ -1,6 +1,6 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import type {ExportedExtensionInstance} from '../../../../types/extensions.js'
+import type {ExtensionInstance} from '../../../../types/extensions.js'
 
 import {applyWriteOnlyPlaceholders, fetchExtensionInstancesForExport} from './export.service.js'
 
@@ -8,9 +8,10 @@ import {applyWriteOnlyPlaceholders, fetchExtensionInstancesForExport} from './ex
 // Helpers
 // ---------------------------------------------------------------------------
 
-function makeInstance(id: string, overrides: Partial<ExportedExtensionInstance> = {}): ExportedExtensionInstance {
+function makeInstance(id: string, overrides: Partial<ExtensionInstance> = {}): ExtensionInstance {
   return {
     cmsHub: {id: 'hub-123', label: 'My Hub', name: 'my-hub'},
+    createdBy: {id: 'user-1'},
     createdDate: '2026-01-01T00:00:00.000Z',
     description: null,
     env: {},
@@ -32,7 +33,7 @@ function makeInstance(id: string, overrides: Partial<ExportedExtensionInstance> 
   }
 }
 
-function mockListResponse(instances: ExportedExtensionInstance[]): object {
+function mockListResponse(instances: ExtensionInstance[]): object {
   return {
     data: {
       node: {

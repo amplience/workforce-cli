@@ -2,7 +2,7 @@ import {captureOutput} from '@oclif/test'
 import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import type {ExportedExtensionInstance} from '../../../../types/extensions.js'
+import type {ExtensionInstance} from '../../../../types/extensions.js'
 
 import ExtensionsInstancesExport from './export.command.js'
 
@@ -19,9 +19,10 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 const readFileMock = vi.mocked(readFile)
 const writeFileMock = vi.mocked(writeFile)
 
-function makeInstance(id: string): ExportedExtensionInstance {
+function makeInstance(id: string): ExtensionInstance {
   return {
     cmsHub: {id: 'hub-123', label: 'My Hub', name: 'my-hub'},
+    createdBy: {id: 'user-1'},
     createdDate: '2026-01-01T00:00:00.000Z',
     description: null,
     env: {ENDPOINT: 'https://example.com'},
@@ -43,7 +44,7 @@ function makeInstance(id: string): ExportedExtensionInstance {
 }
 
 /** Stub fetch for the single list query that returns every instance. */
-function mockInstances(instances: ExportedExtensionInstance[]): ReturnType<typeof vi.fn> {
+function mockInstances(instances: ExtensionInstance[]): ReturnType<typeof vi.fn> {
   const fetchMock = vi.fn()
 
   fetchMock.mockResolvedValueOnce({
@@ -108,8 +109,8 @@ describe('extensions instances export', () => {
 
     const lines = stdout.trimEnd().split('\n')
     expect(lines).to.have.length(2)
-    expect((JSON.parse(lines[0]) as ExportedExtensionInstance).id).to.equal('inst-1')
-    expect((JSON.parse(lines[1]) as ExportedExtensionInstance).id).to.equal('inst-2')
+    expect((JSON.parse(lines[0]) as ExtensionInstance).id).to.equal('inst-1')
+    expect((JSON.parse(lines[1]) as ExtensionInstance).id).to.equal('inst-2')
   })
 
   it('outputs a JSON array with --format json', async () => {
@@ -118,7 +119,7 @@ describe('extensions instances export', () => {
 
     const {stdout} = await captureOutput(async () => ExtensionsInstancesExport.run(['--format', 'json']))
 
-    const parsed = JSON.parse(stdout) as ExportedExtensionInstance[]
+    const parsed = JSON.parse(stdout) as ExtensionInstance[]
     expect(parsed.map((i) => i.id)).to.deep.equal(['inst-1', 'inst-2'])
   })
 
@@ -126,9 +127,7 @@ describe('extensions instances export', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockInstances([makeInstance('inst-1')])
 
-    const {result} = await captureOutput<ExportedExtensionInstance[]>(async () =>
-      ExtensionsInstancesExport.run(['--json']),
-    )
+    const {result} = await captureOutput<ExtensionInstance[]>(async () => ExtensionsInstancesExport.run(['--json']))
 
     expect(result).toHaveLength(1)
     expect(result?.[0].id).to.equal('inst-1')

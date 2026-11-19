@@ -137,7 +137,7 @@ describe('webhooks get', () => {
     expect(error?.message).to.contain('No webhook found with id "missing"')
   })
 
-  it('returns the webhook as JSON, normalizing the security union', async () => {
+  it('returns the webhook as JSON without a secret, normalizing the security union', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockWebhook(rawWebhook)
 

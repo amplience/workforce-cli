@@ -1,37 +1,8 @@
-import type {ExportedExtensionInstance} from '../../../../types/extensions.js'
+import type {ExtensionInstance} from '../../../../types/extensions.js'
 
 import {graphqlRequest} from '../../../../lib/graphql.js'
 import {buildSecretPlaceholder} from '../../../../lib/secret-placeholder.js'
-
-const EXPORTED_INSTANCE_BODY = `id
-    label
-    description
-    createdDate
-    updatedDate
-    env
-    cmsHub {
-      id
-      label
-      name
-    }
-    organization {
-      id
-      label
-      name
-    }
-    extensionRelease {
-      id
-      label
-      envSchema
-    }
-    extension {
-      id
-      label
-      cmsHub {
-        id
-        userPermissions
-      }
-    }`
+import {EXPORTED_INSTANCE_BODY} from '../instances.service.js'
 
 const LIST_INSTANCES_FOR_EXPORT_QUERY = `query ListExtensionInstancesForExport($hubId: ID!) {
   node(id: $hubId) {
@@ -43,12 +14,9 @@ const LIST_INSTANCES_FOR_EXPORT_QUERY = `query ListExtensionInstancesForExport($
   }
 }`
 
-// The API returns `env` untyped; placeholders are applied before it is exported.
-type RawExportedInstance = Omit<ExportedExtensionInstance, 'env'> & {env: unknown}
-
 type ListInstancesForExportResponse = {
   node?: {
-    extensionInstances?: RawExportedInstance[]
+    extensionInstances?: ExtensionInstance[]
   }
 }
 
@@ -86,10 +54,7 @@ export function applyWriteOnlyPlaceholders(
   return result
 }
 
-export async function fetchExtensionInstancesForExport(
-  token: string,
-  hubId: string,
-): Promise<ExportedExtensionInstance[]> {
+export async function fetchExtensionInstancesForExport(token: string, hubId: string): Promise<ExtensionInstance[]> {
   const data = await graphqlRequest<ListInstancesForExportResponse>(
     token,
     LIST_INSTANCES_FOR_EXPORT_QUERY,

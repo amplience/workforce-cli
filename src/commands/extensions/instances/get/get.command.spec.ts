@@ -41,16 +41,20 @@ function mockInstance(instance: ExtensionInstance | null): void {
 }
 
 const sampleInstance: ExtensionInstance = {
-  cmsHub: {id: 'hub-123'},
+  cmsHub: {id: 'hub-123', label: 'My Hub', name: 'my-hub'},
   createdBy: {id: 'user-1'},
   createdDate: '2024-01-01T00:00:00Z',
   description: 'An example instance',
   env: {key: 'value'},
-  extension: {id: 'ext-1'},
-  extensionRelease: {id: 'rel-1'},
+  extension: {cmsHub: {id: 'hub-123', userPermissions: ['READ']}, id: 'ext-1', label: 'My Extension'},
+  extensionRelease: {
+    envSchema: {properties: {apiKey: {writeOnly: true}, key: {}}, type: 'object'},
+    id: 'rel-1',
+    label: 'v1.0.0',
+  },
   id: 'inst-1',
   label: 'My instance',
-  organization: {id: 'org-1'},
+  organization: {id: 'org-1', label: 'My Org', name: 'my-org'},
   updatedDate: '2024-01-02T00:00:00Z',
 }
 
@@ -135,7 +139,7 @@ describe('extensions instances get', () => {
     expect(error?.message).to.contain('No extension instance found with id "missing"')
   })
 
-  it('returns the instance as JSON', async () => {
+  it('returns the instance in the export shape without secret placeholders', async () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockInstance(sampleInstance)
 
@@ -146,6 +150,8 @@ describe('extensions instances get', () => {
     expect(result?.id).to.equal('inst-1')
     expect(result?.label).to.equal('My instance')
     expect(result?.extension.id).to.equal('ext-1')
+    expect(result?.env).to.deep.equal({key: 'value'})
+    expect(result?.extensionRelease.label).to.equal('v1.0.0')
   })
 
   it('prompts for the id when no --id flag is provided', async () => {
