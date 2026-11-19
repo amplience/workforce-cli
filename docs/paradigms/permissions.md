@@ -48,10 +48,4 @@ The Amplience roles documentation does not list every Workforce entity under Mem
    workforce whoami
    ```
 
-Things to know about tokens (from Amplience's documentation):
-
-- Organization admins get the token immediately. For other users the request is sent to an organization admin for approval, and the token is only available once approved.
-- A token is created per user and per organization, and carries only the permissions of the user that created it. The permissions are checked on every request, so changing the user's role affects existing tokens.
-- Tokens do not expire but can be deleted. Each user can have up to 5.
-
 Treat the token like a password. For automation and CI, create a dedicated user with the lowest role that covers your commands, and create the token for that user.
