@@ -19,6 +19,7 @@ A CLI for [Amplience Workforce](https://amplience.com/developers/docs/workforce/
 The command principles are common to most actions, of course there are some anomalies as not every action requires the same extent of commands. The same approach can be used regardless of which set of actions you want to use.
 
 - [Profiles](docs/paradigms/profiles.md) — how credentials and the default hub are resolved
+- [Permissions](docs/paradigms/permissions.md) — the role your user needs, per command, and how to obtain a personal access token
 - [Hub ownership](docs/paradigms/hub-ownership.md) — why commands only change entities that belong to the profile's hub, and what isn't checked
 - [Interactive prompts](docs/paradigms/interactive-prompts.md) — entering omitted values, confirmations and automated usage
 - [Chaining commands, stdout & stdin](docs/paradigms/chaining-stdout-and-stdin.md) — capturing command outputs to a file, passing files, `-`, or piped output between commands
