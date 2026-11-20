@@ -1,7 +1,7 @@
 `workforce tones`
 =================
 
-Manage tones of voice
+⚠️ Tones commands are deprecated and will be removed in a future release.
 
 * [`workforce tones create`](#workforce-tones-create)
 * [`workforce tones delete`](#workforce-tones-delete)

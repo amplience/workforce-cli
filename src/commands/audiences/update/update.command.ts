@@ -26,6 +26,9 @@ const blankToUndefined = (value: string | undefined): string | undefined =>
   value === undefined || value.trim() === '' ? undefined : value
 
 export default class AudiencesUpdate extends BaseCommandWithProfile<typeof AudiencesUpdate> {
+  static deprecationOptions = {
+    message: '⚠️ Audiences commands are deprecated and will be removed in a future release.',
+  }
   static description = 'Update an audience for the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
@@ -47,6 +50,7 @@ export default class AudiencesUpdate extends BaseCommandWithProfile<typeof Audie
     id: Flags.string({description: 'The id of the audience to update'}),
     label: Flags.string({description: 'The new label of the audience'}),
   }
+  static state = 'deprecated'
 
   async run(): Promise<Audience> {
     const {id, overrides} = this.flags.file === undefined ? await this.resolveFromFlags() : await this.resolveFromFile()

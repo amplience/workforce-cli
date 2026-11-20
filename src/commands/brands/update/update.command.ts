@@ -28,6 +28,9 @@ const blankToUndefined = (value: string | undefined): string | undefined =>
   value === undefined || value.trim() === '' ? undefined : value
 
 export default class BrandsUpdate extends BaseCommandWithProfile<typeof BrandsUpdate> {
+  static deprecationOptions = {
+    message: '⚠️ Brands commands are deprecated and will be removed in a future release.',
+  }
   static description = 'Update a brand for the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
@@ -48,6 +51,7 @@ export default class BrandsUpdate extends BaseCommandWithProfile<typeof BrandsUp
     locale: Flags.string({description: 'The new locale of the brand', options: [...BRAND_LOCALES]}),
     tone: Flags.string({description: 'The new tone of voice id to assign'}),
   }
+  static state = 'deprecated'
 
   async run(): Promise<Brand> {
     const {id, overrides} = this.flags.file === undefined ? await this.resolveFromFlags() : await this.resolveFromFile()

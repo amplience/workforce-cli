@@ -6,6 +6,9 @@ import {fetchAllContentGenerationTones} from '../tones.service.js'
 import {deleteContentGenerationTone} from './delete.service.js'
 
 export default class TonesDelete extends BaseCommandWithProfile<typeof TonesDelete> {
+  static deprecationOptions = {
+    message: '⚠️ Tones commands are deprecated and will be removed in a future release.',
+  }
   static description = 'Delete a tone of voice for the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
@@ -16,6 +19,7 @@ export default class TonesDelete extends BaseCommandWithProfile<typeof TonesDele
     force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
     id: Flags.string({description: 'The id of the tone of voice to delete'}),
   }
+  static state = 'deprecated'
 
   async run(): Promise<{deleted: boolean; id: string}> {
     const {value: id} = await this.resolveFlagValue('id', {
@@ -23,7 +27,9 @@ export default class TonesDelete extends BaseCommandWithProfile<typeof TonesDele
       required: true,
     })
 
-    const hubTones = await this.withProgress('Checking tone of voice...', () => fetchAllContentGenerationTones(this.profile.token, this.profile.hubId))
+    const hubTones = await this.withProgress('Checking tone of voice...', () =>
+      fetchAllContentGenerationTones(this.profile.token, this.profile.hubId),
+    )
 
     if (!hubTones.some((tone) => tone.id === id)) {
       this.error(`Tone of voice "${id}" does not exist on the hub assigned to profile "${this.profile.name}"`)

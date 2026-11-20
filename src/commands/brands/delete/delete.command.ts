@@ -6,6 +6,9 @@ import {fetchBrands} from '../brands.service.js'
 import {deleteBrand} from './delete.service.js'
 
 export default class BrandsDelete extends BaseCommandWithProfile<typeof BrandsDelete> {
+  static deprecationOptions = {
+    message: '⚠️ Brands commands are deprecated and will be removed in a future release.',
+  }
   static description = 'Delete a brand for the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
@@ -16,6 +19,7 @@ export default class BrandsDelete extends BaseCommandWithProfile<typeof BrandsDe
     force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
     id: Flags.string({description: 'The id of the brand to delete'}),
   }
+  static state = 'deprecated'
 
   async run(): Promise<{deleted: boolean; id: string}> {
     const {value: id} = await this.resolveFlagValue('id', {
@@ -23,7 +27,9 @@ export default class BrandsDelete extends BaseCommandWithProfile<typeof BrandsDe
       required: true,
     })
 
-    const hubBrands = await this.withProgress('Checking brand...', () => fetchBrands(this.profile.token, this.profile.hubId))
+    const hubBrands = await this.withProgress('Checking brand...', () =>
+      fetchBrands(this.profile.token, this.profile.hubId),
+    )
 
     if (!hubBrands.some((brand) => brand.id === id)) {
       this.error(`Brand "${id}" does not exist on the hub assigned to profile "${this.profile.name}"`)

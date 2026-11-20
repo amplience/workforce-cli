@@ -8,6 +8,9 @@ import {formatExport} from '../../../lib/export.js'
 import {fetchBrandsForExport} from './export.service.js'
 
 export default class BrandsExport extends ExportBaseCommand<typeof BrandsExport> {
+  static deprecationOptions = {
+    message: '⚠️ Brands commands are deprecated and will be removed in a future release.',
+  }
   static description =
     'Export all brands on the hub assigned to the default profile. Pass --with-dependencies to also export the tones of voice each brand depends on. See docs/paradigms/import-export.md for details.'
   static enableJsonFlag = true
@@ -25,6 +28,7 @@ export default class BrandsExport extends ExportBaseCommand<typeof BrandsExport>
       options: ['ndjson', 'json'],
     }),
   }
+  static state = 'deprecated'
 
   async run(): Promise<Brand[]> {
     const {hubId, token} = this.profile
