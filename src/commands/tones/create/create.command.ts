@@ -8,6 +8,9 @@ import {createContentGenerationTone} from '../tones.service.js'
 import {renderCreatedTone} from './create.presenter.js'
 
 export default class TonesCreate extends BaseCommandWithProfile<typeof TonesCreate> {
+  static deprecationOptions = {
+    message: '⚠️ Tones commands are deprecated and will be removed in a future release.',
+  }
   static description = 'Create a tone of voice for the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
@@ -17,12 +20,14 @@ export default class TonesCreate extends BaseCommandWithProfile<typeof TonesCrea
   static flags = {
     description: Flags.string({description: 'The description of the tone of voice', exclusive: ['file']}),
     file: Flags.string({
-      description: 'Path to a tone of voice JSON file (as produced by "tones list --json" or "tones export"), or the raw contents',
+      description:
+        'Path to a tone of voice JSON file (as produced by "tones list --json" or "tones export"), or the raw contents',
       exclusive: ['description', 'label'],
     }),
     force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
     label: Flags.string({description: 'The label of the tone of voice', exclusive: ['file']}),
   }
+  static state = 'deprecated'
 
   async run(): Promise<Tone> {
     const {flags} = this

@@ -14,6 +14,9 @@ type ResolvedToneFields = {
 }
 
 export default class TonesUpdate extends BaseCommandWithProfile<typeof TonesUpdate> {
+  static deprecationOptions = {
+    message: '⚠️ Tones commands are deprecated and will be removed in a future release.',
+  }
   static description = 'Update a tone of voice for the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
@@ -31,11 +34,14 @@ export default class TonesUpdate extends BaseCommandWithProfile<typeof TonesUpda
     id: Flags.string({description: 'The id of the tone of voice to update'}),
     label: Flags.string({description: 'The new label of the tone of voice'}),
   }
+  static state = 'deprecated'
 
   async run(): Promise<Tone> {
     const fields = this.flags.file === undefined ? await this.resolveFromFlags() : await this.resolveFromFile()
 
-    const hubTones = await this.withProgress('Checking tone of voice...', () => fetchAllContentGenerationTones(this.profile.token, this.profile.hubId))
+    const hubTones = await this.withProgress('Checking tone of voice...', () =>
+      fetchAllContentGenerationTones(this.profile.token, this.profile.hubId),
+    )
 
     if (!hubTones.some((tone) => tone.id === fields.id)) {
       this.error(`Tone of voice "${fields.id}" does not exist on the hub assigned to profile "${this.profile.name}"`)

@@ -1,7 +1,7 @@
 `workforce audiences`
 =====================
 
-Manage content generation audiences
+⚠️ Audiences commands are deprecated and will be removed in a future release.
 
 * [`workforce audiences create`](#workforce-audiences-create)
 * [`workforce audiences delete`](#workforce-audiences-delete)

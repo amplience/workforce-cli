@@ -74,10 +74,12 @@
         "description": "Manage AI models available to content generation"
       },
       "audiences": {
-        "description": "Manage content generation audiences"
+        "description": "⚠️ Audiences commands are deprecated and will be removed in a future release.",
+        "hidden": true
       },
       "brands": {
-        "description": "Manage brands (content generation brand voices)"
+        "description": "⚠️ Brands commands are deprecated and will be removed in a future release.",
+        "hidden": true
       },
       "custom-templates": {
         "description": "Manage custom templates (content generation brief templates)"
@@ -116,7 +118,8 @@
         "description": "Manage webhooks saved on the default profile for starting flow runs"
       },
       "tones": {
-        "description": "Manage tones of voice"
+        "description": "⚠️ Tones commands are deprecated and will be removed in a future release.",
+        "hidden": true
       },
       "utils": {
         "description": "Utilities to support core commands"

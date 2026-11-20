@@ -5,6 +5,9 @@ import {dependencyImportFlags, importFlags} from '../../../base-commands/import-
 import {buildImporter} from '../../shared/import-transports.service.js'
 
 export default class BrandsImport extends ImportBaseCommand<typeof BrandsImport> {
+  static deprecationOptions = {
+    message: '⚠️ Brands commands are deprecated and will be removed in a future release.',
+  }
   static description =
     'Import brands from a .json or .jsonl file into the hub assigned to the default profile. The tone of voice each brand depends on is resolved by label against the target hub; pass --with-dependencies to also create or update it there from --dependencies-dir. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.'
   static enableJsonFlag = true
@@ -18,6 +21,7 @@ export default class BrandsImport extends ImportBaseCommand<typeof BrandsImport>
     ...importFlags,
     ...dependencyImportFlags,
   }
+  static state = 'deprecated'
 
   async run(): Promise<DependencyImportSummary> {
     const {hubId, token} = this.profile

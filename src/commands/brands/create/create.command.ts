@@ -18,6 +18,9 @@ type ResolvedCreateFields = {
 }
 
 export default class BrandsCreate extends BaseCommandWithProfile<typeof BrandsCreate> {
+  static deprecationOptions = {
+    message: '⚠️ Brands commands are deprecated and will be removed in a future release.',
+  }
   static description = 'Create a brand for the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
@@ -40,6 +43,7 @@ export default class BrandsCreate extends BaseCommandWithProfile<typeof BrandsCr
     }),
     tone: Flags.string({description: 'The id of the tone of voice to assign', exclusive: ['file']}),
   }
+  static state = 'deprecated'
 
   async run(): Promise<Brand> {
     const fields = this.flags.file === undefined ? await this.resolveFromFlags() : await this.resolveFromFile()

@@ -1,7 +1,7 @@
 `workforce brands`
 ==================
 
-Manage brands (content generation brand voices)
+⚠️ Brands commands are deprecated and will be removed in a future release.
 
 * [`workforce brands create`](#workforce-brands-create)
 * [`workforce brands delete`](#workforce-brands-delete)

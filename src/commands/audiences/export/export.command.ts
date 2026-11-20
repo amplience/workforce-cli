@@ -8,6 +8,9 @@ import {formatExport} from '../../../lib/export.js'
 import {fetchAudiencesForExport} from './export.service.js'
 
 export default class AudiencesExport extends BaseCommandWithProfile<typeof AudiencesExport> {
+  static deprecationOptions = {
+    message: '⚠️ Audiences commands are deprecated and will be removed in a future release.',
+  }
   static description = 'Export all audiences on the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
@@ -22,6 +25,7 @@ export default class AudiencesExport extends BaseCommandWithProfile<typeof Audie
       options: ['ndjson', 'json'],
     }),
   }
+  static state = 'deprecated'
 
   async run(): Promise<Audience[]> {
     const {hubId, token} = this.profile

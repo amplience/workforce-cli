@@ -16,6 +16,9 @@ type ResolvedCreateFields = {
 }
 
 export default class AudiencesCreate extends BaseCommandWithProfile<typeof AudiencesCreate> {
+  static deprecationOptions = {
+    message: '⚠️ Audiences commands are deprecated and will be removed in a future release.',
+  }
   static description = 'Create an audience for the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
@@ -35,6 +38,7 @@ export default class AudiencesCreate extends BaseCommandWithProfile<typeof Audie
     gender: Flags.string({description: 'The gender of the audience', exclusive: ['file']}),
     label: Flags.string({description: 'The label of the audience', exclusive: ['file']}),
   }
+  static state = 'deprecated'
 
   async run(): Promise<Audience> {
     const fields = this.flags.file === undefined ? await this.resolveFromFlags() : await this.resolveFromFile()

@@ -6,6 +6,9 @@ import {fetchAllAudiences} from '../audiences.service.js'
 import {deleteAudience} from './delete.service.js'
 
 export default class AudiencesDelete extends BaseCommandWithProfile<typeof AudiencesDelete> {
+  static deprecationOptions = {
+    message: '⚠️ Audiences commands are deprecated and will be removed in a future release.',
+  }
   static description = 'Delete an audience for the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
@@ -16,6 +19,7 @@ export default class AudiencesDelete extends BaseCommandWithProfile<typeof Audie
     force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
     id: Flags.string({description: 'The id of the audience to delete'}),
   }
+  static state = 'deprecated'
 
   async run(): Promise<{deleted: boolean; id: string}> {
     const {value: id} = await this.resolveFlagValue('id', {
@@ -23,7 +27,9 @@ export default class AudiencesDelete extends BaseCommandWithProfile<typeof Audie
       required: true,
     })
 
-    const hubAudiences = await this.withProgress('Checking audience...', () => fetchAllAudiences(this.profile.token, this.profile.hubId))
+    const hubAudiences = await this.withProgress('Checking audience...', () =>
+      fetchAllAudiences(this.profile.token, this.profile.hubId),
+    )
 
     if (!hubAudiences.some((audience) => audience.id === id)) {
       this.error(`Audience "${id}" does not exist on the hub assigned to profile "${this.profile.name}"`)

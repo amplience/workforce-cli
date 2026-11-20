@@ -8,6 +8,9 @@ import {formatExport} from '../../../lib/export.js'
 import {fetchAllContentGenerationTones} from '../tones.service.js'
 
 export default class TonesExport extends BaseCommandWithProfile<typeof TonesExport> {
+  static deprecationOptions = {
+    message: '⚠️ Tones commands are deprecated and will be removed in a future release.',
+  }
   static description = 'Export all tones of voice on the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
@@ -22,6 +25,7 @@ export default class TonesExport extends BaseCommandWithProfile<typeof TonesExpo
       options: ['ndjson', 'json'],
     }),
   }
+  static state = 'deprecated'
 
   async run(): Promise<Tone[]> {
     const {hubId, token} = this.profile
