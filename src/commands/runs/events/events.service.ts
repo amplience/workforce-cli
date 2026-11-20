@@ -1,6 +1,6 @@
-import type {FlowRunEvent} from '../../../../types/flows.js'
+import type {FlowRunEvent} from '../../../types/flows.js'
 
-import {graphqlRequest} from '../../../../lib/graphql.js'
+import {graphqlRequest} from '../../../lib/graphql.js'
 
 type RunEventsResponse = Record<string, null | undefined | {events?: {edges?: Array<{node?: FlowRunEvent}>}}>
 

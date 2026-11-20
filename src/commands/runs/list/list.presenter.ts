@@ -1,6 +1,6 @@
-import type {FlowRun} from '../../../../types/flows.js'
+import type {FlowRun} from '../../../types/flows.js'
 
-import {renderTable} from '../../../../lib/table.js'
+import {renderTable} from '../../../lib/table.js'
 
 export function renderRuns(runs: FlowRun[]): string {
   if (runs.length === 0) return 'No flow runs found.'

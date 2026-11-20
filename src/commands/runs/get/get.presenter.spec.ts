@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import type {FlowRun} from '../../../../types/flows.js'
+import type {FlowRun} from '../../../types/flows.js'
 
 import {renderRun} from './get.presenter.js'
 

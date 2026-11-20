@@ -44,9 +44,9 @@ The first profile you add becomes the default. More detail: [Manage profiles](ma
 | List the next page | `workforce flows list --first 10 --after CURSOR` | `--after` and `--before` take a page cursor (see `pageInfo` in `--json` output), not a flow ID. |
 | Get a flow | `workforce flows get --id FLOW_ID` | Shows the flow as a table. |
 | Get a flow as JSON | `workforce flows get --id FLOW_ID --json > flow.json` | Saves a file you can edit and use with `create` or `update`. |
-| List flow runs | `workforce flows runs list` | Asks which statuses to include; add `--status FAILED,ABORTED` to skip the prompt. |
-| List runs of one flow | `workforce flows runs list --flow-id FLOW_ID --status FAILED` | Pagination flags work as for `flows list`. |
-| Get a flow run | `workforce flows runs get --id RUN_ID` | |
+| List flow runs | `workforce runs list` | Asks which statuses to include; add `--status FAILED,ABORTED` to skip the prompt. |
+| List runs of one flow | `workforce runs list --flow-id FLOW_ID --status FAILED` | Pagination flags work as for `flows list`. |
+| Get a flow run | `workforce runs get --id RUN_ID` | |
 
 ## Create, update and delete a flow
 

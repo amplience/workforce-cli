@@ -100,9 +100,9 @@
         "description": "Manage releases of extensions"
       },
       "flows": {
-        "description": "Manage content flows, inspect their runs and start runs through webhooks"
+        "description": "Manage content flows and start runs through webhooks"
       },
-      "flows:runs": {
+      "runs": {
         "description": "Inspect and export content flow runs"
       },
       "flows:trigger": {

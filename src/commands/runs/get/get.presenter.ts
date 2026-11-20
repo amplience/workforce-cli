@@ -1,6 +1,6 @@
-import type {FlowRun} from '../../../../types/flows.js'
+import type {FlowRun} from '../../../types/flows.js'
 
-import {renderKeyValueTable} from '../../../../lib/table.js'
+import {renderKeyValueTable} from '../../../lib/table.js'
 
 export function renderRun(run: FlowRun): string {
   return renderKeyValueTable('Run', [

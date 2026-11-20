@@ -2,12 +2,12 @@ import {captureOutput} from '@oclif/test'
 import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import type {FlowRun, PageInfo} from '../../../../types/flows.js'
+import type {FlowRun, PageInfo} from '../../../types/flows.js'
 
-import {checkbox} from '../../../../lib/prompts.js'
+import {checkbox} from '../../../lib/prompts.js'
 import FlowsRunsList from './list.command.js'
 
-vi.mock('../../../../lib/prompts.js', () => ({
+vi.mock('../../../lib/prompts.js', () => ({
   checkbox: vi.fn(),
 }))
 
@@ -86,7 +86,7 @@ function requestVariables(): Record<string, unknown> {
   return (JSON.parse(init.body) as {variables: Record<string, unknown>}).variables
 }
 
-describe('flows runs list', () => {
+describe('runs list', () => {
   let storedProfiles: string | undefined
 
   beforeEach(() => {

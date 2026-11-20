@@ -23,7 +23,7 @@ Globally-managed entities that another hub publishes (a public extension, an ext
 
 ## What is not checked
 
-- **Read commands.** `get` commands (flows, flow runs, webhooks, extensions, extension instances, extension releases, custom templates) and the id filters `flows export --flow-id`, `flows runs list --flow-id`, `flows runs export --flow-id` and `extensions releases list --extension-id` return the entity even when it belongs to another hub the token can reach.
+- **Read commands.** `get` commands (flows, flow runs, webhooks, extensions, extension instances, extension releases, custom templates) and the id filters `flows export --flow-id`, `runs list --flow-id`, `runs export --flow-id` and `extensions releases list --extension-id` return the entity even when it belongs to another hub the token can reach.
 - **References inside the data being written.** Only the entity being changed is checked, not the entities it points to:
   - the brands, tones, audiences, custom templates, webhooks, extensions and releases referenced inside a flow definition (`flows create` / `flows update --flow` or `--file`)
   - the default tone of a brand (`brands create` / `brands update --tone`)

@@ -1,4 +1,4 @@
-import type {FlowRun, FlowRunsFilter} from '../../../../types/flows.js'
+import type {FlowRun, FlowRunsFilter} from '../../../types/flows.js'
 
 import {fetchContentFlowRuns} from '../list/list.service.js'
 

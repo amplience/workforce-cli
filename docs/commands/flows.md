@@ -1,7 +1,7 @@
 `workforce flows`
 =================
 
-Manage content flows, inspect their runs and start runs through webhooks
+Manage content flows and start runs through webhooks
 
 * [`workforce flows create`](#workforce-flows-create)
 * [`workforce flows delete`](#workforce-flows-delete)
@@ -12,9 +12,6 @@ Manage content flows, inspect their runs and start runs through webhooks
 * [`workforce flows get`](#workforce-flows-get)
 * [`workforce flows import`](#workforce-flows-import)
 * [`workforce flows list`](#workforce-flows-list)
-* [`workforce flows runs export`](#workforce-flows-runs-export)
-* [`workforce flows runs get`](#workforce-flows-runs-get)
-* [`workforce flows runs list`](#workforce-flows-runs-list)
 * [`workforce flows trigger webhooks`](#workforce-flows-trigger-webhooks)
 * [`workforce flows update`](#workforce-flows-update)
 
@@ -326,114 +323,6 @@ EXAMPLES
 ```
 
 _See code: [src/commands/flows/list/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/list/index.ts)_
-
-## `workforce flows runs export`
-
-Export all content flow runs on the hub assigned to the default profile
-
-```
-USAGE
-  $ workforce flows runs export [--no-input] [--verbose] [-p <value>] [--flow-id <value>] [--format ndjson|json |
-    --json] [--status <value>]
-
-FLAGS
-  -p, --profile=<value>  Profile to use instead of the default profile
-      --flow-id=<value>  Only include runs of the content flow with this id
-      --format=<option>  [default: ndjson] Output format
-                         <options: ndjson|json>
-      --no-input         Never prompt for input; fail if required input is missing
-      --status=<value>   Only include runs with these statuses, as a comma-separated list (QUEUED, RUNNING, PAUSED,
-                         COMPLETE, ABORTED, EXPIRED, FAILED). Runs are not filtered by status when omitted
-      --verbose          Print the full stack trace when an unexpected error occurs
-
-GLOBAL FLAGS
-  --json  Format output as json.
-
-DESCRIPTION
-  Export all content flow runs on the hub assigned to the default profile
-
-EXAMPLES
-  $ workforce flows runs export > runs.jsonl
-
-  $ workforce flows runs export --format json > runs.json
-
-  $ workforce flows runs export --status FAILED,ABORTED > failed-runs.jsonl
-
-  $ workforce flows runs export --flow-id Q29udGVudEZsb3c6MzBjOTIxMGY= --status FAILED > failed-runs.jsonl
-```
-
-_See code: [src/commands/flows/runs/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/runs/export/index.ts)_
-
-## `workforce flows runs get`
-
-Get a content flow run by id for the hub assigned to the default profile
-
-```
-USAGE
-  $ workforce flows runs get [--json] [--no-input] [--verbose] [-p <value>] [--id <value>]
-
-FLAGS
-  -p, --profile=<value>  Profile to use instead of the default profile
-      --id=<value>       The id of the content flow run to fetch
-      --no-input         Never prompt for input; fail if required input is missing
-      --verbose          Print the full stack trace when an unexpected error occurs
-
-GLOBAL FLAGS
-  --json  Format output as json.
-
-DESCRIPTION
-  Get a content flow run by id for the hub assigned to the default profile
-
-EXAMPLES
-  $ workforce flows runs get --id Q29udGVudEZsb3dSdW46MzBjOTIxMGY=
-
-  $ workforce flows runs get --id Q29udGVudEZsb3dSdW46MzBjOTIxMGY= --json > run.json
-```
-
-_See code: [src/commands/flows/runs/get/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/runs/get/index.ts)_
-
-## `workforce flows runs list`
-
-List runs for content flows on the hub assigned to the default profile
-
-```
-USAGE
-  $ workforce flows runs list [--json] [--no-input] [--verbose] [-p <value>] [--after <value>] [--before <value>]
-    [--first <value>] [--last <value>] [--flow-id <value>] [--status <value>]
-
-FLAGS
-  -p, --profile=<value>  Profile to use instead of the default profile
-      --after=<value>    Fetch runs after this cursor
-      --before=<value>   Fetch runs before this cursor
-      --first=<value>    Number of runs to fetch from the start
-      --flow-id=<value>  Only include runs of the content flow with this id
-      --last=<value>     Number of runs to fetch from the end
-      --no-input         Never prompt for input; fail if required input is missing
-      --status=<value>   Only include runs with these statuses, as a comma-separated list (QUEUED, RUNNING, PAUSED,
-                         COMPLETE, ABORTED, EXPIRED, FAILED). Prompts when omitted in an interactive terminal
-      --verbose          Print the full stack trace when an unexpected error occurs
-
-GLOBAL FLAGS
-  --json  Format output as json.
-
-DESCRIPTION
-  List runs for content flows on the hub assigned to the default profile
-
-EXAMPLES
-  $ workforce flows runs list
-
-  $ workforce flows runs list --first 10
-
-  $ workforce flows runs list --first 10 --after Y3Vyc29yOjEw
-
-  $ workforce flows runs list --last 10 --before Y3Vyc29yOjEw
-
-  $ workforce flows runs list --status FAILED,ABORTED
-
-  $ workforce flows runs list --flow-id Q29udGVudEZsb3c6MzBjOTIxMGY= --status FAILED
-```
-
-_See code: [src/commands/flows/runs/list/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/flows/runs/list/index.ts)_
 
 ## `workforce flows trigger webhooks`
 

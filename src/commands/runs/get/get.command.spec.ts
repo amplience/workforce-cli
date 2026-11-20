@@ -2,7 +2,7 @@ import {captureOutput} from '@oclif/test'
 import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import type {FlowRun} from '../../../../types/flows.js'
+import type {FlowRun} from '../../../types/flows.js'
 
 import FlowsRunsGet from './get.command.js'
 
@@ -42,7 +42,7 @@ function mockFlowRun(run: null | {id: string; label?: string; status?: string}):
 
 const sampleRun = {id: 'run-1', label: 'Launch campaign', status: 'COMPLETED'}
 
-describe('flows runs get', () => {
+describe('runs get', () => {
   let storedProfiles: string | undefined
 
   beforeEach(() => {
@@ -108,7 +108,7 @@ describe('flows runs get', () => {
 
     const {error} = await captureOutput(async () => FlowsRunsGet.run(['--id', 'missing']))
     expect(error?.message).to.contain('No flow run found with id "missing"')
-    expect(error?.message).to.contain('Run "workforce flows runs list"')
+    expect(error?.message).to.contain('Run "workforce runs list"')
   })
 
   it('passes the id to the API', async () => {

@@ -2,7 +2,7 @@ import {captureOutput} from '@oclif/test'
 import {readFile, writeFile} from 'node:fs/promises'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import type {FlowRun} from '../../../../types/flows.js'
+import type {FlowRun} from '../../../types/flows.js'
 
 import FlowsRunsExport from './export.command.js'
 
@@ -66,7 +66,7 @@ function requestFilters(fetchMock: ReturnType<typeof vi.fn>): unknown[] {
   return fetchMock.mock.calls.map((call) => (JSON.parse(call[1].body) as {variables: {filter: unknown}}).variables.filter)
 }
 
-describe('flows runs export', () => {
+describe('runs export', () => {
   let storedProfiles: string | undefined
 
   beforeEach(() => {

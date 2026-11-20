@@ -1,11 +1,11 @@
-import type {FlowRunsPage} from '../../../../types/flows.js'
+import type {FlowRunsPage} from '../../../types/flows.js'
 
-import {PaginatedListCommand, paginationFlags} from '../../../../base-commands/paginated-list-command.js'
+import {PaginatedListCommand, paginationFlags} from '../../../base-commands/paginated-list-command.js'
 import {createStatusFlag, createStatusPrompt, flowIdFlag, parseStatuses} from '../run-filters.service.js'
 import {renderRuns} from './list.presenter.js'
 import {fetchContentFlowRuns} from './list.service.js'
 
-export default class FlowsRunsList extends PaginatedListCommand<typeof FlowsRunsList> {
+export default class RunsList extends PaginatedListCommand<typeof RunsList> {
   static description = 'List runs for content flows on the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [

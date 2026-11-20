@@ -5,7 +5,7 @@ import {BaseCommandWithProfile} from '../../../../base-commands/base-command-wit
 import {ImportReporter} from '../../../../lib/import/reporter.js'
 import {confirm, input, select} from '../../../../lib/prompts.js'
 import {UserInputError} from '../../../../lib/user-input-error.js'
-import {fetchFlowRunEvents} from '../../runs/events/events.service.js'
+import {fetchFlowRunEvents} from '../../../runs/events/events.service.js'
 import {createOutputCollector, createRunOutputs, OUTPUT_EVENT_WINDOW} from './webhooks.output.service.js'
 import {checkLines, createTriggerReporter, renderSummary, summaryLogLines} from './webhooks.presenter.js'
 import {resolveWebhookTarget, triggerPayloads, type WebhookTarget} from './webhooks.service.js'

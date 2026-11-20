@@ -1,10 +1,10 @@
 import {Flags} from '@oclif/core'
 import {CLIError} from '@oclif/core/errors'
 
-import type {FlowRunStatus} from '../../../types/flows.js'
+import type {FlowRunStatus} from '../../types/flows.js'
 
-import {checkbox} from '../../../lib/prompts.js'
-import {FLOW_RUN_STATUSES} from '../../../types/flows.js'
+import {checkbox} from '../../lib/prompts.js'
+import {FLOW_RUN_STATUSES} from '../../types/flows.js'
 
 const STATUS_LIST = FLOW_RUN_STATUSES.join(', ')
 
