@@ -12,7 +12,6 @@
     "@oclif/core": "^5.1.12",
     "@oclif/plugin-autocomplete": "^4.0.6",
     "@oclif/plugin-help": "^7.0.7",
-    "@oclif/plugin-plugins": "^7.0.16",
     "csv-parse": "^7.0.3",
     "csv-stringify": "^6.9.0",
     "tty-table": "^7.2.1",
@@ -23,6 +22,7 @@
     "@commitlint/config-conventional": "^21.2.4",
     "@eslint/compat": "^2.1.1",
     "@oclif/prettier-config": "^0.2.2",
+    "@oclif/plugin-plugins": "^7.0.16",
     "@oclif/test": "^5.0.3",
     "@types/node": "^24.19.2",
     "eslint": "^10.14.0",
@@ -66,7 +66,6 @@
     },
     "plugins": [
       "@oclif/plugin-help",
-      "@oclif/plugin-plugins",
       "@oclif/plugin-autocomplete"
     ],
     "topicSeparator": " ",

@@ -42,7 +42,7 @@ $ npm install -g workforce-cli
 $ workforce COMMAND
 running command...
 $ workforce (--version)
-workforce-cli/0.0.1-internal-uat0 darwin-arm64 node-v26.13.1
+workforce-cli/0.0.1-internal-uat0 darwin-arm64 node-v26.13.0
 $ workforce --help [COMMAND]
 USAGE
   $ workforce COMMAND
@@ -83,7 +83,6 @@ For [local installation](docs/development.md#development), [package validation](
 * [`workforce flows`](docs/commands/flows.md) - Manage content flows, inspect their runs and start runs through webhooks
 * [`workforce help`](docs/commands/help.md) - Display help for workforce.
 * [`workforce hubs`](docs/commands/hubs.md) - Export and manage entire hubs
-* [`workforce plugins`](docs/commands/plugins.md) - List installed plugins.
 * [`workforce profiles`](docs/commands/profiles.md) - Manage profiles that store credentials for CLI use
 * [`workforce tones`](docs/commands/tones.md) - Manage tones of voice
 * [`workforce utils`](docs/commands/utils.md) - Utilities to support core commands
