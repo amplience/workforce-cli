@@ -1,7 +1,7 @@
-import type {FlowRun, FlowRunsFilter, FlowRunsPage, FlowRunsPagination, PageInfo} from '../../../../types/flows.js'
+import type {FlowRun, FlowRunsFilter, FlowRunsPage, FlowRunsPagination, PageInfo} from '../../../types/flows.js'
 
-import {ApiError} from '../../../../lib/api-error.js'
-import {graphqlRequest} from '../../../../lib/graphql.js'
+import {ApiError} from '../../../lib/api-error.js'
+import {graphqlRequest} from '../../../lib/graphql.js'
 import {FLOW_RUN_FIELDS} from '../runs.service.js'
 
 const LIST_CONTENT_FLOW_RUNS_QUERY = `query ListContentFlowRuns(

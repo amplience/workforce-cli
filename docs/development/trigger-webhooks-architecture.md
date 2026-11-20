@@ -27,7 +27,7 @@ Shared helpers used from `src/lib/`:
 | `import/reporter.ts` (`ImportReporter`) and `file-logger.ts` | The `--log-file` action log and the `[dry-run]` prefix, shared with the import commands. |
 | `progress.ts` (`Spinner`) | Progress on stderr. |
 
-Cross-command reuse: `fetchWebhookListener` (`webhooks/get`), `fetchContentFlowRuns` (`flows/runs/list`), `fetchContentFlowRun` (`flows/runs/get`) and `fetchFlowRunEvents` (`flows/runs/events`).
+Cross-command reuse: `fetchWebhookListener` (`webhooks/get`), `fetchContentFlowRuns` (`runs/list`), `fetchContentFlowRun` (`runs/get`) and `fetchFlowRunEvents` (`runs/events`).
 
 ## Control flow
 

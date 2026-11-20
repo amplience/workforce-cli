@@ -81,10 +81,11 @@ For [local installation](docs/development.md#development), [package validation](
 - [`workforce custom-templates`](docs/commands/custom-templates.md) - Manage custom templates (content generation brief templates)
 - [`workforce exports`](docs/commands/exports.md) - Work with data produced by export commands, such as secret placeholders
 - [`workforce extensions`](docs/commands/extensions.md) - Manage extensions that can be used in content flows
-- [`workforce flows`](docs/commands/flows.md) - Manage content flows, inspect their runs and start runs through webhooks
+- [`workforce flows`](docs/commands/flows.md) - Manage content flows and start runs through webhooks
 - [`workforce help`](docs/commands/help.md) - Display help for workforce.
 - [`workforce hubs`](docs/commands/hubs.md) - Export and manage entire hubs
 - [`workforce profiles`](docs/commands/profiles.md) - Manage profiles that store credentials for CLI use
+- [`workforce runs`](docs/commands/runs.md) - Inspect and export content flow runs
 - [`workforce utils`](docs/commands/utils.md) - Utilities to support core commands
 - [`workforce webhooks`](docs/commands/webhooks.md) - Manage webhooks that notify external systems of hub events
 - [`workforce whoami`](docs/commands/whoami.md) - Show the user and hub for the default profile

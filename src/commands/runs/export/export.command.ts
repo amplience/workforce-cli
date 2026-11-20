@@ -1,14 +1,14 @@
 import {Flags} from '@oclif/core'
 
-import type {ExportFormat} from '../../../../lib/export.js'
-import type {FlowRun} from '../../../../types/flows.js'
+import type {ExportFormat} from '../../../lib/export.js'
+import type {FlowRun} from '../../../types/flows.js'
 
-import {BaseCommandWithProfile} from '../../../../base-commands/base-command-with-profile.js'
-import {formatExport} from '../../../../lib/export.js'
+import {BaseCommandWithProfile} from '../../../base-commands/base-command-with-profile.js'
+import {formatExport} from '../../../lib/export.js'
 import {createStatusFlag, flowIdFlag, parseStatuses} from '../run-filters.service.js'
 import {fetchAllFlowRuns} from './export.service.js'
 
-export default class FlowsRunsExport extends BaseCommandWithProfile<typeof FlowsRunsExport> {
+export default class RunsExport extends BaseCommandWithProfile<typeof RunsExport> {
   static description = 'Export all content flow runs on the hub assigned to the default profile'
   static enableJsonFlag = true
   static examples = [
