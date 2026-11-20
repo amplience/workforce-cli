@@ -141,6 +141,19 @@ describe('flows trigger webhooks', () => {
       })
     })
 
+    it('writes collected output to the specified directory', async () => {
+      mockHub()
+      const outputDir = path.join(f.dir, 'custom', 'outputs')
+
+      const {error, stdout} = await run('--collect-output', OUTPUT_NAME, '--collect-output-dir', outputDir)
+
+      const [runDir] = await runDirs(f.stateDir)
+      expect(error).toBeUndefined()
+      expect(await readFile(path.join(outputDir, 'output.jsonl'), 'utf8')).toContain('"runId":"run-line 1"')
+      await expect(readFile(path.join(runDir, 'output.jsonl'), 'utf8')).rejects.toThrow()
+      expect(stdout).toContain(`Output: ${path.join(outputDir, 'output.jsonl')}`)
+    })
+
     it('writes an output folder with a file per payload file for a folder input', async () => {
       mockHub()
       const payloads = path.join(f.dir, 'payloads')
