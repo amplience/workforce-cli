@@ -206,9 +206,6 @@ importers:
       '@oclif/plugin-help':
         specifier: ^7.0.7
         version: 7.0.7
-      '@oclif/plugin-plugins':
-        specifier: ^7.0.16
-        version: 7.0.16(supports-color@8.1.1)
       csv-parse:
         specifier: ^7.0.3
         version: 7.0.3
@@ -231,6 +228,9 @@ importers:
       '@eslint/compat':
         specifier: ^2.1.1
         version: 2.1.1(eslint@10.14.0(jiti@2.7.0)(supports-color@8.1.1))
+      '@oclif/plugin-plugins':
+        specifier: ^7.0.16
+        version: 7.0.17(supports-color@8.1.1)
       '@oclif/prettier-config':
         specifier: ^0.2.2
         version: 0.2.2
@@ -1107,8 +1107,8 @@ packages:
     resolution: {integrity: sha512-i1SKG/rnCx/uy2YYzo3mthouiV5sFC+LXbudwRbjDgHEY87uSGPQG02kRYuge5s5XDmn0c8FOqzu6IVbx1aV5w==}
     engines: {node: '>=22.0.0'}
 
-  '@oclif/plugin-plugins@7.0.16':
-    resolution: {integrity: sha512-v5Aw3LW1ks1JJDa1op5rF7jc3W9fp1+1/h+ePrxToAB3aD7mG/UZP9tmJed6Y4FEFn5DpAwbvW1OKhsUx7PIHg==}
+  '@oclif/plugin-plugins@7.0.17':
+    resolution: {integrity: sha512-3GfUDxQMjbEjX/8aIEFrp+FXdKaHjTxU4slbYj5rvWzi4I0w0ikRrgIRkkKRwh8NXQnhN1lZHaIjjzfBD9D/UA==}
     engines: {node: '>=22.0.0'}
 
   '@oclif/plugin-warn-if-update-available@4.0.5':
@@ -3055,8 +3055,8 @@ packages:
     resolution: {integrity: sha512-ppwTtiJZq0O/ai0z7yfudtBpWIoxM8yE6nHi1X47eFR2EWORqfbu6CnPlNsjeN683eT0qG6H/Pyf9fCcvjnnnQ==}
     engines: {node: ^12.20.0 || ^14.13.1 || >=16.0.0}
 
-  npm@11.21.2:
-    resolution: {integrity: sha512-7HPApk+AflMUavSseL1Pm6CnYqMIHk53x+KmuhqmTDqPkjPMgxIpTPcTqsE91EKNw4gFBJV9fnXiSdGm1DXq9A==}
+  npm@11.21.3:
+    resolution: {integrity: sha512-5Cf+jE+XctbhH/zjOOqXC+ity7eec/Tkk4Ql38tf6w+1htp2wYPHmE4c1R1Es3DY227Ac14+SLrlYJwkBicbTg==}
     engines: {node: ^20.17.0 || >=22.9.0}
     hasBin: true
     bundledDependencies:
@@ -4888,12 +4888,12 @@ snapshots:
     transitivePeerDependencies:
       - '@types/node'
 
-  '@oclif/plugin-plugins@7.0.16(supports-color@8.1.1)':
+  '@oclif/plugin-plugins@7.0.17(supports-color@8.1.1)':
     dependencies:
       '@oclif/core': 5.1.12
       ansis: 3.17.0
       debug: 4.4.3(supports-color@8.1.1)
-      npm: 11.21.2
+      npm: 11.21.3
       npm-package-arg: 11.0.3
       npm-run-path: 5.3.0
       object-treeify: 4.0.1
@@ -7006,7 +7006,7 @@ snapshots:
     dependencies:
       path-key: 4.0.0
 
-  npm@11.21.2: {}
+  npm@11.21.3: {}
 
   object-assign@4.1.1: {}
 
