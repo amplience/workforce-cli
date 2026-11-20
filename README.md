@@ -79,7 +79,6 @@ For [local installation](docs/development.md#development), [package validation](
 - [`workforce ai-models`](docs/commands/ai-models.md) - Manage AI models available to content generation
 - [`workforce autocomplete`](docs/commands/autocomplete.md) - Display autocomplete installation instructions.
 - [`workforce custom-templates`](docs/commands/custom-templates.md) - Manage custom templates (content generation brief templates)
-- [`workforce exports`](docs/commands/exports.md) - Work with data produced by export commands, such as secret placeholders
 - [`workforce extensions`](docs/commands/extensions.md) - Manage extensions that can be used in content flows
 - [`workforce flows`](docs/commands/flows.md) - Manage content flows and start runs through webhooks
 - [`workforce help`](docs/commands/help.md) - Display help for workforce.

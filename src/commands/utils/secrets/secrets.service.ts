@@ -4,7 +4,7 @@ import {join} from 'node:path'
 
 import {findSecretPlaceholders} from '../../../lib/secret-placeholder.js'
 
-/** Flags shared by every `exports secrets` command. */
+/** Flags shared by every `utils secrets` command. */
 export const secretSourceFlags = {
   dir: Flags.string({
     description:
