@@ -12,7 +12,7 @@ vi.mock('node:fs/promises', () => ({
 const readdirMock = vi.mocked(readdir)
 const readFileMock = vi.mocked(readFile)
 
-describe('exports secrets generate', () => {
+describe('utils secrets generate', () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })

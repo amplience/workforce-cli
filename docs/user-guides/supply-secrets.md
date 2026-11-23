@@ -11,7 +11,7 @@ The API does not return some values, such as write-only extension-instance field
 ## 1. Find placeholders
 
 ```sh
-workforce exports secrets list --dir ./deps
+workforce utils secrets list --dir ./deps
 ```
 
 `--dir` scans every `.json`/`.jsonl` file in the directory, recursively. Placeholders are only written for extension instances and webhooks, which a flow export places in the dependency directory, so scanning `./deps` is enough. The table lists the placeholders found. If there are none, a secrets file is not needed for this bundle.
@@ -19,7 +19,7 @@ workforce exports secrets list --dir ./deps
 ## 2. Generate a mapping file
 
 ```sh
-workforce exports secrets generate --dir ./deps > secrets.json
+workforce utils secrets generate --dir ./deps > secrets.json
 ```
 
 Open `secrets.json` in an editor. The generated structure has a `secrets` array with `from` and `to` for each placeholder. Keep every generated `from` unchanged and fill each `to` with the correct destination value.
@@ -78,4 +78,4 @@ After use, remove the populated mapping file according to your organization's ha
 
 For a standalone webhook export, write the export into its own directory (for example `mkdir webhooks-export && workforce webhooks export > webhooks-export/webhooks.jsonl`), run the same list/generate commands with `--dir ./webhooks-export`, then supply the mapping to `workforce webhooks import`. See the [webhooks reference](../commands/webhooks.md) for its flags.
 
-Reference: [Secrets commands](../commands/exports.md), [secret behavior](../paradigms/secrets.md), and [cross-hub migration](migrate-to-another-hub.md).
+Reference: [Secrets commands](../commands/utils.md), [secret behavior](../paradigms/secrets.md), and [cross-hub migration](migrate-to-another-hub.md).

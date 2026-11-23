@@ -38,8 +38,8 @@ workforce whoami
 To find missing secret values and generate a mapping:
 
 ```sh
-workforce exports secrets list --dir ./hub-backup
-workforce exports secrets generate --dir ./hub-backup > secrets.json
+workforce utils secrets list --dir ./hub-backup
+workforce utils secrets generate --dir ./hub-backup > secrets.json
 ```
 
 If placeholders exist, populate `secrets.json` as described in [Supply secrets](supply-secrets.md). If none exist, omit `--secrets-file ./secrets.json` from both following imports. Add a [substitutions file](change-values-on-import.md) to both if non-secret values need to change.

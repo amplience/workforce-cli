@@ -5,6 +5,8 @@ Utilities to support core commands
 
 * [`workforce utils csv-to-json`](#workforce-utils-csv-to-json)
 * [`workforce utils json-to-csv`](#workforce-utils-json-to-csv)
+* [`workforce utils secrets generate`](#workforce-utils-secrets-generate)
+* [`workforce utils secrets list`](#workforce-utils-secrets-list)
 
 ## `workforce utils csv-to-json`
 
@@ -145,3 +147,54 @@ EXAMPLES
 ```
 
 _See code: [src/commands/utils/json-to-csv/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/utils/json-to-csv/index.ts)_
+
+## `workforce utils secrets generate`
+
+Generate a stub secrets file, ready to populate, for every placeholder in a directory of export files
+
+```
+USAGE
+  $ workforce utils secrets generate --dir <value> [--no-input] [--verbose]
+
+FLAGS
+  --dir=<value>  (required) Path to a directory of export files (.json/.jsonl, searched recursively) to scan for secret
+                 placeholders
+  --no-input     Never prompt for input; fail if required input is missing
+  --verbose      Print the full stack trace when an unexpected error occurs
+
+DESCRIPTION
+  Generate a stub secrets file, ready to populate, for every placeholder in a directory of export files
+
+EXAMPLES
+  $ workforce utils secrets generate --dir ./export > hubname.secrets.json
+```
+
+_See code: [src/commands/utils/secrets/generate/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/utils/secrets/generate/index.ts)_
+
+## `workforce utils secrets list`
+
+List secret placeholders left in a directory of export files
+
+```
+USAGE
+  $ workforce utils secrets list --dir <value> [--json] [--no-input] [--verbose]
+
+FLAGS
+  --dir=<value>  (required) Path to a directory of export files (.json/.jsonl, searched recursively) to scan for secret
+                 placeholders
+  --no-input     Never prompt for input; fail if required input is missing
+  --verbose      Print the full stack trace when an unexpected error occurs
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  List secret placeholders left in a directory of export files
+
+EXAMPLES
+  $ workforce utils secrets list --dir ./export
+
+  $ workforce utils secrets list --dir ./export --json
+```
+
+_See code: [src/commands/utils/secrets/list/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/utils/secrets/list/index.ts)_

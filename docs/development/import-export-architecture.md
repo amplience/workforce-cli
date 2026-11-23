@@ -517,11 +517,11 @@ For entities with dependencies:
 - Dependencies → `--dependencies-outdir` in per-type layout
 - Both support NDJSON/JSON formatting
 
-### exports secrets — auditing placeholders in exported files
+### utils secrets — auditing placeholders in exported files
 
-`src/commands/exports/secrets/` (`generate`, `list`) scans an exported `.json`/`.jsonl` file (`--file`) and/or
+`src/commands/utils/secrets/` (`generate`, `list`) scans an exported `.json`/`.jsonl` file (`--file`) and/or
 a `--dependencies-outdir`-produced directory (`--dependencies`) for `{{WORKFORCE_CLI:...}}` secret
-placeholders, via `collectExportSecrets()` in [src/commands/exports/secrets/secrets.service.ts](../../src/commands/exports/secrets/secrets.service.ts).
+placeholders, via `collectExportSecrets()` in [src/commands/utils/secrets/secrets.service.ts](../../src/commands/utils/secrets/secrets.service.ts).
 This is the read side of the `--secrets-file` import flag: `list` reports which placeholders are present,
 `generate` scaffolds a `--secrets-file`-shaped mapping file for them to fill in.
 

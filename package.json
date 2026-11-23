@@ -84,12 +84,6 @@
       "custom-templates": {
         "description": "Manage custom templates (content generation brief templates)"
       },
-      "exports": {
-        "description": "Work with data produced by export commands, such as secret placeholders"
-      },
-      "exports:secrets": {
-        "description": "List and fill in the secret placeholders left in export files"
-      },
       "extensions": {
         "description": "Manage extensions that can be used in content flows"
       },
@@ -123,6 +117,9 @@
       },
       "utils": {
         "description": "Utilities to support core commands"
+      },
+      "utils:secrets": {
+        "description": "List and fill in the secret placeholders left in export files"
       },
       "webhooks": {
         "description": "Manage webhooks that notify external systems of hub events"
