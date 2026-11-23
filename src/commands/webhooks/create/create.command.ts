@@ -19,7 +19,7 @@ type ResolvedCreateFields = {
 }
 
 export default class WebhooksCreate extends BaseCommandWithProfile<typeof WebhooksCreate> {
-  static description = 'Create a webhook for the hub assigned to the default profile'
+  static description = 'Create a webhook on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --file ./webhook.json`,
@@ -30,36 +30,36 @@ export default class WebhooksCreate extends BaseCommandWithProfile<typeof Webhoo
   static flags = {
     file: Flags.string({
       description:
-        'Path to a webhook JSON file (as produced by "webhooks get --json" or "webhooks export"), or the raw contents. For HMAC webhooks without a real secret in the file, pass --secret-file or enter it when prompted',
+        'Path to a webhook JSON file (as produced by "webhooks get --json" or "webhooks export"), or the raw contents. For HMAC webhooks without a real secret in the file, pass --secret-file or enter it when prompted.',
       exclusive: ['label', 'schema', 'security-type', 'hmac-header', 'hmac-algorithm', 'hmac-encoding'],
     }),
-    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt.'}),
     'hmac-algorithm': Flags.string({
-      description: 'The HMAC algorithm used to sign the webhook payload',
+      description: 'The HMAC algorithm used to sign the webhook payload.',
       exclusive: ['file'],
       options: HMAC_ALGORITHMS,
     }),
     'hmac-encoding': Flags.string({
-      description: 'The encoding of the HMAC digest',
+      description: 'The encoding of the HMAC digest.',
       exclusive: ['file'],
       options: HMAC_ENCODINGS,
     }),
     'hmac-header': Flags.string({
-      description: 'The HTTP header used to send the HMAC signature',
+      description: 'The HTTP header used to send the HMAC signature.',
       exclusive: ['file'],
     }),
-    label: Flags.string({description: 'The label of the webhook', exclusive: ['file']}),
+    label: Flags.string({description: 'The label of the webhook.', exclusive: ['file']}),
     schema: Flags.string({
-      description: 'Path to a JSON file (or the raw JSON) containing the webhook payload schema',
+      description: 'Path to a JSON file (or the raw JSON) containing the webhook payload schema.',
       exclusive: ['file'],
     }),
     'secret-file': Flags.string({
       description:
-        'Path to a file containing the webhook signing secret, or "-" to read it from stdin. With --file, overrides the secret in the file',
+        'Path to a file containing the webhook signing secret, or "-" to read it from stdin. With --file, overrides the secret in the file.',
       required: false,
     }),
     'security-type': Flags.string({
-      description: 'The type of security for the webhook',
+      description: 'The type of security for the webhook.',
       exclusive: ['file'],
       options: ['hmac', 'none'],
     }),

@@ -8,17 +8,17 @@ import {fetchHubs} from '../profiles.service.js'
 
 export default class ProfilesAdd extends BaseCommand<typeof ProfilesAdd> {
   static args = {}
-  static description = 'Add a profile to store credentials for later CLI use'
+  static description = 'Add a profile to store credentials for later CLI use.'
   static examples = [
     `<%= config.bin %> <%= command.id %>`,
     `<%= config.bin %> <%= command.id %> --name dev --token-file ./token.txt`,
     `<%= config.bin %> <%= command.id %> --name dev --token-file ./token.txt --hub 5f9b2c1d4e6a7b8c9d0e1f23`,
   ]
   static flags = {
-    hub: Flags.string({description: 'The id of the hub to assign to the profile', required: false}),
-    name: Flags.string({description: 'Name of the profile', required: false}),
+    hub: Flags.string({description: 'The id of the hub to assign to the profile.', required: false}),
+    name: Flags.string({description: 'Name of the profile.', required: false}),
     'token-file': Flags.string({
-      description: 'Path to a file containing the personal access token, or "-" to read it from stdin',
+      description: 'Path to a file containing the personal access token, or "-" to read it from stdin.',
       required: false,
     }),
   }

@@ -9,7 +9,7 @@ import {fetchCustomTemplates} from '../custom-templates.service.js'
 
 export default class CustomTemplatesExport extends ExportBaseCommand<typeof CustomTemplatesExport> {
   static description =
-    'Export all custom templates on the hub assigned to the default profile. Pass --with-dependencies to also export the AI models each template depends on. See docs/paradigms/import-export.md for details.'
+    'Export all custom templates on the hub assigned to the default profile. Pass --with-dependencies to also export the AI models each template depends on.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> > templates.jsonl`,
@@ -20,7 +20,7 @@ export default class CustomTemplatesExport extends ExportBaseCommand<typeof Cust
     ...dependencyExportFlags,
     format: Flags.string({
       default: 'ndjson',
-      description: 'Output format',
+      description: 'Output format.',
       exclusive: ['json'],
       options: ['ndjson', 'json'],
     }),

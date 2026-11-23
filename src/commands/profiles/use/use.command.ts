@@ -6,10 +6,10 @@ import {select} from '../../../lib/prompts.js'
 
 export default class ProfilesUse extends BaseCommand<typeof ProfilesUse> {
   static args = {}
-  static description = 'Set the default profile used when commands are run'
+  static description = 'Set the default profile used when commands are run.'
   static examples = [`<%= config.bin %> <%= command.id %>`, `<%= config.bin %> <%= command.id %> --name dev`]
   static flags = {
-    name: Flags.string({description: 'Name of the profile to use as the default', required: false}),
+    name: Flags.string({description: 'Name of the profile to use as the default.', required: false}),
   }
 
   async run(): Promise<void> {

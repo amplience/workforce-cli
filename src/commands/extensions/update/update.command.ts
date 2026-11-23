@@ -22,7 +22,7 @@ const blankToUndefined = (value: string | undefined): string | undefined =>
   value === undefined || value.trim() === '' ? undefined : value
 
 export default class ExtensionsUpdate extends BaseCommandWithProfile<typeof ExtensionsUpdate> {
-  static description = 'Update an extension for the hub assigned to the default profile'
+  static description = 'Update an extension on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --id RXh0ZW5zaW9uOjMwYzkyMTBm --label "New label"`,
@@ -30,19 +30,19 @@ export default class ExtensionsUpdate extends BaseCommandWithProfile<typeof Exte
     `<%= config.bin %> <%= command.id %> --file ./extension.json`,
   ]
   static flags = {
-    description: Flags.string({description: 'The new description of the extension'}),
+    description: Flags.string({description: 'The new description of the extension.'}),
     file: Flags.string({
       description:
-        'Path to an extension JSON file (as produced by "extensions get --json" or "extensions export"), or the raw contents, to update from instead of the other flags',
+        'Path to an extension JSON file (as produced by "extensions get --json" or "extensions export"), or the raw contents, to update from instead of the other flags.',
       exclusive: ['description', 'icon', 'id', 'label', 'url', 'visibility'],
     }),
-    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
-    icon: Flags.string({description: 'The new icon URL of the extension'}),
-    id: Flags.string({description: 'The id of the extension to update'}),
-    label: Flags.string({description: 'The new label of the extension'}),
-    url: Flags.string({description: 'The new URL of the extension'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt.'}),
+    icon: Flags.string({description: 'The new icon URL of the extension.'}),
+    id: Flags.string({description: 'The id of the extension to update.'}),
+    label: Flags.string({description: 'The new label of the extension.'}),
+    url: Flags.string({description: 'The new URL of the extension.'}),
     visibility: Flags.string({
-      description: 'The new visibility of the extension',
+      description: 'The new visibility of the extension.',
       options: ['PRIVATE', 'PUBLIC', 'UNLISTED'],
     }),
   }

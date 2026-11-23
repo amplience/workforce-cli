@@ -6,15 +6,15 @@ import {fetchCustomTemplate} from '../get/get.service.js'
 import {deleteCustomTemplate} from './delete.service.js'
 
 export default class CustomTemplatesDelete extends BaseCommandWithProfile<typeof CustomTemplatesDelete> {
-  static description = 'Delete a custom template for the hub assigned to the default profile'
+  static description = 'Delete a custom template on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --id Q29udGVudEdlbmVyYXRpb25CcmllZlRlbXBsYXRlOjUwMzY5Mjc3`,
     `<%= config.bin %> <%= command.id %> --id Q29udGVudEdlbmVyYXRpb25CcmllZlRlbXBsYXRlOjUwMzY5Mjc3 --force`,
   ]
   static flags = {
-    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
-    id: Flags.string({description: 'The id of the custom template to delete'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt.'}),
+    id: Flags.string({description: 'The id of the custom template to delete.'}),
   }
 
   async run(): Promise<{deleted: boolean; id: string}> {

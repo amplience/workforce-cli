@@ -5,7 +5,7 @@ import {fetchExtensions} from '../extensions.service.js'
 import {renderExtensions} from './list.presenter.js'
 
 export default class ExtensionsList extends PaginatedListCommand<typeof ExtensionsList> {
-  static description = 'List extensions on the hub assigned to the default profile'
+  static description = 'List extensions on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %>`,

@@ -5,15 +5,15 @@ import {input} from '../../../lib/prompts.js'
 import {enableContentGenerationModel} from '../ai-models.service.js'
 
 export default class AIModelsEnable extends BaseCommandWithProfile<typeof AIModelsEnable> {
-  static description = 'Enable an AI model on the hub assigned to the default profile'
+  static description = 'Enable an AI model on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --id Q29udGVudEdlbmVyYXRpb25Nb2RlbDoxMjM=`,
     `<%= config.bin %> <%= command.id %> --id Q29udGVudEdlbmVyYXRpb25Nb2RlbDoxMjM= --force`,
   ]
   static flags = {
-    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
-    id: Flags.string({description: 'The id of the AI model to enable'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt.'}),
+    id: Flags.string({description: 'The id of the AI model to enable.'}),
   }
 
   async run(): Promise<{enabled: boolean; id: string}> {

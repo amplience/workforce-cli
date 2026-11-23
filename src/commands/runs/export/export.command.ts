@@ -9,7 +9,7 @@ import {createStatusFlag, flowIdFlag, parseStatuses} from '../run-filters.servic
 import {fetchAllFlowRuns} from './export.service.js'
 
 export default class RunsExport extends BaseCommandWithProfile<typeof RunsExport> {
-  static description = 'Export all content flow runs on the hub assigned to the default profile'
+  static description = 'Export all content flow runs on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> > runs.jsonl`,
@@ -21,7 +21,7 @@ export default class RunsExport extends BaseCommandWithProfile<typeof RunsExport
     'flow-id': flowIdFlag,
     format: Flags.string({
       default: 'ndjson',
-      description: 'Output format',
+      description: 'Output format.',
       exclusive: ['json'],
       options: ['ndjson', 'json'],
     }),

@@ -29,7 +29,7 @@ export default class AudiencesUpdate extends BaseCommandWithProfile<typeof Audie
   static deprecationOptions = {
     message: '⚠️ Audiences commands are deprecated and will be removed in a future release.',
   }
-  static description = 'Update an audience for the hub assigned to the default profile'
+  static description = 'Update an audience on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --id Q29udGVudEdlbmVyYXRpb25BdWRpZW5jZTox --label "New label"`,
@@ -37,18 +37,18 @@ export default class AudiencesUpdate extends BaseCommandWithProfile<typeof Audie
     `<%= config.bin %> <%= command.id %> --file ./audience.json`,
   ]
   static flags = {
-    'age-range-max': Flags.integer({description: 'The new maximum age of the audience'}),
-    'age-range-min': Flags.integer({description: 'The new minimum age of the audience'}),
-    description: Flags.string({description: 'The new description of the audience'}),
+    'age-range-max': Flags.integer({description: 'The new maximum age of the audience.'}),
+    'age-range-min': Flags.integer({description: 'The new minimum age of the audience.'}),
+    description: Flags.string({description: 'The new description of the audience.'}),
     file: Flags.string({
       description:
-        'Path to an audience JSON file (as produced by "audiences list --json" or "audiences export"), or the raw contents, to update from instead of the other flags',
+        'Path to an audience JSON file (as produced by "audiences list --json" or "audiences export"), or the raw contents, to update from instead of the other flags.',
       exclusive: ['age-range-max', 'age-range-min', 'description', 'gender', 'id', 'label'],
     }),
-    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
-    gender: Flags.string({description: 'The new gender of the audience'}),
-    id: Flags.string({description: 'The id of the audience to update'}),
-    label: Flags.string({description: 'The new label of the audience'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt.'}),
+    gender: Flags.string({description: 'The new gender of the audience.'}),
+    id: Flags.string({description: 'The id of the audience to update.'}),
+    label: Flags.string({description: 'The new label of the audience.'}),
   }
   static state = 'deprecated'
 

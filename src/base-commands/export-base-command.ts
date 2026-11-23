@@ -12,11 +12,11 @@ import {BaseCommandWithProfile} from './base-command-with-profile.js'
 /** Flags that add optional dependency export to a per-entity export command. */
 export const dependencyExportFlags = {
   'dependencies-outdir': Flags.string({
-    description: 'Directory to write dependencies to (required with --with-dependencies)',
+    description: 'Directory to write dependencies to (required with --with-dependencies).',
   }),
   'with-dependencies': Flags.boolean({
     default: false,
-    description: 'Also export the entities each item depends on, into --dependencies-outdir',
+    description: 'Also export the entities each item depends on, into --dependencies-outdir.',
   }),
 }
 

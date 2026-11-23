@@ -9,15 +9,15 @@ export default class AudiencesDelete extends BaseCommandWithProfile<typeof Audie
   static deprecationOptions = {
     message: '⚠️ Audiences commands are deprecated and will be removed in a future release.',
   }
-  static description = 'Delete an audience for the hub assigned to the default profile'
+  static description = 'Delete an audience on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --id Q29udGVudEdlbmVyYXRpb25BdWRpZW5jZTox`,
     `<%= config.bin %> <%= command.id %> --id Q29udGVudEdlbmVyYXRpb25BdWRpZW5jZTox --force`,
   ]
   static flags = {
-    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
-    id: Flags.string({description: 'The id of the audience to delete'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt.'}),
+    id: Flags.string({description: 'The id of the audience to delete.'}),
   }
   static state = 'deprecated'
 

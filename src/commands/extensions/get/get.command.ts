@@ -8,14 +8,14 @@ import {renderExtension} from './get.presenter.js'
 import {fetchExtension} from './get.service.js'
 
 export default class ExtensionsGet extends BaseCommandWithProfile<typeof ExtensionsGet> {
-  static description = 'Get an extension by id for the hub assigned to the default profile'
+  static description = 'Get an extension by id on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --id RXh0ZW5zaW9uOjMwYzkyMTBm`,
     `<%= config.bin %> <%= command.id %> --id RXh0ZW5zaW9uOjMwYzkyMTBm --json > extension.json`,
   ]
   static flags = {
-    id: Flags.string({description: 'The id of the extension to fetch'}),
+    id: Flags.string({description: 'The id of the extension to fetch.'}),
   }
 
   async run(): Promise<Extension> {

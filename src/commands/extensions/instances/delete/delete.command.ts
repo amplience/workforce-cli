@@ -6,15 +6,15 @@ import {fetchExtensionInstance} from '../get/get.service.js'
 import {deleteExtensionInstance} from './delete.service.js'
 
 export default class ExtensionsInstancesDelete extends BaseCommandWithProfile<typeof ExtensionsInstancesDelete> {
-  static description = 'Delete an extension instance for the hub assigned to the default profile'
+  static description = 'Delete an extension instance on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --id RXh0ZW5zaW9uSW5zdGFuY2U6MzBmYg==`,
     `<%= config.bin %> <%= command.id %> --id RXh0ZW5zaW9uSW5zdGFuY2U6MzBmYg== --force`,
   ]
   static flags = {
-    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
-    id: Flags.string({description: 'The id of the extension instance to delete'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt.'}),
+    id: Flags.string({description: 'The id of the extension instance to delete.'}),
   }
 
   async run(): Promise<{deleted: boolean; id: string}> {

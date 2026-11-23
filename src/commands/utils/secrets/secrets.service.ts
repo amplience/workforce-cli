@@ -8,7 +8,7 @@ import {findSecretPlaceholders} from '../../../lib/secret-placeholder.js'
 export const secretSourceFlags = {
   dir: Flags.string({
     description:
-      'Path to a directory of export files (.json/.jsonl, searched recursively) to scan for secret placeholders',
+      'Path to a directory of export files (.json/.jsonl, searched recursively) to scan for secret placeholders.',
     required: true,
   }),
 }

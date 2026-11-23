@@ -8,7 +8,7 @@ import {renderCreatedFlow} from '../create/create.presenter.js'
 import {createContentFlow, CreatedFlow, fetchContentFlow} from '../flows.service.js'
 
 export default class FlowsDuplicate extends BaseCommandWithProfile<typeof FlowsDuplicate> {
-  static description = 'Duplicate a content flow within the hub assigned to the default profile'
+  static description = 'Duplicate a content flow within the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --id Q29udGVudEZsb3c6MzBjOTIxMGY=`,
@@ -16,14 +16,14 @@ export default class FlowsDuplicate extends BaseCommandWithProfile<typeof FlowsD
   ]
   static flags = {
     description: Flags.string({
-      description: 'The description of the new content flow (defaults to the original description)',
+      description: 'The description of the new content flow (defaults to the original description).',
     }),
     force: Flags.boolean({
       char: 'f',
-      description: 'Skip the confirmation prompt',
+      description: 'Skip the confirmation prompt.',
     }),
-    id: Flags.string({description: 'The id of the content flow to duplicate'}),
-    label: Flags.string({description: 'The label of the new content flow'}),
+    id: Flags.string({description: 'The id of the content flow to duplicate.'}),
+    label: Flags.string({description: 'The label of the new content flow.'}),
   }
 
   async run(): Promise<CreatedFlow> {

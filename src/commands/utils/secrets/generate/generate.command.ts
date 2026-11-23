@@ -5,7 +5,7 @@ import {collectExportSecrets, secretSourceFlags} from '../secrets.service.js'
 
 export default class ExportsSecretsGenerate extends BaseCommand<typeof ExportsSecretsGenerate> {
   static description =
-    'Generate a stub secrets file, ready to populate, for every placeholder in a directory of export files'
+    'Generate a stub secrets file, ready to populate, for every placeholder in a directory of export files.'
   static examples = [`<%= config.bin %> <%= command.id %> --dir ./export > hubname.secrets.json`]
   static flags = {...secretSourceFlags}
 

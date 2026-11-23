@@ -5,7 +5,7 @@ import {fetchContentFlows} from '../flows.service.js'
 import {renderFlows} from './list.presenter.js'
 
 export default class FlowsList extends PaginatedListCommand<typeof FlowsList> {
-  static description = 'List content flows on the hub assigned to the default profile'
+  static description = 'List content flows on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %>`,

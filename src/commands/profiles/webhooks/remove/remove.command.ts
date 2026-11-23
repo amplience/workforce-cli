@@ -5,14 +5,14 @@ import {getDefaultProfile, getProfile, removeProfileWebhook} from '../../../../l
 
 export default class ProfilesWebhooksRemove extends BaseCommand {
   static args = {}
-  static description = 'Remove a webhook configuration from the default profile'
+  static description = 'Remove a webhook configuration from the default profile.'
   static examples = [
     `<%= config.bin %> <%= command.id %> --name orders`,
     `<%= config.bin %> <%= command.id %> --name orders --force`,
   ]
   static flags = {
-    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt', required: false}),
-    name: Flags.string({description: 'Name of the webhook configuration to remove', required: true}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt.', required: false}),
+    name: Flags.string({description: 'Name of the webhook configuration to remove.', required: true}),
   }
 
   async run(): Promise<void> {

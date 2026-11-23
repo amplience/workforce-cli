@@ -9,7 +9,7 @@ export default class BrandsImport extends ImportBaseCommand<typeof BrandsImport>
     message: '⚠️ Brands commands are deprecated and will be removed in a future release.',
   }
   static description =
-    'Import brands from a .json or .jsonl file into the hub assigned to the default profile. The tone of voice each brand depends on is resolved by label against the target hub; pass --with-dependencies to also create or update it there from --dependencies-dir. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.'
+    'Import brands from a .json or .jsonl file into the hub assigned to the default profile. The tone of voice each brand depends on is resolved by label against the target hub; pass --with-dependencies to also create or update it there from --dependencies-dir.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --file ./brands.jsonl --dependencies-dir ./deps`,

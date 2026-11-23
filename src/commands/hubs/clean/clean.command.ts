@@ -37,22 +37,22 @@ export default class HubsClean extends BaseCommandWithProfile<typeof HubsClean> 
     backup: Flags.boolean({
       allowNo: true,
       default: true,
-      description: 'Back up every entity this run removes, and record every applied change, before cleaning',
+      description: 'Back up every entity this run removes, and record every applied change, before cleaning.',
     }),
     'backup-dir': Flags.string({
-      description: 'Directory to write the backup to, instead of the default ~/.amplience/workforce/backups location',
+      description: 'Directory to write the backup to, instead of the default ~/.amplience/workforce/backups location.',
     }),
     confirm: Flags.string({
-      description: 'The exact hub name, for non-interactive use',
+      description: 'The exact hub name, for non-interactive use.',
     }),
     format: Flags.string({
       default: 'ndjson',
-      description: 'Format of the backup files',
+      description: 'Format of the backup files.',
       options: ['ndjson', 'json'],
     }),
     'log-file': Flags.string({
       description:
-        'Append the action log to this file, in addition to writing it to stderr (defaults to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)',
+        'Append the action log to this file, in addition to writing it to stderr (defaults to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log).',
     }),
   }
 
