@@ -5,39 +5,39 @@ export const importFlags = {
   backup: Flags.boolean({
     allowNo: true,
     default: true,
-    description: 'Back up the entities this import would overwrite, and record every applied change, before importing',
+    description: 'Back up the entities this import would overwrite, and record every applied change, before importing.',
   }),
   'backup-dir': Flags.string({
-    description: 'Directory to write the backup to, instead of the default ~/.amplience/workforce/backups location',
+    description: 'Directory to write the backup to, instead of the default ~/.amplience/workforce/backups location.',
   }),
   'dry-run': Flags.boolean({
-    description: 'Preview the changes without applying them',
+    description: 'Preview the changes without applying them.',
     required: false,
   }),
   file: Flags.string({
-    description: 'Path to a .json or .jsonl file, or the raw file contents, to import',
+    description: 'Path to a .json or .jsonl file, or the raw file contents, to import.',
     required: false,
   }),
   force: Flags.boolean({
     char: 'f',
-    description: 'Skip the confirmation prompt',
+    description: 'Skip the confirmation prompt.',
     required: false,
   }),
   'log-file': Flags.string({
     description:
-      'Append the action log to this file, in addition to writing it to stderr (defaults to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)',
+      'Append the action log to this file, in addition to writing it to stderr (defaults to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log).',
   }),
   'secrets-file': Flags.string({
-    description: 'Path to a JSON file mapping placeholder tokens to real secret values',
+    description: 'Path to a JSON file mapping placeholder tokens to real secret values.',
     required: false,
   }),
   'substitutions-file': Flags.string({
-    description: 'Path to a JSON file mapping arbitrary strings to their replacement values',
+    description: 'Path to a JSON file mapping arbitrary strings to their replacement values.',
     required: false,
   }),
   'substitutions-output': Flags.string({
     description:
-      'Write the substituted (but not secret-replaced) import contents to this directory, including any --dependencies-dir files when --with-dependencies is used. Requires --dry-run',
+      'Write the substituted (but not secret-replaced) import contents to this directory, including any --dependencies-dir files when --with-dependencies is used. Requires --dry-run.',
     required: false,
   }),
 }
@@ -49,11 +49,11 @@ export const importFlags = {
  */
 export const dependencyImportFlags = {
   'dependencies-dir': Flags.string({
-    description: 'Directory to read dependencies from (required)',
+    description: 'Directory to read dependencies from (required).',
   }),
   'with-dependencies': Flags.boolean({
     default: false,
-    description: 'Also create or update each dependency in the target hub, from --dependencies-dir',
+    description: 'Also create or update each dependency in the target hub, from --dependencies-dir.',
   }),
 }
 

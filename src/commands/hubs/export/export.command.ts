@@ -18,7 +18,7 @@ export type HubExportSummary = {
 
 export default class HubsExport extends BaseCommandWithProfile<typeof HubsExport> {
   static description =
-    'Export every entity on the hub assigned to the default profile into a directory, one file per entity type. The layout matches the export commands, so the result can be re-imported (e.g. with "flows import --with-dependencies"). See docs/user-guides/backup-and-restore.md and docs/paradigms/import-export.md for details.'
+    'Export every entity on the hub assigned to the default profile into a directory, one file per entity type. The layout matches the export commands, so the result can be re-imported (e.g. with "flows import --with-dependencies").'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --output ./hub-backup`,
@@ -28,11 +28,11 @@ export default class HubsExport extends BaseCommandWithProfile<typeof HubsExport
   static flags = {
     format: Flags.string({
       default: 'ndjson',
-      description: 'Format of each file',
+      description: 'Format of each file.',
       options: ['ndjson', 'json'],
     }),
     output: Flags.string({
-      description: 'Directory to write the export to (must be empty or not yet exist)',
+      description: 'Directory to write the export to (must be empty or not yet exist).',
     }),
   }
 

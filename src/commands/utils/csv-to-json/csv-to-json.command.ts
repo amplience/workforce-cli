@@ -62,7 +62,7 @@ mapping.json:
 
 Output (JSON Lines):
   {"sku":"A-100","name":"Shirt","price":29.99,"tags":["outdoor","summer"],"inStock":true,"meta":{"channel":"web"}}
-  {"sku":"B-200","name":"Hat","price":15,"tags":["winter"],"inStock":false,"meta":{"channel":"web"}}`
+  {"sku":"B-200","name":"Hat","price":15,"tags":["winter"],"inStock":false,"meta":{"channel":"web"}}.`
   static examples = [
     `<%= config.bin %> <%= command.id %> --csv products.csv --mapping mapping.json > products.jsonl`,
     `<%= config.bin %> <%= command.id %> --csv products.csv --mapping mapping.json --output products.jsonl`,
@@ -71,24 +71,24 @@ Output (JSON Lines):
   ]
   static flags = {
     csv: Flags.string({
-      description: 'Path to the CSV file, or "-" to read it from stdin',
+      description: 'Path to the CSV file, or "-" to read it from stdin.',
       required: true,
     }),
     'filename-column': Flags.string({
-      description: 'CSV column used to name each JSON file; falls back to the row number (--format json)',
+      description: 'CSV column used to name each JSON file; falls back to the row number (--format json).',
     }),
     format: Flags.string({
       default: 'ndjson',
-      description: 'Output format: JSON Lines, or one JSON file per row',
+      description: 'Output format: JSON Lines, or one JSON file per row.',
       options: ['ndjson', 'json'],
     }),
     mapping: Flags.string({
-      description: 'Path to the mapping file, or "-" to read it from stdin',
+      description: 'Path to the mapping file, or "-" to read it from stdin.',
       required: true,
     }),
     output: Flags.string({
       description:
-        'File to write JSON Lines to instead of stdout (--format ndjson), or directory to write one JSON file per row to (--format json)',
+        'File to write JSON Lines to instead of stdout (--format ndjson), or directory to write one JSON file per row to (--format json).',
     }),
   }
 

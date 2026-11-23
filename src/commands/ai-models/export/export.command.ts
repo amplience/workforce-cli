@@ -8,7 +8,7 @@ import {formatExport} from '../../../lib/export.js'
 import {fetchContentGenerationModels} from '../ai-models.service.js'
 
 export default class AIModelsExport extends BaseCommandWithProfile<typeof AIModelsExport> {
-  static description = 'Export all AI model configurations on the hub assigned to the default profile'
+  static description = 'Export all AI model configurations on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> > models.jsonl`,
@@ -17,7 +17,7 @@ export default class AIModelsExport extends BaseCommandWithProfile<typeof AIMode
   static flags = {
     format: Flags.string({
       default: 'ndjson',
-      description: 'Output format',
+      description: 'Output format.',
       exclusive: ['json'],
       options: ['ndjson', 'json'],
     }),

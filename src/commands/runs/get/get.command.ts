@@ -7,14 +7,14 @@ import {renderRun} from './get.presenter.js'
 import {fetchContentFlowRun} from './get.service.js'
 
 export default class RunsGet extends BaseCommandWithProfile<typeof RunsGet> {
-  static description = 'Get a content flow run by id for the hub assigned to the default profile'
+  static description = 'Get a content flow run by id on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --id Q29udGVudEZsb3dSdW46MzBjOTIxMGY=`,
     `<%= config.bin %> <%= command.id %> --id Q29udGVudEZsb3dSdW46MzBjOTIxMGY= --json > run.json`,
   ]
   static flags = {
-    id: Flags.string({description: 'The id of the content flow run to fetch'}),
+    id: Flags.string({description: 'The id of the content flow run to fetch.'}),
   }
 
   async run(): Promise<FlowRun> {

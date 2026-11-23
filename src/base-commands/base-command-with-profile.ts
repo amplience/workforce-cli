@@ -23,7 +23,7 @@ export abstract class BaseCommandWithProfile<T extends typeof Command> extends B
     ...BaseCommand.baseFlags,
     profile: Flags.string({
       char: 'p',
-      description: 'Profile to use instead of the default profile',
+      description: 'Profile to use instead of the default profile.',
       required: false,
     }),
   }

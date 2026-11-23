@@ -9,15 +9,15 @@ export default class TonesDelete extends BaseCommandWithProfile<typeof TonesDele
   static deprecationOptions = {
     message: '⚠️ Tones commands are deprecated and will be removed in a future release.',
   }
-  static description = 'Delete a tone of voice for the hub assigned to the default profile'
+  static description = 'Delete a tone of voice on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --id Q29udGVudEdlbmVyYXRpb25Ub25lOjMwZmI=`,
     `<%= config.bin %> <%= command.id %> --id Q29udGVudEdlbmVyYXRpb25Ub25lOjMwZmI= --force`,
   ]
   static flags = {
-    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
-    id: Flags.string({description: 'The id of the tone of voice to delete'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt.'}),
+    id: Flags.string({description: 'The id of the tone of voice to delete.'}),
   }
   static state = 'deprecated'
 

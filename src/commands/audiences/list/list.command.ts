@@ -8,7 +8,7 @@ export default class AudiencesList extends PaginatedListCommand<typeof Audiences
   static deprecationOptions = {
     message: '⚠️ Audiences commands are deprecated and will be removed in a future release.',
   }
-  static description = 'List audiences on the hub assigned to the default profile'
+  static description = 'List audiences on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %>`,

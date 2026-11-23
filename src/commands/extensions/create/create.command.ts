@@ -8,7 +8,7 @@ import {createExtension} from '../extensions.service.js'
 import {renderCreatedExtension} from './create.presenter.js'
 
 export default class ExtensionsCreate extends BaseCommandWithProfile<typeof ExtensionsCreate> {
-  static description = 'Create an extension for the hub assigned to the default profile'
+  static description = 'Create an extension on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --file ./extension.json`,
@@ -16,28 +16,28 @@ export default class ExtensionsCreate extends BaseCommandWithProfile<typeof Exte
   ]
   static flags = {
     description: Flags.string({
-      description: 'The description of the extension',
+      description: 'The description of the extension.',
       exclusive: ['file'],
     }),
     file: Flags.string({
       description:
-        'Path to an extension JSON file (as produced by "extensions get --json" or "extensions export"), or the raw contents',
+        'Path to an extension JSON file (as produced by "extensions get --json" or "extensions export"), or the raw contents.',
       exclusive: ['description', 'icon', 'label', 'url'],
     }),
     force: Flags.boolean({
       char: 'f',
-      description: 'Skip the confirmation prompt',
+      description: 'Skip the confirmation prompt.',
     }),
     icon: Flags.string({
-      description: 'The icon URL of the extension',
+      description: 'The icon URL of the extension.',
       exclusive: ['file'],
     }),
     label: Flags.string({
-      description: 'The label of the extension',
+      description: 'The label of the extension.',
       exclusive: ['file'],
     }),
     url: Flags.string({
-      description: 'The URL of the extension',
+      description: 'The URL of the extension.',
       exclusive: ['file'],
     }),
   }

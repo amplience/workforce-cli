@@ -9,17 +9,17 @@ import {fetchAllWebhookListeners} from '../../../webhooks/webhooks.service.js'
 
 export default class ProfilesWebhooksAdd extends BaseCommandWithProfile<typeof ProfilesWebhooksAdd> {
   static args = {}
-  static description = 'Add a webhook configuration to the default profile'
+  static description = 'Add a webhook configuration to the default profile.'
   static examples = [
     `<%= config.bin %> <%= command.id %> --name orders --id webhook-123`,
     `<%= config.bin %> <%= command.id %> --name orders --id webhook-123 --secret-file ./secret.txt --limit-per-hour 50`,
   ]
   static flags = {
-    id: Flags.string({description: 'The id of the webhook to save'}),
-    'limit-per-hour': Flags.integer({default: 100, description: 'Maximum webhook requests per hour'}),
-    name: Flags.string({description: 'Name for the webhook configuration'}),
+    id: Flags.string({description: 'The id of the webhook to save.'}),
+    'limit-per-hour': Flags.integer({default: 100, description: 'Maximum webhook requests per hour.'}),
+    name: Flags.string({description: 'Name for the webhook configuration.'}),
     'secret-file': Flags.string({
-      description: 'Path to a file containing the webhook signing secret, or "-" to read it from stdin',
+      description: 'Path to a file containing the webhook signing secret, or "-" to read it from stdin.',
       required: false,
     }),
   }

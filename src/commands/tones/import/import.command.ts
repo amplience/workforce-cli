@@ -8,8 +8,7 @@ export default class TonesImport extends ImportBaseCommand<typeof TonesImport> {
   static deprecationOptions = {
     message: '⚠️ Tones commands are deprecated and will be removed in a future release.',
   }
-  static description =
-    'Import tones of voice from a .json or .jsonl file into the hub assigned to the default profile. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.'
+  static description = 'Import tones of voice from a .json or .jsonl file into the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --file ./tones.jsonl`,

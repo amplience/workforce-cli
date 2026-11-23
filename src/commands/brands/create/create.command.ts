@@ -21,27 +21,27 @@ export default class BrandsCreate extends BaseCommandWithProfile<typeof BrandsCr
   static deprecationOptions = {
     message: '⚠️ Brands commands are deprecated and will be removed in a future release.',
   }
-  static description = 'Create a brand for the hub assigned to the default profile'
+  static description = 'Create a brand on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --file ./brand.json`,
     `<%= config.bin %> <%= command.id %> --label "Acme Voice" --locale en_GB --brand-name "Acme"`,
   ]
   static flags = {
-    'brand-name': Flags.string({description: 'The brand name of the brand', exclusive: ['file']}),
+    'brand-name': Flags.string({description: 'The brand name of the brand.', exclusive: ['file']}),
     file: Flags.string({
       description:
-        'Path to a brand JSON file (as produced by "brands list --json" or "brands export"), or the raw contents',
+        'Path to a brand JSON file (as produced by "brands list --json" or "brands export"), or the raw contents.',
       exclusive: ['brand-name', 'label', 'locale', 'tone'],
     }),
-    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
-    label: Flags.string({description: 'The label of the brand', exclusive: ['file']}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt.'}),
+    label: Flags.string({description: 'The label of the brand.', exclusive: ['file']}),
     locale: Flags.string({
-      description: 'The locale of the brand',
+      description: 'The locale of the brand.',
       exclusive: ['file'],
       options: [...BRAND_LOCALES],
     }),
-    tone: Flags.string({description: 'The id of the tone of voice to assign', exclusive: ['file']}),
+    tone: Flags.string({description: 'The id of the tone of voice to assign.', exclusive: ['file']}),
   }
   static state = 'deprecated'
 

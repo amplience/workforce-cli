@@ -21,10 +21,10 @@ export const DEFAULT_PAGE_SIZE = 20
  */
 export function paginationFlags(noun: string) {
   return {
-    after: Flags.string({description: `Fetch ${noun} after this cursor`}),
-    before: Flags.string({description: `Fetch ${noun} before this cursor`}),
-    first: Flags.integer({description: `Number of ${noun} to fetch from the start`}),
-    last: Flags.integer({description: `Number of ${noun} to fetch from the end`}),
+    after: Flags.string({description: `Fetch ${noun} after this cursor.`}),
+    before: Flags.string({description: `Fetch ${noun} before this cursor.`}),
+    first: Flags.integer({description: `Number of ${noun} to fetch from the start.`}),
+    last: Flags.integer({description: `Number of ${noun} to fetch from the end.`}),
   }
 }
 

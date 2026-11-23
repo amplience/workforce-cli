@@ -9,7 +9,7 @@ import {createExtensionRelease, toSourceFiles} from '../releases.service.js'
 import {renderCreatedExtensionRelease} from './create.presenter.js'
 
 export default class ExtensionsReleasesCreate extends BaseCommandWithProfile<typeof ExtensionsReleasesCreate> {
-  static description = 'Create an extension release for the hub assigned to the default profile'
+  static description = 'Create an extension release on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --file ./release.json`,
@@ -19,31 +19,31 @@ export default class ExtensionsReleasesCreate extends BaseCommandWithProfile<typ
   static flags = {
     draft: Flags.boolean({
       allowNo: true,
-      description: 'Whether the release is a draft (defaults to true). Use --no-draft to publish on creation',
+      description: 'Whether the release is a draft (defaults to true). Use --no-draft to publish on creation.',
       exclusive: ['file'],
     }),
     'extension-id': Flags.string({
-      description: 'The id of the extension to create the release for',
+      description: 'The id of the extension to create the release for.',
       exclusive: ['file'],
     }),
     file: Flags.string({
       description:
-        'Path to a release JSON file (as produced by "extensions releases get --json" or "extensions releases export"), or the raw contents',
+        'Path to a release JSON file (as produced by "extensions releases get --json" or "extensions releases export"), or the raw contents.',
       exclusive: ['draft', 'extension-id', 'label', 'latest', 'release-notes', 'source-files'],
     }),
-    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt.'}),
     label: Flags.string({
-      description: 'The label of the release (e.g. a version number)',
+      description: 'The label of the release (e.g. a version number).',
       exclusive: ['file'],
     }),
     latest: Flags.boolean({
       allowNo: true,
-      description: 'Whether to mark the release as latest (defaults to false)',
+      description: 'Whether to mark the release as latest (defaults to false).',
       exclusive: ['file'],
     }),
-    'release-notes': Flags.string({description: 'Release notes for the release', exclusive: ['file']}),
+    'release-notes': Flags.string({description: 'Release notes for the release.', exclusive: ['file']}),
     'source-files': Flags.string({
-      description: 'Path to a JSON file (or the raw JSON) containing an array of {path, content} source files',
+      description: 'Path to a JSON file (or the raw JSON) containing an array of {path, content} source files.',
       exclusive: ['file'],
     }),
   }

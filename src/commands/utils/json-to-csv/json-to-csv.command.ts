@@ -49,7 +49,7 @@ mapping.json:
 Output (CSV):
   SKU,Name,Price,Tag_1,Tag_2,Tag_3,Stock
   A-100,Shirt,29.99,outdoor,summer,,true
-  B-200,Hat,15,winter,,,false`
+  B-200,Hat,15,winter,,,false.`
   static examples = [
     `<%= config.bin %> <%= command.id %> --input results.jsonl --mapping mapping.json > results.csv`,
     `<%= config.bin %> <%= command.id %> --input results.jsonl --mapping mapping.json --file results.csv`,
@@ -59,14 +59,14 @@ Output (CSV):
   ]
   static flags = {
     file: Flags.string({
-      description: 'File to write the CSV to instead of stdout',
+      description: 'File to write the CSV to instead of stdout.',
     }),
     input: Flags.string({
-      description: 'Path to a .jsonl file or a folder of .json files, or "-" to read JSON Lines from stdin',
+      description: 'Path to a .jsonl file or a folder of .json files, or "-" to read JSON Lines from stdin.',
       required: true,
     }),
     mapping: Flags.string({
-      description: 'Path to the mapping file, or "-" to read it from stdin',
+      description: 'Path to the mapping file, or "-" to read it from stdin.',
       required: true,
     }),
   }

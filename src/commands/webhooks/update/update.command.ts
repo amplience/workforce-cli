@@ -24,7 +24,7 @@ const blankToUndefined = (value: string | undefined): string | undefined =>
   value === undefined || value.trim() === '' ? undefined : value
 
 export default class WebhooksUpdate extends BaseCommandWithProfile<typeof WebhooksUpdate> {
-  static description = 'Update a webhook for the hub assigned to the default profile'
+  static description = 'Update a webhook on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --id V2ViaG9va0xpc3RlbmVyOjMwZmI= --label "New label"`,
@@ -36,7 +36,7 @@ export default class WebhooksUpdate extends BaseCommandWithProfile<typeof Webhoo
   static flags = {
     file: Flags.string({
       description:
-        'Path to a webhook JSON file (as produced by "webhooks get --json" or "webhooks export"), or the raw contents, to update from instead of the other flags. A placeholder secret from an export leaves the current secret unchanged',
+        'Path to a webhook JSON file (as produced by "webhooks get --json" or "webhooks export"), or the raw contents, to update from instead of the other flags. A placeholder secret from an export leaves the current secret unchanged.',
       exclusive: [
         'id',
         'label',
@@ -48,35 +48,35 @@ export default class WebhooksUpdate extends BaseCommandWithProfile<typeof Webhoo
         'secret-file',
       ],
     }),
-    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt.'}),
     'hmac-algorithm': Flags.string({
-      description: 'The new HMAC algorithm used to sign the webhook payload',
+      description: 'The new HMAC algorithm used to sign the webhook payload.',
       exclusive: ['file'],
       options: HMAC_ALGORITHMS,
     }),
     'hmac-encoding': Flags.string({
-      description: 'The new encoding of the HMAC digest',
+      description: 'The new encoding of the HMAC digest.',
       exclusive: ['file'],
       options: HMAC_ENCODINGS,
     }),
     'hmac-header': Flags.string({
-      description: 'The new HTTP header used to send the HMAC signature',
+      description: 'The new HTTP header used to send the HMAC signature.',
       exclusive: ['file'],
     }),
-    id: Flags.string({description: 'The id of the webhook to update', exclusive: ['file']}),
-    label: Flags.string({description: 'The new label of the webhook', exclusive: ['file']}),
+    id: Flags.string({description: 'The id of the webhook to update.', exclusive: ['file']}),
+    label: Flags.string({description: 'The new label of the webhook.', exclusive: ['file']}),
     schema: Flags.string({
-      description: 'Path to a JSON file (or the raw JSON) containing the new webhook payload schema',
+      description: 'Path to a JSON file (or the raw JSON) containing the new webhook payload schema.',
       exclusive: ['file'],
     }),
     'secret-file': Flags.string({
-      description: 'Path to a file containing the webhook signing secret, or "-" to read it from stdin',
+      description: 'Path to a file containing the webhook signing secret, or "-" to read it from stdin.',
       exclusive: ['file'],
       required: false,
     }),
     'security-type': Flags.string({
       description:
-        'The new type of security for the webhook. For "hmac", only the fields provided via --hmac-* are changed; the rest are left as-is',
+        'The new type of security for the webhook. For "hmac", only the fields provided via --hmac-* are changed; the rest are left as-is.',
       exclusive: ['file'],
       options: ['hmac', 'none'],
     }),

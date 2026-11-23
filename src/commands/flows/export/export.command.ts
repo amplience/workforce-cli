@@ -10,7 +10,7 @@ import {fetchAllContentFlows, fetchContentFlow, toExportedFlow} from '../flows.s
 
 export default class FlowsExport extends ExportBaseCommand<typeof FlowsExport> {
   static description =
-    'Export all content flows on the hub assigned to the default profile. Pass --with-dependencies to also export the entities each flow depends on. See docs/paradigms/import-export.md for details.'
+    'Export all content flows on the hub assigned to the default profile. Pass --with-dependencies to also export the entities each flow depends on.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> > flows.jsonl`,
@@ -21,11 +21,11 @@ export default class FlowsExport extends ExportBaseCommand<typeof FlowsExport> {
   static flags = {
     ...dependencyExportFlags,
     'flow-id': Flags.string({
-      description: 'Only export the content flow with this id',
+      description: 'Only export the content flow with this id.',
     }),
     format: Flags.string({
       default: 'ndjson',
-      description: 'Output format',
+      description: 'Output format.',
       exclusive: ['json'],
       options: ['ndjson', 'json'],
     }),

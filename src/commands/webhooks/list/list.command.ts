@@ -5,7 +5,7 @@ import {fetchWebhookListeners} from '../webhooks.service.js'
 import {renderWebhookListeners} from './list.presenter.js'
 
 export default class WebhooksList extends PaginatedListCommand<typeof WebhooksList> {
-  static description = 'List webhooks on the hub assigned to the default profile'
+  static description = 'List webhooks on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %>`,

@@ -5,7 +5,7 @@ import {fetchCustomTemplates} from '../custom-templates.service.js'
 import {renderCustomTemplates} from './list.presenter.js'
 
 export default class CustomTemplatesList extends BaseCommandWithProfile<typeof CustomTemplatesList> {
-  static description = 'List custom templates on the hub assigned to the default profile'
+  static description = 'List custom templates on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [`<%= config.bin %> <%= command.id %>`, `<%= config.bin %> <%= command.id %> --json`]
 

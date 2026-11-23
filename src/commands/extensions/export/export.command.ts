@@ -8,7 +8,7 @@ import {formatExport} from '../../../lib/export.js'
 import {listAllExtensions} from '../extensions.service.js'
 
 export default class ExtensionsExport extends BaseCommandWithProfile<typeof ExtensionsExport> {
-  static description = 'Export all extensions on the hub assigned to the default profile'
+  static description = 'Export all extensions on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> > extensions.jsonl`,
@@ -17,7 +17,7 @@ export default class ExtensionsExport extends BaseCommandWithProfile<typeof Exte
   static flags = {
     format: Flags.string({
       default: 'ndjson',
-      description: 'Output format',
+      description: 'Output format.',
       exclusive: ['json'],
       options: ['ndjson', 'json'],
     }),

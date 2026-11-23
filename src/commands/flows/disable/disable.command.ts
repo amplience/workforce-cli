@@ -6,15 +6,15 @@ import {fetchContentFlow} from '../flows.service.js'
 import {setFlowStatus, type SetStatusResult} from '../set-status.service.js'
 
 export default class FlowsDisable extends BaseCommandWithProfile<typeof FlowsDisable> {
-  static description = 'Disable a content flow for the hub assigned to the default profile'
+  static description = 'Disable a content flow on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --id Q29udGVudEZsb3c6MzBjOTIxMGY=`,
     `<%= config.bin %> <%= command.id %> --id Q29udGVudEZsb3c6MzBjOTIxMGY= --force`,
   ]
   static flags = {
-    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
-    id: Flags.string({description: 'The id of the content flow to disable'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt.'}),
+    id: Flags.string({description: 'The id of the content flow to disable.'}),
   }
 
   async run(): Promise<SetStatusResult> {

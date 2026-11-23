@@ -6,15 +6,15 @@ import {fetchWebhookListener} from '../get/get.service.js'
 import {deleteWebhookListener} from '../webhooks.service.js'
 
 export default class WebhooksDelete extends BaseCommandWithProfile<typeof WebhooksDelete> {
-  static description = 'Delete a webhook for the hub assigned to the default profile'
+  static description = 'Delete a webhook on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --id V2ViaG9va0xpc3RlbmVyOjMwZmI=`,
     `<%= config.bin %> <%= command.id %> --id V2ViaG9va0xpc3RlbmVyOjMwZmI= --force`,
   ]
   static flags = {
-    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
-    id: Flags.string({description: 'The id of the webhook to delete'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt.'}),
+    id: Flags.string({description: 'The id of the webhook to delete.'}),
   }
 
   async run(): Promise<{deleted: boolean; id: string}> {

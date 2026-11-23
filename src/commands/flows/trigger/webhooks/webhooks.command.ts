@@ -14,7 +14,7 @@ import {createHubRunTracker} from './webhooks.tracker.service.js'
 
 export default class FlowsTriggerWebhooks extends BaseCommandWithProfile<typeof FlowsTriggerWebhooks> {
   static description =
-    'Send each record of a .jsonl file, or each .json file in a folder, to a saved webhook that starts a flow run. A unique "amp:flow-cli:id" is added to every payload and used to find the flow run each webhook starts. Requests are sent one at a time, kept within the saved hourly limit for the webhook, and back off when the webhook responds with 429. No more webhooks are sent while the maximum number of runs started by this command are still active. Not suitable for flows with human reviews. A record of the progress of each payload is kept in the state directory, so a run that is interrupted can be resumed by running the same command again. Pass --collect-output to also write the output of completed runs, with the correlation id and the line or file each came from, to the run directory by default, or to --collect-output-dir if specified. Outputs match the input shape: output.jsonl for a .jsonl file, an output folder with a file per payload file for a folder of .json files. Your own files are never changed or moved. See docs/user-guides/trigger-flows-in-bulk.md for details.'
+    'Send each record of a .jsonl file, or each .json file in a folder, to a saved webhook that starts a flow run. A unique "amp:flow-cli:id" is added to every payload and used to find the flow run each webhook starts. Requests are sent one at a time, kept within the saved hourly limit for the webhook, and back off when the webhook responds with 429. No more webhooks are sent while the maximum number of runs started by this command are still active. Not suitable for flows with human reviews. A record of the progress of each payload is kept in the state directory, so a run that is interrupted can be resumed by running the same command again. Pass --collect-output to also write the output of completed runs, with the correlation id and the line or file each came from, to the run directory by default, or to --collect-output-dir if specified. Outputs match the input shape: output.jsonl for a .jsonl file, an output folder with a file per payload file for a folder of .json files. Your own files are never changed or moved.'
   static examples = [
     `<%= config.bin %> <%= command.id %> --name orders --payloads ./payloads.jsonl`,
     `<%= config.bin %> <%= command.id %> --name orders --payloads ./payloads`,
@@ -39,31 +39,31 @@ export default class FlowsTriggerWebhooks extends BaseCommandWithProfile<typeof 
         'Do everything except send the webhooks: check the webhook and payloads and show what would be sent. Run state is not changed.',
     }),
     'log-file': Flags.string({
-      description: 'Append the action log to this file, in addition to writing it to stderr',
+      description: 'Append the action log to this file, in addition to writing it to stderr.',
     }),
     'match-timeout': Flags.integer({
       default: 10,
-      description: 'Minutes to wait for a sent webhook to start a run before counting the payload as failed',
+      description: 'Minutes to wait for a sent webhook to start a run before counting the payload as failed.',
       min: 1,
     }),
     'max-concurrency': Flags.integer({
       default: 10,
-      description: 'Maximum number of runs started by this command that may be active at once',
+      description: 'Maximum number of runs started by this command that may be active at once.',
       min: 1,
     }),
     name: Flags.string({
-      description: 'Name of a saved webhook (see "profiles webhooks add") or its id',
+      description: 'Name of a saved webhook (see "profiles webhooks add") or its id.',
     }),
     payloads: Flags.string({
-      description: 'Path to a .jsonl file, or a folder of .json files, whose contents are sent as webhook payloads',
+      description: 'Path to a .jsonl file, or a folder of .json files, whose contents are sent as webhook payloads.',
     }),
     restart: Flags.boolean({
       description:
-        'Do not resume a previous run of these payloads: archive it and send everything again from the start',
+        'Do not resume a previous run of these payloads: archive it and send everything again from the start.',
       exclusive: ['resume'],
     }),
     resume: Flags.boolean({
-      description: 'Resume a previous run of these payloads without asking, sending only what is left',
+      description: 'Resume a previous run of these payloads without asking, sending only what is left.',
       exclusive: ['restart'],
     }),
     'state-dir': Flags.string({

@@ -12,7 +12,7 @@ export default class BrandsExport extends ExportBaseCommand<typeof BrandsExport>
     message: '⚠️ Brands commands are deprecated and will be removed in a future release.',
   }
   static description =
-    'Export all brands on the hub assigned to the default profile. Pass --with-dependencies to also export the tones of voice each brand depends on. See docs/paradigms/import-export.md for details.'
+    'Export all brands on the hub assigned to the default profile. Pass --with-dependencies to also export the tones of voice each brand depends on.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> > brands.jsonl`,
@@ -23,7 +23,7 @@ export default class BrandsExport extends ExportBaseCommand<typeof BrandsExport>
     ...dependencyExportFlags,
     format: Flags.string({
       default: 'ndjson',
-      description: 'Output format',
+      description: 'Output format.',
       exclusive: ['json'],
       options: ['ndjson', 'json'],
     }),

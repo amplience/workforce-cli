@@ -6,7 +6,7 @@ import {buildImporter} from '../../../shared/import-transports.service.js'
 
 export default class ExtensionsReleasesImport extends ImportBaseCommand<typeof ExtensionsReleasesImport> {
   static description =
-    'Import extension releases from a .json or .jsonl file into the hub assigned to the default profile. Releases are matched by (extension, label); the extension each release belongs to is resolved by label against the target hub; pass --with-dependencies to also create or update it there from --dependencies-dir. See docs/paradigms/import-export.md and docs/paradigms/substitutions.md for details.'
+    'Import extension releases from a .json or .jsonl file into the hub assigned to the default profile. Releases are matched by (extension, label); the extension each release belongs to is resolved by label against the target hub; pass --with-dependencies to also create or update it there from --dependencies-dir.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --file ./releases.jsonl --dependencies-dir ./deps`,

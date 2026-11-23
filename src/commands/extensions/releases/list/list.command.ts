@@ -8,7 +8,7 @@ import {fetchExtensionReleases} from '../releases.service.js'
 import {renderExtensionReleases} from './list.presenter.js'
 
 export default class ExtensionsReleasesList extends PaginatedListCommand<typeof ExtensionsReleasesList> {
-  static description = 'List releases for an extension on the hub assigned to the default profile'
+  static description = 'List releases for an extension on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --extension-id RXh0ZW5zaW9uOjMwYzkyMTBm`,
@@ -18,7 +18,7 @@ export default class ExtensionsReleasesList extends PaginatedListCommand<typeof 
   ]
   static flags = {
     ...paginationFlags('releases'),
-    'extension-id': Flags.string({description: 'The id of the extension to list releases for'}),
+    'extension-id': Flags.string({description: 'The id of the extension to list releases for.'}),
   }
 
   async run(): Promise<ExtensionReleasesPage> {

@@ -7,15 +7,15 @@ import {disableAndDeleteContentFlow} from './delete.service.js'
 
 export default class FlowsDelete extends BaseCommandWithProfile<typeof FlowsDelete> {
   static description =
-    'Delete a content flow for the hub assigned to the default profile. An enabled flow is disabled before it is deleted.'
+    'Delete a content flow on the hub assigned to the default profile. An enabled flow is disabled before it is deleted.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --id Q29udGVudEZsb3c6MzBjOTIxMGY=`,
     `<%= config.bin %> <%= command.id %> --id Q29udGVudEZsb3c6MzBjOTIxMGY= --force`,
   ]
   static flags = {
-    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
-    id: Flags.string({description: 'The id of the content flow to delete'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt.'}),
+    id: Flags.string({description: 'The id of the content flow to delete.'}),
   }
 
   async run(): Promise<{deleted: boolean; disabled: boolean; id: string}> {
