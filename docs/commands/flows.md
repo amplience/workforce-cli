@@ -1,7 +1,7 @@
 `workforce flows`
 =================
 
-Manage content flows and start runs through webhooks
+Manage content flows and start runs through webhooks.
 
 * [`workforce flows create`](#workforce-flows-create)
 * [`workforce flows delete`](#workforce-flows-delete)

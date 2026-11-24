@@ -1,7 +1,7 @@
 `workforce webhooks`
 ====================
 
-Manage webhooks that notify external systems of hub events
+Manage webhooks that notify external systems of hub events.
 
 * [`workforce webhooks create`](#workforce-webhooks-create)
 * [`workforce webhooks delete`](#workforce-webhooks-delete)

@@ -1,7 +1,7 @@
 `workforce hubs`
 ================
 
-Export and manage entire hubs
+Export and manage entire hubs.
 
 * [`workforce hubs clean`](#workforce-hubs-clean)
 * [`workforce hubs export`](#workforce-hubs-export)

@@ -1,7 +1,7 @@
 `workforce custom-templates`
 ============================
 
-Manage custom templates (content generation brief templates)
+Manage custom templates (content generation brief templates).
 
 * [`workforce custom-templates create`](#workforce-custom-templates-create)
 * [`workforce custom-templates delete`](#workforce-custom-templates-delete)

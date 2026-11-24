@@ -6,15 +6,22 @@ import {BaseCommand} from '../../base-commands/base-command.js'
 import {ApiError} from '../../lib/api-error.js'
 import {getDefaultProfile, getProfile} from '../../lib/credentials.js'
 import {fetchAllWebhookListeners} from '../webhooks/webhooks.service.js'
-import {renderHub, renderUser, renderWebhooks, renderWebhookSummary, type WhoamiResult, type WhoamiWebhook} from './whoami.presenter.js'
+import {
+  renderHub,
+  renderUser,
+  renderWebhooks,
+  renderWebhookSummary,
+  type WhoamiResult,
+  type WhoamiWebhook,
+} from './whoami.presenter.js'
 import {fetchHubsWithOrganizations, fetchViewer} from './whoami.service.js'
 
 export default class Whoami extends BaseCommand<typeof Whoami> {
-  static description = 'Show the user and hub for the default profile'
+  static description = 'Show the user and hub for the default profile.'
   static enableJsonFlag = true
   static examples = [`<%= config.bin %> <%= command.id %>`, `<%= config.bin %> <%= command.id %> --all`]
   static flags = {
-    'all': Flags.boolean({description: 'Also fetch and show the webhooks configured on the profile'}),
+    all: Flags.boolean({description: 'Also fetch and show the webhooks configured on the profile.'}),
   }
 
   protected async catch(err: Error & {exitCode?: number}): Promise<unknown> {

@@ -1,7 +1,7 @@
 `workforce utils`
 =================
 
-Utilities to support core commands
+Utilities to support core commands.
 
 * [`workforce utils csv-to-json`](#workforce-utils-csv-to-json)
 * [`workforce utils json-to-csv`](#workforce-utils-json-to-csv)

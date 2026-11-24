@@ -71,7 +71,7 @@
     "topicSeparator": " ",
     "topics": {
       "ai-models": {
-        "description": "Manage AI models available to content generation"
+        "description": "Manage AI models available to content generation."
       },
       "audiences": {
         "description": "⚠️ Audiences commands are deprecated and will be removed in a future release.",
@@ -82,47 +82,47 @@
         "hidden": true
       },
       "custom-templates": {
-        "description": "Manage custom templates (content generation brief templates)"
+        "description": "Manage custom templates (content generation brief templates)."
       },
       "extensions": {
-        "description": "Manage extensions that can be used in content flows"
+        "description": "Manage extensions that can be used in content flows."
       },
       "extensions:instances": {
-        "description": "Manage instances of extensions installed on a hub"
+        "description": "Manage instances of extensions installed on a hub."
       },
       "extensions:releases": {
-        "description": "Manage releases of extensions"
+        "description": "Manage releases of extensions."
       },
       "flows": {
-        "description": "Manage content flows and start runs through webhooks"
+        "description": "Manage content flows and start runs through webhooks."
       },
       "runs": {
-        "description": "Inspect and export content flow runs"
+        "description": "Inspect and export content flow runs."
       },
       "flows:trigger": {
-        "description": "Start content flow runs in bulk"
+        "description": "Start content flow runs in bulk."
       },
       "hubs": {
-        "description": "Export and manage entire hubs"
+        "description": "Export and manage entire hubs."
       },
       "profiles": {
-        "description": "Manage profiles that store credentials for CLI use"
+        "description": "Manage profiles that store credentials for CLI use."
       },
       "profiles:webhooks": {
-        "description": "Manage webhooks saved on the default profile for starting flow runs"
+        "description": "Manage webhooks saved on the default profile for starting flow runs."
       },
       "tones": {
         "description": "⚠️ Tones commands are deprecated and will be removed in a future release.",
         "hidden": true
       },
       "utils": {
-        "description": "Utilities to support core commands"
+        "description": "Utilities to support core commands."
       },
       "utils:secrets": {
-        "description": "List and fill in the secret placeholders left in export files"
+        "description": "List and fill in the secret placeholders left in export files."
       },
       "webhooks": {
-        "description": "Manage webhooks that notify external systems of hub events"
+        "description": "Manage webhooks that notify external systems of hub events."
       }
     }
   },

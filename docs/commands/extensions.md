@@ -1,7 +1,7 @@
 `workforce extensions`
 ======================
 
-Manage extensions that can be used in content flows
+Manage extensions that can be used in content flows.
 
 * [`workforce extensions create`](#workforce-extensions-create)
 * [`workforce extensions delete`](#workforce-extensions-delete)

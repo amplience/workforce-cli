@@ -1,7 +1,7 @@
 `workforce runs`
 ================
 
-Inspect and export content flow runs
+Inspect and export content flow runs.
 
 * [`workforce runs export`](#workforce-runs-export)
 * [`workforce runs get`](#workforce-runs-get)

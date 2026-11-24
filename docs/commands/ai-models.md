@@ -1,7 +1,7 @@
 `workforce ai-models`
 =====================
 
-Manage AI models available to content generation
+Manage AI models available to content generation.
 
 * [`workforce ai-models disable`](#workforce-ai-models-disable)
 * [`workforce ai-models enable`](#workforce-ai-models-enable)

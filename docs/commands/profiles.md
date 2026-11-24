@@ -1,7 +1,7 @@
 `workforce profiles`
 ====================
 
-Manage profiles that store credentials for CLI use
+Manage profiles that store credentials for CLI use.
 
 * [`workforce profiles add`](#workforce-profiles-add)
 * [`workforce profiles list`](#workforce-profiles-list)
