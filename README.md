@@ -66,6 +66,7 @@ USAGE
 <!-- usagestop -->
 
 Upgrade with `npm install -g @amplience/workforce-cli@latest`. Release notes for every version are on the [GitHub Releases](https://github.com/amplience/workforce-cli/releases) page.
+
 ### Shell autocomplete
 
 Tab-completion of commands and flags is a one-time setup per machine and shell. Show the instructions for your shell (`zsh`, `bash` or `powershell`):
@@ -90,18 +91,18 @@ For [local installation](docs/development.md#development), [package validation](
 
 # Command Topics
 
-- [`workforce ai-models`](docs/commands/ai-models.md) - Manage AI models available to content generation.
+- [`workforce ai-models`](docs/commands/ai-models.md) - Manage AI models available to content generation
 - [`workforce autocomplete`](docs/commands/autocomplete.md) - Display autocomplete installation instructions.
-- [`workforce custom-templates`](docs/commands/custom-templates.md) - Manage custom templates (content generation brief templates).
-- [`workforce extensions`](docs/commands/extensions.md) - Manage extensions that can be used in content flows.
-- [`workforce flows`](docs/commands/flows.md) - Manage content flows and start runs through webhooks.
+- [`workforce custom-templates`](docs/commands/custom-templates.md) - Manage custom templates (content generation brief templates)
+- [`workforce extensions`](docs/commands/extensions.md) - Manage extensions that can be used in content flows
+- [`workforce flows`](docs/commands/flows.md) - Manage content flows and start runs through webhooks
 - [`workforce help`](docs/commands/help.md) - Display help for workforce.
-- [`workforce hubs`](docs/commands/hubs.md) - Export and manage entire hubs.
-- [`workforce profiles`](docs/commands/profiles.md) - Manage profiles that store credentials for CLI use.
-- [`workforce runs`](docs/commands/runs.md) - Inspect and export content flow runs.
-- [`workforce utils`](docs/commands/utils.md) - Utilities to support core commands.
-- [`workforce webhooks`](docs/commands/webhooks.md) - Manage webhooks that notify external systems of hub events.
-- [`workforce whoami`](docs/commands/whoami.md) - Show the user and hub for the default profile.
+- [`workforce hubs`](docs/commands/hubs.md) - Export and manage entire hubs
+- [`workforce profiles`](docs/commands/profiles.md) - Manage profiles that store credentials for CLI use
+- [`workforce runs`](docs/commands/runs.md) - Inspect and export content flow runs
+- [`workforce utils`](docs/commands/utils.md) - Utilities to support core commands
+- [`workforce webhooks`](docs/commands/webhooks.md) - Manage webhooks that notify external systems of hub events
+- [`workforce whoami`](docs/commands/whoami.md) - Show the user and hub for the default profile
 
 <!-- commandsstop -->
 
