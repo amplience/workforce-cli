@@ -18,15 +18,15 @@ USAGE
     [--format ndjson|json] [--output <value>]
 
 FLAGS
-  --csv=<value>              (required) Path to the CSV file, or "-" to read it from stdin
-  --filename-column=<value>  CSV column used to name each JSON file; falls back to the row number (--format json)
-  --format=<option>          [default: ndjson] Output format: JSON Lines, or one JSON file per row
+  --csv=<value>              (required) Path to the CSV file, or "-" to read it from stdin.
+  --filename-column=<value>  CSV column used to name each JSON file; falls back to the row number (--format json).
+  --format=<option>          [default: ndjson] Output format: JSON Lines, or one JSON file per row.
                              <options: ndjson|json>
-  --mapping=<value>          (required) Path to the mapping file, or "-" to read it from stdin
-  --no-input                 Never prompt for input; fail if required input is missing
+  --mapping=<value>          (required) Path to the mapping file, or "-" to read it from stdin.
+  --no-input                 Never prompt for input; fail if required input is missing.
   --output=<value>           File to write JSON Lines to instead of stdout (--format ndjson), or directory to write one
-                             JSON file per row to (--format json)
-  --verbose                  Print the full stack trace when an unexpected error occurs
+                             JSON file per row to (--format json).
+  --verbose                  Print the full stack trace when an unexpected error occurs.
 
 DESCRIPTION
   Convert a CSV file into JSON files or a JSON Lines file using a mapping file.
@@ -62,7 +62,7 @@ DESCRIPTION
 
   Output (JSON Lines):
   {"sku":"A-100","name":"Shirt","price":29.99,"tags":["outdoor","summer"],"inStock":true,"meta":{"channel":"web"}}
-  {"sku":"B-200","name":"Hat","price":15,"tags":["winter"],"inStock":false,"meta":{"channel":"web"}}
+  {"sku":"B-200","name":"Hat","price":15,"tags":["winter"],"inStock":false,"meta":{"channel":"web"}}.
 
 EXAMPLES
   $ workforce utils csv-to-json --csv products.csv --mapping mapping.json > products.jsonl
@@ -85,11 +85,11 @@ USAGE
   $ workforce utils json-to-csv --input <value> --mapping <value> [--no-input] [--verbose] [--file <value>]
 
 FLAGS
-  --file=<value>     File to write the CSV to instead of stdout
-  --input=<value>    (required) Path to a .jsonl file or a folder of .json files, or "-" to read JSON Lines from stdin
-  --mapping=<value>  (required) Path to the mapping file, or "-" to read it from stdin
-  --no-input         Never prompt for input; fail if required input is missing
-  --verbose          Print the full stack trace when an unexpected error occurs
+  --file=<value>     File to write the CSV to instead of stdout.
+  --input=<value>    (required) Path to a .jsonl file or a folder of .json files, or "-" to read JSON Lines from stdin.
+  --mapping=<value>  (required) Path to the mapping file, or "-" to read it from stdin.
+  --no-input         Never prompt for input; fail if required input is missing.
+  --verbose          Print the full stack trace when an unexpected error occurs.
 
 DESCRIPTION
   Convert a JSON Lines file or a folder of JSON files into a CSV file using a mapping file.
@@ -132,7 +132,7 @@ DESCRIPTION
   Output (CSV):
   SKU,Name,Price,Tag_1,Tag_2,Tag_3,Stock
   A-100,Shirt,29.99,outdoor,summer,,true
-  B-200,Hat,15,winter,,,false
+  B-200,Hat,15,winter,,,false.
 
 EXAMPLES
   $ workforce utils json-to-csv --input results.jsonl --mapping mapping.json > results.csv
@@ -150,7 +150,7 @@ _See code: [src/commands/utils/json-to-csv/index.ts](https://github.com/amplienc
 
 ## `workforce utils secrets generate`
 
-Generate a stub secrets file, ready to populate, for every placeholder in a directory of export files
+Generate a stub secrets file, ready to populate, for every placeholder in a directory of export files.
 
 ```
 USAGE
@@ -158,12 +158,12 @@ USAGE
 
 FLAGS
   --dir=<value>  (required) Path to a directory of export files (.json/.jsonl, searched recursively) to scan for secret
-                 placeholders
-  --no-input     Never prompt for input; fail if required input is missing
-  --verbose      Print the full stack trace when an unexpected error occurs
+                 placeholders.
+  --no-input     Never prompt for input; fail if required input is missing.
+  --verbose      Print the full stack trace when an unexpected error occurs.
 
 DESCRIPTION
-  Generate a stub secrets file, ready to populate, for every placeholder in a directory of export files
+  Generate a stub secrets file, ready to populate, for every placeholder in a directory of export files.
 
 EXAMPLES
   $ workforce utils secrets generate --dir ./export > hubname.secrets.json
@@ -173,7 +173,7 @@ _See code: [src/commands/utils/secrets/generate/index.ts](https://github.com/amp
 
 ## `workforce utils secrets list`
 
-List secret placeholders left in a directory of export files
+List secret placeholders left in a directory of export files.
 
 ```
 USAGE
@@ -181,15 +181,15 @@ USAGE
 
 FLAGS
   --dir=<value>  (required) Path to a directory of export files (.json/.jsonl, searched recursively) to scan for secret
-                 placeholders
-  --no-input     Never prompt for input; fail if required input is missing
-  --verbose      Print the full stack trace when an unexpected error occurs
+                 placeholders.
+  --no-input     Never prompt for input; fail if required input is missing.
+  --verbose      Print the full stack trace when an unexpected error occurs.
 
 GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  List secret placeholders left in a directory of export files
+  List secret placeholders left in a directory of export files.
 
 EXAMPLES
   $ workforce utils secrets list --dir ./export
