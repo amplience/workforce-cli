@@ -57,11 +57,11 @@ interface ResolveFlagOptions<V extends number | string = string, R extends boole
 export abstract class BaseCommand<T extends typeof Command = typeof Command> extends Command {
   static baseFlags = {
     'no-input': Flags.boolean({
-      description: 'Never prompt for input; fail if required input is missing',
+      description: 'Never prompt for input; fail if required input is missing.',
       required: false,
     }),
     verbose: Flags.boolean({
-      description: 'Print the full stack trace when an unexpected error occurs',
+      description: 'Print the full stack trace when an unexpected error occurs.',
       required: false,
     }),
   }

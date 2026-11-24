@@ -2,6 +2,8 @@
 
 A CLI for [Amplience Workforce](https://amplience.com/developers/docs/workforce/), built with [oclif](https://oclif.io).
 
+![Workforce CLI screenshot](./docs/screenshot.png)
+
 `workforce` manages the entities behind Amplience Workforce content generation — profiles, flows, extensions, brands, tones, audiences, custom templates, webhooks and AI models — from the terminal or a CI pipeline. Every entity type supports listing and inspection, create/update/delete, NDJSON-based export/import so you can back up a hub, move content between hubs, or script bulk changes. Flow runs can also be started in bulk by [sending a file of payloads to a webhook](docs/user-guides/trigger-flows-in-bulk.md).
 
 - [Amplience Workforce CLI](#amplience-workforce-cli)
@@ -76,18 +78,18 @@ For [local installation](docs/development.md#development), [package validation](
 
 # Command Topics
 
-- [`workforce ai-models`](docs/commands/ai-models.md) - Manage AI models available to content generation
+- [`workforce ai-models`](docs/commands/ai-models.md) - Manage AI models available to content generation.
 - [`workforce autocomplete`](docs/commands/autocomplete.md) - Display autocomplete installation instructions.
-- [`workforce custom-templates`](docs/commands/custom-templates.md) - Manage custom templates (content generation brief templates)
-- [`workforce extensions`](docs/commands/extensions.md) - Manage extensions that can be used in content flows
-- [`workforce flows`](docs/commands/flows.md) - Manage content flows and start runs through webhooks
+- [`workforce custom-templates`](docs/commands/custom-templates.md) - Manage custom templates (content generation brief templates).
+- [`workforce extensions`](docs/commands/extensions.md) - Manage extensions that can be used in content flows.
+- [`workforce flows`](docs/commands/flows.md) - Manage content flows and start runs through webhooks.
 - [`workforce help`](docs/commands/help.md) - Display help for workforce.
-- [`workforce hubs`](docs/commands/hubs.md) - Export and manage entire hubs
-- [`workforce profiles`](docs/commands/profiles.md) - Manage profiles that store credentials for CLI use
-- [`workforce runs`](docs/commands/runs.md) - Inspect and export content flow runs
-- [`workforce utils`](docs/commands/utils.md) - Utilities to support core commands
-- [`workforce webhooks`](docs/commands/webhooks.md) - Manage webhooks that notify external systems of hub events
-- [`workforce whoami`](docs/commands/whoami.md) - Show the user and hub for the default profile
+- [`workforce hubs`](docs/commands/hubs.md) - Export and manage entire hubs.
+- [`workforce profiles`](docs/commands/profiles.md) - Manage profiles that store credentials for CLI use.
+- [`workforce runs`](docs/commands/runs.md) - Inspect and export content flow runs.
+- [`workforce utils`](docs/commands/utils.md) - Utilities to support core commands.
+- [`workforce webhooks`](docs/commands/webhooks.md) - Manage webhooks that notify external systems of hub events.
+- [`workforce whoami`](docs/commands/whoami.md) - Show the user and hub for the default profile.
 
 <!-- commandsstop -->
 

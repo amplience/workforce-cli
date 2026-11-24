@@ -8,14 +8,14 @@ import {renderCustomTemplate} from './get.presenter.js'
 import {fetchCustomTemplate} from './get.service.js'
 
 export default class CustomTemplatesGet extends BaseCommandWithProfile<typeof CustomTemplatesGet> {
-  static description = 'Get a custom template by id for the hub assigned to the default profile'
+  static description = 'Get a custom template by id on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --id Q29udGVudEdlbmVyYXRpb25CcmllZlRlbXBsYXRlOjVhZTc4YjQ1`,
     `<%= config.bin %> <%= command.id %> --id Q29udGVudEdlbmVyYXRpb25CcmllZlRlbXBsYXRlOjVhZTc4YjQ1 --json > template.json`,
   ]
   static flags = {
-    id: Flags.string({description: 'The id of the custom template to fetch'}),
+    id: Flags.string({description: 'The id of the custom template to fetch.'}),
   }
 
   async run(): Promise<CustomTemplate> {

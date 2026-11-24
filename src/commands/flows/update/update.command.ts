@@ -10,7 +10,7 @@ const blankToUndefined = (value: string | undefined): string | undefined =>
   value === undefined || value.trim() === '' ? undefined : value
 
 export default class FlowsUpdate extends BaseCommandWithProfile<typeof FlowsUpdate> {
-  static description = 'Update a content flow for the hub assigned to the default profile'
+  static description = 'Update a content flow on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --id Q29udGVudEZsb3c6MzBjOTIxMGY= --label "New label"`,
@@ -18,17 +18,18 @@ export default class FlowsUpdate extends BaseCommandWithProfile<typeof FlowsUpda
     `<%= config.bin %> <%= command.id %> --file ./flow.json`,
   ]
   static flags = {
-    description: Flags.string({description: 'The new description of the content flow'}),
+    description: Flags.string({description: 'The new description of the content flow.'}),
     file: Flags.string({
-      description: 'Path to a content flow JSON file (as produced by "flows get --json" or "flows export"), or the raw contents, to update from instead of the other flags',
+      description:
+        'Path to a content flow JSON file (as produced by "flows get --json" or "flows export"), or the raw contents, to update from instead of the other flags.',
       exclusive: ['id', 'label', 'description', 'flow'],
     }),
     flow: Flags.string({
-      description: 'The new flow definition as an escaped JSON string, or a path to a file containing it',
+      description: 'The new flow definition as an escaped JSON string, or a path to a file containing it.',
     }),
-    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
-    id: Flags.string({description: 'The id of the content flow to update'}),
-    label: Flags.string({description: 'The new label of the content flow'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt.'}),
+    id: Flags.string({description: 'The id of the content flow to update.'}),
+    label: Flags.string({description: 'The new label of the content flow.'}),
   }
 
   async run(): Promise<UpdatedFlow> {

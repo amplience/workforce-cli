@@ -9,7 +9,7 @@ import {input} from '../../../lib/prompts.js'
 
 export default class HubsImport extends ImportBaseCommand<typeof HubsImport> {
   static description =
-    'Import every entity in a directory produced by "hubs export" (one file per entity type) into the hub assigned to the default profile, creating or updating entities by matching on label. Entities are imported in dependency order so references between them resolve. See docs/user-guides/backup-and-restore.md and docs/paradigms/import-export.md for details.'
+    'Import every entity in a directory produced by "hubs export" (one file per entity type) into the hub assigned to the default profile, creating or updating entities by matching on label. Entities are imported in dependency order so references between them resolve.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --dir ./hub-backup`,
@@ -21,7 +21,7 @@ export default class HubsImport extends ImportBaseCommand<typeof HubsImport> {
     backup: importFlags.backup,
     'backup-dir': importFlags['backup-dir'],
     dir: Flags.string({
-      description: 'Directory to read the hub export from (the layout "hubs export --output" writes)',
+      description: 'Directory to read the hub export from (the layout "hubs export --output" writes).',
     }),
     'dry-run': importFlags['dry-run'],
     force: importFlags.force,
@@ -30,7 +30,7 @@ export default class HubsImport extends ImportBaseCommand<typeof HubsImport> {
     'substitutions-file': importFlags['substitutions-file'],
     'substitutions-output': Flags.string({
       description:
-        'Write the substituted (but not secret-replaced) contents of every file in --dir to this directory instead of importing. Requires --dry-run',
+        'Write the substituted (but not secret-replaced) contents of every file in --dir to this directory instead of importing. Requires --dry-run.',
       required: false,
     }),
   }

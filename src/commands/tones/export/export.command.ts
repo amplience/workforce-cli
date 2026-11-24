@@ -11,7 +11,7 @@ export default class TonesExport extends BaseCommandWithProfile<typeof TonesExpo
   static deprecationOptions = {
     message: '⚠️ Tones commands are deprecated and will be removed in a future release.',
   }
-  static description = 'Export all tones of voice on the hub assigned to the default profile'
+  static description = 'Export all tones of voice on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> > tones.jsonl`,
@@ -20,7 +20,7 @@ export default class TonesExport extends BaseCommandWithProfile<typeof TonesExpo
   static flags = {
     format: Flags.string({
       default: 'ndjson',
-      description: 'Output format',
+      description: 'Output format.',
       exclusive: ['json'],
       options: ['ndjson', 'json'],
     }),

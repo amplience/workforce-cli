@@ -31,7 +31,7 @@ export default class BrandsUpdate extends BaseCommandWithProfile<typeof BrandsUp
   static deprecationOptions = {
     message: '⚠️ Brands commands are deprecated and will be removed in a future release.',
   }
-  static description = 'Update a brand for the hub assigned to the default profile'
+  static description = 'Update a brand on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --id Q29udGVudEdlbmVyYXRpb25CcmFuZFZvaWNlOjE --label "New label"`,
@@ -39,17 +39,17 @@ export default class BrandsUpdate extends BaseCommandWithProfile<typeof BrandsUp
     `<%= config.bin %> <%= command.id %> --file ./brand.json`,
   ]
   static flags = {
-    'brand-name': Flags.string({description: 'The new brand name of the brand'}),
+    'brand-name': Flags.string({description: 'The new brand name of the brand.'}),
     file: Flags.string({
       description:
-        'Path to a brand JSON file (as produced by "brands list --json" or "brands export"), or the raw contents, to update from instead of the other flags',
+        'Path to a brand JSON file (as produced by "brands list --json" or "brands export"), or the raw contents, to update from instead of the other flags.',
       exclusive: ['brand-name', 'id', 'label', 'locale', 'tone'],
     }),
-    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
-    id: Flags.string({description: 'The id of the brand to update'}),
-    label: Flags.string({description: 'The new label of the brand'}),
-    locale: Flags.string({description: 'The new locale of the brand', options: [...BRAND_LOCALES]}),
-    tone: Flags.string({description: 'The new tone of voice id to assign'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt.'}),
+    id: Flags.string({description: 'The id of the brand to update.'}),
+    label: Flags.string({description: 'The new label of the brand.'}),
+    locale: Flags.string({description: 'The new locale of the brand.', options: [...BRAND_LOCALES]}),
+    tone: Flags.string({description: 'The new tone of voice id to assign.'}),
   }
   static state = 'deprecated'
 

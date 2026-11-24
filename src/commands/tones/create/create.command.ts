@@ -11,21 +11,21 @@ export default class TonesCreate extends BaseCommandWithProfile<typeof TonesCrea
   static deprecationOptions = {
     message: '⚠️ Tones commands are deprecated and will be removed in a future release.',
   }
-  static description = 'Create a tone of voice for the hub assigned to the default profile'
+  static description = 'Create a tone of voice on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --file ./tone.json`,
     `<%= config.bin %> <%= command.id %> --label "Friendly" --description "Warm, upbeat and conversational"`,
   ]
   static flags = {
-    description: Flags.string({description: 'The description of the tone of voice', exclusive: ['file']}),
+    description: Flags.string({description: 'The description of the tone of voice.', exclusive: ['file']}),
     file: Flags.string({
       description:
-        'Path to a tone of voice JSON file (as produced by "tones list --json" or "tones export"), or the raw contents',
+        'Path to a tone of voice JSON file (as produced by "tones list --json" or "tones export"), or the raw contents.',
       exclusive: ['description', 'label'],
     }),
-    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
-    label: Flags.string({description: 'The label of the tone of voice', exclusive: ['file']}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt.'}),
+    label: Flags.string({description: 'The label of the tone of voice.', exclusive: ['file']}),
   }
   static state = 'deprecated'
 

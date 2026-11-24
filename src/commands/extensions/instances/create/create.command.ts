@@ -10,7 +10,7 @@ import {createExtensionInstance, toEnv} from '../instances.service.js'
 import {renderCreatedExtensionInstance} from './create.presenter.js'
 
 export default class ExtensionsInstancesCreate extends BaseCommandWithProfile<typeof ExtensionsInstancesCreate> {
-  static description = 'Create an extension instance for the hub assigned to the default profile'
+  static description = 'Create an extension instance on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --file ./instance.json`,
@@ -18,26 +18,26 @@ export default class ExtensionsInstancesCreate extends BaseCommandWithProfile<ty
     `<%= config.bin %> <%= command.id %> --extension-id RXh0ZW5zaW9uOjMwYzkyMTBm --label "My instance" --env '{"key":"value"}' --extension-release-id RXh0ZW5zaW9uUmVsZWFzZTozMGZi`,
   ]
   static flags = {
-    description: Flags.string({description: 'The description of the instance', exclusive: ['file']}),
+    description: Flags.string({description: 'The description of the instance.', exclusive: ['file']}),
     env: Flags.string({
-      description: 'Path to a JSON file (or the raw JSON) containing the env configuration for the instance',
+      description: 'Path to a JSON file (or the raw JSON) containing the env configuration for the instance.',
       exclusive: ['file'],
     }),
     'extension-id': Flags.string({
-      description: 'The id of the extension to create the instance for',
+      description: 'The id of the extension to create the instance for.',
       exclusive: ['file'],
     }),
     'extension-release-id': Flags.string({
-      description: 'The id of the extension release to pin the instance to',
+      description: 'The id of the extension release to pin the instance to.',
       exclusive: ['file'],
     }),
     file: Flags.string({
       description:
-        'Path to an instance JSON file (as produced by "extensions instances get --json" or "extensions instances export"), or the raw contents',
+        'Path to an instance JSON file (as produced by "extensions instances get --json" or "extensions instances export"), or the raw contents.',
       exclusive: ['description', 'env', 'extension-id', 'extension-release-id', 'label'],
     }),
-    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
-    label: Flags.string({description: 'The label of the instance', exclusive: ['file']}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt.'}),
+    label: Flags.string({description: 'The label of the instance.', exclusive: ['file']}),
   }
 
   async run(): Promise<ExtensionInstance> {
@@ -106,8 +106,7 @@ export default class ExtensionsInstancesCreate extends BaseCommandWithProfile<ty
       label = fileData.label
       env = fileData.env
       description = typeof fileData.description === 'string' ? fileData.description : undefined
-      extensionReleaseId =
-        typeof fileData.extensionRelease?.id === 'string' ? fileData.extensionRelease.id : undefined
+      extensionReleaseId = typeof fileData.extensionRelease?.id === 'string' ? fileData.extensionRelease.id : undefined
     }
 
     await this.checkReferencesOnProfileHub(extensionId, extensionReleaseId)

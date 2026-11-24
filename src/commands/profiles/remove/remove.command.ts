@@ -6,15 +6,15 @@ import {select} from '../../../lib/prompts.js'
 
 export default class ProfilesRemove extends BaseCommand<typeof ProfilesRemove> {
   static args = {}
-  static description = 'Remove a profile'
+  static description = 'Remove a profile.'
   static examples = [
     `<%= config.bin %> <%= command.id %>`,
     `<%= config.bin %> <%= command.id %> --name dev`,
     `<%= config.bin %> <%= command.id %> --name dev --force`,
   ]
   static flags = {
-    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt', required: false}),
-    name: Flags.string({description: 'Name of the profile to remove', required: false}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt.', required: false}),
+    name: Flags.string({description: 'Name of the profile to remove.', required: false}),
   }
 
   async run(): Promise<void> {

@@ -32,7 +32,7 @@ function normaliseStatuses(input: string): FlowRunStatus[] {
 
 /** The `--flow-id` flag shared by the flow run commands. Optional. */
 export const flowIdFlag = Flags.string({
-  description: 'Only include runs of the content flow with this id',
+  description: 'Only include runs of the content flow with this id.',
 })
 
 /**
@@ -45,8 +45,8 @@ export function createStatusFlag(options: {prompts: boolean}) {
 
   return Flags.string({
     description: options.prompts
-      ? `${base}. Prompts when omitted in an interactive terminal`
-      : `${base}. Runs are not filtered by status when omitted`,
+      ? `${base}. Prompts when omitted in an interactive terminal.`
+      : `${base}. Runs are not filtered by status when omitted.`,
     async parse(input) {
       return normaliseStatuses(input).join(',')
     },

@@ -19,24 +19,24 @@ export default class AudiencesCreate extends BaseCommandWithProfile<typeof Audie
   static deprecationOptions = {
     message: '⚠️ Audiences commands are deprecated and will be removed in a future release.',
   }
-  static description = 'Create an audience for the hub assigned to the default profile'
+  static description = 'Create an audience on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --file ./audience.json`,
     `<%= config.bin %> <%= command.id %> --label "Young adults" --age-range-min 18 --age-range-max 30 --gender female`,
   ]
   static flags = {
-    'age-range-max': Flags.integer({description: 'The maximum age of the audience', exclusive: ['file']}),
-    'age-range-min': Flags.integer({description: 'The minimum age of the audience', exclusive: ['file']}),
-    description: Flags.string({description: 'The description of the audience', exclusive: ['file']}),
+    'age-range-max': Flags.integer({description: 'The maximum age of the audience.', exclusive: ['file']}),
+    'age-range-min': Flags.integer({description: 'The minimum age of the audience.', exclusive: ['file']}),
+    description: Flags.string({description: 'The description of the audience.', exclusive: ['file']}),
     file: Flags.string({
       description:
-        'Path to an audience JSON file (as produced by "audiences list --json" or "audiences export"), or the raw contents',
+        'Path to an audience JSON file (as produced by "audiences list --json" or "audiences export"), or the raw contents.',
       exclusive: ['age-range-max', 'age-range-min', 'description', 'gender', 'label'],
     }),
-    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
-    gender: Flags.string({description: 'The gender of the audience', exclusive: ['file']}),
-    label: Flags.string({description: 'The label of the audience', exclusive: ['file']}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt.'}),
+    gender: Flags.string({description: 'The gender of the audience.', exclusive: ['file']}),
+    label: Flags.string({description: 'The label of the audience.', exclusive: ['file']}),
   }
   static state = 'deprecated'
 

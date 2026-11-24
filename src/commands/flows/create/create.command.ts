@@ -6,7 +6,7 @@ import {createContentFlow, CreatedFlow} from '../flows.service.js'
 import {renderCreatedFlow} from './create.presenter.js'
 
 export default class FlowsCreate extends BaseCommandWithProfile<typeof FlowsCreate> {
-  static description = 'Create a content flow for the hub assigned to the default profile'
+  static description = 'Create a content flow on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --file ./flow.json`,
@@ -14,23 +14,24 @@ export default class FlowsCreate extends BaseCommandWithProfile<typeof FlowsCrea
   ]
   static flags = {
     description: Flags.string({
-      description: 'The description of the content flow',
+      description: 'The description of the content flow.',
       exclusive: ['file'],
     }),
     file: Flags.string({
-      description: 'Path to a content flow JSON file (as produced by "flows get --json" or "flows export"), or the raw contents',
+      description:
+        'Path to a content flow JSON file (as produced by "flows get --json" or "flows export"), or the raw contents.',
       exclusive: ['description', 'flow', 'label'],
     }),
     flow: Flags.string({
-      description: 'The flow definition as an escaped JSON string, or a path to a file containing it',
+      description: 'The flow definition as an escaped JSON string, or a path to a file containing it.',
       exclusive: ['file'],
     }),
     force: Flags.boolean({
       char: 'f',
-      description: 'Skip the confirmation prompt',
+      description: 'Skip the confirmation prompt.',
     }),
     label: Flags.string({
-      description: 'The label of the content flow',
+      description: 'The label of the content flow.',
       exclusive: ['file'],
     }),
   }

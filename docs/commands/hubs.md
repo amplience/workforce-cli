@@ -1,7 +1,7 @@
 `workforce hubs`
 ================
 
-Export and manage entire hubs
+Export and manage entire hubs.
 
 * [`workforce hubs clean`](#workforce-hubs-clean)
 * [`workforce hubs export`](#workforce-hubs-export)
@@ -17,17 +17,17 @@ USAGE
     [--confirm <value>] [--format ndjson|json] [--log-file <value>]
 
 FLAGS
-  -p, --profile=<value>     Profile to use instead of the default profile
-      --[no-]backup         Back up every entity this run removes, and record every applied change, before cleaning
+  -p, --profile=<value>     Profile to use instead of the default profile.
+      --[no-]backup         Back up every entity this run removes, and record every applied change, before cleaning.
       --backup-dir=<value>  Directory to write the backup to, instead of the default ~/.amplience/workforce/backups
-                            location
-      --confirm=<value>     The exact hub name, for non-interactive use
-      --format=<option>     [default: ndjson] Format of the backup files
+                            location.
+      --confirm=<value>     The exact hub name, for non-interactive use.
+      --format=<option>     [default: ndjson] Format of the backup files.
                             <options: ndjson|json>
       --log-file=<value>    Append the action log to this file, in addition to writing it to stderr (defaults to
-                            ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)
-      --no-input            Never prompt for input; fail if required input is missing
-      --verbose             Print the full stack trace when an unexpected error occurs
+                            ~/.amplience/workforce/logs/<profile-name>/<command-name>.log).
+      --no-input            Never prompt for input; fail if required input is missing.
+      --verbose             Print the full stack trace when an unexpected error occurs.
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -49,27 +49,26 @@ _See code: [src/commands/hubs/clean/index.ts](https://github.com/amplience/workf
 
 ## `workforce hubs export`
 
-Export every entity on the hub assigned to the default profile into a directory, one file per entity type. The layout matches the export commands, so the result can be re-imported (e.g. with "flows import --with-dependencies"). See docs/user-guides/backup-and-restore.md and docs/paradigms/import-export.md for details.
+Export every entity on the hub assigned to the default profile into a directory, one file per entity type. The layout matches the export commands, so the result can be re-imported (e.g. with "flows import --with-dependencies").
 
 ```
 USAGE
   $ workforce hubs export [--json] [--no-input] [--verbose] [-p <value>] [--format ndjson|json] [--output <value>]
 
 FLAGS
-  -p, --profile=<value>  Profile to use instead of the default profile
-      --format=<option>  [default: ndjson] Format of each file
+  -p, --profile=<value>  Profile to use instead of the default profile.
+      --format=<option>  [default: ndjson] Format of each file.
                          <options: ndjson|json>
-      --no-input         Never prompt for input; fail if required input is missing
-      --output=<value>   Directory to write the export to (must be empty or not yet exist)
-      --verbose          Print the full stack trace when an unexpected error occurs
+      --no-input         Never prompt for input; fail if required input is missing.
+      --output=<value>   Directory to write the export to (must be empty or not yet exist).
+      --verbose          Print the full stack trace when an unexpected error occurs.
 
 GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
   Export every entity on the hub assigned to the default profile into a directory, one file per entity type. The layout
-  matches the export commands, so the result can be re-imported (e.g. with "flows import --with-dependencies"). See
-  docs/user-guides/backup-and-restore.md and docs/paradigms/import-export.md for details.
+  matches the export commands, so the result can be re-imported (e.g. with "flows import --with-dependencies").
 
 EXAMPLES
   $ workforce hubs export --output ./hub-backup
@@ -83,7 +82,7 @@ _See code: [src/commands/hubs/export/index.ts](https://github.com/amplience/work
 
 ## `workforce hubs import`
 
-Import every entity in a directory produced by "hubs export" (one file per entity type) into the hub assigned to the default profile, creating or updating entities by matching on label. Entities are imported in dependency order so references between them resolve. See docs/user-guides/backup-and-restore.md and docs/paradigms/import-export.md for details.
+Import every entity in a directory produced by "hubs export" (one file per entity type) into the hub assigned to the default profile, creating or updating entities by matching on label. Entities are imported in dependency order so references between them resolve.
 
 ```
 USAGE
@@ -92,22 +91,22 @@ USAGE
     [--substitutions-output <value>]
 
 FLAGS
-  -f, --force                         Skip the confirmation prompt
-  -p, --profile=<value>               Profile to use instead of the default profile
+  -f, --force                         Skip the confirmation prompt.
+  -p, --profile=<value>               Profile to use instead of the default profile.
       --[no-]backup                   Back up the entities this import would overwrite, and record every applied change,
-                                      before importing
+                                      before importing.
       --backup-dir=<value>            Directory to write the backup to, instead of the default
-                                      ~/.amplience/workforce/backups location
-      --dir=<value>                   Directory to read the hub export from (the layout "hubs export --output" writes)
-      --dry-run                       Preview the changes without applying them
+                                      ~/.amplience/workforce/backups location.
+      --dir=<value>                   Directory to read the hub export from (the layout "hubs export --output" writes).
+      --dry-run                       Preview the changes without applying them.
       --log-file=<value>              Append the action log to this file, in addition to writing it to stderr (defaults
-                                      to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log)
-      --no-input                      Never prompt for input; fail if required input is missing
-      --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values
-      --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to their replacement values
+                                      to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log).
+      --no-input                      Never prompt for input; fail if required input is missing.
+      --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values.
+      --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to their replacement values.
       --substitutions-output=<value>  Write the substituted (but not secret-replaced) contents of every file in --dir to
-                                      this directory instead of importing. Requires --dry-run
-      --verbose                       Print the full stack trace when an unexpected error occurs
+                                      this directory instead of importing. Requires --dry-run.
+      --verbose                       Print the full stack trace when an unexpected error occurs.
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -115,8 +114,7 @@ GLOBAL FLAGS
 DESCRIPTION
   Import every entity in a directory produced by "hubs export" (one file per entity type) into the hub assigned to the
   default profile, creating or updating entities by matching on label. Entities are imported in dependency order so
-  references between them resolve. See docs/user-guides/backup-and-restore.md and docs/paradigms/import-export.md for
-  details.
+  references between them resolve.
 
 EXAMPLES
   $ workforce hubs import --dir ./hub-backup

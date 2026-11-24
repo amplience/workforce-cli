@@ -21,7 +21,7 @@ export default class ExtensionsReleasesExport extends ExportBaseCommand<typeof E
     ...dependencyExportFlags,
     format: Flags.string({
       default: 'ndjson',
-      description: 'Output format',
+      description: 'Output format.',
       exclusive: ['json'],
       options: ['ndjson', 'json'],
     }),

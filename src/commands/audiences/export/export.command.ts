@@ -11,7 +11,7 @@ export default class AudiencesExport extends BaseCommandWithProfile<typeof Audie
   static deprecationOptions = {
     message: '⚠️ Audiences commands are deprecated and will be removed in a future release.',
   }
-  static description = 'Export all audiences on the hub assigned to the default profile'
+  static description = 'Export all audiences on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> > audiences.jsonl`,
@@ -20,7 +20,7 @@ export default class AudiencesExport extends BaseCommandWithProfile<typeof Audie
   static flags = {
     format: Flags.string({
       default: 'ndjson',
-      description: 'Output format',
+      description: 'Output format.',
       exclusive: ['json'],
       options: ['ndjson', 'json'],
     }),

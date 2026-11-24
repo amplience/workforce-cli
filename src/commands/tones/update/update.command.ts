@@ -17,22 +17,22 @@ export default class TonesUpdate extends BaseCommandWithProfile<typeof TonesUpda
   static deprecationOptions = {
     message: '⚠️ Tones commands are deprecated and will be removed in a future release.',
   }
-  static description = 'Update a tone of voice for the hub assigned to the default profile'
+  static description = 'Update a tone of voice on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --id Q29udGVudEdlbmVyYXRpb25Ub25lOjMwZmI= --label "New label" --description "New description"`,
     `<%= config.bin %> <%= command.id %> --file ./tone.json`,
   ]
   static flags = {
-    description: Flags.string({description: 'The new description of the tone of voice'}),
+    description: Flags.string({description: 'The new description of the tone of voice.'}),
     file: Flags.string({
       description:
-        'Path to a tone of voice JSON file (as produced by "tones list --json" or "tones export"), or the raw contents, to update from instead of the other flags',
+        'Path to a tone of voice JSON file (as produced by "tones list --json" or "tones export"), or the raw contents, to update from instead of the other flags.',
       exclusive: ['description', 'id', 'label'],
     }),
-    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
-    id: Flags.string({description: 'The id of the tone of voice to update'}),
-    label: Flags.string({description: 'The new label of the tone of voice'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt.'}),
+    id: Flags.string({description: 'The id of the tone of voice to update.'}),
+    label: Flags.string({description: 'The new label of the tone of voice.'}),
   }
   static state = 'deprecated'
 

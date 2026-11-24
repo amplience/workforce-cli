@@ -23,7 +23,7 @@ const blankToUndefined = (value: string | undefined): string | undefined =>
   value === undefined || value.trim() === '' ? undefined : value
 
 export default class ExtensionsReleasesUpdate extends BaseCommandWithProfile<typeof ExtensionsReleasesUpdate> {
-  static description = 'Update an extension release for the hub assigned to the default profile'
+  static description = 'Update an extension release on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --id RXh0ZW5zaW9uUmVsZWFzZTozMGZi --label "1.0.1"`,
@@ -35,27 +35,27 @@ export default class ExtensionsReleasesUpdate extends BaseCommandWithProfile<typ
   static flags = {
     deprecated: Flags.boolean({
       allowNo: true,
-      description: 'Whether the release is archived. Use --deprecated to archive it',
+      description: 'Whether the release is archived. Use --deprecated to archive it.',
     }),
     draft: Flags.boolean({
       allowNo: true,
-      description: 'Whether the release is a draft. Use --no-draft to publish it',
+      description: 'Whether the release is a draft. Use --no-draft to publish it.',
     }),
     file: Flags.string({
       description:
-        'Path to a release JSON file (as produced by "extensions releases get --json" or "extensions releases export"), or the raw contents, to update from instead of the other flags',
+        'Path to a release JSON file (as produced by "extensions releases get --json" or "extensions releases export"), or the raw contents, to update from instead of the other flags.',
       exclusive: ['deprecated', 'draft', 'id', 'label', 'latest', 'release-notes', 'source-files'],
     }),
-    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
-    id: Flags.string({description: 'The id of the extension release to update'}),
-    label: Flags.string({description: 'The new label of the release'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt.'}),
+    id: Flags.string({description: 'The id of the extension release to update.'}),
+    label: Flags.string({description: 'The new label of the release.'}),
     latest: Flags.boolean({
       allowNo: true,
-      description: 'Whether the release is the latest. Use --latest to mark it as latest',
+      description: 'Whether the release is the latest. Use --latest to mark it as latest.',
     }),
-    'release-notes': Flags.string({description: 'The new release notes for the release'}),
+    'release-notes': Flags.string({description: 'The new release notes for the release.'}),
     'source-files': Flags.string({
-      description: 'Path to a JSON file (or the raw JSON) containing an array of {path, content} source files',
+      description: 'Path to a JSON file (or the raw JSON) containing an array of {path, content} source files.',
     }),
   }
 
@@ -68,7 +68,9 @@ export default class ExtensionsReleasesUpdate extends BaseCommandWithProfile<typ
     })
 
     if (ownerHubId !== this.profile.hubId) {
-      this.error(`Extension release "${fields.id}" does not exist on the hub assigned to profile "${this.profile.name}"`)
+      this.error(
+        `Extension release "${fields.id}" does not exist on the hub assigned to profile "${this.profile.name}"`,
+      )
     }
 
     const confirmed = await this.confirm(`Are you sure you want to update release "${fields.id}"?`)

@@ -24,26 +24,26 @@ const blankToUndefined = (value: string | undefined): string | undefined =>
   value === undefined || value.trim() === '' ? undefined : value
 
 export default class CustomTemplatesUpdate extends BaseCommandWithProfile<typeof CustomTemplatesUpdate> {
-  static description = 'Update a custom template for the hub assigned to the default profile'
+  static description = 'Update a custom template on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --id Q29udGVudEdlbmVyYXRpb25CcmllZlRlbXBsYXRlOjVhZTc4YjQ1 --label "New label"`,
     `<%= config.bin %> <%= command.id %> --file ./template.json`,
   ]
   static flags = {
-    category: Flags.string({description: 'The new category of the template'}),
-    'default-model-id': Flags.string({description: 'The new default model id of the template'}),
-    description: Flags.string({description: 'The new description of the template'}),
+    category: Flags.string({description: 'The new category of the template.'}),
+    'default-model-id': Flags.string({description: 'The new default model id of the template.'}),
+    description: Flags.string({description: 'The new description of the template.'}),
     file: Flags.string({
       description:
-        'Path to a custom template JSON file (as produced by "custom-templates get --json" or "custom-templates export"), or the raw contents, to update from instead of the other flags',
+        'Path to a custom template JSON file (as produced by "custom-templates get --json" or "custom-templates export"), or the raw contents, to update from instead of the other flags.',
       exclusive: ['category', 'default-model-id', 'description', 'id', 'image-url', 'instructions', 'label'],
     }),
-    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
-    id: Flags.string({description: 'The id of the custom template to update'}),
-    'image-url': Flags.string({description: 'The new image URL of the template'}),
-    instructions: Flags.string({description: 'The new instructions for the template'}),
-    label: Flags.string({description: 'The new label of the template'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt.'}),
+    id: Flags.string({description: 'The id of the custom template to update.'}),
+    'image-url': Flags.string({description: 'The new image URL of the template.'}),
+    instructions: Flags.string({description: 'The new instructions for the template.'}),
+    label: Flags.string({description: 'The new label of the template.'}),
   }
 
   async run(): Promise<CustomTemplate> {

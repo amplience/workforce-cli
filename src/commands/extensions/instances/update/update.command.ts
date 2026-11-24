@@ -21,7 +21,7 @@ const blankToUndefined = (value: string | undefined): string | undefined =>
   value === undefined || value.trim() === '' ? undefined : value
 
 export default class ExtensionsInstancesUpdate extends BaseCommandWithProfile<typeof ExtensionsInstancesUpdate> {
-  static description = 'Update an extension instance for the hub assigned to the default profile'
+  static description = 'Update an extension instance on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --id RXh0ZW5zaW9uSW5zdGFuY2U6MzBmYg== --label "New label"`,
@@ -30,21 +30,21 @@ export default class ExtensionsInstancesUpdate extends BaseCommandWithProfile<ty
     `<%= config.bin %> <%= command.id %> --file ./instance.json`,
   ]
   static flags = {
-    description: Flags.string({description: 'The new description of the instance'}),
+    description: Flags.string({description: 'The new description of the instance.'}),
     env: Flags.string({
-      description: 'Path to a JSON file (or the raw JSON) containing the new env configuration for the instance',
+      description: 'Path to a JSON file (or the raw JSON) containing the new env configuration for the instance.',
     }),
     'extension-release-id': Flags.string({
-      description: 'The id of the extension release to pin the instance to',
+      description: 'The id of the extension release to pin the instance to.',
     }),
     file: Flags.string({
       description:
-        'Path to an instance JSON file (as produced by "extensions instances get --json" or "extensions instances export"), or the raw contents, to update from instead of the other flags',
+        'Path to an instance JSON file (as produced by "extensions instances get --json" or "extensions instances export"), or the raw contents, to update from instead of the other flags.',
       exclusive: ['description', 'env', 'extension-release-id', 'id', 'label'],
     }),
-    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
-    id: Flags.string({description: 'The id of the extension instance to update'}),
-    label: Flags.string({description: 'The new label of the instance'}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt.'}),
+    id: Flags.string({description: 'The id of the extension instance to update.'}),
+    label: Flags.string({description: 'The new label of the instance.'}),
   }
 
   async run(): Promise<ExtensionInstance> {
@@ -56,7 +56,9 @@ export default class ExtensionsInstancesUpdate extends BaseCommandWithProfile<ty
     })
 
     if (ownerHubId !== this.profile.hubId) {
-      this.error(`Extension instance "${fields.id}" does not exist on the hub assigned to profile "${this.profile.name}"`)
+      this.error(
+        `Extension instance "${fields.id}" does not exist on the hub assigned to profile "${this.profile.name}"`,
+      )
     }
 
     const confirmed = await this.confirm(`Are you sure you want to update instance "${fields.id}"?`)

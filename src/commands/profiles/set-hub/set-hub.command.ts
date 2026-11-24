@@ -8,15 +8,15 @@ import {fetchHubs} from '../profiles.service.js'
 
 export default class ProfilesSetHub extends BaseCommand<typeof ProfilesSetHub> {
   static args = {}
-  static description = 'Assign an Amplience hub to a profile'
+  static description = 'Assign an Amplience hub to a profile.'
   static examples = [
     `<%= config.bin %> <%= command.id %>`,
     `<%= config.bin %> <%= command.id %> --name dev`,
     `<%= config.bin %> <%= command.id %> --name dev --hub 5f9b2c1d4e6a7b8c9d0e1f23`,
   ]
   static flags = {
-    hub: Flags.string({description: 'The id of the hub to assign to the profile', required: false}),
-    name: Flags.string({description: 'Name of the profile to assign the hub to', required: false}),
+    hub: Flags.string({description: 'The id of the hub to assign to the profile.', required: false}),
+    name: Flags.string({description: 'Name of the profile to assign the hub to.', required: false}),
   }
 
   async run(): Promise<void> {

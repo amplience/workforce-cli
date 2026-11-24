@@ -3,7 +3,7 @@ import {collectExportSecrets, secretSourceFlags} from '../secrets.service.js'
 import {renderSecretsList} from './list.presenter.js'
 
 export default class ExportsSecretsList extends BaseCommand<typeof ExportsSecretsList> {
-  static description = 'List secret placeholders left in a directory of export files'
+  static description = 'List secret placeholders left in a directory of export files.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --dir ./export`,

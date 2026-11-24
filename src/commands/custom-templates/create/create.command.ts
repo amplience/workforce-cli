@@ -18,28 +18,28 @@ type ResolvedCreateFields = {
 }
 
 export default class CustomTemplatesCreate extends BaseCommandWithProfile<typeof CustomTemplatesCreate> {
-  static description = 'Create a custom template for the hub assigned to the default profile'
+  static description = 'Create a custom template on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --file ./template.json`,
     `<%= config.bin %> <%= command.id %> --label "My Template" --description "A template" --category "General Purpose" --instructions "Write copy" --default-model-id Q29udGVudEdlbmVyYXRpb25Nb2RlbDoxMjM=`,
   ]
   static flags = {
-    category: Flags.string({description: 'The category of the template', exclusive: ['file']}),
+    category: Flags.string({description: 'The category of the template.', exclusive: ['file']}),
     'default-model-id': Flags.string({
-      description: 'The id of the default model to use',
+      description: 'The id of the default model to use.',
       exclusive: ['file'],
     }),
-    description: Flags.string({description: 'The description of the template', exclusive: ['file']}),
+    description: Flags.string({description: 'The description of the template.', exclusive: ['file']}),
     file: Flags.string({
       description:
-        'Path to a custom template JSON file (as produced by "custom-templates get --json" or "custom-templates export"), or the raw contents',
+        'Path to a custom template JSON file (as produced by "custom-templates get --json" or "custom-templates export"), or the raw contents.',
       exclusive: ['category', 'default-model-id', 'description', 'image-url', 'instructions', 'label'],
     }),
-    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt'}),
-    'image-url': Flags.string({description: 'The image URL of the template', exclusive: ['file']}),
-    instructions: Flags.string({description: 'The instructions for the template', exclusive: ['file']}),
-    label: Flags.string({description: 'The label of the template', exclusive: ['file']}),
+    force: Flags.boolean({char: 'f', description: 'Skip the confirmation prompt.'}),
+    'image-url': Flags.string({description: 'The image URL of the template.', exclusive: ['file']}),
+    instructions: Flags.string({description: 'The instructions for the template.', exclusive: ['file']}),
+    label: Flags.string({description: 'The label of the template.', exclusive: ['file']}),
   }
 
   async run(): Promise<CustomTemplate> {

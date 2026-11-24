@@ -1,7 +1,7 @@
 `workforce runs`
 ================
 
-Inspect and export content flow runs
+Inspect and export content flow runs.
 
 * [`workforce runs export`](#workforce-runs-export)
 * [`workforce runs get`](#workforce-runs-get)
@@ -9,7 +9,7 @@ Inspect and export content flow runs
 
 ## `workforce runs export`
 
-Export all content flow runs on the hub assigned to the default profile
+Export all content flow runs on the hub assigned to the default profile.
 
 ```
 USAGE
@@ -17,20 +17,20 @@ USAGE
     --json] [--status <value>]
 
 FLAGS
-  -p, --profile=<value>  Profile to use instead of the default profile
-      --flow-id=<value>  Only include runs of the content flow with this id
-      --format=<option>  [default: ndjson] Output format
+  -p, --profile=<value>  Profile to use instead of the default profile.
+      --flow-id=<value>  Only include runs of the content flow with this id.
+      --format=<option>  [default: ndjson] Output format.
                          <options: ndjson|json>
-      --no-input         Never prompt for input; fail if required input is missing
+      --no-input         Never prompt for input; fail if required input is missing.
       --status=<value>   Only include runs with these statuses, as a comma-separated list (QUEUED, RUNNING, PAUSED,
-                         COMPLETE, ABORTED, EXPIRED, FAILED). Runs are not filtered by status when omitted
-      --verbose          Print the full stack trace when an unexpected error occurs
+                         COMPLETE, ABORTED, EXPIRED, FAILED). Runs are not filtered by status when omitted.
+      --verbose          Print the full stack trace when an unexpected error occurs.
 
 GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  Export all content flow runs on the hub assigned to the default profile
+  Export all content flow runs on the hub assigned to the default profile.
 
 EXAMPLES
   $ workforce runs export > runs.jsonl
@@ -46,23 +46,23 @@ _See code: [src/commands/runs/export/index.ts](https://github.com/amplience/work
 
 ## `workforce runs get`
 
-Get a content flow run by id for the hub assigned to the default profile
+Get a content flow run by id on the hub assigned to the default profile.
 
 ```
 USAGE
   $ workforce runs get [--json] [--no-input] [--verbose] [-p <value>] [--id <value>]
 
 FLAGS
-  -p, --profile=<value>  Profile to use instead of the default profile
-      --id=<value>       The id of the content flow run to fetch
-      --no-input         Never prompt for input; fail if required input is missing
-      --verbose          Print the full stack trace when an unexpected error occurs
+  -p, --profile=<value>  Profile to use instead of the default profile.
+      --id=<value>       The id of the content flow run to fetch.
+      --no-input         Never prompt for input; fail if required input is missing.
+      --verbose          Print the full stack trace when an unexpected error occurs.
 
 GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  Get a content flow run by id for the hub assigned to the default profile
+  Get a content flow run by id on the hub assigned to the default profile.
 
 EXAMPLES
   $ workforce runs get --id Q29udGVudEZsb3dSdW46MzBjOTIxMGY=
@@ -74,7 +74,7 @@ _See code: [src/commands/runs/get/index.ts](https://github.com/amplience/workfor
 
 ## `workforce runs list`
 
-List runs for content flows on the hub assigned to the default profile
+List runs for content flows on the hub assigned to the default profile.
 
 ```
 USAGE
@@ -82,22 +82,22 @@ USAGE
     [--first <value>] [--last <value>] [--flow-id <value>] [--status <value>]
 
 FLAGS
-  -p, --profile=<value>  Profile to use instead of the default profile
-      --after=<value>    Fetch runs after this cursor
-      --before=<value>   Fetch runs before this cursor
-      --first=<value>    Number of runs to fetch from the start
-      --flow-id=<value>  Only include runs of the content flow with this id
-      --last=<value>     Number of runs to fetch from the end
-      --no-input         Never prompt for input; fail if required input is missing
+  -p, --profile=<value>  Profile to use instead of the default profile.
+      --after=<value>    Fetch runs after this cursor.
+      --before=<value>   Fetch runs before this cursor.
+      --first=<value>    Number of runs to fetch from the start.
+      --flow-id=<value>  Only include runs of the content flow with this id.
+      --last=<value>     Number of runs to fetch from the end.
+      --no-input         Never prompt for input; fail if required input is missing.
       --status=<value>   Only include runs with these statuses, as a comma-separated list (QUEUED, RUNNING, PAUSED,
-                         COMPLETE, ABORTED, EXPIRED, FAILED). Prompts when omitted in an interactive terminal
-      --verbose          Print the full stack trace when an unexpected error occurs
+                         COMPLETE, ABORTED, EXPIRED, FAILED). Prompts when omitted in an interactive terminal.
+      --verbose          Print the full stack trace when an unexpected error occurs.
 
 GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  List runs for content flows on the hub assigned to the default profile
+  List runs for content flows on the hub assigned to the default profile.
 
 EXAMPLES
   $ workforce runs list

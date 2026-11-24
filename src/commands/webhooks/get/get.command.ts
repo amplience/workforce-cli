@@ -8,14 +8,14 @@ import {renderWebhookListener} from './get.presenter.js'
 import {fetchWebhookListener} from './get.service.js'
 
 export default class WebhooksGet extends BaseCommandWithProfile<typeof WebhooksGet> {
-  static description = 'Get a webhook by id for the hub assigned to the default profile'
+  static description = 'Get a webhook by id on the hub assigned to the default profile.'
   static enableJsonFlag = true
   static examples = [
     `<%= config.bin %> <%= command.id %> --id V2ViaG9va0xpc3RlbmVyOjMwZmI=`,
     `<%= config.bin %> <%= command.id %> --id V2ViaG9va0xpc3RlbmVyOjMwZmI= --json > webhook.json`,
   ]
   static flags = {
-    id: Flags.string({description: 'The id of the webhook to fetch'}),
+    id: Flags.string({description: 'The id of the webhook to fetch.'}),
   }
 
   async run(): Promise<WebhookListener> {
