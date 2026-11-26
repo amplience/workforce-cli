@@ -1,0 +1,52 @@
+name: Bug report
+description: Report something in the Workforce CLI that doesn't work as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug.
+
+        **Never paste personal access tokens, profile credentials, secret values or private hub data.** Redact them from commands, files and logs before submitting. Security vulnerabilities must be reported privately; see [SECURITY.md](https://github.com/amplience/workforce-cli/blob/main/SECURITY.md).
+  - type: input
+    id: version
+    attributes:
+      label: CLI version
+      description: Output of `workforce --version`.
+      placeholder: '@amplience/workforce-cli/1.0.0 darwin-arm64 node-v24.0.0'
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command
+      description: The full command you ran, with flags (redact tokens and IDs as needed).
+      placeholder: workforce flows export --all
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you expected to happen, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Minimal steps and sample input files that reproduce the problem.
+      placeholder: |
+        1. ...
+        2. ...
+  - type: textarea
+    id: logs
+    attributes:
+      label: Verbose output
+      description: Re-run the command with `--verbose` and paste the redacted output. The error log is at `~/.amplience/workforce/logs/error.log`.
+      render: shell
+  - type: input
+    id: os
+    attributes:
+      label: Operating system and shell
+      placeholder: macOS 15, zsh
