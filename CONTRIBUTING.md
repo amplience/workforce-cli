@@ -2,6 +2,10 @@ If you feel that any customisations are useful to the Amplience ecosystem, we
 welcome contribution. These can range from new commands and capabilities to
 typos and bug fixes.
 
+By taking part in this project you agree to follow our
+[Code of Conduct](CODE_OF_CONDUCT.md). To report a security vulnerability, follow
+the [Security policy](SECURITY.md) instead of opening a public issue.
+
 ## Instructions
 
 These steps will guide you through contributing to this project:
