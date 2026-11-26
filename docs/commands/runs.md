@@ -42,7 +42,7 @@ EXAMPLES
   $ workforce runs export --flow-id Q29udGVudEZsb3c6MzBjOTIxMGY= --status FAILED > failed-runs.jsonl
 ```
 
-_See code: [src/commands/runs/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/runs/export/index.ts)_
+_See code: [src/commands/runs/export/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/runs/export/index.ts)_
 
 ## `workforce runs get`
 
@@ -70,7 +70,7 @@ EXAMPLES
   $ workforce runs get --id Q29udGVudEZsb3dSdW46MzBjOTIxMGY= --json > run.json
 ```
 
-_See code: [src/commands/runs/get/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/runs/get/index.ts)_
+_See code: [src/commands/runs/get/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/runs/get/index.ts)_
 
 ## `workforce runs list`
 
@@ -113,4 +113,4 @@ EXAMPLES
   $ workforce runs list --flow-id Q29udGVudEZsb3c6MzBjOTIxMGY= --status FAILED
 ```
 
-_See code: [src/commands/runs/list/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/runs/list/index.ts)_
+_See code: [src/commands/runs/list/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/runs/list/index.ts)_

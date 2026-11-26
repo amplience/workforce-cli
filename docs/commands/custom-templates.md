@@ -47,7 +47,7 @@ EXAMPLES
   $ workforce custom-templates create --label "My Template" --description "A template" --category "General Purpose" --instructions "Write copy" --default-model-id Q29udGVudEdlbmVyYXRpb25Nb2RlbDoxMjM=
 ```
 
-_See code: [src/commands/custom-templates/create/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/custom-templates/create/index.ts)_
+_See code: [src/commands/custom-templates/create/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/custom-templates/create/index.ts)_
 
 ## `workforce custom-templates delete`
 
@@ -76,7 +76,7 @@ EXAMPLES
   $ workforce custom-templates delete --id Q29udGVudEdlbmVyYXRpb25CcmllZlRlbXBsYXRlOjUwMzY5Mjc3 --force
 ```
 
-_See code: [src/commands/custom-templates/delete/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/custom-templates/delete/index.ts)_
+_See code: [src/commands/custom-templates/delete/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/custom-templates/delete/index.ts)_
 
 ## `workforce custom-templates export`
 
@@ -111,7 +111,7 @@ EXAMPLES
   $ workforce custom-templates export --with-dependencies --dependencies-outdir ./deps > templates.jsonl
 ```
 
-_See code: [src/commands/custom-templates/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/custom-templates/export/index.ts)_
+_See code: [src/commands/custom-templates/export/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/custom-templates/export/index.ts)_
 
 ## `workforce custom-templates get`
 
@@ -139,7 +139,7 @@ EXAMPLES
   $ workforce custom-templates get --id Q29udGVudEdlbmVyYXRpb25CcmllZlRlbXBsYXRlOjVhZTc4YjQ1 --json > template.json
 ```
 
-_See code: [src/commands/custom-templates/get/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/custom-templates/get/index.ts)_
+_See code: [src/commands/custom-templates/get/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/custom-templates/get/index.ts)_
 
 ## `workforce custom-templates import`
 
@@ -190,7 +190,7 @@ EXAMPLES
   $ workforce custom-templates import --profile target-hub --file ./templates.jsonl --dependencies-dir ./deps
 ```
 
-_See code: [src/commands/custom-templates/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/custom-templates/import/index.ts)_
+_See code: [src/commands/custom-templates/import/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/custom-templates/import/index.ts)_
 
 ## `workforce custom-templates list`
 
@@ -217,7 +217,7 @@ EXAMPLES
   $ workforce custom-templates list --json
 ```
 
-_See code: [src/commands/custom-templates/list/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/custom-templates/list/index.ts)_
+_See code: [src/commands/custom-templates/list/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/custom-templates/list/index.ts)_
 
 ## `workforce custom-templates update`
 
@@ -257,4 +257,4 @@ EXAMPLES
   $ workforce custom-templates update --file ./template.json
 ```
 
-_See code: [src/commands/custom-templates/update/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/custom-templates/update/index.ts)_
+_See code: [src/commands/custom-templates/update/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/custom-templates/update/index.ts)_

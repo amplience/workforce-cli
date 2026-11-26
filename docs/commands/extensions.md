@@ -58,7 +58,7 @@ EXAMPLES
   $ workforce extensions create --label "Product lookup" --description "Look up products in the catalogue" --url "https://example.com" --icon "https://example.com/icon.png"
 ```
 
-_See code: [src/commands/extensions/create/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/create/index.ts)_
+_See code: [src/commands/extensions/create/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/extensions/create/index.ts)_
 
 ## `workforce extensions delete`
 
@@ -87,7 +87,7 @@ EXAMPLES
   $ workforce extensions delete --id RXh0ZW5zaW9uOjMwYzkyMTBm --force
 ```
 
-_See code: [src/commands/extensions/delete/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/delete/index.ts)_
+_See code: [src/commands/extensions/delete/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/extensions/delete/index.ts)_
 
 ## `workforce extensions export`
 
@@ -116,7 +116,7 @@ EXAMPLES
   $ workforce extensions export --format json > extensions.json
 ```
 
-_See code: [src/commands/extensions/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/export/index.ts)_
+_See code: [src/commands/extensions/export/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/extensions/export/index.ts)_
 
 ## `workforce extensions get`
 
@@ -144,7 +144,7 @@ EXAMPLES
   $ workforce extensions get --id RXh0ZW5zaW9uOjMwYzkyMTBm --json > extension.json
 ```
 
-_See code: [src/commands/extensions/get/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/get/index.ts)_
+_See code: [src/commands/extensions/get/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/extensions/get/index.ts)_
 
 ## `workforce extensions import`
 
@@ -191,7 +191,7 @@ EXAMPLES
   $ workforce extensions import --profile target-hub --file ./extensions.jsonl
 ```
 
-_See code: [src/commands/extensions/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/import/index.ts)_
+_See code: [src/commands/extensions/import/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/extensions/import/index.ts)_
 
 ## `workforce extensions instances create`
 
@@ -230,7 +230,7 @@ EXAMPLES
   $ workforce extensions instances create --extension-id RXh0ZW5zaW9uOjMwYzkyMTBm --label "My instance" --env '{"key":"value"}' --extension-release-id RXh0ZW5zaW9uUmVsZWFzZTozMGZi
 ```
 
-_See code: [src/commands/extensions/instances/create/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/instances/create/index.ts)_
+_See code: [src/commands/extensions/instances/create/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/extensions/instances/create/index.ts)_
 
 ## `workforce extensions instances delete`
 
@@ -259,7 +259,7 @@ EXAMPLES
   $ workforce extensions instances delete --id RXh0ZW5zaW9uSW5zdGFuY2U6MzBmYg== --force
 ```
 
-_See code: [src/commands/extensions/instances/delete/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/instances/delete/index.ts)_
+_See code: [src/commands/extensions/instances/delete/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/extensions/instances/delete/index.ts)_
 
 ## `workforce extensions instances export`
 
@@ -294,7 +294,7 @@ EXAMPLES
   $ workforce extensions instances export --with-dependencies --dependencies-outdir ./deps > instances.jsonl
 ```
 
-_See code: [src/commands/extensions/instances/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/instances/export/index.ts)_
+_See code: [src/commands/extensions/instances/export/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/extensions/instances/export/index.ts)_
 
 ## `workforce extensions instances get`
 
@@ -322,7 +322,7 @@ EXAMPLES
   $ workforce extensions instances get --id RXh0ZW5zaW9uSW5zdGFuY2U6MzBmYg== --json > instance.json
 ```
 
-_See code: [src/commands/extensions/instances/get/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/instances/get/index.ts)_
+_See code: [src/commands/extensions/instances/get/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/extensions/instances/get/index.ts)_
 
 ## `workforce extensions instances import`
 
@@ -375,7 +375,7 @@ EXAMPLES
   $ workforce extensions instances import --profile target-hub --file ./instances.jsonl --dependencies-dir ./deps
 ```
 
-_See code: [src/commands/extensions/instances/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/instances/import/index.ts)_
+_See code: [src/commands/extensions/instances/import/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/extensions/instances/import/index.ts)_
 
 ## `workforce extensions instances list`
 
@@ -402,7 +402,7 @@ EXAMPLES
   $ workforce extensions instances list --json
 ```
 
-_See code: [src/commands/extensions/instances/list/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/instances/list/index.ts)_
+_See code: [src/commands/extensions/instances/list/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/extensions/instances/list/index.ts)_
 
 ## `workforce extensions instances update`
 
@@ -444,7 +444,7 @@ EXAMPLES
   $ workforce extensions instances update --file ./instance.json
 ```
 
-_See code: [src/commands/extensions/instances/update/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/instances/update/index.ts)_
+_See code: [src/commands/extensions/instances/update/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/extensions/instances/update/index.ts)_
 
 ## `workforce extensions list`
 
@@ -480,7 +480,7 @@ EXAMPLES
   $ workforce extensions list --last 10 --before Y3Vyc29yOjEw
 ```
 
-_See code: [src/commands/extensions/list/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/list/index.ts)_
+_See code: [src/commands/extensions/list/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/extensions/list/index.ts)_
 
 ## `workforce extensions releases create`
 
@@ -521,7 +521,7 @@ EXAMPLES
   $ workforce extensions releases create --extension-id RXh0ZW5zaW9uOjMwYzkyMTBm --label "1.0.0" --source-files ./source-files.json --no-draft --latest
 ```
 
-_See code: [src/commands/extensions/releases/create/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/releases/create/index.ts)_
+_See code: [src/commands/extensions/releases/create/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/extensions/releases/create/index.ts)_
 
 ## `workforce extensions releases delete`
 
@@ -550,7 +550,7 @@ EXAMPLES
   $ workforce extensions releases delete --id RXh0ZW5zaW9uUmVsZWFzZTozMGZi --force
 ```
 
-_See code: [src/commands/extensions/releases/delete/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/releases/delete/index.ts)_
+_See code: [src/commands/extensions/releases/delete/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/extensions/releases/delete/index.ts)_
 
 ## `workforce extensions releases export`
 
@@ -586,7 +586,7 @@ EXAMPLES
   $ workforce extensions releases export --with-dependencies --dependencies-outdir ./deps > releases.jsonl
 ```
 
-_See code: [src/commands/extensions/releases/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/releases/export/index.ts)_
+_See code: [src/commands/extensions/releases/export/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/extensions/releases/export/index.ts)_
 
 ## `workforce extensions releases get`
 
@@ -614,7 +614,7 @@ EXAMPLES
   $ workforce extensions releases get --id RXh0ZW5zaW9uUmVsZWFzZTozMGZi --json > release.json
 ```
 
-_See code: [src/commands/extensions/releases/get/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/releases/get/index.ts)_
+_See code: [src/commands/extensions/releases/get/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/extensions/releases/get/index.ts)_
 
 ## `workforce extensions releases import`
 
@@ -665,7 +665,7 @@ EXAMPLES
   $ workforce extensions releases import --profile target-hub --file ./releases.jsonl --dependencies-dir ./deps
 ```
 
-_See code: [src/commands/extensions/releases/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/releases/import/index.ts)_
+_See code: [src/commands/extensions/releases/import/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/extensions/releases/import/index.ts)_
 
 ## `workforce extensions releases list`
 
@@ -702,7 +702,7 @@ EXAMPLES
   $ workforce extensions releases list --extension-id RXh0ZW5zaW9uOjMwYzkyMTBm --last 10 --before Y3Vyc29yOjEw
 ```
 
-_See code: [src/commands/extensions/releases/list/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/releases/list/index.ts)_
+_See code: [src/commands/extensions/releases/list/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/extensions/releases/list/index.ts)_
 
 ## `workforce extensions releases update`
 
@@ -748,7 +748,7 @@ EXAMPLES
   $ workforce extensions releases update --file ./release.json
 ```
 
-_See code: [src/commands/extensions/releases/update/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/releases/update/index.ts)_
+_See code: [src/commands/extensions/releases/update/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/extensions/releases/update/index.ts)_
 
 ## `workforce extensions update`
 
@@ -788,4 +788,4 @@ EXAMPLES
   $ workforce extensions update --file ./extension.json
 ```
 
-_See code: [src/commands/extensions/update/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/extensions/update/index.ts)_
+_See code: [src/commands/extensions/update/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/extensions/update/index.ts)_
