@@ -5,6 +5,8 @@ import {input} from '../../../lib/prompts.js'
 import {createContentFlow, CreatedFlow} from '../flows.service.js'
 import {renderCreatedFlow} from './create.presenter.js'
 
+const EMPTY_FLOW = '{"edges":[],"actions":[]}'
+
 export default class FlowsCreate extends BaseCommandWithProfile<typeof FlowsCreate> {
   static description = 'Create a content flow on the hub assigned to the default profile.'
   static enableJsonFlag = true
@@ -44,15 +46,13 @@ export default class FlowsCreate extends BaseCommandWithProfile<typeof FlowsCrea
     let label: string
 
     if (flags.file === undefined) {
-      // Properties supplied as individual flags. Prompt interactively for any
-      // value that was not provided, or error when --force is used. `--flow`
-      // is an escaped JSON string; `resolveFlagFile` reads it from a file when
-      // the value is a path to one, otherwise it uses the value as-is. Either
-      // way it is decoded before sending.
-      const flowResult = await this.resolveFlagFile('flow', {
-        prompt: () => input({message: 'Flow (escaped JSON or file path)'}),
-        required: true,
-      })
+      // Properties supplied as individual flags. Prompt interactively for label
+      // and description when not provided, or error when --no-input is used.
+      // `--flow` is optional and never prompted for: when omitted, an empty flow
+      // is created. When provided it is an escaped JSON string; `resolveFlagFile`
+      // reads it from a file when the value is a path to one, otherwise it uses
+      // the value as-is. Either way it is decoded before sending.
+      const flowResult = await this.resolveFlagFile('flow')
       const labelResult = await this.resolveFlagValue('label', {
         prompt: () => input({message: 'Label'}),
         required: true,
@@ -65,18 +65,22 @@ export default class FlowsCreate extends BaseCommandWithProfile<typeof FlowsCrea
       label = labelResult.value
       description = descriptionResult.value
 
-      let decodedFlow: unknown
-      try {
-        decodedFlow = JSON.parse(flowResult.value)
-      } catch {
-        return this.error('The --flow value is not valid escaped JSON')
-      }
+      if (flowResult.value === undefined) {
+        flow = EMPTY_FLOW
+      } else {
+        let decodedFlow: unknown
+        try {
+          decodedFlow = JSON.parse(flowResult.value)
+        } catch {
+          return this.error('The --flow value is not valid escaped JSON')
+        }
 
-      if (typeof decodedFlow !== 'string') {
-        return this.error('The --flow value must be an escaped JSON string')
-      }
+        if (typeof decodedFlow !== 'string') {
+          return this.error('The --flow value must be an escaped JSON string')
+        }
 
-      flow = decodedFlow
+        flow = decodedFlow
+      }
     } else {
       // The `--file` flag may point at an exported flow file or contain the raw
       // JSON directly. `resolveFlagFile` reads the file when the value is a
