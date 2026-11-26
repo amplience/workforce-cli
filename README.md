@@ -1,5 +1,9 @@
 # Amplience Workforce CLI
 
+[![Build](https://github.com/amplience/workforce-cli/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/amplience/workforce-cli/actions/workflows/build.yml)
+[![npm](https://img.shields.io/npm/v/@amplience/workforce-cli)](https://www.npmjs.com/package/@amplience/workforce-cli)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+
 A CLI for [Amplience Workforce](https://amplience.com/developers/docs/workforce/), built with [oclif](https://oclif.io).
 
 ![Workforce CLI screenshot](./docs/screenshot.png)
