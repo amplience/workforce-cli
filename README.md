@@ -36,16 +36,22 @@ The command principles are common to most actions, of course there are some anom
 
 ## Installation
 
-Start with the [local tarball installation and first-use guide](docs/user-guides/getting-started.md) to install the CLI and connect to a hub.
+Install the CLI globally from npm:
+
+```sh-session
+$ npm install -g @amplience/workforce-cli
+```
+
+Then follow the [installation and first-use guide](docs/user-guides/getting-started.md) to connect to a hub.
 
 <!-- usage -->
 
 ```sh-session
-$ npm install -g workforce-cli
+$ npm install -g @amplience/workforce-cli
 $ workforce COMMAND
 running command...
 $ workforce (--version)
-workforce-cli/0.0.1-internal-uat0 darwin-arm64 node-v26.13.0
+@amplience/workforce-cli/0.0.0 darwin-arm64 node-v26.13.0
 $ workforce --help [COMMAND]
 USAGE
   $ workforce COMMAND

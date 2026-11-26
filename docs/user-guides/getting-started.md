@@ -4,30 +4,30 @@
 
 ## Before you begin
 
-To install from a local tarball, obtain a packed CLI tarball (`.tgz`) from your team, or follow [local building and packaging](../development.md#packaging) to create one.
-
 You need:
 
 - Node.js 24 or later, with npm. The package declares `node >= 24.0.0`.
 - A Bash/zsh terminal and access to a Workforce hub.
 - Your own personal access token with permission to access that hub. Ask your administrator if you do not have one.
 
-## 1. Install the local tarball
+## 1. Install the CLI
 
-In the directory containing the tarball, check your tools:
+Check your tools:
 
 ```sh
 node --version
 npm --version
 ```
 
-Replace `VERSION` below with the version in your tarball's filename:
+Install the CLI globally from npm:
 
 ```sh
-npm install -g ./workforce-cli-VERSION.tgz
+npm install -g @amplience/workforce-cli
 workforce --version
 workforce --help
 ```
+
+To install a build of your own instead (for example to test unreleased changes), follow [local building and packaging](../development.md#packaging) and install the tarball it produces with `npm install -g ./amplience-workforce-cli-VERSION.tgz`.
 
 The version command should show the installed CLI version, and help should list commands. If `workforce` is not found, reopen your terminal and retry. If it is still not found, check that npm's global binary directory (`$(npm prefix -g)/bin`) is on your shell's `PATH`.
 

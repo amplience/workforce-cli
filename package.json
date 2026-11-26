@@ -1,7 +1,7 @@
 {
-  "name": "workforce-cli",
+  "name": "@amplience/workforce-cli",
   "description": "A CLI for Amplience Workforce",
-  "version": "0.0.1-internal-uat0",
+  "version": "0.0.0",
   "author": "Amplience",
   "bin": {
     "workforce": "./bin/run.js"
@@ -47,7 +47,12 @@
   ],
   "homepage": "https://github.com/amplience/workforce-cli",
   "keywords": [
-    "oclif"
+    "amplience",
+    "workforce",
+    "cli",
+    "oclif",
+    "content-generation",
+    "ai"
   ],
   "license": "Apache-2.0",
   "main": "dist/index.js",
@@ -138,5 +143,8 @@
     "workforce": "./bin/dev.js",
     "wf": "./bin/dev.js"
   },
-  "types": "dist/index.d.ts"
+  "types": "dist/index.d.ts",
+  "publishConfig": {
+    "access": "public"
+  }
 }

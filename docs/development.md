@@ -25,7 +25,7 @@ To try a production build the way it will be installed by end users, pack it int
 pnpm install
 pnpm build
 pnpm pack
-npm install -g ./workforce-cli-*.tgz
+npm install -g ./amplience-workforce-cli-*.tgz
 ```
 
 ## Commit Convention

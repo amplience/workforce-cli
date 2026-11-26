@@ -1,10 +1,10 @@
 # Support
 
-`workforce-cli` is built as open source, and you are free to use it as a basis for your own implementation. As such, it **does not come with a warranty or support**. We are not responsible for the outcome of using it over time.
+`@amplience/workforce-cli` is built as open source, and you are free to use it as a basis for your own implementation. As such, it **does not come with a warranty or support**. We are not responsible for the outcome of using it over time.
 
 ## Installation and versions
 
-Pin a specific version of `workforce-cli` in CI pipelines and scripts. Commands, flags and the export/import file format can change between releases, so review the release notes and test before upgrading.
+Pin a specific version of `@amplience/workforce-cli` in CI (for example `npm install -g @amplience/workforce-cli@1.2.3`) pipelines and scripts. Commands, flags and the export/import file format can change between releases, so review the release notes and test before upgrading.
 
 ## Watch
 
