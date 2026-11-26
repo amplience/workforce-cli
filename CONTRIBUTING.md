@@ -39,7 +39,7 @@ Please do not forget to add documentation for other users in markdown format as
 part of your pull request. Command reference docs in `docs/commands` are
 generated from the command definitions (`pnpm docs:build`), so keep command
 descriptions, examples and flag descriptions accurate. Guides and concepts live
-in `docs/guides` and `docs/paradigms`.
+in `docs/user-guides` and `docs/paradigms`.
 
 ### Pull Requests
 

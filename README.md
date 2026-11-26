@@ -72,7 +72,7 @@ New terminals pick it up automatically afterwards. Run `workforce autocomplete -
 
 ## Local installation, development and validation
 
-For [local installation](docs/development.md#development), [package validation](docs/development.md#packaging) and general developer guidance please refere to [`docs/development.md`](docs/development.md)
+For [local installation](docs/development.md#development), [package validation](docs/development.md#packaging) and general developer guidance please refer to [`docs/development.md`](docs/development.md)
 
 <!-- commands -->
 

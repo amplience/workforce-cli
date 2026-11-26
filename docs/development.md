@@ -53,4 +53,4 @@ Keep each guide small and self-contained:
 - Include a way to verify the result and links to the relevant concepts and command reference.
 - Make videos optional: no required step should exist only in a recording.
 
-Keep local tarball installation instructions available. Check examples against command definitions and existing tests, and review rendered Markdown and links through the normal team workflow. Do not execute live writes solely to check documentation without explicit authorization.
+Keep local tarball installation instructions available. Check examples against command definitions and existing tests, and check that rendered Markdown and links work in your pull request. Do not execute live writes solely to check documentation without explicit authorization.

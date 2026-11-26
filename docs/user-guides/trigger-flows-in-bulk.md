@@ -189,7 +189,7 @@ Outputs are kept up to date when you resume, without duplicating those already c
 
 ## Useful Utilities
 
-Your source data may not be in JSON format.  This CLI provides helpers to automatically transforms CSV to JSON, or JSON to CSV with mapped properties. See [Utils Commands](commands/utils.md) 
+Your source data may not be in JSON format.  This CLI provides helpers to automatically transform CSV to JSON, or JSON to CSV, with mapped properties. See [Utils commands](../commands/utils.md).
 
 ## Troubleshooting
 

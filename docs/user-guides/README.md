@@ -2,7 +2,7 @@
 
 Use these guides to complete everyday tasks with the Workforce CLI. They explain what to run, what to expect, and how to check the result, without requiring knowledge of the implementation.
 
-These guides cover installation and everyday CLI workflows. They replace the previous Confluence user guides; videos may supplement the written steps but are not required.
+These guides cover installation and everyday CLI workflows. Videos may supplement the written steps but are not required.
 
 ## Start here
 
