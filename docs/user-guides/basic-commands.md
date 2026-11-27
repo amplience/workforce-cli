@@ -55,7 +55,7 @@ These commands change the hub and ask for confirmation first. Answer **no** unle
 | Task | Command | Notes |
 | --- | --- | --- |
 | Create a flow from a file | `workforce flows create --file ./new-flow.json` | The file needs `label`, `description` and `flow`. Start from `flows get --id FLOW_ID --json`, then edit it. |
-| Create a flow from flags | `workforce flows create --label "The label" --description "The description" --flow ./flow-definition.json` | `--flow` takes a path to the flow definition or an escaped JSON string. Cannot be combined with `--file`. |
+| Create a flow from flags | `workforce flows create --label "The label" --description "The description" --flow ./flow-definition.json` | `--flow` takes a path to the flow definition or an escaped JSON string; omit it to create an empty flow. Cannot be combined with `--file`. |
 | Update a flow from a file | `workforce flows update --file ./flow.json` | The file must include the flow's `id`. Cannot be combined with `--id`, `--label`, `--description` or `--flow`. |
 | Update only the label | `workforce flows update --id FLOW_ID --label "New label"` | Only the fields you supply are changed. |
 | Update several fields | `workforce flows update --id FLOW_ID --label "New label" --description "New description"` | Add `--flow` to replace the definition too. |

@@ -11,7 +11,7 @@ The CLI uses several prompt types depending on the value it needs:
 - **Password prompts** mask sensitive values while they are entered, including profile personal access tokens and webhook secrets.
 - **Confirmation prompts** protect actions that create, update, delete, enable or disable entities. The default answer is `no`.
 
-For example, this command prompts for the flow definition, label and description, then asks for confirmation:
+For example, this command prompts for the label and description, then asks for confirmation. The flow definition is not prompted for; an empty flow is created unless `--flow` is supplied:
 
 ```sh
 workforce flows create

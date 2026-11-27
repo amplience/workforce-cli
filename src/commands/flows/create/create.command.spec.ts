@@ -256,14 +256,11 @@ describe('flows create', () => {
     storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
     mockCreatedFlow(sampleFlow)
 
-    inputMock
-      .mockResolvedValueOnce(escapedFlow)
-      .mockResolvedValueOnce('Prompted label')
-      .mockResolvedValueOnce('Prompted description')
+    inputMock.mockResolvedValueOnce('Prompted label').mockResolvedValueOnce('Prompted description')
 
-    await captureOutput(async () => FlowsCreate.run([]))
+    await captureOutput(async () => FlowsCreate.run(['--flow', escapedFlow]))
 
-    expect(inputMock).toHaveBeenCalledTimes(3)
+    expect(inputMock).toHaveBeenCalledTimes(2)
 
     const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
     const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
@@ -398,6 +395,20 @@ describe('flows create', () => {
     const {error} = await captureOutput(async () => FlowsCreate.run(['--no-input']))
 
     expect(inputMock).not.toHaveBeenCalled()
-    expect(error?.message).to.contain('The --flow flag is required')
+    expect(error?.message).to.contain('The --label flag is required')
+  })
+
+  it('creates an empty flow when --flow is not provided, without prompting for it', async () => {
+    storedProfiles = JSON.stringify({default: 'dev', profiles: {dev: {hubId: 'hub-123', token: 'abc123'}}})
+    mockCreatedFlow(sampleFlow)
+
+    await captureOutput(async () => FlowsCreate.run(['--label', 'Empty', '--description', 'Desc']))
+
+    expect(inputMock).not.toHaveBeenCalled()
+
+    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+    const [, init] = fetchMock.mock.calls[0] as [string, {body: string}]
+    const {variables} = JSON.parse(init.body) as {variables: Record<string, unknown>}
+    expect(variables.flow).to.equal('{"edges":[],"actions":[]}')
   })
 })
