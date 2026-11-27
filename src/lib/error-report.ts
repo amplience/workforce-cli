@@ -12,7 +12,7 @@ const LOG_FILE = 'error.log'
 const MAX_LOG_BYTES = 1_000_000
 
 // No short flag aliases here deliberately: a short char like `-t` is reused by
-// unrelated flags on other commands (e.g. `--tone` on `brands create`), so
+// unrelated flags on other commands, so
 // matching it globally would redact non-secret values on those commands.
 /** Flag names whose values are secrets and must never be written to the log. */
 const SECRET_FLAG_PATTERN = /^(--token|--token-file|--password|--authorization|--secret)$/i

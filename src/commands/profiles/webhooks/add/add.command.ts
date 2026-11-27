@@ -19,7 +19,8 @@ export default class ProfilesWebhooksAdd extends BaseCommandWithProfile<typeof P
     'limit-per-hour': Flags.integer({default: 100, description: 'Maximum webhook requests per hour.'}),
     name: Flags.string({description: 'Name for the webhook configuration.'}),
     'secret-file': Flags.string({
-      description: 'Path to a file containing the webhook signing secret, or "-" to read it from stdin.',
+      description:
+        'Path to a plain-text file containing the webhook signing secret (not JSON), or "-" to read it from stdin. See https://github.com/amplience/workforce-cli/blob/main/docs/user-guides/supply-secrets.md#webhook-secret-file for the format.',
       required: false,
     }),
   }

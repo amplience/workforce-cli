@@ -8,6 +8,19 @@ Check the destination with `workforce whoami`. If needed, use `workforce profile
 
 The API does not return some values, such as write-only extension-instance fields and webhook HMAC secrets. Their exports use placeholders, not recoverable secret values.
 
+## Webhook secret files
+
+The webhook `--secret-file` flag is different from the import `--secrets-file` flag: it reads the signing secret directly from a **plain-text file**, not a JSON mapping file. Put only the secret value in the file. One final newline (LF or CRLF) is removed; other characters, including spaces, are preserved.
+
+For example, write a secret provided by your environment to `secret.txt`, then use it when creating a webhook:
+
+```sh
+printf '%s' "$WEBHOOK_SECRET" > ./secret.txt
+workforce webhooks create --file ./webhook.json --secret-file ./secret.txt
+```
+
+Treat `secret.txt` as confidential: do not commit it or put the secret in command arguments or shell history. Protect and remove the file according to your organization's handling policy.
+
 ## 1. Find placeholders
 
 ```sh
