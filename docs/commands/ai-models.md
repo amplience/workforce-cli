@@ -36,7 +36,7 @@ EXAMPLES
   $ workforce ai-models disable --id Q29udGVudEdlbmVyYXRpb25Nb2RlbDoxMjM= --force
 ```
 
-_See code: [src/commands/ai-models/disable/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/ai-models/disable/index.ts)_
+_See code: [src/commands/ai-models/disable/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/ai-models/disable/index.ts)_
 
 ## `workforce ai-models enable`
 
@@ -65,7 +65,7 @@ EXAMPLES
   $ workforce ai-models enable --id Q29udGVudEdlbmVyYXRpb25Nb2RlbDoxMjM= --force
 ```
 
-_See code: [src/commands/ai-models/enable/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/ai-models/enable/index.ts)_
+_See code: [src/commands/ai-models/enable/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/ai-models/enable/index.ts)_
 
 ## `workforce ai-models export`
 
@@ -94,7 +94,7 @@ EXAMPLES
   $ workforce ai-models export --format json > models.json
 ```
 
-_See code: [src/commands/ai-models/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/ai-models/export/index.ts)_
+_See code: [src/commands/ai-models/export/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/ai-models/export/index.ts)_
 
 ## `workforce ai-models import`
 
@@ -142,7 +142,7 @@ EXAMPLES
   $ workforce ai-models import --profile target-hub --file ./models.jsonl
 ```
 
-_See code: [src/commands/ai-models/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/ai-models/import/index.ts)_
+_See code: [src/commands/ai-models/import/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/ai-models/import/index.ts)_
 
 ## `workforce ai-models list`
 
@@ -169,4 +169,4 @@ EXAMPLES
   $ workforce ai-models list --json
 ```
 
-_See code: [src/commands/ai-models/list/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/ai-models/list/index.ts)_
+_See code: [src/commands/ai-models/list/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/ai-models/list/index.ts)_

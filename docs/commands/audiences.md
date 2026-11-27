@@ -44,7 +44,7 @@ EXAMPLES
   $ workforce audiences create --label "Young adults" --age-range-min 18 --age-range-max 30 --gender female
 ```
 
-_See code: [src/commands/audiences/create/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/audiences/create/index.ts)_
+_See code: [src/commands/audiences/create/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/audiences/create/index.ts)_
 
 ## `workforce audiences delete`
 
@@ -73,7 +73,7 @@ EXAMPLES
   $ workforce audiences delete --id Q29udGVudEdlbmVyYXRpb25BdWRpZW5jZTox --force
 ```
 
-_See code: [src/commands/audiences/delete/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/audiences/delete/index.ts)_
+_See code: [src/commands/audiences/delete/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/audiences/delete/index.ts)_
 
 ## `workforce audiences export`
 
@@ -102,7 +102,7 @@ EXAMPLES
   $ workforce audiences export --format json > audiences.json
 ```
 
-_See code: [src/commands/audiences/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/audiences/export/index.ts)_
+_See code: [src/commands/audiences/export/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/audiences/export/index.ts)_
 
 ## `workforce audiences import`
 
@@ -150,7 +150,7 @@ EXAMPLES
   $ workforce audiences import --profile target-hub --file ./audiences.jsonl
 ```
 
-_See code: [src/commands/audiences/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/audiences/import/index.ts)_
+_See code: [src/commands/audiences/import/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/audiences/import/index.ts)_
 
 ## `workforce audiences list`
 
@@ -186,7 +186,7 @@ EXAMPLES
   $ workforce audiences list --last 10 --before Y3Vyc29yOjEw
 ```
 
-_See code: [src/commands/audiences/list/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/audiences/list/index.ts)_
+_See code: [src/commands/audiences/list/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/audiences/list/index.ts)_
 
 ## `workforce audiences update`
 
@@ -225,4 +225,4 @@ EXAMPLES
   $ workforce audiences update --file ./audience.json
 ```
 
-_See code: [src/commands/audiences/update/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/audiences/update/index.ts)_
+_See code: [src/commands/audiences/update/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/audiences/update/index.ts)_

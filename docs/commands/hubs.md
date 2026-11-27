@@ -45,7 +45,7 @@ EXAMPLES
   $ workforce hubs clean --confirm "My Hub" --backup-dir ./hub-backup
 ```
 
-_See code: [src/commands/hubs/clean/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/hubs/clean/index.ts)_
+_See code: [src/commands/hubs/clean/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/hubs/clean/index.ts)_
 
 ## `workforce hubs export`
 
@@ -78,7 +78,7 @@ EXAMPLES
   $ workforce hubs export --output ./hub-backup --json
 ```
 
-_See code: [src/commands/hubs/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/hubs/export/index.ts)_
+_See code: [src/commands/hubs/export/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/hubs/export/index.ts)_
 
 ## `workforce hubs import`
 
@@ -126,4 +126,4 @@ EXAMPLES
   $ workforce hubs import --profile target-hub --dir ./hub-backup --force
 ```
 
-_See code: [src/commands/hubs/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/hubs/import/index.ts)_
+_See code: [src/commands/hubs/import/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/hubs/import/index.ts)_

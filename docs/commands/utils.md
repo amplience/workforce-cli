@@ -74,7 +74,7 @@ EXAMPLES
   cat products.csv | workforce utils csv-to-json --csv - --mapping mapping.json > products.jsonl
 ```
 
-_See code: [src/commands/utils/csv-to-json/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/utils/csv-to-json/index.ts)_
+_See code: [src/commands/utils/csv-to-json/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/utils/csv-to-json/index.ts)_
 
 ## `workforce utils json-to-csv`
 
@@ -146,7 +146,7 @@ EXAMPLES
   cat mapping.json | workforce utils json-to-csv --input results.jsonl --mapping - > results.csv
 ```
 
-_See code: [src/commands/utils/json-to-csv/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/utils/json-to-csv/index.ts)_
+_See code: [src/commands/utils/json-to-csv/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/utils/json-to-csv/index.ts)_
 
 ## `workforce utils secrets generate`
 
@@ -169,7 +169,7 @@ EXAMPLES
   $ workforce utils secrets generate --dir ./export > hubname.secrets.json
 ```
 
-_See code: [src/commands/utils/secrets/generate/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/utils/secrets/generate/index.ts)_
+_See code: [src/commands/utils/secrets/generate/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/utils/secrets/generate/index.ts)_
 
 ## `workforce utils secrets list`
 
@@ -197,4 +197,4 @@ EXAMPLES
   $ workforce utils secrets list --dir ./export --json
 ```
 
-_See code: [src/commands/utils/secrets/list/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/utils/secrets/list/index.ts)_
+_See code: [src/commands/utils/secrets/list/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/utils/secrets/list/index.ts)_

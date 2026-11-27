@@ -1,5 +1,9 @@
 # Amplience Workforce CLI
 
+[![Build](https://github.com/amplience/workforce-cli/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/amplience/workforce-cli/actions/workflows/build.yml)
+[![npm](https://img.shields.io/npm/v/@amplience/workforce-cli)](https://www.npmjs.com/package/@amplience/workforce-cli)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+
 A CLI for [Amplience Workforce](https://amplience.com/developers/docs/workforce/), built with [oclif](https://oclif.io).
 
 ![Workforce CLI screenshot](./docs/screenshot.png)
@@ -36,16 +40,22 @@ The command principles are common to most actions, of course there are some anom
 
 ## Installation
 
-Start with the [local tarball installation and first-use guide](docs/user-guides/getting-started.md) to install the CLI and connect to a hub.
+Install the CLI globally from npm:
+
+```sh-session
+$ npm install -g @amplience/workforce-cli
+```
+
+Then follow the [installation and first-use guide](docs/user-guides/getting-started.md) to connect to a hub.
 
 <!-- usage -->
 
 ```sh-session
-$ npm install -g workforce-cli
+$ npm install -g @amplience/workforce-cli
 $ workforce COMMAND
 running command...
 $ workforce (--version)
-workforce-cli/0.0.1-internal-uat0 darwin-arm64 node-v26.13.0
+@amplience/workforce-cli/0.0.0 darwin-arm64 node-v26.13.0
 $ workforce --help [COMMAND]
 USAGE
   $ workforce COMMAND

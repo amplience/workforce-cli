@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/amplience/workforce-cli/security/advisories/new
+    about: Please report security issues privately, not as public issues.
+  - name: Amplience Workforce documentation
+    url: https://amplience.com/developers/docs/workforce/
+    about: Product documentation for Amplience Workforce itself.

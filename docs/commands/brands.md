@@ -44,7 +44,7 @@ EXAMPLES
   $ workforce brands create --label "Acme Voice" --locale en_GB --brand-name "Acme"
 ```
 
-_See code: [src/commands/brands/create/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/brands/create/index.ts)_
+_See code: [src/commands/brands/create/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/brands/create/index.ts)_
 
 ## `workforce brands delete`
 
@@ -73,7 +73,7 @@ EXAMPLES
   $ workforce brands delete --id Q29udGVudEdlbmVyYXRpb25CcmFuZFZvaWNlOjE --force
 ```
 
-_See code: [src/commands/brands/delete/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/brands/delete/index.ts)_
+_See code: [src/commands/brands/delete/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/brands/delete/index.ts)_
 
 ## `workforce brands export`
 
@@ -108,7 +108,7 @@ EXAMPLES
   $ workforce brands export --with-dependencies --dependencies-outdir ./deps > brands.jsonl
 ```
 
-_See code: [src/commands/brands/export/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/brands/export/index.ts)_
+_See code: [src/commands/brands/export/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/brands/export/index.ts)_
 
 ## `workforce brands import`
 
@@ -159,7 +159,7 @@ EXAMPLES
   $ workforce brands import --profile target-hub --file ./brands.jsonl --dependencies-dir ./deps
 ```
 
-_See code: [src/commands/brands/import/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/brands/import/index.ts)_
+_See code: [src/commands/brands/import/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/brands/import/index.ts)_
 
 ## `workforce brands list`
 
@@ -186,7 +186,7 @@ EXAMPLES
   $ workforce brands list --json
 ```
 
-_See code: [src/commands/brands/list/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/brands/list/index.ts)_
+_See code: [src/commands/brands/list/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/brands/list/index.ts)_
 
 ## `workforce brands update`
 
@@ -225,4 +225,4 @@ EXAMPLES
   $ workforce brands update --file ./brand.json
 ```
 
-_See code: [src/commands/brands/update/index.ts](https://github.com/amplience/workforce-cli/blob/v0.0.1-internal-uat0/src/commands/brands/update/index.ts)_
+_See code: [src/commands/brands/update/index.ts](https://github.com/amplience/workforce-cli/blob/main/src/commands/brands/update/index.ts)_
