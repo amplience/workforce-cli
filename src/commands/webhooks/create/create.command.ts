@@ -55,7 +55,7 @@ export default class WebhooksCreate extends BaseCommandWithProfile<typeof Webhoo
     }),
     'secret-file': Flags.string({
       description:
-        'Path to a file containing the webhook signing secret, or "-" to read it from stdin. With --file, overrides the secret in the file.',
+        'Path to a plain-text file containing the webhook signing secret (not JSON), or "-" to read it from stdin. With --file, overrides the secret in the file. See https://github.com/amplience/workforce-cli/blob/main/docs/user-guides/supply-secrets.md#webhook-secret-file for the format.',
       required: false,
     }),
     'security-type': Flags.string({

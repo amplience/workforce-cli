@@ -28,11 +28,13 @@ export const importFlags = {
       'Append the action log to this file, in addition to writing it to stderr (defaults to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log).',
   }),
   'secrets-file': Flags.string({
-    description: 'Path to a JSON file mapping placeholder tokens to real secret values.',
+    description:
+      'Path to a JSON file mapping placeholder tokens to real secret values. See https://github.com/amplience/workforce-cli/blob/main/docs/user-guides/supply-secrets.md for the format.',
     required: false,
   }),
   'substitutions-file': Flags.string({
-    description: 'Path to a JSON file mapping arbitrary strings to their replacement values.',
+    description:
+      'Path to a JSON file mapping arbitrary strings to replacement values. See https://github.com/amplience/workforce-cli/blob/main/docs/user-guides/change-values-on-import.md for the format.',
     required: false,
   }),
   'substitutions-output': Flags.string({

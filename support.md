@@ -14,7 +14,7 @@ Watch this repository on GitHub to be notified of new releases and updates.
 
 - The CLI acts on the hub your profile points at.
 - Any create, update, delete or import commands will mutate entities in Workforce.
-- Take a backup with `workforce hubs export` before running large imports or destructive commands such as `workforce hubs clean`. See [Backup to source control](docs/guides/backup-to-source-control.md).
+- Take a backup with `workforce hubs export` before running large imports or destructive commands such as `workforce hubs clean`. See [Back up and restore hub configuration](docs/user-guides/backup-and-restore.md).
 - Never share profile tokens or exported secrets in issues. See [Secrets](docs/paradigms/secrets.md).
 
 ## Getting help

@@ -8,7 +8,7 @@ A CLI for [Amplience Workforce](https://amplience.com/developers/docs/workforce/
 
 ![Workforce CLI screenshot](./docs/screenshot.png)
 
-`workforce` manages the entities behind Amplience Workforce content generation — profiles, flows, extensions, brands, tones, audiences, custom templates, webhooks and AI models — from the terminal or a CI pipeline. Every entity type supports listing and inspection, create/update/delete, NDJSON-based export/import so you can back up a hub, move content between hubs, or script bulk changes. Flow runs can also be started in bulk by [sending a file of payloads to a webhook](docs/user-guides/trigger-flows-in-bulk.md).
+`workforce` manages Amplience Workforce configuration from the terminal or a CI pipeline, including profiles, flows, extensions, custom templates, webhooks and AI models. Many configuration commands support NDJSON export/import for hub backups, cross-hub migrations and bulk changes.
 
 - [Amplience Workforce CLI](#amplience-workforce-cli)
   - [Principles of operation](#principles-of-operation)
@@ -82,7 +82,7 @@ New terminals pick it up automatically afterwards. Run `workforce autocomplete -
 
 ## Local installation, development and validation
 
-For [local installation](docs/development.md#development), [package validation](docs/development.md#packaging) and general developer guidance please refere to [`docs/development.md`](docs/development.md)
+For [local installation](docs/development.md#development), [package validation](docs/development.md#packaging) and general developer guidance please refer to [`docs/development.md`](docs/development.md)
 
 <!-- commands -->
 
