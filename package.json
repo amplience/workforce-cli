@@ -1,7 +1,7 @@
 {
   "name": "@amplience/workforce-cli",
   "description": "A CLI for Amplience Workforce",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "author": "Amplience",
   "bin": {
     "workforce": "./bin/run.js"
