@@ -43,7 +43,7 @@ workforce whoami
 workforce flows import \
   --file ./flows.jsonl --with-dependencies --dependencies-dir ./deps \
   --secrets-file ./flow-secrets.json \
-  --substitution-file ./flow-substitutions.json \
+  --substitutions-file ./flow-substitutions.json \
   --dry-run
 ```
 
@@ -59,7 +59,7 @@ If dependencies should **already exist** on the target, omit `--with-dependencie
 workforce flows import \
   --file ./flows.jsonl --with-dependencies --dependencies-dir ./deps \
   --secrets-file ./flow-secrets.json \
-  --substitution-file ./flow-substitutions.json
+  --substitutions-file ./flow-substitutions.json
 ```
 
 Confirm only after checking the destination and preview. Existing configuration being overwritten is backed up by default; note the printed backup path. See [Backup limits and recovery](backup-and-restore.md#automatic-import-backups).
