@@ -118,8 +118,12 @@ FLAGS
       --log-file=<value>              Append the action log to this file, in addition to writing it to stderr (defaults
                                       to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log).
       --no-input                      Never prompt for input; fail if required input is missing.
-      --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values.
-      --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to their replacement values.
+      --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values. See https://
+                                      github.com/amplience/workforce-cli/blob/main/docs/user-guides/supply-secrets.md
+                                      for the format.
+      --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to replacement values. See
+                                      https://github.com/amplience/workforce-cli/blob/main/docs/user-guides/change-value
+                                      s-on-import.md for the format.
       --substitutions-output=<value>  Write the substituted (but not secret-replaced) import contents to this directory,
                                       including any --dependencies-dir files when --with-dependencies is used. Requires
                                       --dry-run.

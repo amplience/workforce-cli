@@ -1,7 +1,7 @@
 {
   "name": "@amplience/workforce-cli",
   "description": "A CLI for Amplience Workforce",
-  "version": "0.0.0",
+  "version": "0.0.0-development",
   "author": "Amplience",
   "bin": {
     "workforce": "./bin/run.js"
@@ -25,11 +25,13 @@
     "@oclif/plugin-plugins": "^7.0.16",
     "@oclif/test": "^5.0.3",
     "@types/node": "^24.19.2",
+    "conventional-changelog-conventionalcommits": "^9.3.1",
     "eslint": "^10.14.0",
     "eslint-config-oclif": "^7.1.10",
     "eslint-config-prettier": "^10.1.8",
     "husky": "^9.1.7",
     "oclif": "^6.0.15",
+    "semantic-release": "^25.0.9",
     "shx": "^0.4.0",
     "ts-node": "^10.9.2",
     "tsx": "^4.23.15",
@@ -61,6 +63,7 @@
   "oclif": {
     "bin": "workforce",
     "dirname": "workforce",
+    "repositoryPrefix": "<%- repo %>/blob/main/<%- commandPath %>",
     "commands": {
       "strategy": "pattern",
       "target": "./dist/commands",
@@ -131,7 +134,14 @@
       }
     }
   },
-  "repository": "https://github.com/amplience/workforce-cli",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/amplience/workforce-cli.git"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "scripts": {
     "build": "shx rm -rf dist && tsc -b ./tsconfig.build.json",
     "lint": "eslint",

@@ -36,7 +36,8 @@ The command principles are common to most actions, of course there are some anom
 ## Requirements
 
 - Node.js >= 24.0.0
-- [pnpm](https://pnpm.io) >= 12.0.0
+
+Development additionally needs [pnpm](https://pnpm.io) >= 12.0.0, see [docs/development.md](docs/development.md).
 
 ## Installation
 
@@ -49,20 +50,20 @@ $ npm install -g @amplience/workforce-cli
 Then follow the [installation and first-use guide](docs/user-guides/getting-started.md) to connect to a hub.
 
 <!-- usage -->
-
 ```sh-session
 $ npm install -g @amplience/workforce-cli
 $ workforce COMMAND
 running command...
 $ workforce (--version)
-@amplience/workforce-cli/0.0.0 darwin-arm64 node-v26.13.0
+@amplience/workforce-cli/0.0.0-development darwin-arm64 node-v26.13.0
 $ workforce --help [COMMAND]
 USAGE
   $ workforce COMMAND
 ...
 ```
-
 <!-- usagestop -->
+
+Upgrade with `npm install -g @amplience/workforce-cli@latest`. Release notes for every version are on the [GitHub Releases](https://github.com/amplience/workforce-cli/releases) page.
 
 ### Shell autocomplete
 
@@ -85,21 +86,20 @@ New terminals pick it up automatically afterwards. Run `workforce autocomplete -
 For [local installation](docs/development.md#development), [package validation](docs/development.md#packaging) and general developer guidance please refer to [`docs/development.md`](docs/development.md)
 
 <!-- commands -->
-
 # Command Topics
 
-- [`workforce ai-models`](docs/commands/ai-models.md) - Manage AI models available to content generation.
-- [`workforce autocomplete`](docs/commands/autocomplete.md) - Display autocomplete installation instructions.
-- [`workforce custom-templates`](docs/commands/custom-templates.md) - Manage custom templates (content generation brief templates).
-- [`workforce extensions`](docs/commands/extensions.md) - Manage extensions that can be used in content flows.
-- [`workforce flows`](docs/commands/flows.md) - Manage content flows and start runs through webhooks.
-- [`workforce help`](docs/commands/help.md) - Display help for workforce.
-- [`workforce hubs`](docs/commands/hubs.md) - Export and manage entire hubs.
-- [`workforce profiles`](docs/commands/profiles.md) - Manage profiles that store credentials for CLI use.
-- [`workforce runs`](docs/commands/runs.md) - Inspect and export content flow runs.
-- [`workforce utils`](docs/commands/utils.md) - Utilities to support core commands.
-- [`workforce webhooks`](docs/commands/webhooks.md) - Manage webhooks that notify external systems of hub events.
-- [`workforce whoami`](docs/commands/whoami.md) - Show the user and hub for the default profile.
+* [`workforce ai-models`](docs/commands/ai-models.md) - Manage AI models available to content generation.
+* [`workforce autocomplete`](docs/commands/autocomplete.md) - Display autocomplete installation instructions.
+* [`workforce custom-templates`](docs/commands/custom-templates.md) - Manage custom templates (content generation brief templates).
+* [`workforce extensions`](docs/commands/extensions.md) - Manage extensions that can be used in content flows.
+* [`workforce flows`](docs/commands/flows.md) - Manage content flows and start runs through webhooks.
+* [`workforce help`](docs/commands/help.md) - Display help for workforce.
+* [`workforce hubs`](docs/commands/hubs.md) - Export and manage entire hubs.
+* [`workforce profiles`](docs/commands/profiles.md) - Manage profiles that store credentials for CLI use.
+* [`workforce runs`](docs/commands/runs.md) - Inspect and export content flow runs.
+* [`workforce utils`](docs/commands/utils.md) - Utilities to support core commands.
+* [`workforce webhooks`](docs/commands/webhooks.md) - Manage webhooks that notify external systems of hub events.
+* [`workforce whoami`](docs/commands/whoami.md) - Show the user and hub for the default profile.
 
 <!-- commandsstop -->
 

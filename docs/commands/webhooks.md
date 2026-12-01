@@ -35,8 +35,10 @@ FLAGS
       --label=<value>            The label of the webhook.
       --no-input                 Never prompt for input; fail if required input is missing.
       --schema=<value>           Path to a JSON file (or the raw JSON) containing the webhook payload schema.
-      --secret-file=<value>      Path to a file containing the webhook signing secret, or "-" to read it from stdin.
-                                 With --file, overrides the secret in the file.
+      --secret-file=<value>      Path to a plain-text file containing the webhook signing secret (not JSON), or "-" to
+                                 read it from stdin. With --file, overrides the secret in the file. See
+                                 https://github.com/amplience/workforce-cli/blob/main/docs/user-guides/supply-secrets.md
+                                 #webhook-secret-file for the format.
       --security-type=<option>   The type of security for the webhook.
                                  <options: hmac|none>
       --verbose                  Print the full stack trace when an unexpected error occurs.
@@ -168,8 +170,12 @@ FLAGS
       --log-file=<value>              Append the action log to this file, in addition to writing it to stderr (defaults
                                       to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log).
       --no-input                      Never prompt for input; fail if required input is missing.
-      --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values.
-      --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to their replacement values.
+      --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values. See https://
+                                      github.com/amplience/workforce-cli/blob/main/docs/user-guides/supply-secrets.md
+                                      for the format.
+      --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to replacement values. See
+                                      https://github.com/amplience/workforce-cli/blob/main/docs/user-guides/change-value
+                                      s-on-import.md for the format.
       --substitutions-output=<value>  Write the substituted (but not secret-replaced) import contents to this directory,
                                       including any --dependencies-dir files when --with-dependencies is used. Requires
                                       --dry-run.
@@ -256,7 +262,9 @@ FLAGS
       --label=<value>            The new label of the webhook.
       --no-input                 Never prompt for input; fail if required input is missing.
       --schema=<value>           Path to a JSON file (or the raw JSON) containing the new webhook payload schema.
-      --secret-file=<value>      Path to a file containing the webhook signing secret, or "-" to read it from stdin.
+      --secret-file=<value>      Path to a plain-text file containing the webhook signing secret (not JSON), or "-" to
+                                 read it from stdin. See https://github.com/amplience/workforce-cli/blob/main/docs/user-
+                                 guides/supply-secrets.md#webhook-secret-file for the format.
       --security-type=<option>   The new type of security for the webhook. For "hmac", only the fields provided via
                                  --hmac-* are changed; the rest are left as-is.
                                  <options: hmac|none>

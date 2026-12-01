@@ -158,7 +158,9 @@ FLAGS
       --limit-per-hour=<value>  [default: 100] Maximum webhook requests per hour.
       --name=<value>            Name for the webhook configuration.
       --no-input                Never prompt for input; fail if required input is missing.
-      --secret-file=<value>     Path to a file containing the webhook signing secret, or "-" to read it from stdin.
+      --secret-file=<value>     Path to a plain-text file containing the webhook signing secret (not JSON), or "-" to
+                                read it from stdin. See https://github.com/amplience/workforce-cli/blob/main/docs/user-g
+                                uides/supply-secrets.md#webhook-secret-file for the format.
       --verbose                 Print the full stack trace when an unexpected error occurs.
 
 DESCRIPTION

@@ -236,7 +236,7 @@ _See code: [src/commands/flows/get/index.ts](https://github.com/amplience/workfo
 
 ## `workforce flows import`
 
-Import content flows from a .json or .jsonl file into the hub assigned to the default profile. Dependency references (e.g. brands, extensions) are resolved by label against the target hub; pass --with-dependencies to also create or update them there from --dependencies-dir.
+Import content flows from a .json or .jsonl file into the hub assigned to the default profile. Dependency references (e.g. custom-templates, extensions) are resolved by label against the target hub; pass --with-dependencies to also create or update them there from --dependencies-dir.
 
 ```
 USAGE
@@ -257,8 +257,12 @@ FLAGS
       --log-file=<value>              Append the action log to this file, in addition to writing it to stderr (defaults
                                       to ~/.amplience/workforce/logs/<profile-name>/<command-name>.log).
       --no-input                      Never prompt for input; fail if required input is missing.
-      --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values.
-      --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to their replacement values.
+      --secrets-file=<value>          Path to a JSON file mapping placeholder tokens to real secret values. See https://
+                                      github.com/amplience/workforce-cli/blob/main/docs/user-guides/supply-secrets.md
+                                      for the format.
+      --substitutions-file=<value>    Path to a JSON file mapping arbitrary strings to replacement values. See
+                                      https://github.com/amplience/workforce-cli/blob/main/docs/user-guides/change-value
+                                      s-on-import.md for the format.
       --substitutions-output=<value>  Write the substituted (but not secret-replaced) import contents to this directory,
                                       including any --dependencies-dir files when --with-dependencies is used. Requires
                                       --dry-run.
@@ -270,8 +274,8 @@ GLOBAL FLAGS
 
 DESCRIPTION
   Import content flows from a .json or .jsonl file into the hub assigned to the default profile. Dependency references
-  (e.g. brands, extensions) are resolved by label against the target hub; pass --with-dependencies to also create or
-  update them there from --dependencies-dir.
+  (e.g. custom-templates, extensions) are resolved by label against the target hub; pass --with-dependencies to also
+  create or update them there from --dependencies-dir.
 
 EXAMPLES
   $ workforce flows import --file ./flows.jsonl --dependencies-dir ./deps

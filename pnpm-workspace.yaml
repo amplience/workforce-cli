@@ -12,3 +12,14 @@ overrides:
   # GHSA-g3hv-75wg-m249 has no fixed 10.x release; consumers (eslint) only use
   # minimatch()/Minimatch#match, which v11 keeps.
   'minimatch@>=7.0.0 <11.0.1': ^11.0.1
+
+# semantic-release plugins resolve the changelog preset from their own location,
+# so without this they pick up pnpm's hoisted v10 (from commitlint), which needs
+# conventional-changelog-writer@9 while the plugins ship writer@8.
+packageExtensions:
+  '@semantic-release/commit-analyzer':
+    dependencies:
+      conventional-changelog-conventionalcommits: ^9.3.1
+  '@semantic-release/release-notes-generator':
+    dependencies:
+      conventional-changelog-conventionalcommits: ^9.3.1
