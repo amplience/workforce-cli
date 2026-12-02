@@ -24,7 +24,6 @@
  * scripts themselves are runner-agnostic.
  */
 import spawn from 'cross-spawn'
-// eslint-disable-next-line n/no-unsupported-features/node-builtins
 import {cpSync, readdirSync, rmSync, symlinkSync, unlinkSync} from 'node:fs'
 import {mkdtemp, rm, writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'

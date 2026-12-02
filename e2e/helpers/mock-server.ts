@@ -67,8 +67,8 @@ export async function startMockServer(mocks: MockResponse[]): Promise<MockServer
     const chunks: Buffer[] = []
     req.on('data', (chunk: Buffer) => chunks.push(chunk))
     req.on('end', () => {
-      let operation = 'anonymous'
-      let variables: Record<string, unknown> = {}
+      let operation: string
+      let variables: Record<string, unknown>
 
       try {
         const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as {

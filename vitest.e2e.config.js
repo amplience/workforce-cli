@@ -13,7 +13,7 @@ export default defineConfig({
     include: ['e2e/**/*.spec.ts'],
     testTimeout: process.platform === 'win32' ? 110_000 : 30_000,
     typecheck: {
-      tsconfig: './e2e/tsconfig.e2e.json',
+      tsconfig: './e2e/tsconfig.json',
     },
   },
 })

@@ -131,9 +131,9 @@ async function seedFiles(cwd: string, files: Record<string, string> | undefined)
 
   for (const [relativePath, contents] of Object.entries(files)) {
     const target = path.join(cwd, relativePath)
-    // eslint-disable-next-line no-await-in-loop
+     
     await mkdir(path.dirname(target), {recursive: true})
-    // eslint-disable-next-line no-await-in-loop
+     
     await writeFile(target, contents)
   }
 }
