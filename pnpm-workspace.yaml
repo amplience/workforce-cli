@@ -12,6 +12,11 @@ overrides:
   # GHSA-g3hv-75wg-m249 has no fixed 10.x release; consumers (eslint) only use
   # minimatch()/Minimatch#match, which v11 keeps.
   'minimatch@>=7.0.0 <11.0.1': ^11.0.1
+  # Pins the transitive cross-spawn@6 (shx > shelljs > execa@1) to the patched 6.x
+  # so Dependabot's security update resolves to the version it requests.
+  'cross-spawn@>=6.0.0 <6.0.10': ^6.0.10
+  cross-spawn@>=7.0.0 <7.1.0: ^7.1.0
+  katex@>=0.11.0 <0.18.2: ^0.18.2
 
 # semantic-release plugins resolve the changelog preset from their own location,
 # so without this they pick up pnpm's hoisted v10 (from commitlint), which needs

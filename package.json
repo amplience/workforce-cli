@@ -153,8 +153,5 @@
     "workforce": "./bin/dev.js",
     "wf": "./bin/dev.js"
   },
-  "types": "dist/index.d.ts",
-  "publishConfig": {
-    "access": "public"
-  }
+  "types": "dist/index.d.ts"
 }
