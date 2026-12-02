@@ -1,0 +1,97 @@
+name: extensions releases import creates parent extensions and releases
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+files:
+  ./releases.jsonl: |
+    {"id":"RXh0ZW5zaW9uUmVsZWFzZTpyZWwtMQ==","label":"v1.0.0","releaseNotes":"First release","draft":false,"latest":true,"sourceFiles":[{"path":"index.js","content":"export default {}"}],"extension":{"id":"RXh0ZW5zaW9uOmV4dC0x","cmsHub":{"id":"hub-source","userPermissions":["READ"]}}}
+  ./deps/extensions.jsonl: |
+    {"id":"RXh0ZW5zaW9uOmV4dC0x","label":"Promo Banner Extension","description":"A sample extension used in e2e tests","url":"https://example.com/extensions/promo-banner","icon":"https://example.com/extensions/icon.png","visibility":"PRIVATE","cmsHub":{"id":"hub-source","userPermissions":["READ"]}}
+
+mocks:
+  - operation: ListExtensions
+    variables:
+      hubId: hub-123
+    response:
+      node:
+        extensions:
+          pageInfo:
+            hasNextPage: false
+            hasPreviousPage: false
+            startCursor: null
+            endCursor: null
+          edges: []
+
+  - operation: CreateExtension
+    variables:
+      cmsHubId: hub-123
+      label: Promo Banner Extension
+    response:
+      createExtension:
+        id: RXh0ZW5zaW9uOnRhcmdldA==
+        label: Promo Banner Extension
+        description: A sample extension used in e2e tests
+        url: https://example.com/extensions/promo-banner
+        icon: https://example.com/extensions/icon.png
+        visibility: PRIVATE
+        createdDate: '2026-01-01T00:00:00.000Z'
+        updatedDate: '2026-01-01T00:00:00.000Z'
+        cmsHub:
+          id: hub-123
+        organization:
+          id: org-123
+
+  - operation: ListExtensionReleases
+    variables:
+      extensionId: RXh0ZW5zaW9uOnRhcmdldA==
+      first: 50
+    response:
+      node:
+        releases:
+          pageInfo:
+            hasNextPage: false
+            hasPreviousPage: false
+            startCursor: null
+            endCursor: null
+          edges: []
+
+  - operation: CreateExtensionRelease
+    variables:
+      extensionId: RXh0ZW5zaW9uOnRhcmdldA==
+      label: v1.0.0
+    response:
+      createExtensionRelease:
+        id: RXh0ZW5zaW9uUmVsZWFzZTpyZWwtMjU=
+        extension:
+          id: RXh0ZW5zaW9uOnRhcmdldA==
+        label: v1.0.0
+        releaseNotes: First release
+        draft: false
+        deprecated: false
+        latest: true
+        envSchema: null
+        createdDate: '2026-01-02T00:00:00.000Z'
+        updatedDate: '2026-01-02T00:00:00.000Z'
+        actions: []
+
+command: extensions releases import
+
+args:
+  - --file
+  - ./releases.jsonl
+  - --with-dependencies
+  - --dependencies-dir
+  - ./deps
+  - --force
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Import summary
+      - extension
+      - 1 created, 0 updated, 0 skipped, 0 failed
