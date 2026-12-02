@@ -7,6 +7,22 @@ profiles:
     default: true
 
 mocks:
+  - operation: GetContentGenerationTones
+    variables:
+      hubId: hub-123
+    response:
+      node:
+        contentGenerationTones:
+          pageInfo:
+            hasNextPage: false
+            hasPreviousPage: false
+            startCursor: null
+            endCursor: null
+          edges:
+            - node:
+                id: Q29udGVudEdlbmVyYXRpb25Ub25lOjU=
+                label: Friendly
+                description: Warm and approachable
   - operation: UpdateContentGenerationTone
     variables:
       input:

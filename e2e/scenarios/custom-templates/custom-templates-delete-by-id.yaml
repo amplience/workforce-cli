@@ -7,6 +7,35 @@ profiles:
     default: true
 
 mocks:
+  - operation: GetContentGenerationBriefTemplate
+    variables:
+      id: Q29udGVudEdlbmVyYXRpb25CcmllZlRlbXBsYXRlOjVhZTc4YjQ1
+    response:
+      node:
+        id: Q29udGVudEdlbmVyYXRpb25CcmllZlRlbXBsYXRlOjVhZTc4YjQ1
+        label: Blog Brief
+        description: A sample custom template used in e2e tests
+        category: Marketing
+        inputSchema: {}
+        outputSchema: {}
+        roles: []
+        status: ACTIVE
+        imageUrl: https://example.com/templates/blog.png
+        cmsHub:
+          id: hub-123
+          name: hub
+          label: Hub
+        defaultModel:
+          id: bW9kZWw6MQ
+          label: GPT 4
+        configuration:
+          inputFields:
+            - label: Topic
+              name: topic
+              __typename: ContentGenerationBriefTemplateTextField
+              format: TEXT
+          instructions: Write a concise brief.
+        createdDate: '2026-01-01T00:00:00.000Z'
   - operation: DeleteContentGenerationBriefTemplate
     variables:
       id: Q29udGVudEdlbmVyYXRpb25CcmllZlRlbXBsYXRlOjVhZTc4YjQ1

@@ -1,4 +1,4 @@
-name: flows runs list shows runs in a table
+name: runs list shows runs in a table
 
 profiles:
   - name: dev
@@ -28,7 +28,7 @@ mocks:
                 tags: [blog, marketing]
                 attributes: []
 
-command: flows runs list
+command: runs list
 
 expect:
   exitCode: 0

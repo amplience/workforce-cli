@@ -98,6 +98,5 @@ expect:
       - '1 created, 1 updated, 0 skipped, 0 failed'
   stderr:
     contains:
-      - Created audience "New audience"
-      - Updated flow "Existing label"
-      - Created flow "New label"
+      - 'Imported 1 audience(s): 1 created, 0 updated, 0 deleted, 0 skipped, 0 failed'
+      - 'Imported 2 flow(s): 1 created, 1 updated, 0 deleted, 0 skipped, 0 failed'

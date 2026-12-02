@@ -2,11 +2,13 @@ name: profiles add stores a new profile
 
 command: profiles add
 
+stdin: fake-token
+
 args:
   - --name
   - staging
-  - --token
-  - fake-token
+  - --token-file
+  - '-'
   - --hub
   - hub-456
 

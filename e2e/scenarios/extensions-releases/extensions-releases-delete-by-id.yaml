@@ -7,6 +7,34 @@ profiles:
     default: true
 
 mocks:
+  - operation: GetExtensionRelease
+    variables:
+      id: UmVsZWFzZTox
+    response:
+      node:
+        id: UmVsZWFzZTox
+        extension:
+          id: RXh0ZW5zaW9uOjMwYzkyMTBm
+          cmsHub:
+            id: hub-123
+            userPermissions: [READ]
+        label: v1.0.0
+        releaseNotes: First release
+        draft: false
+        deprecated: false
+        latest: true
+        envSchema: null
+        createdDate: '2026-01-01T00:00:00.000Z'
+        updatedDate: '2026-01-02T00:00:00.000Z'
+        actions: []
+  - operation: GetExtensionReleaseSourceFiles
+    variables:
+      id: UmVsZWFzZTox
+    response:
+      node:
+        sourceFiles:
+          - path: index.js
+            content: export default {}
   - operation: DeleteExtensionRelease
     variables:
       id: UmVsZWFzZTox

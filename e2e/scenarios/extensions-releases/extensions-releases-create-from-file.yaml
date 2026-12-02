@@ -7,6 +7,24 @@ profiles:
     default: true
 
 mocks:
+  - operation: GetExtension
+    variables:
+      id: RXh0ZW5zaW9uOjMwYzkyMTBm
+    response:
+      node:
+        id: RXh0ZW5zaW9uOjMwYzkyMTBm
+        label: Promo Banner
+        description: A sample extension used in e2e tests
+        url: https://example.com/extensions/promo-banner
+        icon: https://example.com/extensions/icon.png
+        visibility: PRIVATE
+        createdDate: '2026-01-01T00:00:00.000Z'
+        updatedDate: '2026-01-02T00:00:00.000Z'
+        cmsHub:
+          id: hub-123
+        organization:
+          id: org-123
+
   - operation: CreateExtensionRelease
     variables:
       extensionId: RXh0ZW5zaW9uOjMwYzkyMTBm
@@ -37,7 +55,7 @@ args:
 
 stdin: |
   {
-    "extensionId": "RXh0ZW5zaW9uOjMwYzkyMTBm",
+    "extension": {"id": "RXh0ZW5zaW9uOjMwYzkyMTBm"},
     "label": "v1.0.0",
     "releaseNotes": "First release",
     "sourceFiles": [{ "path": "index.js", "content": "export default {}" }]

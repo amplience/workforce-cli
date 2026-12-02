@@ -41,6 +41,8 @@ command: flows import
 args:
   - --file
   - ./export.jsonl
+  - --dependencies-dir
+  - ./deps
   - --log-file
   - ./import.log
   - --force
@@ -49,5 +51,4 @@ expect:
   exitCode: 0
   stdout:
     contains:
-      - 'Importing 1 flow(s) from "./export.jsonl"...'
       - 1 created, 0 updated, 0 skipped, 0 failed

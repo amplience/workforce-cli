@@ -38,7 +38,7 @@ mocks:
 command: audiences export
 
 args:
-  - --output
+  - --format
   - json
 
 expect:

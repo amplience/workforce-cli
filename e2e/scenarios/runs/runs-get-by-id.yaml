@@ -1,4 +1,4 @@
-name: flows runs get shows a run by id
+name: runs get shows a run by id
 
 profiles:
   - name: dev
@@ -20,7 +20,7 @@ mocks:
         tags: [blog, marketing]
         attributes: []
 
-command: flows runs get
+command: runs get
 
 args:
   - --id
