@@ -1,0 +1,54 @@
+name: runs export writes all pages as NDJSON
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: ListContentFlowRuns
+    variables:
+      hubId: hub-123
+      first: 50
+      after: null
+    response:
+      node:
+        contentFlowRuns:
+          pageInfo:
+            hasNextPage: true
+            hasPreviousPage: false
+            startCursor: cursor-1
+            endCursor: cursor-1
+          edges:
+            - node:
+                id: run-1
+                label: First run
+                status: COMPLETED
+  - operation: ListContentFlowRuns
+    variables:
+      hubId: hub-123
+      first: 50
+      after: cursor-1
+    response:
+      node:
+        contentFlowRuns:
+          pageInfo:
+            hasNextPage: false
+            hasPreviousPage: true
+            startCursor: cursor-2
+            endCursor: cursor-2
+          edges:
+            - node:
+                id: run-2
+                label: Second run
+                status: FAILED
+
+command: runs export
+
+expect:
+  exitCode: 0
+  stdout:
+    equals: |
+      {"id":"run-1","label":"First run","status":"COMPLETED"}
+      {"id":"run-2","label":"Second run","status":"FAILED"}
