@@ -1,0 +1,52 @@
+name: flows duplicate copies a flow by id
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: GetContentFlow
+    variables:
+      id: Q29udGVudEZsb3c6MQ
+    response:
+      node:
+        id: Q29udGVudEZsb3c6MQ
+        label: Blog Post Flow
+        description: A sample content flow used in e2e tests
+        status: ENABLED
+        flow: '{"nodes":[]}'
+        createdDate: '2026-01-01T00:00:00.000Z'
+        updatedDate: '2026-01-02T00:00:00.000Z'
+        lastRunDate: null
+        cmsHub:
+          id: hub-123
+  - operation: CreateContentFlow
+    variables:
+      cmsHubId: hub-123
+      description: A sample content flow used in e2e tests
+      flow: '{"nodes":[]}'
+      label: Copy of Blog Post Flow
+    response:
+      createContentFlow:
+        id: Q29udGVudEZsb3c6dGFyZ2V0
+        label: Copy of Blog Post Flow
+        description: A sample content flow used in e2e tests
+
+command: flows duplicate
+
+args:
+  - --id
+  - Q29udGVudEZsb3c6MQ
+  - --label
+  - Copy of Blog Post Flow
+  - --force
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Q29udGVudEZsb3c6dGFyZ2V0
+      - Copy of Blog Post Flow
+      - A sample content flow used in e2e tests
