@@ -1,0 +1,53 @@
+name: audiences create creates an audience from flags
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: CreateContentGenerationAudience
+    variables:
+      input:
+        ageRangeMax: 30
+        ageRangeMin: 18
+        cmsHubId: hub-123
+        gender: female
+        label: Young adults
+        description: Young adult audience
+    response:
+      createContentGenerationAudience:
+        id: Q29udGVudEdlbmVyYXRpb25BdWRpZW5jZTo1
+        label: Young adults
+        gender: female
+        ageRangeMin: 18
+        ageRangeMax: 30
+        description: Young adult audience
+
+command: audiences create
+
+args:
+  - --label
+  - Young adults
+  - --age-range-min
+  - '18'
+  - --age-range-max
+  - '30'
+  - --gender
+  - female
+  - --description
+  - Young adult audience
+  - --force
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Audience
+      - Q29udGVudEdlbmVyYXRpb25BdWRpZW5jZTo1
+      - Young adults
+      - female
+      - '18'
+      - '30'
+      - Young adult audience

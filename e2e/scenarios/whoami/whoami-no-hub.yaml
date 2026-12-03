@@ -1,0 +1,40 @@
+# =============================================================================
+# Example scenario: `whoami` with no hub assigned.
+#
+# Every scenario is a single YAML file. Copy this file, change the values, and
+# the test runner picks it up automatically — no code changes needed.
+#
+# Fields:
+#   name      A short description. Shown as the test title.
+#   profiles  Fake credentials seeded before the CLI runs (never real tokens).
+#   mocks     Canned GraphQL responses, matched by operation name.
+#   command   The CLI command to run (without the leading "workforce").
+#   args      Extra flags, one list item each.
+#   expect    What the output should look like.
+# =============================================================================
+name: whoami shows the signed-in user
+
+profiles:
+  - name: dev
+    token: fake-token
+    default: true
+
+mocks:
+  # The `whoami` command asks the API who the token belongs to. The operation
+  # name comes from the GraphQL query in the CLI source (GetViewer).
+  - operation: GetViewer
+    response:
+      viewer:
+        id: user-123
+        name: Ada Lovelace
+        email: ada@example.com
+
+command: whoami
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Ada Lovelace
+      - ada@example.com
+      - No hub assigned. Assign one with "workforce profiles set-hub".

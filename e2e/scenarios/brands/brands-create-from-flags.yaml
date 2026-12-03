@@ -1,0 +1,54 @@
+name: brands create creates a brand from flags
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: CreateContentGenerationBrandVoice
+    variables:
+      input:
+        brandRuleExclusions: []
+        brandRuleSubstitutions: []
+        brandValues: []
+        cmsHubId: hub-123
+        label: Acme Voice
+        locale: en_GB
+        brandName: Acme
+    response:
+      createContentGenerationBrandVoice:
+        id: Q29udGVudEdlbmVyYXRpb25CcmFuZFZvaWNlOjE=
+        label: Acme Voice
+        brandName: Acme
+        locale: en_GB
+        tone: null
+        brandValues: []
+        brandRuleExclusions: []
+        brandRuleSubstitutions: []
+
+command: brands create
+
+args:
+  - --label
+  - Acme Voice
+  - --locale
+  - en_GB
+  - --brand-name
+  - Acme
+  - --force
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Brand
+      - Q29udGVudEdlbmVyYXRpb25CcmFuZFZvaWNlOjE=
+      - Acme Voice
+      - Acme
+      - en_GB
+      - Tone
+      - Values
+      - Rule exclusions
+      - Rule substitutions

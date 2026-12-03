@@ -1,0 +1,80 @@
+name: custom-templates export writes dependencies to a directory
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: ListContentGenerationBriefTemplates
+    variables:
+      hubId: hub-123
+    response:
+      node:
+        contentGenerationBriefTemplates:
+          - id: QnJpZWZUZW1wbGF0ZTox
+            label: Blog Brief
+            description: A sample custom template used in e2e tests
+            category: Marketing
+            inputSchema: {}
+            outputSchema: {}
+            roles: []
+            status: ACTIVE
+            imageUrl: https://example.com/templates/blog.png
+            cmsHub:
+              id: hub-123
+              name: hub
+              label: Hub
+            defaultModel:
+              id: Q29udGVudEdlbmVyYXRpb25Nb2RlbDptb2RlbC0x
+              label: GPT 4
+            configuration:
+              inputFields: []
+              instructions: Write a concise brief.
+            createdDate: '2026-01-01T00:00:00.000Z'
+
+  - operation: GetContentGenerationModels
+    variables:
+      hubId: hub-123
+    response:
+      node:
+        contentGenerationModels:
+          - enabled: true
+            model:
+              id: Q29udGVudEdlbmVyYXRpb25Nb2RlbDptb2RlbC0x
+              label: GPT 4
+              description: A sample AI model used in e2e tests
+              inputModalities:
+                image: false
+              outputModalities:
+                text:
+                  supported: true
+                structuredOutputs:
+                  supported: false
+              lifecycle:
+                stage: AVAILABLE
+                retirementDate: null
+              provider:
+                label: OpenAI
+                imageFile: https://example.com/provider.png
+
+command: custom-templates export
+
+args:
+  - --with-dependencies
+  - --dependencies-outdir
+  - ./deps
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - '"id":"QnJpZWZUZW1wbGF0ZTox"'
+      - '"label":"Blog Brief"'
+      - '"description":"A sample custom template used in e2e tests"'
+      - '"category":"Marketing"'
+      - '"id":"Q29udGVudEdlbmVyYXRpb25Nb2RlbDptb2RlbC0x"'
+  stderr:
+    contains:
+      - Wrote 1 dependency to ./deps

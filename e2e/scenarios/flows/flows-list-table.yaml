@@ -1,0 +1,39 @@
+# Example scenario: `flows list` renders a table of content flows.
+name: flows list shows flows in a table
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: ListContentFlows
+    response:
+      node:
+        contentFlows:
+          pageInfo:
+            hasNextPage: false
+            hasPreviousPage: false
+            startCursor: null
+            endCursor: null
+          edges:
+            - node:
+                id: flow-1
+                flow: approval
+                status: ACTIVE
+                label: Marketing approval
+                description: Approve and publish marketing content
+                createdDate: '2026-01-01T00:00:00.000Z'
+                lastRunDate: '2026-01-03T00:00:00.000Z'
+                updatedDate: '2026-01-02T00:00:00.000Z'
+
+command: flows list
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - flow-1
+      - Marketing approval
+      - ACTIVE

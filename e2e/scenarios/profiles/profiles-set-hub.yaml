@@ -1,0 +1,20 @@
+name: profiles set-hub assigns a hub to a named profile
+
+profiles:
+  - name: dev
+    token: fake-token
+    default: true
+
+command: profiles set-hub
+
+args:
+  - --name
+  - dev
+  - --hub
+  - hub-123
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Hub "hub-123" assigned to profile "dev"

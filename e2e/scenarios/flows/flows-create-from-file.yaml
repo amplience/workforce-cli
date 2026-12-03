@@ -1,0 +1,40 @@
+name: flows create creates a flow from a file
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+files:
+  ./export.jsonl: |
+    {"label":"Blog Post Flow","description":"A sample content flow used in e2e tests","flow":"{\"nodes\":[]}"}
+
+mocks:
+  - operation: CreateContentFlow
+    variables:
+      cmsHubId: hub-123
+      description: A sample content flow used in e2e tests
+      flow: '{"nodes":[]}'
+      label: Blog Post Flow
+    response:
+      createContentFlow:
+        id: Q29udGVudEZsb3c6dGFyZ2V0
+        label: Blog Post Flow
+        description: A sample content flow used in e2e tests
+
+command: flows create
+
+args:
+  - --file
+  - ./export.jsonl
+  - --force
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Flow
+      - Q29udGVudEZsb3c6dGFyZ2V0
+      - Blog Post Flow
+      - A sample content flow used in e2e tests

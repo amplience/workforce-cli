@@ -1,0 +1,41 @@
+name: whoami shows the user and assigned hub
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: GetViewer
+    response:
+      viewer:
+        id: user-123
+        name: Ada Lovelace
+        email: ada@example.com
+  - operation: listOrgHubs
+    response:
+      viewer:
+        organizations:
+          edges:
+            - node:
+                id: org-123
+                name: Example Organization
+                cmsHubs:
+                  - id: hub-123
+                    name: Example Hub
+
+command: whoami
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - dev
+      - Ada Lovelace
+      - ada@example.com
+      - user-123
+      - Example Hub
+      - hub-123
+      - Example Organization
+      - org-123

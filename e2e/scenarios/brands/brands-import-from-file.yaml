@@ -1,0 +1,58 @@
+name: brands import creates a brand from a file
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+files:
+  ./export.jsonl: |
+    {"id":"Q29udGVudEdlbmVyYXRpb25CcmFuZFZvaWNlOjE=","label":"Acme Voice","brandName":"Acme","locale":"en_GB","tone":null,"brandValues":[],"brandRuleExclusions":[],"brandRuleSubstitutions":[]}
+
+mocks:
+  - operation: ListContentGenerationBrandVoices
+    variables:
+      hubId: hub-123
+    response:
+      node:
+        contentGenerationBrandVoices:
+          edges: []
+
+  - operation: CreateContentGenerationBrandVoice
+    variables:
+      input:
+        brandRuleExclusions: []
+        brandRuleSubstitutions: []
+        brandValues: []
+        cmsHubId: hub-123
+        label: Acme Voice
+        locale: en_GB
+        brandName: Acme
+    response:
+      createContentGenerationBrandVoice:
+        id: Q29udGVudEdlbmVyYXRpb25CcmFuZFZvaWNlOnRhcmdldA==
+        label: Acme Voice
+        brandName: Acme
+        locale: en_GB
+        tone: null
+        brandValues: []
+        brandRuleExclusions: []
+        brandRuleSubstitutions: []
+
+command: brands import
+
+args:
+  - --file
+  - ./export.jsonl
+  - --dependencies-dir
+  - ./deps
+  - --log-file
+  - ./import.log
+  - --force
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - 1 created, 0 updated, 0 skipped, 0 failed

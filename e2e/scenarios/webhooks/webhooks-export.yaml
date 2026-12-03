@@ -1,0 +1,51 @@
+name: webhooks export writes NDJSON to stdout
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: ListWebhookListeners
+    variables:
+      hubId: hub-123
+      first: 50
+    response:
+      node:
+        webhookListeners:
+          pageInfo:
+            hasNextPage: false
+            hasPreviousPage: false
+            startCursor: null
+            endCursor: null
+          edges:
+            - node:
+                id: V2ViaG9va0xpc3RlbmVyOjMwZmI=
+                label: Order created
+                schema: '{"type":"object"}'
+                security:
+                  __typename: WebhookListenerSecurityNone
+                cmsHub:
+                  id: hub-123
+                organization:
+                  id: org-123
+                createdDate: '2026-01-01T00:00:00.000Z'
+                updatedDate: '2026-01-02T00:00:00.000Z'
+                url: https://example.com/webhooks/order-created
+
+command: webhooks export
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - '"id":"V2ViaG9va0xpc3RlbmVyOjMwZmI="'
+      - '"label":"Order created"'
+      - '"schema":"{\"type\":\"object\"}"'
+      - '"security":{'
+      - '"cmsHub":{"id":"hub-123"}'
+      - '"organization":{"id":"org-123"}'
+      - '"createdDate":"2026-01-01T00:00:00.000Z"'
+      - '"updatedDate":"2026-01-02T00:00:00.000Z"'
+      - '"url":"https://example.com/webhooks/order-created"'

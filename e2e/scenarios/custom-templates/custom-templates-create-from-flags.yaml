@@ -1,0 +1,71 @@
+name: custom-templates create creates a template from flags
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: CreateContentGenerationBriefTemplate
+    variables:
+      input:
+        category: General Purpose
+        cmsHubId: hub-123
+        defaultModelId: bW9kZWw6MQ
+        description: A template
+        inputFields: []
+        instructions: Write copy
+        label: My Template
+    response:
+      createContentGenerationBriefTemplate:
+        id: QnJpZWZUZW1wbGF0ZToy
+        label: My Template
+        description: A template
+        category: General Purpose
+        inputSchema: {}
+        outputSchema: {}
+        roles: []
+        status: ACTIVE
+        imageUrl: null
+        cmsHub:
+          id: hub-123
+          name: hub
+          label: Hub
+        defaultModel:
+          id: bW9kZWw6MQ
+          label: GPT 4
+        configuration:
+          inputFields: []
+          instructions: Write copy
+        createdDate: '2026-01-02T00:00:00.000Z'
+
+command: custom-templates create
+
+args:
+  - --label
+  - My Template
+  - --description
+  - A template
+  - --category
+  - General Purpose
+  - --instructions
+  - Write copy
+  - --default-model-id
+  - bW9kZWw6MQ
+  - --force
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Custom template
+      - QnJpZWZUZW1wbGF0ZToy
+      - My Template
+      - A template
+      - General Purpose
+      - ACTIVE
+      - hub-123
+      - GPT 4
+      - Write copy
+      - '2026-01-02T00:00:00.000Z'

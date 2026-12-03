@@ -1,0 +1,61 @@
+name: ai-models import enables a model from a file
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+files:
+  ./models.jsonl: |
+    {"id":"Q29udGVudEdlbmVyYXRpb25Nb2RlbDptb2RlbC0x","label":"GPT 4","enabled":true}
+
+mocks:
+  - operation: GetContentGenerationModels
+    variables:
+      hubId: hub-123
+    response:
+      node:
+        contentGenerationModels:
+          - enabled: false
+            model:
+              id: Q29udGVudEdlbmVyYXRpb25Nb2RlbDptb2RlbC0x
+              label: GPT 4
+              description: A sample AI model used in e2e tests
+              inputModalities:
+                image: false
+              outputModalities:
+                text:
+                  supported: true
+                structuredOutputs:
+                  supported: false
+              lifecycle:
+                stage: AVAILABLE
+                retirementDate: null
+              provider:
+                label: OpenAI
+                imageFile: https://example.com/provider.png
+
+  - operation: EnableContentGenerationModel
+    variables:
+      input:
+        cmsHubId: hub-123
+        id: Q29udGVudEdlbmVyYXRpb25Nb2RlbDptb2RlbC0x
+    response:
+      enableContentGenerationModel: true
+
+command: ai-models import
+
+args:
+  - --file
+  - ./models.jsonl
+  - --log-file
+  - ./import.log
+  - --force
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - 'Importing 1 AI model configuration(s) from "./models.jsonl"...'
+      - 0 created, 1 updated, 0 skipped, 0 failed

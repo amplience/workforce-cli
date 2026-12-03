@@ -1,0 +1,102 @@
+# flows import: creates a new flow, updates an existing one matched by label,
+# and (via --with-dependencies) imports and rewrites a referenced audience.
+name: flows import creates, updates, and imports dependencies
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+# Fixture read from --dependencies-dir: the audience referenced by the new flow
+# below, keyed by the same global id so it is matched and rewritten.
+files:
+  deps/audiences.jsonl: |
+    {"id":"Q29udGVudEdlbmVyYXRpb25BdWRpZW5jZTpzcmM=","label":"New audience","ageRangeMin":18,"ageRangeMax":34,"gender":"all"}
+
+mocks:
+  - operation: ListContentFlows
+    response:
+      node:
+        contentFlows:
+          pageInfo:
+            hasNextPage: false
+            hasPreviousPage: false
+            startCursor: null
+            endCursor: null
+          edges:
+            - node:
+                id: flow-existing
+                flow: '{"nodes":[]}'
+                status: ACTIVE
+                label: Existing label
+                description: Existing description
+                createdDate: '2026-01-01T00:00:00.000Z'
+                lastRunDate: null
+                updatedDate: '2026-01-01T00:00:00.000Z'
+  - operation: GetContentFlow
+    response:
+      node:
+        id: flow-existing
+        flow: '{"nodes":[]}'
+        status: ACTIVE
+        label: Existing label
+        description: Existing description
+        createdDate: '2026-01-01T00:00:00.000Z'
+        lastRunDate: null
+        updatedDate: '2026-01-01T00:00:00.000Z'
+  - operation: ListContentGenerationAudiences
+    response:
+      node:
+        contentGenerationAudiences:
+          pageInfo:
+            hasNextPage: false
+            hasPreviousPage: false
+            startCursor: null
+            endCursor: null
+          edges: []
+  - operation: CreateContentGenerationAudience
+    response:
+      createContentGenerationAudience:
+        id: audience-new
+        label: New audience
+        ageRangeMin: 18
+        ageRangeMax: 34
+        gender: all
+  - operation: UpdateContentFlow
+    response:
+      updateContentFlow:
+        id: flow-existing
+  - operation: CreateContentFlow
+    response:
+      createContentFlow:
+        id: flow-new
+
+command: flows import
+args:
+  - --file
+  - '-'
+  - --with-dependencies
+  - --dependencies-dir
+  - ./deps
+  - --log-file
+  - ./import.log
+  - --force
+
+# Two flows piped via stdin: one whose label matches the existing hub flow
+# (updated) and one new one that references the audience fixture (created,
+# alongside the audience it depends on).
+stdin: |
+  {"id":"src-existing","label":"Existing label","description":"Existing description","flow":"{\"nodes\":[]}"}
+  {"id":"src-new","label":"New label","description":"New description","flow":"{\"audience\":\"Q29udGVudEdlbmVyYXRpb25BdWRpZW5jZTpzcmM=\"}"}
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - '1 created, 0 updated, 0 skipped, 0 failed'
+      - '1 created, 1 updated, 0 skipped, 0 failed'
+  stderr:
+    contains:
+      - 'Imported 1 audience(s): 1 created, 0 updated, 0 deleted, 0 skipped, 0 failed'
+      - 'Imported 2 flow(s): 1 created, 1 updated, 0 deleted, 0 skipped, 0 failed'

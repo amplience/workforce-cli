@@ -1,0 +1,55 @@
+name: audiences list pages backward with --last and --before
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  # Matching on variables proves the CLI forwards --last/--before to the API.
+  - operation: ListContentGenerationAudiences
+    variables:
+      hubId: hub-123
+      last: 2
+      before: Y3Vyc29yOjU=
+    response:
+      node:
+        contentGenerationAudiences:
+          pageInfo:
+            hasNextPage: true
+            hasPreviousPage: true
+            startCursor: Y3Vyc29yOjM=
+            endCursor: Y3Vyc29yOjQ=
+          edges:
+            - node:
+                id: Q29udGVudEdlbmVyYXRpb25BdWRpZW5jZToz
+                label: Students
+                gender: ANY
+                ageRangeMin: 18
+                ageRangeMax: 24
+                description: University audience
+            - node:
+                id: Q29udGVudEdlbmVyYXRpb25BdWRpZW5jZTo0
+                label: Parents
+                gender: ANY
+                ageRangeMin: 30
+                ageRangeMax: 55
+                description: Family audience
+
+command: audiences list
+
+args:
+  - --last
+  - '2'
+  - --before
+  - Y3Vyc29yOjU=
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Q29udGVudEdlbmVyYXRpb25BdWRpZW5jZToz
+      - Students
+      - ANY
+      - '18'

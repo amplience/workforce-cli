@@ -1,0 +1,74 @@
+name: audiences update changes an audience from flags
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: ListContentGenerationAudiences
+    variables:
+      hubId: hub-123
+      first: 50
+    response:
+      node:
+        contentGenerationAudiences:
+          pageInfo:
+            hasNextPage: false
+            hasPreviousPage: false
+            startCursor: null
+            endCursor: null
+          edges:
+            - node:
+                id: Q29udGVudEdlbmVyYXRpb25BdWRpZW5jZTo1
+                label: Young adults
+                gender: female
+                ageRangeMin: 18
+                ageRangeMax: 30
+                description: Young adult audience
+
+  - operation: UpdateContentGenerationAudience
+    variables:
+      input:
+        ageRangeMax: 35
+        ageRangeMin: 21
+        gender: female
+        id: Q29udGVudEdlbmVyYXRpb25BdWRpZW5jZTo1
+        label: Updated adults
+        description: Young adult audience
+    response:
+      updateContentGenerationAudience:
+        id: Q29udGVudEdlbmVyYXRpb25BdWRpZW5jZTo1
+        label: Updated adults
+        gender: female
+        ageRangeMin: 21
+        ageRangeMax: 35
+        description: Young adult audience
+
+command: audiences update
+
+args:
+  - --id
+  - Q29udGVudEdlbmVyYXRpb25BdWRpZW5jZTo1
+  - --age-range-min
+  - '21'
+  - --age-range-max
+  - '35'
+  - --label
+  - Updated adults
+  - --gender
+  - female
+  - --force
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Audience
+      - Q29udGVudEdlbmVyYXRpb25BdWRpZW5jZTo1
+      - Updated adults
+      - female
+      - '21'
+      - '35'
+      - Young adult audience

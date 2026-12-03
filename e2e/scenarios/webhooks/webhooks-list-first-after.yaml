@@ -1,0 +1,54 @@
+name: webhooks list pages forward with --first and --after
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  # Matching on variables proves the CLI forwards --first/--after to the API.
+  - operation: ListWebhookListeners
+    variables:
+      hubId: hub-123
+      first: 5
+      after: Y3Vyc29yOjEw
+    response:
+      node:
+        webhookListeners:
+          pageInfo:
+            hasNextPage: false
+            hasPreviousPage: true
+            startCursor: V2ViaG9va0xpc3RlbmVyOjEx
+            endCursor: V2ViaG9va0xpc3RlbmVyOjEy
+          edges:
+            - node:
+                id: V2ViaG9va0xpc3RlbmVyOjEx
+                label: Second Page Webhook
+                schema: {}
+                security:
+                  __typename: WebhookListenerSecurityNone
+                cmsHub:
+                  id: hub-123
+                organization:
+                  id: org-123
+                createdDate: '2026-01-01T00:00:00.000Z'
+                updatedDate: '2026-01-02T00:00:00.000Z'
+                url: https://example.com/hook2
+
+command: webhooks list
+
+args:
+  - --first
+  - '5'
+  - --after
+  - Y3Vyc29yOjEw
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - V2ViaG9va0xpc3RlbmVyOjEx
+      - Second Page Webhook
+      - None
+      - https://example.com/hook2

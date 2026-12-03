@@ -1,0 +1,37 @@
+name: brands list shows brands in a table
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: ListContentGenerationBrandVoices
+    variables:
+      hubId: hub-123
+    response:
+      node:
+        contentGenerationBrandVoices:
+          edges:
+            - node:
+                id: Q29udGVudEdlbmVyYXRpb25CcmFuZFZvaWNlOjE=
+                label: Acme Voice
+                brandName: Acme
+                locale: en_US
+                tone:
+                  id: Q29udGVudEdlbmVyYXRpb25Ub25lOjE=
+                  label: Friendly
+                  description: Warm and approachable
+                brandValues: []
+                brandRuleExclusions: []
+                brandRuleSubstitutions: []
+
+command: brands list
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Q29udGVudEdlbmVyYXRpb25CcmFuZFZvaWNlOjE=
+      - Friendly

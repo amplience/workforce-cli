@@ -1,0 +1,65 @@
+name: webhooks import creates a webhook from a file
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+files:
+  ./export.jsonl: |
+    {"id":"V2ViaG9va0xpc3RlbmVyOjMwZmI=","label":"Order created","schema":"{\"type\":\"object\"}","security":{"type":"none"},"url":"https://example.com/webhooks/order-created"}
+
+mocks:
+  - operation: ListWebhookListeners
+    variables:
+      hubId: hub-123
+      first: 50
+    response:
+      node:
+        webhookListeners:
+          pageInfo:
+            hasNextPage: false
+            hasPreviousPage: false
+            startCursor: null
+            endCursor: null
+          edges: []
+
+  - operation: CreateWebhookListener
+    variables:
+      cmsHubId: hub-123
+      label: Order created
+      schema: '{"type":"object"}'
+      security:
+        none:
+          dangerouslyAllowUnauthenticated: true
+    response:
+      createWebhookListener:
+        id: V2ViaG9va0xpc3RlbmVyOnRhcmdldA==
+        label: Order created
+        schema: '{"type":"object"}'
+        security:
+          __typename: WebhookListenerSecurityNone
+        cmsHub:
+          id: hub-123
+        organization:
+          id: org-123
+        createdDate: '2026-01-01T00:00:00.000Z'
+        updatedDate: '2026-01-01T00:00:00.000Z'
+        url: https://example.com/webhooks/order-created
+
+command: webhooks import
+
+args:
+  - --file
+  - ./export.jsonl
+  - --log-file
+  - ./import.log
+  - --force
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - 'Importing 1 webhook(s) from "./export.jsonl"...'
+      - 1 created, 0 updated, 0 skipped, 0 failed

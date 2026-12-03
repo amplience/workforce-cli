@@ -1,0 +1,48 @@
+name: audiences delete removes an audience by id
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: ListContentGenerationAudiences
+    variables:
+      hubId: hub-123
+      first: 50
+    response:
+      node:
+        contentGenerationAudiences:
+          pageInfo:
+            hasNextPage: false
+            hasPreviousPage: false
+            startCursor: null
+            endCursor: null
+          edges:
+            - node:
+                id: Q29udGVudEdlbmVyYXRpb25BdWRpZW5jZTo1
+                label: Young adults
+                gender: female
+                ageRangeMin: 18
+                ageRangeMax: 30
+                description: Young adult audience
+
+  - operation: DeleteContentGenerationAudience
+    variables:
+      id: Q29udGVudEdlbmVyYXRpb25BdWRpZW5jZTo1
+    response:
+      deleteContentGenerationAudience: true
+
+command: audiences delete
+
+args:
+  - --id
+  - Q29udGVudEdlbmVyYXRpb25BdWRpZW5jZTo1
+  - --force
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Deleted audience "Q29udGVudEdlbmVyYXRpb25BdWRpZW5jZTo1"

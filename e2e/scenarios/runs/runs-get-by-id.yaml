@@ -1,0 +1,38 @@
+name: runs get shows a run by id
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: GetContentFlowRun
+    variables:
+      id: Q29udGVudEZsb3dSdW46MQ
+    response:
+      node:
+        id: Q29udGVudEZsb3dSdW46MQ
+        label: Blog Post Run
+        status: COMPLETED
+        createdDate: '2026-01-01T00:00:00.000Z'
+        updatedDate: '2026-01-02T00:00:00.000Z'
+        tags: [blog, marketing]
+        attributes: []
+
+command: runs get
+
+args:
+  - --id
+  - Q29udGVudEZsb3dSdW46MQ
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Q29udGVudEZsb3dSdW46MQ
+      - Blog Post Run
+      - COMPLETED
+      - blog, marketing
+      - '2026-01-01T00:00:00.000Z'
+      - '2026-01-02T00:00:00.000Z'

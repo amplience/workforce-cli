@@ -1,0 +1,96 @@
+name: extensions instances export writes dependencies to a directory
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  # Ids are base64 GraphQL global ids so the dependency extractor can classify them.
+  - operation: ListExtensionInstancesForExport
+    variables:
+      hubId: hub-123
+    response:
+      node:
+        extensionInstances:
+          - id: RXh0ZW5zaW9uSW5zdGFuY2U6aW5zdC0x
+            label: Promo Banner
+            description: A sample extension instance used in e2e tests
+            createdDate: '2026-01-01T00:00:00.000Z'
+            updatedDate: '2026-01-02T00:00:00.000Z'
+            env: {}
+            cmsHub:
+              id: hub-123
+              label: Hub
+              name: hub
+            organization:
+              id: org-123
+              label: Org
+              name: org
+            extensionRelease:
+              id: RXh0ZW5zaW9uUmVsZWFzZTpyZWwtMQ==
+              label: v1.0.0
+              envSchema: null
+            extension:
+              id: RXh0ZW5zaW9uOmV4dC0x
+              label: Promo Banner Extension
+              cmsHub:
+                id: hub-123
+                userPermissions: [READ]
+
+  - operation: GetExtensionRelease
+    variables:
+      id: RXh0ZW5zaW9uUmVsZWFzZTpyZWwtMQ==
+    response:
+      node:
+        id: RXh0ZW5zaW9uUmVsZWFzZTpyZWwtMQ==
+        # No READ permission, so the source-files follow-up query is skipped.
+        extension:
+          id: RXh0ZW5zaW9uOmV4dC0x
+          cmsHub:
+            id: hub-123
+            userPermissions: []
+        label: v1.0.0
+        releaseNotes: First release
+        draft: false
+        deprecated: false
+        latest: true
+        envSchema: null
+        createdDate: '2026-01-01T00:00:00.000Z'
+        updatedDate: '2026-01-02T00:00:00.000Z'
+        actions: []
+
+  - operation: GetExtension
+    variables:
+      id: RXh0ZW5zaW9uOmV4dC0x
+    response:
+      node:
+        id: RXh0ZW5zaW9uOmV4dC0x
+        label: Promo Banner Extension
+        description: A sample extension used in e2e tests
+        url: https://example.com/extensions/promo-banner
+        icon: https://example.com/extensions/icon.png
+        visibility: PRIVATE
+        createdDate: '2026-01-01T00:00:00.000Z'
+        updatedDate: '2026-01-02T00:00:00.000Z'
+        cmsHub:
+          id: hub-123
+        organization:
+          id: org-123
+
+command: extensions instances export
+
+args:
+  - --with-dependencies
+  - --dependencies-outdir
+  - ./deps
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - '"id":"RXh0ZW5zaW9uSW5zdGFuY2U6aW5zdC0x"'
+  stderr:
+    contains:
+      - Wrote 2 dependencies to ./deps

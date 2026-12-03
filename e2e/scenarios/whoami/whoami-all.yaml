@@ -1,0 +1,79 @@
+name: whoami --all shows associated webhooks
+
+files:
+  .amplience/workforce/credentials.json: |
+    {
+      "default": "dev",
+      "profiles": {
+        "dev": {
+          "token": "fake-token",
+          "hubId": "hub-123",
+          "webhooks": {
+            "orders": {"id": "webhook-123", "limitPerHour": 250}
+          }
+        }
+      }
+    }
+
+mocks:
+  - operation: GetViewer
+    response:
+      viewer:
+        id: user-123
+        name: Ada Lovelace
+        email: ada@example.com
+  - operation: listOrgHubs
+    response:
+      viewer:
+        organizations:
+          edges:
+            - node:
+                id: org-123
+                name: Example Organization
+                cmsHubs:
+                  - id: hub-123
+                    name: Example Hub
+  - operation: ListWebhookListeners
+    variables:
+      hubId: hub-123
+    response:
+      node:
+        webhookListeners:
+          pageInfo:
+            hasNextPage: false
+            hasPreviousPage: false
+            startCursor: null
+            endCursor: null
+          edges:
+            - node:
+                id: webhook-123
+                label: Orders
+                schema: '{}'
+                security:
+                  __typename: WebhookListenerSecurityNone
+                cmsHub:
+                  id: hub-123
+                organization:
+                  id: org-123
+                createdDate: '2026-01-01T00:00:00.000Z'
+                updatedDate: '2026-01-02T00:00:00.000Z'
+                url: https://example.com/orders
+
+command: whoami
+
+args:
+  - --all
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Ada Lovelace
+      - ada@example.com
+      - Example Hub
+      - Example Organization
+      - orders
+      - webhook-123
+      - https://example.com/orders
+      - None
+      - '250'

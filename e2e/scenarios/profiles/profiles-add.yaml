@@ -1,0 +1,19 @@
+name: profiles add stores a new profile
+
+command: profiles add
+
+stdin: fake-token
+
+args:
+  - --name
+  - staging
+  - --token-file
+  - '-'
+  - --hub
+  - hub-456
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Profile "staging" added

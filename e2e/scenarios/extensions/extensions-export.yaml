@@ -1,0 +1,44 @@
+name: extensions export writes NDJSON to stdout
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: ListExtensions
+    response:
+      node:
+        extensions:
+          pageInfo:
+            hasNextPage: false
+            hasPreviousPage: false
+            startCursor: null
+            endCursor: null
+          edges:
+            - node:
+                id: RXh0ZW5zaW9uOjMwYzkyMTBm
+                label: Promo Banner
+                description: A sample extension used in e2e tests
+                url: https://example.com/extensions/promo-banner
+                icon: https://example.com/extensions/icon.png
+                visibility: PRIVATE
+                createdDate: '2026-01-01T00:00:00.000Z'
+                updatedDate: '2026-01-02T00:00:00.000Z'
+                cmsHub:
+                  id: hub-123
+                  userPermissions: [READ]
+                organization:
+                  id: org-123
+
+command: extensions export
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - '"id":"RXh0ZW5zaW9uOjMwYzkyMTBm"'
+      - '"label":"Promo Banner"'
+      - '"url":"https://example.com/extensions/promo-banner"'
+      - '"visibility":"PRIVATE"'

@@ -1,0 +1,48 @@
+name: extensions instances delete removes an instance by id
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: GetExtensionInstance
+    variables:
+      id: SW5zdGFuY2U6MQ
+    response:
+      node:
+        id: SW5zdGFuY2U6MQ
+        extension:
+          id: RXh0ZW5zaW9uOjMwYzkyMTBm
+        extensionRelease:
+          id: UmVsZWFzZTox
+        label: Promo Banner
+        description: A sample extension instance used in e2e tests
+        env: {}
+        createdBy:
+          id: user-123
+        cmsHub:
+          id: hub-123
+        organization:
+          id: org-123
+        createdDate: '2026-01-01T00:00:00.000Z'
+        updatedDate: '2026-01-02T00:00:00.000Z'
+  - operation: DeleteExtensionInstance
+    variables:
+      id: SW5zdGFuY2U6MQ
+    response:
+      deleteExtensionInstance: true
+
+command: extensions instances delete
+
+args:
+  - --id
+  - SW5zdGFuY2U6MQ
+  - --force
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Deleted instance "SW5zdGFuY2U6MQ"

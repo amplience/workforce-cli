@@ -1,0 +1,40 @@
+name: flows get shows a flow by id
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: GetContentFlow
+    variables:
+      id: Q29udGVudEZsb3c6MQ
+    response:
+      node:
+        id: Q29udGVudEZsb3c6MQ
+        label: Blog Post Flow
+        description: A sample content flow used in e2e tests
+        status: ACTIVE
+        flow: '{}'
+        createdDate: '2026-01-01T00:00:00.000Z'
+        updatedDate: '2026-01-02T00:00:00.000Z'
+        lastRunDate: '2026-01-03T00:00:00.000Z'
+
+command: flows get
+
+args:
+  - --id
+  - Q29udGVudEZsb3c6MQ
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Q29udGVudEZsb3c6MQ
+      - Blog Post Flow
+      - A sample content flow used in e2e tests
+      - ACTIVE
+      - '2026-01-01T00:00:00.000Z'
+      - '2026-01-02T00:00:00.000Z'
+      - '2026-01-03T00:00:00.000Z'

@@ -1,0 +1,47 @@
+name: custom-templates list shows templates in a table
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: ListContentGenerationBriefTemplates
+    variables:
+      hubId: hub-123
+    response:
+      node:
+        contentGenerationBriefTemplates:
+          - id: QnJpZWZUZW1wbGF0ZTox
+            label: Blog Brief
+            description: A sample custom template used in e2e tests
+            category: Marketing
+            inputSchema: {}
+            outputSchema: {}
+            roles: []
+            status: ACTIVE
+            imageUrl: https://example.com/templates/blog.png
+            cmsHub:
+              id: hub-123
+              name: hub
+              label: Hub
+            defaultModel:
+              id: bW9kZWw6MQ
+              label: GPT 4
+            configuration:
+              inputFields: []
+              instructions: Write a concise brief.
+            createdDate: '2026-01-01T00:00:00.000Z'
+
+command: custom-templates list
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - QnJpZWZUZW1wbGF0ZTox
+      - Blog Brief
+      - Marketing
+      - Hub
+      - GPT 4

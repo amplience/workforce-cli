@@ -1,0 +1,61 @@
+name: extensions update changes the description
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: GetExtension
+    variables:
+      id: RXh0ZW5zaW9uOjMwYzkyMTBm
+    response:
+      node:
+        id: RXh0ZW5zaW9uOjMwYzkyMTBm
+        label: Promo Banner
+        description: A sample extension used in e2e tests
+        url: https://example.com/extensions/promo-banner
+        icon: https://example.com/extensions/icon.png
+        visibility: PRIVATE
+        createdDate: '2026-01-01T00:00:00.000Z'
+        updatedDate: '2026-01-02T00:00:00.000Z'
+        cmsHub:
+          id: hub-123
+        organization:
+          id: org-123
+  - operation: UpdateExtension
+    variables:
+      id: RXh0ZW5zaW9uOjMwYzkyMTBm
+      description: An updated description
+    response:
+      updateExtension:
+        id: RXh0ZW5zaW9uOjMwYzkyMTBm
+        label: Promo Banner
+        description: An updated description
+        url: https://example.com/extensions/promo-banner
+        icon: https://example.com/extensions/icon.png
+        visibility: PRIVATE
+        createdDate: '2026-01-01T00:00:00.000Z'
+        updatedDate: '2026-01-03T00:00:00.000Z'
+        cmsHub:
+          id: hub-123
+        organization:
+          id: org-123
+
+command: extensions update
+
+args:
+  - --id
+  - RXh0ZW5zaW9uOjMwYzkyMTBm
+  - --description
+  - An updated description
+  - --force
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - RXh0ZW5zaW9uOjMwYzkyMTBm
+      - An updated description
+      - Promo Banner

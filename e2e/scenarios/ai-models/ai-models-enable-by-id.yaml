@@ -1,0 +1,29 @@
+name: ai-models enable enables a model by id
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: EnableContentGenerationModel
+    variables:
+      input:
+        cmsHubId: hub-123
+        id: Q29udGVudEdlbmVyYXRpb25Nb2RlbDptb2RlbC0x
+    response:
+      enableContentGenerationModel: true
+
+command: ai-models enable
+
+args:
+  - --id
+  - Q29udGVudEdlbmVyYXRpb25Nb2RlbDptb2RlbC0x
+  - --force
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Enabled model "Q29udGVudEdlbmVyYXRpb25Nb2RlbDptb2RlbC0x"

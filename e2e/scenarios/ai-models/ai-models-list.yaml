@@ -1,0 +1,45 @@
+name: ai-models list shows models in a table
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: GetContentGenerationModels
+    variables:
+      hubId: hub-123
+    response:
+      node:
+        contentGenerationModels:
+          - enabled: true
+            model:
+              id: Q29udGVudEdlbmVyYXRpb25Nb2RlbDptb2RlbC0x
+              label: GPT 4
+              description: A sample AI model used in e2e tests
+              inputModalities:
+                image: false
+              outputModalities:
+                text:
+                  supported: true
+                structuredOutputs:
+                  supported: false
+              lifecycle:
+                stage: AVAILABLE
+                retirementDate: null
+              provider:
+                label: OpenAI
+                imageFile: https://example.com/provider.png
+
+command: ai-models list
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Q29udGVudEdlbmVyYXRpb25Nb2RlbDptb2RlbC0x
+      - GPT 4
+      - OpenAI
+      - AVAILABLE
+      - Yes

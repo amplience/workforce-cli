@@ -24,8 +24,10 @@
     "@oclif/prettier-config": "^0.2.2",
     "@oclif/plugin-plugins": "^7.0.16",
     "@oclif/test": "^5.0.3",
+    "@types/cross-spawn": "^6.0.6",
     "@types/node": "^24.19.2",
     "conventional-changelog-conventionalcommits": "^9.3.1",
+    "cross-spawn": "^7.1.2",
     "eslint": "^10.14.0",
     "eslint-config-oclif": "^7.1.10",
     "eslint-config-prettier": "^10.1.8",
@@ -37,7 +39,8 @@
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "vite": "^8.3.6",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.0",
+    "yaml": "^2.6.1"
   },
   "engines": {
     "node": ">=24.0.0"
@@ -147,6 +150,8 @@
     "lint": "eslint",
     "prepack": "oclif manifest && pnpm docs:build",
     "test": "vitest run",
+    "test:e2e": "vitest run --config vitest.e2e.config.js",
+    "test:e2e:packed": "E2E_CLI_MODE=tarball vitest run --config vitest.e2e.config.js",
     "commitlint": "commitlint --edit",
     "docs:build": "oclif readme --multi --dir docs/commands",
     "prepare": "husky",

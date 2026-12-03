@@ -1,0 +1,69 @@
+name: flows export writes dependencies to a directory
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: ListContentFlows
+    variables:
+      hubId: hub-123
+      first: 50
+    response:
+      node:
+        contentFlows:
+          pageInfo:
+            hasNextPage: false
+            hasPreviousPage: false
+            startCursor: null
+            endCursor: null
+          edges:
+            - node:
+                id: Q29udGVudEZsb3c6MQ
+                # Referenced audience id is discovered by scanning the flow JSON string.
+                flow: '{"audience":"Q29udGVudEdlbmVyYXRpb25BdWRpZW5jZTphdWQtMQ=="}'
+                status: ACTIVE
+                label: Blog Post Flow
+                description: A sample content flow used in e2e tests
+                createdDate: '2026-01-01T00:00:00.000Z'
+                lastRunDate: null
+                updatedDate: '2026-01-01T00:00:00.000Z'
+
+  - operation: ListContentGenerationAudiences
+    variables:
+      hubId: hub-123
+    response:
+      node:
+        contentGenerationAudiences:
+          pageInfo:
+            hasNextPage: false
+            hasPreviousPage: false
+            startCursor: null
+            endCursor: null
+          edges:
+            - node:
+                id: Q29udGVudEdlbmVyYXRpb25BdWRpZW5jZTphdWQtMQ==
+                label: Young adults
+                gender: female
+                ageRangeMin: 18
+                ageRangeMax: 30
+                description: Young adult audience
+
+command: flows export
+
+args:
+  - --with-dependencies
+  - --dependencies-outdir
+  - ./deps
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - '"id":"Q29udGVudEZsb3c6MQ"'
+      - '"label":"Blog Post Flow"'
+  stderr:
+    contains:
+      - Wrote 1 dependency to ./deps

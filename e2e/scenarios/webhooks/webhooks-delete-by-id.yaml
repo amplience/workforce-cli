@@ -1,0 +1,44 @@
+name: webhooks delete removes a webhook by id
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: GetWebhookListener
+    variables:
+      id: V2ViaG9va0xpc3RlbmVyOjMwZmI=
+    response:
+      node:
+        id: V2ViaG9va0xpc3RlbmVyOjMwZmI=
+        label: Promo Webhook
+        schema: '{}'
+        security:
+          __typename: WebhookListenerSecurityNone
+        cmsHub:
+          id: hub-123
+        organization:
+          id: org-123
+        createdDate: '2026-01-01T00:00:00.000Z'
+        updatedDate: '2026-01-02T00:00:00.000Z'
+        url: https://example.com/webhooks/promo
+  - operation: DeleteWebhookListener
+    variables:
+      id: V2ViaG9va0xpc3RlbmVyOjMwZmI=
+    response:
+      deleteWebhookListener: true
+
+command: webhooks delete
+
+args:
+  - --id
+  - V2ViaG9va0xpc3RlbmVyOjMwZmI=
+  - --force
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Deleted webhook "V2ViaG9va0xpc3RlbmVyOjMwZmI="

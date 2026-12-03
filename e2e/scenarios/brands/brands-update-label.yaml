@@ -1,0 +1,69 @@
+name: brands update changes the label
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+mocks:
+  - operation: ListContentGenerationBrandVoices
+    variables:
+      hubId: hub-123
+    response:
+      node:
+        contentGenerationBrandVoices:
+          edges:
+            - node:
+                id: Q29udGVudEdlbmVyYXRpb25CcmFuZFZvaWNlOjE=
+                label: Acme Voice
+                brandName: Acme
+                locale: en_GB
+                tone: null
+                brandValues: []
+                brandRuleExclusions: []
+                brandRuleSubstitutions: []
+
+  - operation: UpdateContentGenerationBrandVoice
+    variables:
+      input:
+        brandRuleExclusions: []
+        brandRuleSubstitutions: []
+        brandValues: []
+        id: Q29udGVudEdlbmVyYXRpb25CcmFuZFZvaWNlOjE=
+        label: Acme Voice Updated
+        locale: en_GB
+        brandName: Acme
+    response:
+      updateContentGenerationBrandVoice:
+        id: Q29udGVudEdlbmVyYXRpb25CcmFuZFZvaWNlOjE=
+        label: Acme Voice Updated
+        brandName: Acme
+        locale: en_GB
+        tone: null
+        brandValues: []
+        brandRuleExclusions: []
+        brandRuleSubstitutions: []
+
+command: brands update
+
+args:
+  - --id
+  - Q29udGVudEdlbmVyYXRpb25CcmFuZFZvaWNlOjE=
+  - --label
+  - Acme Voice Updated
+  - --force
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Brand
+      - Q29udGVudEdlbmVyYXRpb25CcmFuZFZvaWNlOjE=
+      - Acme Voice Updated
+      - Acme
+      - en_GB
+      - Tone
+      - Values
+      - Rule exclusions
+      - Rule substitutions
