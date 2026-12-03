@@ -1,0 +1,21 @@
+name: profiles list shows profiles and identifies the default
+
+profiles:
+  - name: staging
+    token: fake-staging-token
+    hubId: hub-456
+  - name: dev
+    token: fake-dev-token
+    hubId: hub-123
+    default: true
+
+command: profiles list
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Profile Name
+      - Default
+      - 'dev          │    ✔'
+      - staging

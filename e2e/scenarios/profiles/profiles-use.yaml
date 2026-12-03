@@ -1,0 +1,22 @@
+name: profiles use selects a named default profile
+
+profiles:
+  - name: dev
+    token: fake-dev-token
+    hubId: hub-123
+    default: true
+  - name: staging
+    token: fake-staging-token
+    hubId: hub-456
+
+command: profiles use
+
+args:
+  - --name
+  - staging
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Profile "staging" is now the default

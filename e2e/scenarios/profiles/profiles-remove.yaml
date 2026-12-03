@@ -1,0 +1,20 @@
+name: profiles remove removes a named profile
+
+profiles:
+  - name: dev
+    token: fake-token
+    hubId: hub-123
+    default: true
+
+command: profiles remove
+
+args:
+  - --name
+  - dev
+  - --force
+
+expect:
+  exitCode: 0
+  stdout:
+    contains:
+      - Profile "dev" removed
