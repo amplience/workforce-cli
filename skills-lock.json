@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "tui-test": {
+      "commit": "4a34352a7507335b293c725b7f063b9a75e75fb2",
+      "computedHash": "8a62f7725fda251a5cbb82964a8ca6e1130a471d0a58b29a15e2694993e14b23",
+      "skillPath": "SKILL.md",
+      "source": "microsoft/tui-test",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
