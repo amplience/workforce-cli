@@ -15,7 +15,14 @@ pnpm test
 
 # Build
 pnpm build
+
+# Run end-to-end tests (builds first)
+pnpm test:e2e
 ```
+
+## End-to-end tests
+
+End-to-end tests live in `e2e/*.e2e.ts` and are separate from `pnpm test`. They use [`@microsoft/tui-test`](https://github.com/microsoft/tui-test) to run the built CLI (`bin/run.js`) in a real pseudo-terminal and assert on what is visible on screen. Each test points `HOME` at a temporary directory containing a throwaway credentials file and sets `GRAPHQL_ENDPOINT` to a local fake API, so they never touch your real profiles or the Amplience API.
 
 ## Packaging
 
