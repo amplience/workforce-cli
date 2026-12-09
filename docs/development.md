@@ -22,7 +22,11 @@ pnpm test:e2e
 
 ## End-to-end tests
 
-End-to-end tests live in `e2e/*.e2e.ts` and are separate from `pnpm test`. They use [`@microsoft/tui-test`](https://github.com/microsoft/tui-test) to run the built CLI (`bin/run.js`) in a real pseudo-terminal and assert on what is visible on screen. Each test points `HOME` at a temporary directory containing a throwaway credentials file and sets `GRAPHQL_ENDPOINT` to a local fake API, so they never touch your real profiles or the Amplience API.
+End-to-end tests live in `e2e/*.e2e.ts` and are separate from `pnpm test`. They use [`@microsoft/tui-test`](https://github.com/microsoft/tui-test) to run the built CLI (`bin/run.js`) in a real pseudo-terminal and assert on what is visible on screen. Each test points `HOME` at a temporary directory containing a throwaway credentials file and sets `GRAPHQL_ENDPOINT` to a local fake API (see `e2e/support/fake-environment.ts`), so they never touch your real profiles or the Amplience API.
+
+### QA scripts
+
+Manual QA scripts are markdown files in `e2e/qa/`. An agent with the `qa-runner` skill (`.agents/skills/qa-runner/SKILL.md`) executes them with the `tui-test` CLI while you watch (`tui-test monitor --session qa-<name>`), records each scenario to `.tui-test/recordings/` (MP4, needs `ffmpeg`; git-ignored), and then generates the matching e2e test from exactly the steps it ran. `pnpm e2e:env` starts the same fake API for manual `tui-test` sessions and prints the `--env` values to use.
 
 ## Packaging
 
