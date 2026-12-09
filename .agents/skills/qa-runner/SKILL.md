@@ -18,6 +18,8 @@ Two script formats are accepted:
 
 Execution only ever follows strict-grammar steps, from the script itself or from the approved resolved file.
 
+`e2e/test-scripts/` is git-ignored: scripts live on the author's machine, so the example files above exist only where someone has written them. The generated `e2e/<name>.e2e.ts` is the committed artefact; its header comment names the local script it came from.
+
 ## 2. The mock environment
 
 `pnpm --silent e2e:agent:env` (`e2e/agent-runner/serve.ts`) starts it for CLI runs; `startFakeEnvironment()` (`e2e/support/fake-environment.ts`) starts the same thing for tests.
@@ -49,7 +51,7 @@ Do this first, before any execution, for table scripts.
    - "No mutation call" and "unchanged" become a request-log assertion: `run: curl -s "$FAKE_API_URL/__control/requests?type=mutation&select=field"` then `expect text: []` (or `["setContentFlowStatus"]` when it must have been called).
    - "Fetched again" means mocking the same request again with the new response, in the right place in the step list.
    - Anything you cannot derive from the code goes in **Open questions**; do not guess.
-4. Write `e2e/test-scripts/<name>.resolved.md` next to the source (format below). It is committed.
+4. Write `e2e/test-scripts/<name>.resolved.md` next to the source (format below). `e2e/test-scripts/` is git-ignored, so it stays local; the generated e2e spec is what gets committed.
 5. Compare each case's expectation with the checked-out code. Where the code cannot satisfy the script (e.g. the script describes behaviour from another branch), mark the case `expected-fail` with the reason. Do not drop or soften it.
 6. **Review gate**: tell the user where the file is and use `ask_user` to get approval or changes. Run nothing until approved. Re-read the file after approval; it is the only source for execution.
 

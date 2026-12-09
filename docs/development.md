@@ -32,7 +32,7 @@ End-to-end tests live in `e2e/*.e2e.ts` and are separate from `pnpm test`. They 
 | `e2e/mocks/` | Domain mock factories (`flows.ts`, `whoami.ts`, `auth.ts`) on a shared MSW `api` link. | Specs and the agent runner |
 | `e2e/support/` | Shared infrastructure: the mock GraphQL server (including the read-only `GET /__control/requests` request log), profile store and `startFakeEnvironment()`, plus the Vitest `globalSetup` build check. No domain knowledge. | Specs and the agent runner |
 | `e2e/agent-runner/` | Agent only: `serve.ts` (`pnpm e2e:agent:env`), the mutating `/__control/*` HTTP endpoints (`use`, `profiles`, `reset`), and `check-build.ts` (`pnpm e2e:agent:check`). Specs never import from here. | The `qa-runner` skill |
-| `e2e/test-scripts/` | Test scripts in markdown, and the `.resolved.md` files translated from them. | The `qa-runner` skill |
+| `e2e/test-scripts/` | Test scripts in markdown, and the `.resolved.md` files translated from them. Git-ignored: local to each machine. | The `qa-runner` skill |
 
 Each source file starts with a comment saying which layer it belongs to and what it does.
 
@@ -64,7 +64,7 @@ Put reusable handler factories in `e2e/mocks/<area>.ts` (see `flows.ts`, `whoami
 
 ### QA scripts
 
-Manual QA scripts are markdown files in `e2e/test-scripts/`, either as step lists (`e2e/test-scripts/whoami.md`) or as prose tables (`e2e/test-scripts/set-flow-status.md`). An agent with the `qa-runner` skill (`.agents/skills/qa-runner/SKILL.md`) first translates a table script into a reviewable `<name>.resolved.md` of concrete steps, mocks and profiles. After you approve it, the agent executes it with the `tui-test` CLI while you watch (`tui-test monitor --session qa-<name>`), records the run to `.tui-test/recordings/` (one MP4 per script, needs `ffmpeg`; git-ignored), and then generates the matching e2e test from exactly the steps it ran.
+Manual QA scripts are markdown files in `e2e/test-scripts/` (git-ignored, so they stay local; the generated e2e specs are what is committed), either as step lists (`e2e/test-scripts/whoami.md`) or as prose tables (`e2e/test-scripts/set-flow-status.md`). An agent with the `qa-runner` skill (`.agents/skills/qa-runner/SKILL.md`) first translates a table script into a reviewable `<name>.resolved.md` of concrete steps, mocks and profiles. After you approve it, the agent executes it with the `tui-test` CLI while you watch (`tui-test monitor --session qa-<name>`), records the run to `.tui-test/recordings/` (one MP4 per script, needs `ffmpeg`; git-ignored), and then generates the matching e2e test from exactly the steps it ran.
 
 `pnpm e2e:agent:env` starts the same mock API for manual `tui-test` sessions and prints the `--env` values to use. Mocks and profiles are added to it over the HTTP endpoints in `e2e/agent-runner/control.ts`, for example `POST $FAKE_API_URL/__control/use` with `{"module": "whoami.ts", "export": "whoamiMocks"}`; the skill documents them all.
 

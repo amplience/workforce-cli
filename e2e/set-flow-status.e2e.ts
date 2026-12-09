@@ -1,7 +1,7 @@
 /**
  * Spec for `flows enable`, `flows disable` and the flow commands that share `fetchContentFlow`. Generated from
- * e2e/test-scripts/set-flow-status.resolved.md: the same cases, steps and assertions the qa-runner skill executed in a
- * recorded terminal session against main.
+ * the local, git-ignored e2e/test-scripts/set-flow-status.resolved.md: the same cases, steps and assertions the
+ * qa-runner skill executed in a recorded terminal session against main.
  */
 import type {TuiTest} from '@microsoft/tui-test'
 
