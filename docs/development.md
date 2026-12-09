@@ -22,11 +22,51 @@ pnpm test:e2e
 
 ## End-to-end tests
 
-End-to-end tests live in `e2e/*.e2e.ts` and are separate from `pnpm test`. They use [`@microsoft/tui-test`](https://github.com/microsoft/tui-test) to run the built CLI (`bin/run.js`) in a real pseudo-terminal and assert on what is visible on screen. Each test points `HOME` at a temporary directory containing a throwaway credentials file and sets `GRAPHQL_ENDPOINT` to a local fake API (see `e2e/support/fake-environment.ts`), so they never touch your real profiles or the Amplience API.
+End-to-end tests live in `e2e/*.e2e.ts` and are separate from `pnpm test`. They use [`@microsoft/tui-test`](https://github.com/microsoft/tui-test) to run the built CLI (`bin/run.js`) in a real pseudo-terminal and assert on what is visible on screen. Each test points `HOME` at a temporary directory containing a throwaway credentials file and sets `GRAPHQL_ENDPOINT` to a local mock API (see `e2e/support/fake-environment.ts`), so they never touch your real profiles or the Amplience API. `pnpm test:e2e` fails fast if `dist/` is missing or a stale, git-ignored `oclif.manifest.json` does not list a built command; delete or move the manifest aside if it does.
+
+### Layout
+
+| Folder | Layer | Used by |
+| --- | --- | --- |
+| `e2e/*.e2e.ts` | The specs themselves. | `pnpm test:e2e` |
+| `e2e/mocks/` | Domain mock factories (`flows.ts`, `whoami.ts`, `auth.ts`) on a shared MSW `api` link. | Specs and the agent runner |
+| `e2e/support/` | Shared infrastructure: the mock GraphQL server (including the read-only `GET /__control/requests` request log), profile store and `startFakeEnvironment()`, plus the Vitest `globalSetup` build check. No domain knowledge. | Specs and the agent runner |
+| `e2e/agent-runner/` | Agent only: `serve.ts` (`pnpm e2e:agent:env`), the mutating `/__control/*` HTTP endpoints (`use`, `profiles`, `reset`), and `check-build.ts` (`pnpm e2e:agent:check`). Specs never import from here. | The `qa-runner` skill |
+| `e2e/test-scripts/` | Test scripts in markdown, and the `.resolved.md` files translated from them. | The `qa-runner` skill |
+
+Each source file starts with a comment saying which layer it belongs to and what it does.
+
+### Mocking GraphQL
+
+The mock API has no built-in data: it answers only what a spec registers, and replies to anything else with the GraphQL error `No mock registered for <type> <name>`. Mocks are [MSW](https://mswjs.io) GraphQL handlers, so any query or mutation can be mocked, with any data, errors or HTTP status.
+
+```ts
+import {HttpResponse} from 'msw'
+
+import {api} from './mocks/api.js'
+import {getFlow, setFlowStatus} from './mocks/flows.js'
+
+environment.use(getFlow({id: 'flowA', status: 'DISABLED'}), setFlowStatus(true))
+// ...run the CLI and assert...
+
+// The latest registered mock wins, so mock the same request again to change the response.
+environment.use(getFlow({id: 'flowA', status: 'ENABLED'}))
+
+// Anything else is a plain MSW handler; anonymous mutations need api.operation().
+environment.use(api.query('GetViewer', () => HttpResponse.json({errors: [{message: 'Unauthorized'}]})))
+
+environment.requests({type: 'mutation'}) // what the CLI actually sent
+await environment.addProfile('hub-b', {hubId: 'hub-2', token: 'token-b'})
+await environment.reset() // clears mocks and the request log, restores the baseline profile (`e2e` on `hub-1`)
+```
+
+Put reusable handler factories in `e2e/mocks/<area>.ts` (see `flows.ts`, `whoami.ts`, `auth.ts`); a new area of the CLI adds a file and never changes `e2e/support/`. Take operation names and response shapes from the service code under `src/commands/`. Call `environment.reset()` in `beforeEach` so specs stay independent.
 
 ### QA scripts
 
-Manual QA scripts are markdown files in `e2e/qa/`. An agent with the `qa-runner` skill (`.agents/skills/qa-runner/SKILL.md`) executes them with the `tui-test` CLI while you watch (`tui-test monitor --session qa-<name>`), records each scenario to `.tui-test/recordings/` (MP4, needs `ffmpeg`; git-ignored), and then generates the matching e2e test from exactly the steps it ran. `pnpm e2e:env` starts the same fake API for manual `tui-test` sessions and prints the `--env` values to use.
+Manual QA scripts are markdown files in `e2e/test-scripts/`, either as step lists (`e2e/test-scripts/whoami.md`) or as prose tables (`e2e/test-scripts/set-flow-status.md`). An agent with the `qa-runner` skill (`.agents/skills/qa-runner/SKILL.md`) first translates a table script into a reviewable `<name>.resolved.md` of concrete steps, mocks and profiles. After you approve it, the agent executes it with the `tui-test` CLI while you watch (`tui-test monitor --session qa-<name>`), records the run to `.tui-test/recordings/` (one MP4 per script, needs `ffmpeg`; git-ignored), and then generates the matching e2e test from exactly the steps it ran.
+
+`pnpm e2e:agent:env` starts the same mock API for manual `tui-test` sessions and prints the `--env` values to use. Mocks and profiles are added to it over the HTTP endpoints in `e2e/agent-runner/control.ts`, for example `POST $FAKE_API_URL/__control/use` with `{"module": "whoami.ts", "export": "whoamiMocks"}`; the skill documents them all.
 
 ## Packaging
 
