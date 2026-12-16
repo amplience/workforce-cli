@@ -1,7 +1,6 @@
 /**
  * Spec for `workforce flows enable` and `flows disable`, plus the regression checks on `flows duplicate`, `get`,
- * `export`, `delete` and `update`. Generated from the local, git-ignored QA script
- * e2e/test-scripts/set-flow-status.md.
+ * `export`, `delete` and `update`.
  *
  * `flowA` lives on the profile's hub (`hub-1`), `flowB` on another hub (`hub-2`) reachable with the `hub-b` profile.
  */
@@ -9,11 +8,21 @@ import {withTerminal} from '@microsoft/tui-test/test'
 import {fileURLToPath} from 'node:url'
 import {afterAll, beforeAll, beforeEach, describe, it} from 'vitest'
 
-import {rejectToken} from './mocks/auth.js'
-import {createFlow, deleteFlow, getFlow, getFlowWithInvalidId, setFlowStatus, updateFlow} from './mocks/flows.js'
-import {type FakeEnvironment, startFakeEnvironment} from './support/fake-environment.js'
+import {rejectToken} from '../../mocks/auth.js'
+import {type FakeEnvironment, startFakeEnvironment} from '../../support/fake-environment.js'
+import {
+  createFlow,
+  deleteFlow,
+  getFlowA,
+  getFlowB,
+  getFlowWithInvalidId,
+  getFlowWithoutHub,
+  setFlowStatus,
+  setFlowStatusFails,
+  updateFlow,
+} from './set-flow-status.mocks.js'
 
-const repoRoot = fileURLToPath(new URL('..', import.meta.url))
+const repoRoot = fileURLToPath(new URL('../../..', import.meta.url))
 
 const mutationFields = 'curl -s "$FAKE_API_URL/__control/requests?type=mutation&select=field"'
 const mutationStatuses = 'curl -s "$FAKE_API_URL/__control/requests?type=mutation&select=variables.input.status"'
@@ -45,7 +54,7 @@ describe.each(setStatusCommands)('flows $command', ({command, initial, past, sec
   const prompt = `Are you sure you want to ${command} flow "flowA"?`
 
   it(`${section}.1: answering y changes the flow status`, async () => {
-    environment.use(getFlow({id: 'flowA', status: initial}))
+    environment.use(getFlowA(initial))
     environment.use(setFlowStatus())
 
     await inTerminal(async (terminal) => {
@@ -56,7 +65,7 @@ describe.each(setStatusCommands)('flows $command', ({command, initial, past, sec
       await terminal.waitCommand()
       await terminal.getByText(`${past} flow "flowA"`).expect()
       await terminal.expectExitCode(0)
-      environment.use(getFlow({id: 'flowA', status: target}))
+      environment.use(getFlowA(target))
       await terminal.submit('node bin/run.js flows get --id flowA --json 2>/dev/null')
       await terminal.waitCommand()
       await terminal.getByText(`"status": "${target}"`).expect()
@@ -67,7 +76,7 @@ describe.each(setStatusCommands)('flows $command', ({command, initial, past, sec
   })
 
   it(`${section}.2: answering n aborts without a mutation`, async () => {
-    environment.use(getFlow({id: 'flowA', status: initial}))
+    environment.use(getFlowA(initial))
     environment.use(setFlowStatus())
 
     await inTerminal(async (terminal) => {
@@ -85,7 +94,7 @@ describe.each(setStatusCommands)('flows $command', ({command, initial, past, sec
   })
 
   it(`${section}.3: --force skips the prompt`, async () => {
-    environment.use(getFlow({id: 'flowA', status: initial}))
+    environment.use(getFlowA(initial))
     environment.use(setFlowStatus())
 
     await inTerminal(async (terminal) => {
@@ -101,7 +110,7 @@ describe.each(setStatusCommands)('flows $command', ({command, initial, past, sec
   })
 
   it(`${section}.4: --force on a flow already in the target status still sends the change`, async () => {
-    environment.use(getFlow({id: 'flowA', status: target}))
+    environment.use(getFlowA(target))
     environment.use(setFlowStatus())
 
     await inTerminal(async (terminal) => {
@@ -116,7 +125,7 @@ describe.each(setStatusCommands)('flows $command', ({command, initial, past, sec
   })
 
   it(`${section}.5: --force --json prints only JSON on stdout`, async () => {
-    environment.use(getFlow({id: 'flowA', status: initial}))
+    environment.use(getFlowA(initial))
     environment.use(setFlowStatus())
 
     await inTerminal(async (terminal) => {
@@ -130,7 +139,7 @@ describe.each(setStatusCommands)('flows $command', ({command, initial, past, sec
   })
 
   it(`${section}.6: --id omitted on a TTY prompts for the Flow ID`, async () => {
-    environment.use(getFlow({id: 'flowA', status: initial}))
+    environment.use(getFlowA(initial))
     environment.use(setFlowStatus())
 
     await inTerminal(async (terminal) => {
@@ -157,7 +166,7 @@ describe.each(setStatusCommands)('flows $command', ({command, initial, past, sec
   })
 
   it(`${section}.8: an unknown id is reported as not on the hub`, async () => {
-    environment.use(getFlowWithInvalidId('bogus'))
+    environment.use(getFlowWithInvalidId())
     environment.use(setFlowStatus())
 
     await inTerminal(async (terminal) => {
@@ -173,7 +182,7 @@ describe.each(setStatusCommands)('flows $command', ({command, initial, past, sec
 
   it(`${section}.9: a hub B flow while the profile is on hub A is reported as not on the hub`, async () => {
     await environment.addProfile('hub-b', {hubId: 'hub-2', token: 'token-b'})
-    environment.use(getFlow({hubId: 'hub-2', id: 'flowB', status: initial}))
+    environment.use(getFlowB(initial))
     environment.use(setFlowStatus())
 
     await inTerminal(async (terminal) => {
@@ -188,8 +197,8 @@ describe.each(setStatusCommands)('flows $command', ({command, initial, past, sec
   })
 
   it(`${section}.10: the API rejecting the update fails the command`, async () => {
-    environment.use(getFlow({id: 'flowA', status: initial}))
-    environment.use(setFlowStatus(false))
+    environment.use(getFlowA(initial))
+    environment.use(setFlowStatusFails())
 
     await inTerminal(async (terminal) => {
       await terminal.submit(`node bin/run.js flows ${command} --id flowA --force`)
@@ -200,7 +209,7 @@ describe.each(setStatusCommands)('flows $command', ({command, initial, past, sec
   })
 
   it(`${section}.11: a flow with a null cmsHub is treated as not on the hub`, async () => {
-    environment.use(getFlow({cmsHub: null, id: 'flowA', status: initial}))
+    environment.use(getFlowWithoutHub())
     environment.use(setFlowStatus())
 
     await inTerminal(async (terminal) => {
@@ -216,7 +225,7 @@ describe.each(setStatusCommands)('flows $command', ({command, initial, past, sec
   })
 
   it(`${section}.12: a bad or expired token gives a friendly error`, async () => {
-    environment.use(getFlow({id: 'flowA', status: initial}))
+    environment.use(getFlowA(initial))
     environment.use(setFlowStatus())
     environment.use(rejectToken('fake-token'))
 
@@ -232,7 +241,7 @@ describe.each(setStatusCommands)('flows $command', ({command, initial, past, sec
 
   it(`${section}.13: --profile works with the hub B flow`, async () => {
     await environment.addProfile('hub-b', {hubId: 'hub-2', token: 'token-b'})
-    environment.use(getFlow({hubId: 'hub-2', id: 'flowB', status: initial}))
+    environment.use(getFlowB(initial))
     environment.use(setFlowStatus())
 
     await inTerminal(async (terminal) => {
@@ -249,8 +258,8 @@ describe.each(setStatusCommands)('flows $command', ({command, initial, past, sec
 
 describe('flows duplicate', () => {
   it('3.1: duplicates a hub A flow', async () => {
-    environment.use(getFlow({flow: 'definitionA', id: 'flowA', status: 'DISABLED'}))
-    environment.use(createFlow('flowCopy'))
+    environment.use(getFlowA('DISABLED'))
+    environment.use(createFlow())
 
     await inTerminal(async (terminal) => {
       // The description prompt appears because stderr is a TTY; Enter accepts the source description.
@@ -274,8 +283,8 @@ describe('flows duplicate', () => {
   })
 
   it('3.2: rejects a hub B flow with a hub A profile', async () => {
-    environment.use(getFlow({hubId: 'hub-2', id: 'flowB', status: 'DISABLED'}))
-    environment.use(createFlow('flowCopy'))
+    environment.use(getFlowB('DISABLED'))
+    environment.use(createFlow())
 
     await inTerminal(async (terminal) => {
       await terminal.submit('node bin/run.js flows duplicate --id flowB --label X --force')
@@ -289,8 +298,8 @@ describe('flows duplicate', () => {
   })
 
   it('3.3: reports an unknown id', async () => {
-    environment.use(getFlowWithInvalidId('bogus'))
-    environment.use(createFlow('flowCopy'))
+    environment.use(getFlowWithInvalidId())
+    environment.use(createFlow())
 
     await inTerminal(async (terminal) => {
       await terminal.submit('node bin/run.js flows duplicate --id bogus --label X --force')
@@ -304,8 +313,8 @@ describe('flows duplicate', () => {
   })
 
   it('3.4: --json prints only the created flow JSON', async () => {
-    environment.use(getFlow({flow: 'definitionA', id: 'flowA', status: 'DISABLED'}))
-    environment.use(createFlow('flowCopy'))
+    environment.use(getFlowA('DISABLED'))
+    environment.use(createFlow())
 
     await inTerminal(async (terminal) => {
       await terminal.submit('node bin/run.js flows duplicate --id flowA --label X --force --json 2>/dev/null')
@@ -331,7 +340,7 @@ describe('commands using fetchContentFlow', () => {
   ]
 
   it('4.get: flows get returns every field including cmsHub', async () => {
-    environment.use(getFlow({id: 'flowA', status: 'DISABLED'}))
+    environment.use(getFlowA('DISABLED'))
 
     await inTerminal(async (terminal) => {
       await terminal.submit('node bin/run.js flows get --id flowA --json 2>/dev/null')
@@ -356,7 +365,7 @@ describe('commands using fetchContentFlow', () => {
   })
 
   it('4.get-hubB: flows get returns a hub B flow while the profile is on hub A', async () => {
-    environment.use(getFlow({hubId: 'hub-2', id: 'flowB', status: 'DISABLED'}))
+    environment.use(getFlowB('DISABLED'))
 
     await inTerminal(async (terminal) => {
       await terminal.submit('node bin/run.js flows get --id flowB --json 2>/dev/null')
@@ -368,7 +377,7 @@ describe('commands using fetchContentFlow', () => {
   })
 
   it('4.export: flows export --flow-id returns every field including cmsHub', async () => {
-    environment.use(getFlow({id: 'flowA', status: 'DISABLED'}))
+    environment.use(getFlowA('DISABLED'))
 
     await inTerminal(async (terminal) => {
       await terminal.submit('node bin/run.js flows export --flow-id flowA --json 2>/dev/null')
@@ -393,7 +402,7 @@ describe('commands using fetchContentFlow', () => {
   })
 
   it('4.export-hubB: flows export --flow-id returns a hub B flow while the profile is on hub A', async () => {
-    environment.use(getFlow({hubId: 'hub-2', id: 'flowB', status: 'DISABLED'}))
+    environment.use(getFlowB('DISABLED'))
 
     await inTerminal(async (terminal) => {
       await terminal.submit('node bin/run.js flows export --flow-id flowB --json 2>/dev/null')
@@ -405,7 +414,7 @@ describe('commands using fetchContentFlow', () => {
   })
 
   it('4.delete: flows delete still passes the hub check', async () => {
-    environment.use(getFlow({id: 'flowA', status: 'DISABLED'}))
+    environment.use(getFlowA('DISABLED'))
     environment.use(deleteFlow())
 
     await inTerminal(async (terminal) => {
@@ -431,8 +440,8 @@ describe('commands using fetchContentFlow', () => {
   })
 
   it('4.update: flows update still passes the hub check', async () => {
-    environment.use(getFlow({id: 'flowA', status: 'DISABLED'}))
-    environment.use(updateFlow({id: 'flowA', status: 'DISABLED'}))
+    environment.use(getFlowA('DISABLED'))
+    environment.use(updateFlow())
 
     await inTerminal(async (terminal) => {
       await terminal.submit('node bin/run.js flows update --id flowA --label New --force')

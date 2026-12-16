@@ -22,16 +22,15 @@ pnpm test:e2e
 
 ## End-to-end tests
 
-End-to-end tests live in `e2e/*.e2e.ts` and are separate from `pnpm test`. They use [`@microsoft/tui-test`](https://github.com/microsoft/tui-test) to run the built CLI (`bin/run.js`) in a real pseudo-terminal and assert on what is visible on screen. Each test points `HOME` at a temporary directory containing a throwaway credentials file and sets `GRAPHQL_ENDPOINT` to a local mock API (see `e2e/support/fake-environment.ts`), so they never touch your real profiles or the Amplience API. `pnpm test:e2e` fails fast if `dist/` is missing or a stale, git-ignored `oclif.manifest.json` does not list a built command; delete or move the manifest aside if it does.
+End-to-end tests live in `e2e/specs/<name>/<name>.e2e.ts` and are separate from `pnpm test`. They use [`@microsoft/tui-test`](https://github.com/microsoft/tui-test) to run the built CLI (`bin/run.js`) in a real pseudo-terminal and assert on what is visible on screen. Each test points `HOME` at a temporary directory containing a throwaway credentials file and sets `GRAPHQL_ENDPOINT` to a local mock API (see `e2e/support/fake-environment.ts`), so they never touch your real profiles or the Amplience API. `pnpm test:e2e` fails fast if `dist/` is missing or a stale, git-ignored `oclif.manifest.json` does not list a built command; delete or move the manifest aside if it does.
 
 ### Layout
 
-| Folder | Layer | Used by |
-| --- | --- | --- |
-| `e2e/*.e2e.ts` | The specs themselves. | `pnpm test:e2e` |
-| `e2e/mocks/` | Domain mock factories (`flows.ts`, `whoami.ts`, `auth.ts`) on a shared MSW `api` link. | Specs |
-| `e2e/support/` | Shared infrastructure: the mock GraphQL server (including the read-only `GET /__control/requests` request log), profile store and `startFakeEnvironment()`, plus the Vitest `globalSetup` build check. No domain knowledge. | Specs |
-| `e2e/test-scripts/` | Test scripts in markdown, and the `.resolved.md` files translated from them. Git-ignored: local to each machine. | The `qa-to-e2e` skill |
+| Folder | Contents |
+| --- | --- |
+| `e2e/specs/<name>/` | One folder per spec: `<name>.e2e.ts`, the `<name>.mocks.ts` handlers only that spec uses, and `mocks/*.json` holding the GraphQL responses they return (for example `e2e/specs/whoami/`, `e2e/specs/set-flow-status/`). |
+| `e2e/mocks/` | Mocks shared by several specs (`auth.ts`, `unauthorized.json`) and the `api.ts` helpers (`mockQuery`, `mockMutation`, `mockOperationContaining`) that answer a request with a JSON file. |
+| `e2e/support/` | Shared infrastructure: the mock GraphQL server (including the read-only `GET /__control/requests` request log), profile store and `startFakeEnvironment()`, plus the Vitest `globalSetup` build check. No domain knowledge. |
 
 Each source file starts with a comment saying which layer it belongs to and what it does.
 
@@ -39,31 +38,29 @@ Each source file starts with a comment saying which layer it belongs to and what
 
 The mock API has no built-in data: it answers only what a spec registers, and replies to anything else with the GraphQL error `No mock registered for <type> <name>`. Mocks are [MSW](https://mswjs.io) GraphQL handlers, so any query or mutation can be mocked, with any data, errors or HTTP status.
 
+Each response lives in a JSON file named for what it models, next to the spec that uses it (for example `e2e/specs/set-flow-status/mocks/get-flow-a-disabled.json`). It is the complete GraphQL body (`data` and/or `errors`), so it can be read on its own. The spec's `<name>.mocks.ts` imports the JSON and turns it into a handler with the helpers in `e2e/mocks/api.ts`:
+
 ```ts
-import {HttpResponse} from 'msw'
+// e2e/specs/set-flow-status/set-flow-status.mocks.ts
+import {mockQuery} from '../mocks/api.js'
+import flowADisabled from './mocks/get-flow-a-disabled.json' with {type: 'json'}
 
-import {api} from './mocks/api.js'
-import {getFlow, setFlowStatus} from './mocks/flows.js'
+export const getFlowA = () => mockQuery('GetContentFlow', flowADisabled)
+```
 
-environment.use(getFlow({id: 'flowA', status: 'DISABLED'}), setFlowStatus(true))
+```ts
+environment.use(getFlowA('DISABLED'), setFlowStatus())
 // ...run the CLI and assert...
 
 // The latest registered mock wins, so mock the same request again to change the response.
-environment.use(getFlow({id: 'flowA', status: 'ENABLED'}))
-
-// Anything else is a plain MSW handler; anonymous mutations need api.operation().
-environment.use(api.query('GetViewer', () => HttpResponse.json({errors: [{message: 'Unauthorized'}]})))
+environment.use(getFlowA('ENABLED'))
 
 environment.requests({type: 'mutation'}) // what the CLI actually sent
 await environment.addProfile('hub-b', {hubId: 'hub-2', token: 'token-b'})
 await environment.reset() // clears mocks and the request log, restores the baseline profile (`e2e` on `hub-1`)
 ```
 
-Put reusable handler factories in `e2e/mocks/<area>.ts` (see `flows.ts`, `whoami.ts`, `auth.ts`); a new area of the CLI adds a file and never changes `e2e/support/`. Take operation names and response shapes from the service code under `src/commands/`. Call `environment.reset()` in `beforeEach` so specs stay independent.
-
-### QA scripts
-
-Manual QA scripts are markdown files in `e2e/test-scripts/` (git-ignored, so they stay local; the generated e2e specs are what is committed), either as step lists (`e2e/test-scripts/whoami.md`) or as prose tables (`e2e/test-scripts/set-flow-status.md`). An agent with the `qa-to-e2e` skill (`.agents/skills/qa-to-e2e/SKILL.md`) first translates a table script into a reviewable `<name>.resolved.md` of concrete steps, mocks and profiles. After you approve it, the agent writes the matching `e2e/<name>.e2e.ts` and checks it with `pnpm test:e2e` and `pnpm lint`.
+Anonymous mutations cannot be matched by name; use `mockOperationContaining()` on the query text. Mocks used by only one spec stay in its folder; move one to `e2e/mocks/` only when a second spec needs it. Take operation names and response shapes from the service code under `src/commands/`. Call `environment.reset()` in `beforeEach` so specs stay independent.
 
 ## Packaging
 

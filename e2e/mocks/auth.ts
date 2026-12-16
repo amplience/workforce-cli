@@ -5,13 +5,14 @@
 import {HttpResponse} from 'msw'
 
 import {api} from './api.js'
+import unauthorized from './unauthorized.json' with {type: 'json'}
 
 /**
- * Answers every request carrying the given bearer token with a GraphQL error. Register it after the
+ * Answers every request carrying the given bearer token with an unauthorized GraphQL error. Register it after the
  * regular mocks so it wins over them.
  */
-export function rejectToken(token: string, message = 'Unauthorized') {
+export function rejectToken(token: string) {
   return api.operation(({request}) =>
-    request.headers.get('authorization') === `Bearer ${token}` ? HttpResponse.json({errors: [{message}]}) : undefined,
+    request.headers.get('authorization') === `Bearer ${token}` ? HttpResponse.json(unauthorized) : undefined,
   )
 }

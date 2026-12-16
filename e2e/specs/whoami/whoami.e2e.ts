@@ -1,14 +1,12 @@
-/**
- * Spec for `workforce whoami`. Generated from the local, git-ignored QA script e2e/test-scripts/whoami.md.
- */
+/** Spec for `workforce whoami`. */
 import {withTerminal} from '@microsoft/tui-test/test'
 import {fileURLToPath} from 'node:url'
 import {afterAll, beforeAll, beforeEach, describe, it} from 'vitest'
 
-import {whoamiMocks} from './mocks/whoami.js'
-import {type FakeEnvironment, startFakeEnvironment} from './support/fake-environment.js'
+import {type FakeEnvironment, startFakeEnvironment} from '../../support/fake-environment.js'
+import {whoamiMocks} from './whoami.mocks.js'
 
-const repoRoot = fileURLToPath(new URL('..', import.meta.url))
+const repoRoot = fileURLToPath(new URL('../../..', import.meta.url))
 
 let environment: FakeEnvironment
 
