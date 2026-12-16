@@ -6,7 +6,7 @@
  */
 import {withTerminal} from '@microsoft/tui-test/test'
 import {fileURLToPath} from 'node:url'
-import {afterAll, beforeAll, beforeEach, describe, it} from 'vitest'
+import {afterAll, beforeAll, beforeEach, describe, expect, it} from 'vitest'
 
 import {rejectToken} from '../../mocks/auth.js'
 import {type FakeEnvironment, startFakeEnvironment} from '../../support/fake-environment.js'
@@ -24,11 +24,14 @@ import {
 
 const repoRoot = fileURLToPath(new URL('../../..', import.meta.url))
 
-const mutationFields = 'curl -s "$FAKE_API_URL/__control/requests?type=mutation&select=field"'
-const mutationStatuses = 'curl -s "$FAKE_API_URL/__control/requests?type=mutation&select=variables.input.status"'
-const mutationTokens = 'curl -s "$FAKE_API_URL/__control/requests?type=mutation&select=token"'
-
 let environment: FakeEnvironment
+
+const mutations = () => environment.requests({type: 'mutation'})
+const mutationFields = () => mutations().map((request) => request.field)
+const mutationStatuses = () => mutations().map((request) => (request.variables.input as {status: string}).status)
+const mutationTokens = () => mutations().map((request) => request.token)
+const variablesOf = (operation: string, name: string) =>
+  environment.requests({operation}).map((request) => request.variables[name])
 
 const inTerminal = (callback: Parameters<typeof withTerminal>[1]) =>
   withTerminal({cols: 100, cwd: repoRoot, env: environment.env, rows: 30}, callback)
@@ -69,9 +72,7 @@ describe.each(setStatusCommands)('flows $command', ({command, initial, past, sec
       await terminal.submit('node bin/run.js flows get --id flowA --json 2>/dev/null')
       await terminal.waitCommand()
       await terminal.getByText(`"status": "${target}"`).expect()
-      await terminal.submit(mutationStatuses)
-      await terminal.waitCommand()
-      await terminal.getByText(`["${target}"]`).expect()
+      expect(mutationStatuses()).toEqual([target])
     })
   })
 
@@ -87,9 +88,7 @@ describe.each(setStatusCommands)('flows $command', ({command, initial, past, sec
       await terminal.waitCommand()
       await terminal.getByText('Aborted').expect()
       await terminal.expectExitCode(130)
-      await terminal.submit(mutationFields)
-      await terminal.waitCommand()
-      await terminal.getByText('[]').expect()
+      expect(mutationFields()).toEqual([])
     })
   })
 
@@ -103,9 +102,7 @@ describe.each(setStatusCommands)('flows $command', ({command, initial, past, sec
       await terminal.getByText(`${past} flow "flowA"`).expect()
       await terminal.getByText('Are you sure').expect({not: true})
       await terminal.expectExitCode(0)
-      await terminal.submit(mutationStatuses)
-      await terminal.waitCommand()
-      await terminal.getByText(`["${target}"]`).expect()
+      expect(mutationStatuses()).toEqual([target])
     })
   })
 
@@ -118,9 +115,7 @@ describe.each(setStatusCommands)('flows $command', ({command, initial, past, sec
       await terminal.waitCommand()
       await terminal.getByText(`${past} flow "flowA"`).expect()
       await terminal.expectExitCode(0)
-      await terminal.submit(mutationFields)
-      await terminal.waitCommand()
-      await terminal.getByText('["setContentFlowStatus"]').expect()
+      expect(mutationFields()).toEqual(['setContentFlowStatus'])
     })
   })
 
@@ -174,9 +169,7 @@ describe.each(setStatusCommands)('flows $command', ({command, initial, past, sec
       await terminal.waitCommand()
       await terminal.getByText('Flow "bogus" does not exist on the hub assigned to profile "e2e"').expect()
       await terminal.expectExitCode(2)
-      await terminal.submit(mutationFields)
-      await terminal.waitCommand()
-      await terminal.getByText('[]').expect()
+      expect(mutationFields()).toEqual([])
     })
   })
 
@@ -190,9 +183,7 @@ describe.each(setStatusCommands)('flows $command', ({command, initial, past, sec
       await terminal.waitCommand()
       await terminal.getByText('Flow "flowB" does not exist on the hub assigned to profile "e2e"').expect()
       await terminal.expectExitCode(2)
-      await terminal.submit(mutationFields)
-      await terminal.waitCommand()
-      await terminal.getByText('[]').expect()
+      expect(mutationFields()).toEqual([])
     })
   })
 
@@ -218,9 +209,7 @@ describe.each(setStatusCommands)('flows $command', ({command, initial, past, sec
       await terminal.getByText('Flow "flowA" does not exist on the hub assigned to profile "e2e"').expect()
       await terminal.getByText('unexpected error').expect({not: true})
       await terminal.expectExitCode(2)
-      await terminal.submit(mutationFields)
-      await terminal.waitCommand()
-      await terminal.getByText('[]').expect()
+      expect(mutationFields()).toEqual([])
     })
   })
 
@@ -249,9 +238,7 @@ describe.each(setStatusCommands)('flows $command', ({command, initial, past, sec
       await terminal.waitCommand()
       await terminal.getByText(`${past} flow "flowB"`).expect()
       await terminal.expectExitCode(0)
-      await terminal.submit(mutationTokens)
-      await terminal.waitCommand()
-      await terminal.getByText('["token-b"]').expect()
+      expect(mutationTokens()).toEqual(['token-b'])
     })
   })
 })
@@ -269,16 +256,8 @@ describe('flows duplicate', () => {
       await terminal.waitCommand()
       await terminal.getByText('flowCopy').expect()
       await terminal.expectExitCode(0)
-      await terminal.submit(
-        'curl -s "$FAKE_API_URL/__control/requests?operation=CreateContentFlow&select=variables.flow"',
-      )
-      await terminal.waitCommand()
-      await terminal.getByText('["definitionA"]').expect()
-      await terminal.submit(
-        'curl -s "$FAKE_API_URL/__control/requests?operation=CreateContentFlow&select=variables.cmsHubId"',
-      )
-      await terminal.waitCommand()
-      await terminal.getByText('["hub-1"]').expect()
+      expect(variablesOf('CreateContentFlow', 'flow')).toEqual(['definitionA'])
+      expect(variablesOf('CreateContentFlow', 'cmsHubId')).toEqual(['hub-1'])
     })
   })
 
@@ -291,9 +270,7 @@ describe('flows duplicate', () => {
       await terminal.waitCommand()
       await terminal.getByText('does not belong to the hub of the selected profile').expect()
       await terminal.expectExitCode(2)
-      await terminal.submit(mutationFields)
-      await terminal.waitCommand()
-      await terminal.getByText('[]').expect()
+      expect(mutationFields()).toEqual([])
     })
   })
 
@@ -306,9 +283,7 @@ describe('flows duplicate', () => {
       await terminal.waitCommand()
       await terminal.getByText('No flow found with id "bogus"').expect()
       await terminal.expectExitCode(2)
-      await terminal.submit(mutationFields)
-      await terminal.waitCommand()
-      await terminal.getByText('[]').expect()
+      expect(mutationFields()).toEqual([])
     })
   })
 
@@ -422,9 +397,7 @@ describe('commands using fetchContentFlow', () => {
       await terminal.waitCommand()
       await terminal.getByText('Deleted flow "flowA"').expect()
       await terminal.expectExitCode(0)
-      await terminal.submit(mutationFields)
-      await terminal.waitCommand()
-      await terminal.getByText('["deleteContentFlow"]').expect()
+      expect(mutationFields()).toEqual(['deleteContentFlow'])
     })
   })
 
@@ -447,11 +420,7 @@ describe('commands using fetchContentFlow', () => {
       await terminal.submit('node bin/run.js flows update --id flowA --label New --force')
       await terminal.waitCommand()
       await terminal.expectExitCode(0)
-      await terminal.submit(
-        'curl -s "$FAKE_API_URL/__control/requests?operation=UpdateContentFlow&select=variables.label"',
-      )
-      await terminal.waitCommand()
-      await terminal.getByText('["New"]').expect()
+      expect(variablesOf('UpdateContentFlow', 'label')).toEqual(['New'])
     })
   })
 

@@ -7,9 +7,6 @@
  * no handler answers gets the GraphQL error `No mock registered for <type> <name>`, so a missing mock is obvious
  * and a spec cannot pass by accident. Every request is logged (type, operation, root field, variables, bearer
  * token) so specs can assert on what the CLI actually sent, for example that no mutation was made.
- *
- * `GET /__control/requests?type=&operation=&field=&select=` serves that log as JSON (`select` picks one property,
- * dotted paths allowed), so a spec can run `curl` in the terminal to see what the CLI sent.
  */
 import {getResponse, type RequestHandler} from 'msw'
 import {createServer, type IncomingMessage, type ServerResponse} from 'node:http'
@@ -46,8 +43,6 @@ export type MockServerOptions = {
   port?: number
 }
 
-export const CONTROL_PREFIX = '/__control/'
-
 const OPERATION_HEADER = /^\s*(?:(query|mutation|subscription)\b\s*([A-Za-z_]\w*)?)?/
 const ROOT_FIELD = /^\s*\{\s*(?:[A-Za-z_]\w*\s*:\s*)?([A-Za-z_]\w*)/
 
@@ -81,15 +76,6 @@ export function describeOperation(query: string): Pick<LoggedRequest, 'field' | 
 // An anonymous request makes MSW warn once per named handler; only `operation()` handlers can serve one.
 function isCatchAllHandler(handler: RequestHandler): boolean {
   return (handler as {info?: {operationType?: string}}).info?.operationType === 'all'
-}
-
-function pick(value: unknown, dottedPath: string): unknown {
-  let current = value
-  for (const key of dottedPath.split('.')) {
-    current = (current as Record<string, unknown> | undefined)?.[key]
-  }
-
-  return current
 }
 
 async function readBody(request: IncomingMessage): Promise<Buffer> {
@@ -151,33 +137,9 @@ export async function startMockServer(options: MockServerOptions = {}): Promise<
     )
   }
 
-  function handleControl(request: IncomingMessage, response: ServerResponse): void {
-    const url = new URL(request.url ?? '/', 'http://localhost')
-
-    if (request.method === 'GET' && url.pathname === `${CONTROL_PREFIX}requests`) {
-      const {searchParams} = url
-      const matching = requests({
-        field: searchParams.get('field') ?? undefined,
-        operation: searchParams.get('operation') ?? undefined,
-        type: (searchParams.get('type') as GraphqlOperationType | null) ?? undefined,
-      })
-      const select = searchParams.get('select')
-
-      // A single property keeps terminal output short enough to assert on without line wrapping.
-      sendJson(response, 200, select === null ? matching : matching.map((entry) => pick(entry, select)))
-      return
-    }
-
-    sendJson(response, 404, {})
-  }
-
   const server = createServer(async (request, response) => {
     try {
-      if ((request.url ?? '').startsWith(CONTROL_PREFIX)) {
-        handleControl(request, response)
-      } else {
-        await handleGraphql(request, response, await readBody(request))
-      }
+      await handleGraphql(request, response, await readBody(request))
     } catch (error) {
       sendJson(response, 500, {errors: [{message: error instanceof Error ? error.message : String(error)}]})
     }

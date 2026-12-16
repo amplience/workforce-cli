@@ -2,9 +2,9 @@
  * Shared layer: the complete environment the CLI under test runs in.
  *
  * `startFakeEnvironment()` starts the mock GraphQL server (./mock-server.ts) and creates a throwaway home
- * directory holding `credentials.json` (./profiles.ts). It returns `env` (`GRAPHQL_ENDPOINT`, `FAKE_API_URL`,
- * `HOME`, `USERPROFILE`) to pass to the terminal, plus the operations a spec needs: `use` (register mocks),
- * `requests` (what the CLI sent), `addProfile`/`removeProfile`/`setDefaultProfile`, `reset` and `stop`.
+ * directory holding `credentials.json` (./profiles.ts). It returns `env` (`GRAPHQL_ENDPOINT`, `HOME`, `USERPROFILE`) to pass to the
+ * terminal, plus the operations a spec needs: `use` (register mocks), `requests` (what the CLI sent),
+ * `addProfile`/`removeProfile`/`setDefaultProfile`, `reset` and `stop`.
  *
  * It has no data of its own; mocks come from e2e/mocks.
  */
@@ -52,7 +52,6 @@ export async function startFakeEnvironment(options: FakeEnvironmentOptions = {})
   return {
     addProfile: profiles.add,
     env: {
-      FAKE_API_URL: server.url,
       GRAPHQL_ENDPOINT: `${server.url}/graphql`,
       HOME: home,
       USERPROFILE: home,

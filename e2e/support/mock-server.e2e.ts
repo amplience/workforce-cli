@@ -116,20 +116,6 @@ describe('mock server', () => {
     expect(environment.requests({field: 'nothing'})).toEqual([])
   })
 
-  it('serves the request log over HTTP', async () => {
-    environment.use(flowResponse('x'), api.operation(() => HttpResponse.json({data: {setContentFlowStatus: true}})))
-    await post(GET_FLOW, {id: 'abc'})
-    await post(SET_STATUS, {input: {id: 'abc'}})
-
-    const log = async (query: string) =>
-      (await fetch(`${environment.env.FAKE_API_URL}/__control/requests${query}`)).json() as Promise<unknown>
-
-    expect(await log('?type=mutation&select=field')).toEqual(['setContentFlowStatus'])
-    expect(await log('?operation=GetContentFlow&select=variables.id')).toEqual(['abc'])
-    expect(await log('?type=mutation&operation=nothing')).toEqual([])
-    expect(await log('?field=node')).toMatchObject([{operation: 'GetContentFlow', type: 'query'}])
-  })
-
   it('describes operations without a parser', () => {
     expect(describeOperation('query ListFlows($a: Int = 1, $b: [ID!]) { node(id: $b) { id } }')).toEqual({
       field: 'node',

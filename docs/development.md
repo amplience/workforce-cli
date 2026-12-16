@@ -30,7 +30,7 @@ End-to-end tests live in `e2e/specs/<name>/<name>.e2e.ts` and are separate from 
 | --- | --- |
 | `e2e/specs/<name>/` | One folder per spec: `<name>.e2e.ts`, the `<name>.mocks.ts` handlers only that spec uses, and `mocks/*.json` holding the GraphQL responses they return (for example `e2e/specs/whoami/`, `e2e/specs/set-flow-status/`). |
 | `e2e/mocks/` | Mocks shared by several specs (`auth.ts`, `unauthorized.json`) and the `api.ts` helpers (`mockQuery`, `mockMutation`, `mockOperationContaining`) that answer a request with a JSON file. |
-| `e2e/support/` | Shared infrastructure: the mock GraphQL server (including the read-only `GET /__control/requests` request log), profile store and `startFakeEnvironment()`, plus the Vitest `globalSetup` build check. No domain knowledge. |
+| `e2e/support/` | Shared infrastructure: the mock GraphQL server (including the log of requests the CLI sent), profile store and `startFakeEnvironment()`, plus the Vitest `globalSetup` build check. No domain knowledge. |
 
 Each source file starts with a comment saying which layer it belongs to and what it does.
 
