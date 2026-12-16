@@ -22,7 +22,7 @@ pnpm test:e2e
 
 ## End-to-end tests
 
-End-to-end tests live in `e2e/specs/<name>/<name>.e2e.ts` and are separate from `pnpm test`. They use [`@microsoft/tui-test`](https://github.com/microsoft/tui-test) to run the built CLI (`bin/run.js`) in a real pseudo-terminal and assert on what is visible on screen. Each test points `HOME` at a temporary directory containing a throwaway credentials file and sets `GRAPHQL_ENDPOINT` to a local mock API (see `e2e/support/fake-environment.ts`), so they never touch your real profiles or the Amplience API. `pnpm test:e2e` fails fast if `dist/` is missing or a stale, git-ignored `oclif.manifest.json` does not list a built command; delete or move the manifest aside if it does.
+End-to-end tests live in `e2e/specs/<name>/<name>.e2e.ts` and are separate from `pnpm test`. They use [`@microsoft/tui-test`](https://github.com/microsoft/tui-test) to run the built CLI (`bin/run.js`) in a real pseudo-terminal and assert on what is visible on screen. Each test points `HOME` at a temporary directory containing a throwaway credentials file and sets `GRAPHQL_ENDPOINT` to a local mock API (see `e2e/support/fake-environment.ts`), so they never touch your real profiles or the Amplience API. `pnpm test:e2e` first rebuilds `dist/` and regenerates `oclif.manifest.json`, so the specs always run the current build. The manifest is git-ignored and left behind afterwards; use `pnpm wf` (`bin/dev.js`, which runs from `src/`) to try commands by hand.
 
 ### Layout
 
@@ -30,7 +30,7 @@ End-to-end tests live in `e2e/specs/<name>/<name>.e2e.ts` and are separate from 
 | --- | --- |
 | `e2e/specs/<name>/` | One folder per spec: `<name>.e2e.ts`, the `<name>.mocks.ts` handlers only that spec uses, and `mocks/*.json` holding the GraphQL responses they return (for example `e2e/specs/whoami/`, `e2e/specs/set-flow-status/`). |
 | `e2e/mocks/` | Mocks shared by several specs (`auth.ts`, `unauthorized.json`) and the `api.ts` helpers (`mockQuery`, `mockMutation`, `mockOperationContaining`) that answer a request with a JSON file. |
-| `e2e/support/` | Shared infrastructure: the mock GraphQL server (including the log of requests the CLI sent), profile store and `startFakeEnvironment()`, plus the Vitest `globalSetup` build check. No domain knowledge. |
+| `e2e/support/` | Shared infrastructure: the mock GraphQL server (including the log of requests the CLI sent), profile store and `startFakeEnvironment()`. No domain knowledge. |
 
 Each source file starts with a comment saying which layer it belongs to and what it does.
 

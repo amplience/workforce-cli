@@ -150,7 +150,7 @@
     "lint": "eslint",
     "prepack": "oclif manifest && pnpm docs:build",
     "test": "vitest run",
-    "test:e2e": "pnpm build && vitest run --config vitest.e2e.config.js",
+    "test:e2e": "pnpm build && oclif manifest && vitest run --config vitest.e2e.config.js",
     "commitlint": "commitlint --edit",
     "docs:build": "oclif readme --multi --dir docs/commands",
     "prepare": "husky",
