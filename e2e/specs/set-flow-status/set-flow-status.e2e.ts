@@ -4,12 +4,12 @@
  *
  * `flowA` lives on the profile's hub (`hub-1`), `flowB` on another hub (`hub-2`) reachable with the `hub-b` profile.
  */
-import {withTerminal} from '@microsoft/tui-test/test'
 import {fileURLToPath} from 'node:url'
 import {afterAll, beforeAll, beforeEach, describe, expect, it} from 'vitest'
 
 import {rejectToken} from '../../mocks/auth.js'
 import {type FakeEnvironment, startFakeEnvironment} from '../../support/fake-environment.js'
+import {inRecordedTerminal} from '../../support/terminal.js'
 import {
   createFlow,
   deleteFlow,
@@ -33,8 +33,8 @@ const mutationTokens = () => mutations().map((request) => request.token)
 const variablesOf = (operation: string, name: string) =>
   environment.requests({operation}).map((request) => request.variables[name])
 
-const inTerminal = (callback: Parameters<typeof withTerminal>[1]) =>
-  withTerminal({cols: 100, cwd: repoRoot, env: environment.env, rows: 30}, callback)
+const inTerminal = (callback: Parameters<typeof inRecordedTerminal>[1]) =>
+  inRecordedTerminal({cols: 100, cwd: repoRoot, env: environment.env, rows: 30}, callback)
 
 beforeAll(async () => {
   environment = await startFakeEnvironment()
