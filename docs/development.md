@@ -15,7 +15,52 @@ pnpm test
 
 # Build
 pnpm build
+
+# Run end-to-end tests (builds first)
+pnpm test:e2e
 ```
+
+## End-to-end tests
+
+End-to-end tests live in `e2e/specs/<name>/<name>.e2e.ts` and are separate from `pnpm test`. They use [`@microsoft/tui-test`](https://github.com/microsoft/tui-test) to run the built CLI (`bin/run.js`) in a real pseudo-terminal and assert on what is visible on screen. Each test points `HOME` at a temporary directory containing a throwaway credentials file and sets `GRAPHQL_ENDPOINT` to a local mock API (see `e2e/support/fake-environment.ts`), so they never touch your real profiles or the Amplience API. `pnpm test:e2e` first rebuilds `dist/` and regenerates `oclif.manifest.json`, so the specs always run the current build. The manifest is git-ignored and left behind afterwards; use `pnpm wf` (`bin/dev.js`, which runs from `src/`) to try commands by hand.
+
+### Layout
+
+| Folder | Contents |
+| --- | --- |
+| `e2e/specs/<name>/` | One folder per spec: `<name>.e2e.ts`, the `<name>.mocks.ts` handlers only that spec uses, and `mocks/*.json` holding the GraphQL responses they return (for example `e2e/specs/whoami/`, `e2e/specs/set-flow-status/`). |
+| `e2e/mocks/` | Mocks shared by several specs (`auth.ts`, `unauthorized.json`) and the `api.ts` helpers (`mockQuery`, `mockMutation`, `mockOperationContaining`) that answer a request with a JSON file. |
+| `e2e/support/` | Shared infrastructure: the mock GraphQL server (including the log of requests the CLI sent), profile store and `startFakeEnvironment()`. No domain knowledge. |
+
+Each source file starts with a comment saying which layer it belongs to and what it does.
+
+### Mocking GraphQL
+
+The mock API has no built-in data: it answers only what a spec registers, and replies to anything else with the GraphQL error `No mock registered for <type> <name>`. Mocks are [MSW](https://mswjs.io) GraphQL handlers, so any query or mutation can be mocked, with any data, errors or HTTP status.
+
+Each response lives in a JSON file named for what it models, next to the spec that uses it (for example `e2e/specs/set-flow-status/mocks/get-flow-a-disabled.json`). It is the complete GraphQL body (`data` and/or `errors`), so it can be read on its own. The spec's `<name>.mocks.ts` imports the JSON and turns it into a handler with the helpers in `e2e/mocks/api.ts`:
+
+```ts
+// e2e/specs/set-flow-status/set-flow-status.mocks.ts
+import {mockQuery} from '../mocks/api.js'
+import flowADisabled from './mocks/get-flow-a-disabled.json' with {type: 'json'}
+
+export const getFlowA = () => mockQuery('GetContentFlow', flowADisabled)
+```
+
+```ts
+environment.use(getFlowA('DISABLED'), setFlowStatus())
+// ...run the CLI and assert...
+
+// The latest registered mock wins, so mock the same request again to change the response.
+environment.use(getFlowA('ENABLED'))
+
+environment.requests({type: 'mutation'}) // what the CLI actually sent
+await environment.addProfile('hub-b', {hubId: 'hub-2', token: 'token-b'})
+await environment.reset() // clears mocks and the request log, restores the baseline profile (`e2e` on `hub-1`)
+```
+
+Anonymous mutations cannot be matched by name; use `mockOperationContaining()` on the query text. Mocks used by only one spec stay in its folder; move one to `e2e/mocks/` only when a second spec needs it. Take operation names and response shapes from the service code under `src/commands/`. Call `environment.reset()` in `beforeEach` so specs stay independent.
 
 ## Packaging
 

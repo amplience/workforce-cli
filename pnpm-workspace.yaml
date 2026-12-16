@@ -3,6 +3,7 @@ minimumReleaseAgeExclude:
 
 allowBuilds:
   esbuild: true
+  koffi: false
   unrs-resolver: true
   yarn: true
 
