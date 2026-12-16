@@ -1,2 +1,0 @@
-Type "valid"
-Sleep
