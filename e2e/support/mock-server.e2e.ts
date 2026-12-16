@@ -116,7 +116,7 @@ describe('mock server', () => {
     expect(environment.requests({field: 'nothing'})).toEqual([])
   })
 
-  it('serves the request log over HTTP without a control handler', async () => {
+  it('serves the request log over HTTP', async () => {
     environment.use(flowResponse('x'), api.operation(() => HttpResponse.json({data: {setContentFlowStatus: true}})))
     await post(GET_FLOW, {id: 'abc'})
     await post(SET_STATUS, {input: {id: 'abc'}})

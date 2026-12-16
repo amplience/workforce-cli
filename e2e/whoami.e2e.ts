@@ -1,6 +1,5 @@
 /**
- * Spec for `workforce whoami`. Generated from the local, git-ignored QA script e2e/test-scripts/whoami.md: the same
- * steps and assertions the qa-runner skill executed in a recorded terminal session.
+ * Spec for `workforce whoami`. Generated from the local, git-ignored QA script e2e/test-scripts/whoami.md.
  */
 import {withTerminal} from '@microsoft/tui-test/test'
 import {fileURLToPath} from 'node:url'

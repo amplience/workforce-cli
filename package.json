@@ -151,8 +151,6 @@
     "prepack": "oclif manifest && pnpm docs:build",
     "test": "vitest run",
     "test:e2e": "pnpm build && vitest run --config vitest.e2e.config.js",
-    "e2e:agent:check": "tsx e2e/agent-runner/check-build.ts",
-    "e2e:agent:env": "tsx e2e/agent-runner/serve.ts",
     "commitlint": "commitlint --edit",
     "docs:build": "oclif readme --multi --dir docs/commands",
     "prepare": "husky",

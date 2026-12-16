@@ -1,6 +1,6 @@
 /**
  * Mocks layer: the shared MSW GraphQL link every mock factory attaches its handlers to. Factories in this folder
- * are imported by specs and loaded by name by the agent runner's `/__control/use` endpoint.
+ * are imported by specs.
  */
 import {graphql} from 'msw/graphql'
 

@@ -1,13 +1,12 @@
 /**
- * Shared layer: the complete environment the CLI under test runs in, used by SDK tests and the agent runner alike.
+ * Shared layer: the complete environment the CLI under test runs in.
  *
  * `startFakeEnvironment()` starts the mock GraphQL server (./mock-server.ts) and creates a throwaway home
  * directory holding `credentials.json` (./profiles.ts). It returns `env` (`GRAPHQL_ENDPOINT`, `FAKE_API_URL`,
  * `HOME`, `USERPROFILE`) to pass to the terminal, plus the operations a spec needs: `use` (register mocks),
  * `requests` (what the CLI sent), `addProfile`/`removeProfile`/`setDefaultProfile`, `reset` and `stop`.
  *
- * It has no data of its own; mocks come from e2e/mocks. The optional `control` option lets the agent runner
- * (e2e/agent-runner) serve the same operations over HTTP without this file depending on it.
+ * It has no data of its own; mocks come from e2e/mocks.
  */
 import type {RequestHandler} from 'msw'
 
@@ -15,12 +14,10 @@ import {mkdtemp, rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 
-import {type ControlHandler, type LoggedRequest, type RequestFilter, startMockServer} from './mock-server.js'
+import {type LoggedRequest, type RequestFilter, startMockServer} from './mock-server.js'
 import {BASELINE_PROFILES, createProfileStore, type FakeProfile, type ProfileBaseline} from './profiles.js'
 
 export type FakeEnvironmentOptions = {
-  /** Serves `/__control/*` requests, given the environment they operate on. Used by the agent runner. */
-  control?: (environment: FakeEnvironment) => ControlHandler
   /** Port for the mock API. Defaults to any free port. */
   port?: number
   /** Replaces the baseline profile (`e2e` on `hub-1`, token `fake-token`). */
@@ -50,11 +47,9 @@ export async function startFakeEnvironment(options: FakeEnvironmentOptions = {})
   const profiles = createProfileStore(home, baseline)
   await profiles.reset()
 
-  // The control handler operates on the finished environment, so bind it once that exists.
-  let control: ControlHandler = async () => undefined
-  const server = await startMockServer({control: (request) => control(request), port: options.port})
+  const server = await startMockServer({port: options.port})
 
-  const environment: FakeEnvironment = {
+  return {
     addProfile: profiles.add,
     env: {
       FAKE_API_URL: server.url,
@@ -76,10 +71,4 @@ export async function startFakeEnvironment(options: FakeEnvironmentOptions = {})
     },
     use: server.use,
   }
-
-  if (options.control) {
-    control = options.control(environment)
-  }
-
-  return environment
 }

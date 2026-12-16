@@ -9,9 +9,7 @@
  * token) so specs can assert on what the CLI actually sent, for example that no mutation was made.
  *
  * `GET /__control/requests?type=&operation=&field=&select=` serves that log as JSON (`select` picks one property,
- * dotted paths allowed), so a spec and a QA run can run the same `curl` in the terminal to see what the CLI sent.
- * Any other `/__control/*` request is handed to an optional `control` handler; this file serves none itself (the
- * agent runner provides one in e2e/agent-runner).
+ * dotted paths allowed), so a spec can run `curl` in the terminal to see what the CLI sent.
  */
 import {getResponse, type RequestHandler} from 'msw'
 import {createServer, type IncomingMessage, type ServerResponse} from 'node:http'
@@ -34,18 +32,6 @@ export type RequestFilter = {
   type?: GraphqlOperationType
 }
 
-export type ControlRequest = {
-  body: unknown
-  method: string
-  path: string
-  searchParams: URLSearchParams
-}
-
-export type ControlResponse = {body?: unknown; status?: number}
-
-/** Handles `/__control/*` requests; returning `undefined` answers 404. */
-export type ControlHandler = (request: ControlRequest) => Promise<ControlResponse | undefined>
-
 export type MockServer = {
   requests: (filter?: RequestFilter) => LoggedRequest[]
   /** Drops every registered handler and clears the request log. */
@@ -57,7 +43,6 @@ export type MockServer = {
 }
 
 export type MockServerOptions = {
-  control?: ControlHandler
   port?: number
 }
 
@@ -166,11 +151,9 @@ export async function startMockServer(options: MockServerOptions = {}): Promise<
     )
   }
 
-  async function handleControl(request: IncomingMessage, response: ServerResponse, body: Buffer): Promise<void> {
+  function handleControl(request: IncomingMessage, response: ServerResponse): void {
     const url = new URL(request.url ?? '/', 'http://localhost')
 
-    // The request log is read-only shared infrastructure, so it is served here rather than by an optional control
-    // handler: a spec and a QA run can then run the same `curl` in the terminal to see what the CLI sent.
     if (request.method === 'GET' && url.pathname === `${CONTROL_PREFIX}requests`) {
       const {searchParams} = url
       const matching = requests({
@@ -185,22 +168,16 @@ export async function startMockServer(options: MockServerOptions = {}): Promise<
       return
     }
 
-    const result = await options.control?.({
-      body: body.length > 0 ? JSON.parse(body.toString('utf8')) : undefined,
-      method: request.method ?? 'GET',
-      path: url.pathname.slice(CONTROL_PREFIX.length),
-      searchParams: url.searchParams,
-    })
-
-    sendJson(response, result?.status ?? (result ? 200 : 404), result?.body ?? {})
+    sendJson(response, 404, {})
   }
 
   const server = createServer(async (request, response) => {
     try {
-      const body = await readBody(request)
-      await ((request.url ?? '').startsWith(CONTROL_PREFIX)
-        ? handleControl(request, response, body)
-        : handleGraphql(request, response, body))
+      if ((request.url ?? '').startsWith(CONTROL_PREFIX)) {
+        handleControl(request, response)
+      } else {
+        await handleGraphql(request, response, await readBody(request))
+      }
     } catch (error) {
       sendJson(response, 500, {errors: [{message: error instanceof Error ? error.message : String(error)}]})
     }

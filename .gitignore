@@ -17,7 +17,4 @@ package-lock.json
 
 /.tui-test
 
-# Local QA test scripts and their resolved files; the generated e2e specs are what gets committed.
-/e2e/test-scripts
-
 .tmp

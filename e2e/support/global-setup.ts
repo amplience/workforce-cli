@@ -4,7 +4,7 @@
  * Fails fast with a readable message if `dist/` is missing, or if a stale `oclif.manifest.json` does not list a
  * built command. `bin/run.js` loads commands from that git-ignored manifest when it exists, so a manifest made
  * before a command was added would make the command "unknown" and look like a test bug. It never deletes the
- * manifest. The agent runner reuses it through e2e/agent-runner/check-build.ts.
+ * manifest.
  */
 import {existsSync, readdirSync, readFileSync} from 'node:fs'
 import path from 'node:path'

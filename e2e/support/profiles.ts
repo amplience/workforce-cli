@@ -3,7 +3,7 @@
  *
  * The CLI re-reads that file on every run, so profiles can be added, removed or made default at any point
  * between commands. `reset()` restores the baseline (profile `e2e`, token `fake-token`, hub `hub-1`, default),
- * which is what the whoami spec and QA script rely on.
+ * which is what the whoami spec relies on.
  */
 import {mkdir, writeFile} from 'node:fs/promises'
 import path from 'node:path'

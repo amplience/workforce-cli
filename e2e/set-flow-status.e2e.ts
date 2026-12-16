@@ -1,8 +1,7 @@
 /**
  * Spec for `workforce flows enable` and `flows disable`, plus the regression checks on `flows duplicate`, `get`,
  * `export`, `delete` and `update`. Generated from the local, git-ignored QA script
- * e2e/test-scripts/set-flow-status.md (resolved in set-flow-status.resolved.md): the same steps and assertions the
- * qa-runner skill executed in a recorded terminal session.
+ * e2e/test-scripts/set-flow-status.md.
  *
  * `flowA` lives on the profile's hub (`hub-1`), `flowB` on another hub (`hub-2`) reachable with the `hub-b` profile.
  */
