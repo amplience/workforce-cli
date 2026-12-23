@@ -74,6 +74,8 @@ const notYetAdoptedOclifV7Rules = {
 
 export default [
   includeIgnoreFile(gitignorePath),
+  // Vendored agent skills are third-party sources, not part of this project.
+  {ignores: ['.agents/**']},
   ...oclif,
   prettier,
   {

@@ -15,4 +15,9 @@ package-lock.json
 
 /.wfcli-exports
 
+/.tui-test
+
+# Videos recorded by `pnpm test:e2e`.
+/e2e/recordings
+
 .tmp

@@ -1,0 +1,9 @@
+{
+  "data": {
+    "viewer": {
+      "email": "jane@example.com",
+      "id": "user-1",
+      "name": "Jane Doe"
+    }
+  }
+}

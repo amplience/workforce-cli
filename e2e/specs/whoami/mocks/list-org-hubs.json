@@ -1,0 +1,22 @@
+{
+  "data": {
+    "viewer": {
+      "organizations": {
+        "edges": [
+          {
+            "node": {
+              "cmsHubs": [
+                {
+                  "id": "hub-1",
+                  "name": "Demo Hub"
+                }
+              ],
+              "id": "org-1",
+              "name": "Acme Org"
+            }
+          }
+        ]
+      }
+    }
+  }
+}
